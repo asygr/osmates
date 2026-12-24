@@ -298,7 +298,7 @@ struct CloneMachineView: View {
                         .submitLabel(.done)
                 }
                 if let snapshot = source.snapshot {
-                    LabeledContent("From") { Text(verbatim: snapshot.title) }
+                    LabeledContent("From") { Text(verbatim: snapshot.shownTitle) }
                 }
             } footer: {
                 if source.snapshot == nil {

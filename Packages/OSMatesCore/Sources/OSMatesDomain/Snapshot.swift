@@ -244,6 +244,17 @@ public enum SnapshotOrigin: Codable, Hashable, Sendable {
         return automaticName(in: words) ?? name
     }
 
+    // Whether the name is the one a snapshot of this origin gets by itself.
+    func gave(_ name: String) -> Bool {
+        let given: String? =
+            if case .guest(let account) = self {
+                SnapshotRecord.guestName(account: account, at: .distantPast)
+            } else {
+                automaticName
+            }
+        return given.map { Self.anyMinute($0) == Self.anyMinute(name) } ?? false
+    }
+
     private static func anyMinute(_ name: String) -> String {
         name.replacing(/, \d+-\d{2}-\d{2} \d{2}:\d{2}$/, with: ", 0000-00-00 00:00")
     }

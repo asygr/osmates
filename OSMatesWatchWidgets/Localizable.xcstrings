@@ -134,6 +134,28 @@
         }
       }
     },
+    "Installing Updates" : {
+      "comment" : "The state of a machine",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang cài đặt bản cập nhật"
+          }
+        }
+      }
+    },
+    "Installing Updates, %lld%%" : {
+      "comment" : "The state of a machine",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang cài đặt bản cập nhật, %lld%%"
+          }
+        }
+      }
+    },
     "Last updated %@" : {
       "localizations" : {
         "vi" : {
@@ -321,6 +343,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy Mac này không còn trong OSMates."
+          }
+        }
+      }
+    },
+    "Waiting for %@ to Stop" : {
+      "comment" : "The state of a machine, and the machines it waits for",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang chờ %@ dừng"
           }
         }
       }

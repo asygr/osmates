@@ -18,12 +18,21 @@ public struct Setting<Value: Hashable & Sendable>: Hashable, Sendable {
 }
 
 public struct Choice: Hashable, Sendable, Identifiable {
-    public var id: String
-    public var title: String
+    public enum Kind: Hashable, Sendable {
+        case sharedWithMac, network, hostOnlyNetwork
+        case everything, allowedSites, nothing
+        case other
+    }
 
-    public init(_ id: String, title: String) {
+    public var id: String
+    public var kind: Kind
+    // A network's own, or the Mac's words for a kind this version doesn't know.
+    public var name: String
+
+    public init(_ id: String, _ kind: Kind, name: String) {
         self.id = id
-        self.title = title
+        self.kind = kind
+        self.name = name
     }
 }
 
@@ -35,8 +44,6 @@ public struct ChoiceSetting: Hashable, Sendable {
         self.setting = setting
         self.choices = choices
     }
-
-    public var title: String { choices.first { $0.id == setting.value }?.title ?? setting.value }
 }
 
 public struct NumberSetting: Hashable, Sendable {

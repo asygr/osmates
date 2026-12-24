@@ -99,7 +99,7 @@ extension Schemas.MachineSummary {
     init(_ machine: ServedSummary, for caller: OperationRule.Caller) {
         self.init(
             id: machine.id.description, name: machine.name, state: .init(text: machine.state.rawValue),
-            stateTitle: machine.stateTitle, stateProblem: machine.stateProblem.map { .init($0) },
+            stateDetail: machine.stateDetail.map { .init($0) }, stateProblem: machine.stateProblem.map { .init($0) },
             system: machine.system.map { .init(text: $0.rawValue) }, systemTitle: machine.systemTitle,
             cpuCount: machine.cpuCount, memoryBytes: machine.memorySize.map { .init(clamping: $0) },
             diskBytes: machine.diskSize.map { .init(clamping: $0) }, isTemplate: machine.isTemplate,
@@ -109,10 +109,19 @@ extension Schemas.MachineSummary {
     }
 }
 
+extension Schemas.StateDetail {
+    init(_ detail: ServedSummary.StateDetail) {
+        self.init(
+            kind: .init(text: detail.kind.rawValue), title: detail.title, percent: detail.percent,
+            waitsFor: detail.waitsFor.isEmpty ? nil : detail.waitsFor)
+    }
+}
+
 extension Schemas.Place {
     init(_ place: ServedSummary.Place) {
         self.init(
-            kind: .init(text: place.kind.rawValue), title: place.title, macName: place.macName, since: place.since)
+            kind: .init(text: place.kind.rawValue), title: place.title, macName: place.macName,
+            storeName: place.storeName, since: place.since)
     }
 }
 
@@ -162,7 +171,8 @@ extension Schemas.ActivityStep {
         self.init(
             id: String(step.id), time: step.time, sessionId: step.sessionID,
             actor: .init(kind: .init(text: step.actor.rawValue), name: GuestText.printable(step.actorName)),
-            action: .init(text: step.action.rawValue), title: step.title, outcome: .init(text: step.outcome.rawValue))
+            action: .init(text: step.event.action.rawValue), event: .init(text: step.event.rawValue),
+            title: step.event.title, outcome: .init(text: step.outcome.rawValue))
     }
 }
 
@@ -263,7 +273,10 @@ extension Schemas.Snapshot {
     init(_ snapshot: ServedSnapshot) {
         self.init(
             id: snapshot.id.uuidString, name: snapshot.name.map { GuestText.printable($0) },
-            title: GuestText.printable(snapshot.title), createdAt: snapshot.createdAt,
+            title: GuestText.printable(snapshot.title),
+            occasion: snapshot.occasion.map {
+                .init(kind: .init(text: $0.kind.rawValue), subject: $0.subject.map { GuestText.printable($0) })
+            }, createdAt: snapshot.createdAt,
             contents: .init(text: snapshot.contents.rawValue), origin: .init(text: snapshot.origin.rawValue),
             isKept: snapshot.isKept, hasPicture: snapshot.hasPicture,
             reclaimableBytes: snapshot.reclaimable.map { .init(clamping: $0) })
@@ -302,7 +315,10 @@ extension Schemas.NumberSetting {
 extension Schemas.ChoiceSetting {
     init(_ setting: ServedSettings.Choice) {
         self.init(
-            value: setting.value, choices: setting.options.map { .init(value: $0.value, title: $0.title) },
+            value: setting.value,
+            choices: setting.options.map {
+                .init(value: $0.value, kind: .init(text: $0.kind.rawValue), name: $0.name, title: $0.title)
+            },
             editing: .init(setting.editing))
     }
 }

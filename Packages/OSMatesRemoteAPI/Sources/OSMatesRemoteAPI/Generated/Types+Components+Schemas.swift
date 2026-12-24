@@ -2245,6 +2245,99 @@ extension Components {
                 ])
             }
         }
+        /// What says more than the state's own word.
+        ///
+        /// - Remark: Generated from `#/components/schemas/StateDetail`.
+        public struct StateDetail: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/StateDetail/kind`.
+            public struct KindPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/StateDetail/kind/value1`.
+                @frozen public enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case installingUpdates = "installingUpdates"
+                    case waitingForMachines = "waitingForMachines"
+                }
+                /// - Remark: Generated from `#/components/schemas/StateDetail/kind/value1`.
+                public var value1: Components.Schemas.StateDetail.KindPayload.Value1Payload?
+                /// - Remark: Generated from `#/components/schemas/StateDetail/kind/value2`.
+                public var value2: Swift.String?
+                /// Creates a new `KindPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                ///   - value2:
+                public init(
+                    value1: Components.Schemas.StateDetail.KindPayload.Value1Payload? = nil,
+                    value2: Swift.String? = nil
+                ) {
+                    self.value1 = value1
+                    self.value2 = value2
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    var errors: [any Swift.Error] = []
+                    do {
+                        self.value1 = try decoder.decodeFromSingleValueContainer()
+                    } catch {
+                        errors.append(error)
+                    }
+                    do {
+                        self.value2 = try decoder.decodeFromSingleValueContainer()
+                    } catch {
+                        errors.append(error)
+                    }
+                    try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                        [
+                            self.value1,
+                            self.value2
+                        ],
+                        type: Self.self,
+                        codingPath: decoder.codingPath,
+                        errors: errors
+                    )
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeFirstNonNilValueToSingleValueContainer([
+                        self.value1,
+                        self.value2
+                    ])
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/StateDetail/kind`.
+            public var kind: Components.Schemas.StateDetail.KindPayload
+            /// The Mac's words, for a kind the client doesn't know.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StateDetail/title`.
+            public var title: Swift.String
+            /// - Remark: Generated from `#/components/schemas/StateDetail/percent`.
+            public var percent: Swift.Int?
+            /// The machines that have to stop first.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StateDetail/waitsFor`.
+            public var waitsFor: [Swift.String]?
+            /// Creates a new `StateDetail`.
+            ///
+            /// - Parameters:
+            ///   - kind:
+            ///   - title: The Mac's words, for a kind the client doesn't know.
+            ///   - percent:
+            ///   - waitsFor: The machines that have to stop first.
+            public init(
+                kind: Components.Schemas.StateDetail.KindPayload,
+                title: Swift.String,
+                percent: Swift.Int? = nil,
+                waitsFor: [Swift.String]? = nil
+            ) {
+                self.kind = kind
+                self.title = title
+                self.percent = percent
+                self.waitsFor = waitsFor
+            }
+            public enum CodingKeys: String, CodingKey {
+                case kind
+                case title
+                case percent
+                case waitsFor
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/MachineSummary`.
         public struct MachineSummary: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/MachineSummary/id`.
@@ -2253,10 +2346,8 @@ extension Components {
             public var name: Swift.String
             /// - Remark: Generated from `#/components/schemas/MachineSummary/state`.
             public var state: Components.Schemas.MachineState
-            /// The Mac's words for the state, with what overlays it.
-            ///
-            /// - Remark: Generated from `#/components/schemas/MachineSummary/stateTitle`.
-            public var stateTitle: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MachineSummary/stateDetail`.
+            public var stateDetail: Components.Schemas.StateDetail?
             /// Why it failed, is paused or is offline.
             ///
             /// - Remark: Generated from `#/components/schemas/MachineSummary/stateProblem`.
@@ -2295,7 +2386,7 @@ extension Components {
             ///   - id:
             ///   - name:
             ///   - state:
-            ///   - stateTitle: The Mac's words for the state, with what overlays it.
+            ///   - stateDetail:
             ///   - stateProblem: Why it failed, is paused or is offline.
             ///   - system:
             ///   - systemTitle: As in Windows 11 for Arm. From the catalog, not from the guest.
@@ -2312,7 +2403,7 @@ extension Components {
                 id: Components.Schemas.Id,
                 name: Swift.String,
                 state: Components.Schemas.MachineState,
-                stateTitle: Swift.String? = nil,
+                stateDetail: Components.Schemas.StateDetail? = nil,
                 stateProblem: Components.Schemas.Problem? = nil,
                 system: Components.Schemas.System? = nil,
                 systemTitle: Swift.String? = nil,
@@ -2329,7 +2420,7 @@ extension Components {
                 self.id = id
                 self.name = name
                 self.state = state
-                self.stateTitle = stateTitle
+                self.stateDetail = stateDetail
                 self.stateProblem = stateProblem
                 self.system = system
                 self.systemTitle = systemTitle
@@ -2347,7 +2438,7 @@ extension Components {
                 case id
                 case name
                 case state
-                case stateTitle
+                case stateDetail
                 case stateProblem
                 case system
                 case systemTitle
@@ -2750,6 +2841,7 @@ extension Components {
                 @frozen public enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
                     case thisMac = "thisMac"
                     case otherMac = "otherMac"
+                    case moved = "moved"
                     case parked = "parked"
                     case leaving = "leaving"
                     case arriving = "arriving"
@@ -2803,36 +2895,42 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/Place/kind`.
             public var kind: Components.Schemas.Place.KindPayload
-            /// The Mac's words, as in Moved to Mac Studio.
+            /// The Mac's words, for a kind the client doesn't know.
             ///
             /// - Remark: Generated from `#/components/schemas/Place/title`.
             public var title: Swift.String
             /// - Remark: Generated from `#/components/schemas/Place/macName`.
             public var macName: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Place/storeName`.
+            public var storeName: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Place/since`.
             public var since: Components.Schemas.Time?
             /// Creates a new `Place`.
             ///
             /// - Parameters:
             ///   - kind:
-            ///   - title: The Mac's words, as in Moved to Mac Studio.
+            ///   - title: The Mac's words, for a kind the client doesn't know.
             ///   - macName:
+            ///   - storeName:
             ///   - since:
             public init(
                 kind: Components.Schemas.Place.KindPayload,
                 title: Swift.String,
                 macName: Swift.String? = nil,
+                storeName: Swift.String? = nil,
                 since: Components.Schemas.Time? = nil
             ) {
                 self.kind = kind
                 self.title = title
                 self.macName = macName
+                self.storeName = storeName
                 self.since = since
             }
             public enum CodingKeys: String, CodingKey {
                 case kind
                 case title
                 case macName
+                case storeName
                 case since
             }
         }
@@ -4015,7 +4113,137 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/ActivityStep/action`.
             public var action: Components.Schemas.ActivityStep.ActionPayload
-            /// The Mac's words. Never an argument, a typed text or a control's name.
+            /// What happened. The action is its group.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityStep/event`.
+            public struct EventPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ActivityStep/event/value1`.
+                @frozen public enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case readAboutMachine = "readAboutMachine"
+                    case lookedAtScreen = "lookedAtScreen"
+                    case searchedScreen = "searchedScreen"
+                    case readControls = "readControls"
+                    case openedScreen = "openedScreen"
+                    case usedControl = "usedControl"
+                    case usedInput = "usedInput"
+                    case typedText = "typedText"
+                    case ranProgram = "ranProgram"
+                    case ranProgramInCopy = "ranProgramInCopy"
+                    case openedTerminal = "openedTerminal"
+                    case readFile = "readFile"
+                    case receivedFile = "receivedFile"
+                    case wroteFile = "wroteFile"
+                    case sentFile = "sentFile"
+                    case copiedFromMac = "copiedFromMac"
+                    case copiedToMac = "copiedToMac"
+                    case copiedFiles = "copiedFiles"
+                    case copiedWorkspace = "copiedWorkspace"
+                    case tookWorkspaceChanges = "tookWorkspaceChanges"
+                    case exportedDisk = "exportedDisk"
+                    case sentToRegistry = "sentToRegistry"
+                    case readClipboard = "readClipboard"
+                    case wroteClipboard = "wroteClipboard"
+                    case copiedThroughClipboard = "copiedThroughClipboard"
+                    case tookSnapshot = "tookSnapshot"
+                    case reverted = "reverted"
+                    case undidSession = "undidSession"
+                    case deletedSnapshot = "deletedSnapshot"
+                    case changedSnapshot = "changedSnapshot"
+                    case renamedSnapshot = "renamedSnapshot"
+                    case keptSnapshot = "keptSnapshot"
+                    case releasedSnapshot = "releasedSnapshot"
+                    case started = "started"
+                    case startedFromDisk = "startedFromDisk"
+                    case suspended = "suspended"
+                    case resumed = "resumed"
+                    case paused = "paused"
+                    case restarted = "restarted"
+                    case stopped = "stopped"
+                    case shutDown = "shutDown"
+                    case forcedToStop = "forcedToStop"
+                    case renamed = "renamed"
+                    case changedSettings = "changedSettings"
+                    case grewDisk = "grewDisk"
+                    case compactedDisk = "compactedDisk"
+                    case resizedDisplay = "resizedDisplay"
+                    case showedAppsOnly = "showedAppsOnly"
+                    case attachedUSB = "attachedUSB"
+                    case detachedUSB = "detachedUSB"
+                    case updatedMacOS = "updatedMacOS"
+                    case updatedFirmware = "updatedFirmware"
+                    case acceptedHostKeys = "acceptedHostKeys"
+                    case changedForwards = "changedForwards"
+                    case changedNetwork = "changedNetwork"
+                    case changedNetworkAccess = "changedNetworkAccess"
+                    case isolated = "isolated"
+                    case startedSession = "startedSession"
+                    case releasedSession = "releasedSession"
+                    case endedSession = "endedSession"
+                    case tookControl = "tookControl"
+                    case returnedControl = "returnedControl"
+                    case answeredQuestion = "answeredQuestion"
+                    case created = "created"
+                    case continuedCreation = "continuedCreation"
+                    case madeAsCopy = "madeAsCopy"
+                    case cloned = "cloned"
+                    case deleted = "deleted"
+                    case signedIn = "signedIn"
+                    case movedToVolume = "movedToVolume"
+                    case movedThroughStore = "movedThroughStore"
+                    case movedToMac = "movedToMac"
+                    case takenBack = "takenBack"
+                }
+                /// - Remark: Generated from `#/components/schemas/ActivityStep/event/value1`.
+                public var value1: Components.Schemas.ActivityStep.EventPayload.Value1Payload?
+                /// - Remark: Generated from `#/components/schemas/ActivityStep/event/value2`.
+                public var value2: Swift.String?
+                /// Creates a new `EventPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                ///   - value2:
+                public init(
+                    value1: Components.Schemas.ActivityStep.EventPayload.Value1Payload? = nil,
+                    value2: Swift.String? = nil
+                ) {
+                    self.value1 = value1
+                    self.value2 = value2
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    var errors: [any Swift.Error] = []
+                    do {
+                        self.value1 = try decoder.decodeFromSingleValueContainer()
+                    } catch {
+                        errors.append(error)
+                    }
+                    do {
+                        self.value2 = try decoder.decodeFromSingleValueContainer()
+                    } catch {
+                        errors.append(error)
+                    }
+                    try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                        [
+                            self.value1,
+                            self.value2
+                        ],
+                        type: Self.self,
+                        codingPath: decoder.codingPath,
+                        errors: errors
+                    )
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeFirstNonNilValueToSingleValueContainer([
+                        self.value1,
+                        self.value2
+                    ])
+                }
+            }
+            /// What happened. The action is its group.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityStep/event`.
+            public var event: Components.Schemas.ActivityStep.EventPayload
+            /// The Mac's words, for an event the client doesn't know. Never an argument, a typed text or a control's name.
+            ///
             ///
             /// - Remark: Generated from `#/components/schemas/ActivityStep/title`.
             public var title: Swift.String
@@ -4093,7 +4321,8 @@ extension Components {
             ///   - sessionId: The agent's session it belongs to.
             ///   - actor:
             ///   - action:
-            ///   - title: The Mac's words. Never an argument, a typed text or a control's name.
+            ///   - event: What happened. The action is its group.
+            ///   - title: The Mac's words, for an event the client doesn't know. Never an argument, a typed text or a control's name.
             ///   - count: Clicks or characters.
             ///   - program: The name of the program run.
             ///   - outcome:
@@ -4104,6 +4333,7 @@ extension Components {
                 sessionId: Components.Schemas.Id? = nil,
                 actor: Components.Schemas.ActivityStep.ActorPayload,
                 action: Components.Schemas.ActivityStep.ActionPayload,
+                event: Components.Schemas.ActivityStep.EventPayload,
                 title: Swift.String,
                 count: Swift.Int? = nil,
                 program: Swift.String? = nil,
@@ -4115,6 +4345,7 @@ extension Components {
                 self.sessionId = sessionId
                 self.actor = actor
                 self.action = action
+                self.event = event
                 self.title = title
                 self.count = count
                 self.program = program
@@ -4127,6 +4358,7 @@ extension Components {
                 case sessionId
                 case actor
                 case action
+                case event
                 case title
                 case count
                 case program
@@ -4284,6 +4516,97 @@ extension Components {
                 ])
             }
         }
+        /// What a snapshot was taken for, where nobody named it.
+        ///
+        /// - Remark: Generated from `#/components/schemas/SnapshotOccasion`.
+        public struct SnapshotOccasion: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SnapshotOccasion/kind`.
+            public struct KindPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/SnapshotOccasion/kind/value1`.
+                @frozen public enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case beforeAgentSession = "beforeAgentSession"
+                    case beforeUndoingSession = "beforeUndoingSession"
+                    case beforeReverting = "beforeReverting"
+                    case beforeProgramReverted = "beforeProgramReverted"
+                    case hourly = "hourly"
+                    case daily = "daily"
+                    case scheduled = "scheduled"
+                    case beforeOSMatesUpdate = "beforeOSMatesUpdate"
+                    case beforeMacOSUpdate = "beforeMacOSUpdate"
+                    case beforeWindowsDrivers = "beforeWindowsDrivers"
+                    case beforeFirmwareUpdate = "beforeFirmwareUpdate"
+                    case askedByAccount = "askedByAccount"
+                    case checkpoint = "checkpoint"
+                    case receivedCheckpoint = "receivedCheckpoint"
+                }
+                /// - Remark: Generated from `#/components/schemas/SnapshotOccasion/kind/value1`.
+                public var value1: Components.Schemas.SnapshotOccasion.KindPayload.Value1Payload?
+                /// - Remark: Generated from `#/components/schemas/SnapshotOccasion/kind/value2`.
+                public var value2: Swift.String?
+                /// Creates a new `KindPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                ///   - value2:
+                public init(
+                    value1: Components.Schemas.SnapshotOccasion.KindPayload.Value1Payload? = nil,
+                    value2: Swift.String? = nil
+                ) {
+                    self.value1 = value1
+                    self.value2 = value2
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    var errors: [any Swift.Error] = []
+                    do {
+                        self.value1 = try decoder.decodeFromSingleValueContainer()
+                    } catch {
+                        errors.append(error)
+                    }
+                    do {
+                        self.value2 = try decoder.decodeFromSingleValueContainer()
+                    } catch {
+                        errors.append(error)
+                    }
+                    try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                        [
+                            self.value1,
+                            self.value2
+                        ],
+                        type: Self.self,
+                        codingPath: decoder.codingPath,
+                        errors: errors
+                    )
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeFirstNonNilValueToSingleValueContainer([
+                        self.value1,
+                        self.value2
+                    ])
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/SnapshotOccasion/kind`.
+            public var kind: Components.Schemas.SnapshotOccasion.KindPayload
+            /// The agent, the snapshot, the version or the account, by the kind.
+            ///
+            /// - Remark: Generated from `#/components/schemas/SnapshotOccasion/subject`.
+            public var subject: Swift.String?
+            /// Creates a new `SnapshotOccasion`.
+            ///
+            /// - Parameters:
+            ///   - kind:
+            ///   - subject: The agent, the snapshot, the version or the account, by the kind.
+            public init(
+                kind: Components.Schemas.SnapshotOccasion.KindPayload,
+                subject: Swift.String? = nil
+            ) {
+                self.kind = kind
+                self.subject = subject
+            }
+            public enum CodingKeys: String, CodingKey {
+                case kind
+                case subject
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/Snapshot`.
         public struct Snapshot: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Snapshot/id`.
@@ -4292,10 +4615,12 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Snapshot/name`.
             public var name: Swift.String?
-            /// The name, or the Mac's words for one it took by itself.
+            /// The name, or the Mac's words for an occasion the client doesn't know.
             ///
             /// - Remark: Generated from `#/components/schemas/Snapshot/title`.
             public var title: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Snapshot/occasion`.
+            public var occasion: Components.Schemas.SnapshotOccasion?
             /// - Remark: Generated from `#/components/schemas/Snapshot/createdAt`.
             public var createdAt: Components.Schemas.Time
             /// - Remark: Generated from `#/components/schemas/Snapshot/contents`.
@@ -4428,7 +4753,8 @@ extension Components {
             /// - Parameters:
             ///   - id:
             ///   - name: What a person or an agent called it.
-            ///   - title: The name, or the Mac's words for one it took by itself.
+            ///   - title: The name, or the Mac's words for an occasion the client doesn't know.
+            ///   - occasion:
             ///   - createdAt:
             ///   - contents:
             ///   - origin:
@@ -4439,6 +4765,7 @@ extension Components {
                 id: Components.Schemas.Id,
                 name: Swift.String? = nil,
                 title: Swift.String,
+                occasion: Components.Schemas.SnapshotOccasion? = nil,
                 createdAt: Components.Schemas.Time,
                 contents: Components.Schemas.Snapshot.ContentsPayload,
                 origin: Components.Schemas.Snapshot.OriginPayload,
@@ -4449,6 +4776,7 @@ extension Components {
                 self.id = id
                 self.name = name
                 self.title = title
+                self.occasion = occasion
                 self.createdAt = createdAt
                 self.contents = contents
                 self.origin = origin
@@ -4460,6 +4788,7 @@ extension Components {
                 case id
                 case name
                 case title
+                case occasion
                 case createdAt
                 case contents
                 case origin
@@ -4695,12 +5024,107 @@ extension Components {
                 case title
             }
         }
+        /// - Remark: Generated from `#/components/schemas/SettingChoice`.
+        public struct SettingChoice: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SettingChoice/value`.
+            public var value: Swift.String
+            /// - Remark: Generated from `#/components/schemas/SettingChoice/kind`.
+            public struct KindPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/SettingChoice/kind/value1`.
+                @frozen public enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case sharedWithMac = "sharedWithMac"
+                    case network = "network"
+                    case hostOnlyNetwork = "hostOnlyNetwork"
+                    case everything = "everything"
+                    case allowedSites = "allowedSites"
+                    case nothing = "nothing"
+                }
+                /// - Remark: Generated from `#/components/schemas/SettingChoice/kind/value1`.
+                public var value1: Components.Schemas.SettingChoice.KindPayload.Value1Payload?
+                /// - Remark: Generated from `#/components/schemas/SettingChoice/kind/value2`.
+                public var value2: Swift.String?
+                /// Creates a new `KindPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                ///   - value2:
+                public init(
+                    value1: Components.Schemas.SettingChoice.KindPayload.Value1Payload? = nil,
+                    value2: Swift.String? = nil
+                ) {
+                    self.value1 = value1
+                    self.value2 = value2
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    var errors: [any Swift.Error] = []
+                    do {
+                        self.value1 = try decoder.decodeFromSingleValueContainer()
+                    } catch {
+                        errors.append(error)
+                    }
+                    do {
+                        self.value2 = try decoder.decodeFromSingleValueContainer()
+                    } catch {
+                        errors.append(error)
+                    }
+                    try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                        [
+                            self.value1,
+                            self.value2
+                        ],
+                        type: Self.self,
+                        codingPath: decoder.codingPath,
+                        errors: errors
+                    )
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeFirstNonNilValueToSingleValueContainer([
+                        self.value1,
+                        self.value2
+                    ])
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/SettingChoice/kind`.
+            public var kind: Components.Schemas.SettingChoice.KindPayload
+            /// A network's own.
+            ///
+            /// - Remark: Generated from `#/components/schemas/SettingChoice/name`.
+            public var name: Swift.String?
+            /// The Mac's words, for a kind the client doesn't know.
+            ///
+            /// - Remark: Generated from `#/components/schemas/SettingChoice/title`.
+            public var title: Swift.String
+            /// Creates a new `SettingChoice`.
+            ///
+            /// - Parameters:
+            ///   - value:
+            ///   - kind:
+            ///   - name: A network's own.
+            ///   - title: The Mac's words, for a kind the client doesn't know.
+            public init(
+                value: Swift.String,
+                kind: Components.Schemas.SettingChoice.KindPayload,
+                name: Swift.String? = nil,
+                title: Swift.String
+            ) {
+                self.value = value
+                self.kind = kind
+                self.name = name
+                self.title = title
+            }
+            public enum CodingKeys: String, CodingKey {
+                case value
+                case kind
+                case name
+                case title
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/ChoiceSetting`.
         public struct ChoiceSetting: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ChoiceSetting/value`.
             public var value: Swift.String
             /// - Remark: Generated from `#/components/schemas/ChoiceSetting/choices`.
-            public var choices: [Components.Schemas.Choice]
+            public var choices: [Components.Schemas.SettingChoice]
             /// - Remark: Generated from `#/components/schemas/ChoiceSetting/editing`.
             public var editing: Components.Schemas.Editable
             /// Creates a new `ChoiceSetting`.
@@ -4711,7 +5135,7 @@ extension Components {
             ///   - editing:
             public init(
                 value: Swift.String,
-                choices: [Components.Schemas.Choice],
+                choices: [Components.Schemas.SettingChoice],
                 editing: Components.Schemas.Editable
             ) {
                 self.value = value

@@ -52,7 +52,7 @@ struct MachineRow: View {
                         .foregroundStyle(quiet)
                 }
                 if let place = machine.place {
-                    Text(verbatim: place)
+                    Text(verbatim: place.title)
                         .font(.subheadline)
                         .foregroundStyle(quiet)
                 }

@@ -44,12 +44,29 @@ public struct AgentHold: Hashable, Sendable {
     }
 }
 
+// What says more than the state's own word.
+public enum StateDetail: Hashable, Sendable {
+    case installingUpdates(percent: Int?)
+    case waitingForMachines([String])
+    // The Mac's words.
+    case other(String)
+}
+
+// Where a machine that moves between Macs is.
+public enum MachineWhereabouts: Hashable, Sendable {
+    case thisMac, parked, leaving, arriving, preparing
+    case otherMac(String?)
+    case moved(to: String?)
+    case missing(store: String?)
+    // The Mac's words.
+    case other(String)
+}
+
 public struct MachineSummary: Hashable, Sendable, Identifiable {
     public var id: String
     public var name: String
     public var state: MachineState
-    // The Mac's words for the state, with what overlays it.
-    public var stateTitle: String?
+    public var stateDetail: StateDetail?
     public var problem: MacProblem?
     public var system: GuestSystem
     public var systemTitle: String?
@@ -60,20 +77,19 @@ public struct MachineSummary: Hashable, Sendable, Identifiable {
     // It goes away when it stops.
     public var isTemporary: Bool
     public var agent: AgentHold?
-    // The Mac's words for where a machine that moves between Macs is.
-    public var place: String?
+    public var place: MachineWhereabouts?
     public var actions: [MachineAction]
 
     public init(
-        id: String, name: String, state: MachineState, stateTitle: String? = nil, problem: MacProblem? = nil,
+        id: String, name: String, state: MachineState, stateDetail: StateDetail? = nil, problem: MacProblem? = nil,
         system: GuestSystem = .other, systemTitle: String? = nil, cpuCount: Int? = nil, memoryBytes: Int64? = nil,
         diskBytes: Int64? = nil, isTemplate: Bool = false, isTemporary: Bool = false, agent: AgentHold? = nil,
-        place: String? = nil, actions: [MachineAction] = []
+        place: MachineWhereabouts? = nil, actions: [MachineAction] = []
     ) {
         self.id = id
         self.name = name
         self.state = state
-        self.stateTitle = stateTitle
+        self.stateDetail = stateDetail
         self.problem = problem
         self.system = system
         self.systemTitle = systemTitle

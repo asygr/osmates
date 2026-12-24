@@ -51,11 +51,21 @@ public struct ServedSettings: Codable, Hashable, Sendable {
 
     public struct Choice: Codable, Hashable, Sendable {
         public struct Option: Codable, Hashable, Sendable {
+            public enum Kind: String, Codable, Hashable, Sendable, CaseIterable {
+                case sharedWithMac, network, hostOnlyNetwork
+                case everything, allowedSites, nothing
+            }
+
             public var value: String
+            public var kind: Kind
+            // A network's own.
+            public var name: String?
             public var title: String
 
-            public init(_ value: String, _ title: String) {
+            public init(_ value: String, _ kind: Kind, name: String? = nil, title: String) {
                 self.value = value
+                self.kind = kind
+                self.name = name
                 self.title = title
             }
         }

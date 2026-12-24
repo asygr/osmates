@@ -202,7 +202,8 @@ extension MachineSnapshot {
             case nil: .other(snapshot.contents.text)
             }
         self.init(
-            id: snapshot.id, title: snapshot.title, isNamed: snapshot.name != nil, createdAt: snapshot.createdAt,
+            id: snapshot.id, title: snapshot.title, isNamed: snapshot.name != nil,
+            occasion: snapshot.occasion.flatMap(MachineSnapshot.Occasion.init), createdAt: snapshot.createdAt,
             contents: contents, origin: Origin(snapshot.origin), isKept: snapshot.isKept,
             hasPicture: snapshot.hasPicture, reclaimableBytes: snapshot.reclaimableBytes)
     }
@@ -224,6 +225,13 @@ extension MachineSnapshot.Origin {
             case .move: .move
             case nil: .other(origin.text)
             }
+    }
+}
+
+extension MachineSnapshot.Occasion {
+    init?(_ occasion: Schemas.SnapshotOccasion) {
+        guard let kind = Kind(rawValue: occasion.kind.text) else { return nil }
+        self.init(kind, occasion.subject)
     }
 }
 
@@ -280,7 +288,8 @@ extension ActivityStep {
             }
         self.init(
             id: step.id, time: step.time, sessionID: step.sessionId, actor: actor, actorName: step.actor.name,
-            action: Action(step.action), title: step.title, program: step.program, outcome: outcome,
+            action: Action(step.action), event: Event(rawValue: step.event.text),
+            title: step.title, program: step.program, outcome: outcome,
             problem: step.problem.map(MacProblem.init))
     }
 }
@@ -354,10 +363,26 @@ extension NumberSetting {
     }
 }
 
+extension Choice {
+    init(_ choice: Schemas.SettingChoice) {
+        let kind: Kind =
+            switch choice.kind.known {
+            case .sharedWithMac: .sharedWithMac
+            case .network: .network
+            case .hostOnlyNetwork: .hostOnlyNetwork
+            case .everything: .everything
+            case .allowedSites: .allowedSites
+            case .nothing: .nothing
+            case nil: .other
+            }
+        self.init(choice.value, kind, name: choice.name ?? choice.title)
+    }
+}
+
 extension ChoiceSetting {
     init(_ setting: Schemas.ChoiceSetting) {
         self.init(
-            Setting(setting.value, setting.editing), choices: setting.choices.map { Choice($0.value, title: $0.title) })
+            Setting(setting.value, setting.editing), choices: setting.choices.map(Choice.init))
     }
 }
 

@@ -2,10 +2,19 @@ import Foundation
 import OSMatesMobileDomain
 
 extension MachineSummary {
-    // The Mac's words, which name what goes on too, or this app's for a Mac that sends none.
+    // The state, or what says more.
     var status: String {
-        if let stateTitle, !stateTitle.isEmpty { return stateTitle }
-        return state.title
+        switch stateDetail {
+        case .installingUpdates(let percent?):
+            String(localized: "Installing Updates, \(percent)%", comment: "The state of a machine")
+        case .installingUpdates: String(localized: "Installing Updates", comment: "The state of a machine")
+        case .waitingForMachines(let names) where !names.isEmpty:
+            String(
+                localized: "Waiting for \(names.formatted(.list(type: .or))) to Stop",
+                comment: "The state of a machine, and the machines it waits for")
+        case .other(let words) where !words.isEmpty: words
+        case .waitingForMachines, .other, nil: state.title
+        }
     }
 }
 

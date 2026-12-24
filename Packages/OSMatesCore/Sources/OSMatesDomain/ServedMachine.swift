@@ -34,20 +34,43 @@ public struct ServedSummary: Codable, Hashable, Sendable {
         }
     }
 
+    // What says more than the state's own word.
+    public struct StateDetail: Codable, Hashable, Sendable {
+        public enum Kind: String, Codable, Hashable, Sendable, CaseIterable {
+            case installingUpdates, waitingForMachines
+        }
+
+        public var kind: Kind
+        public var title: String
+        public var percent: Int?
+        public var waitsFor: [String]
+
+        public init(_ kind: Kind, title: String, percent: Int? = nil, waitsFor: [String] = []) {
+            self.kind = kind
+            self.title = title
+            self.percent = percent
+            self.waitsFor = waitsFor
+        }
+    }
+
     public struct Place: Codable, Hashable, Sendable {
         public enum Kind: String, Codable, Hashable, Sendable, CaseIterable {
-            case thisMac, otherMac, parked, leaving, arriving, preparing, missing
+            case thisMac, otherMac, moved, parked, leaving, arriving, preparing, missing
         }
 
         public var kind: Kind
         public var title: String
         public var macName: String?
+        public var storeName: String?
         public var since: Date?
 
-        public init(_ kind: Kind, title: String, macName: String? = nil, since: Date? = nil) {
+        public init(
+            _ kind: Kind, title: String, macName: String? = nil, storeName: String? = nil, since: Date? = nil
+        ) {
             self.kind = kind
             self.title = title
             self.macName = macName
+            self.storeName = storeName
             self.since = since
         }
     }
@@ -55,7 +78,7 @@ public struct ServedSummary: Codable, Hashable, Sendable {
     public var id: VirtualMachineID
     public var name: String
     public var state: State
-    public var stateTitle: String?
+    public var stateDetail: StateDetail?
     public var stateProblem: ServedProblem?
     public var system: System?
     public var systemTitle: String?
@@ -70,7 +93,8 @@ public struct ServedSummary: Codable, Hashable, Sendable {
     public var actions: [ServedAction]
 
     public init(
-        id: VirtualMachineID, name: String, state: State, stateTitle: String? = nil, stateProblem: ServedProblem? = nil,
+        id: VirtualMachineID, name: String, state: State, stateDetail: StateDetail? = nil,
+        stateProblem: ServedProblem? = nil,
         system: System? = nil, systemTitle: String? = nil, cpuCount: Int? = nil, memorySize: UInt64? = nil,
         diskSize: UInt64? = nil, isTemplate: Bool = false, isTemporary: Bool = false, agent: Agent? = nil,
         jobs: [JobID] = [], place: Place? = nil, actions: [ServedAction] = []
@@ -78,7 +102,7 @@ public struct ServedSummary: Codable, Hashable, Sendable {
         self.id = id
         self.name = name
         self.state = state
-        self.stateTitle = stateTitle
+        self.stateDetail = stateDetail
         self.stateProblem = stateProblem
         self.system = system
         self.systemTitle = systemTitle
@@ -258,6 +282,137 @@ public struct ServedStep: Codable, Hashable, Sendable {
         case create, clone, delete, move, signIn
     }
 
+    // What happened, which a client words itself.
+    public enum Event: String, Codable, Hashable, Sendable, CaseIterable {
+        case readAboutMachine, lookedAtScreen, searchedScreen, readControls, openedScreen, usedControl, usedInput,
+            typedText
+        case ranProgram, ranProgramInCopy, openedTerminal, readFile, receivedFile, wroteFile, sentFile
+        case copiedFromMac, copiedToMac, copiedFiles, copiedWorkspace, tookWorkspaceChanges, exportedDisk
+        case sentToRegistry, readClipboard, wroteClipboard, copiedThroughClipboard, tookSnapshot, reverted
+        case undidSession, deletedSnapshot, changedSnapshot, renamedSnapshot, keptSnapshot, releasedSnapshot
+        case started, startedFromDisk, suspended, resumed, paused, restarted, stopped, shutDown, forcedToStop
+        case renamed, changedSettings, grewDisk, compactedDisk, resizedDisplay, showedAppsOnly, attachedUSB
+        case detachedUSB, updatedMacOS, updatedFirmware, acceptedHostKeys, changedForwards, changedNetwork
+        case changedNetworkAccess, isolated, startedSession, releasedSession, endedSession, tookControl
+        case returnedControl, answeredQuestion, created, continuedCreation, madeAsCopy, cloned, deleted
+        case signedIn, movedToVolume, movedThroughStore, movedToMac, takenBack
+
+        public var action: Action {
+            switch self {
+            case .readAboutMachine, .lookedAtScreen, .searchedScreen, .readControls, .openedScreen: .look
+            case .usedControl: .useControl
+            case .usedInput: .click
+            case .typedText: .type
+            case .ranProgram, .ranProgramInCopy, .openedTerminal: .run
+            case .readFile, .receivedFile: .readFile
+            case .wroteFile, .sentFile: .writeFile
+            case .copiedFromMac, .copiedToMac, .copiedFiles, .copiedWorkspace, .tookWorkspaceChanges,
+                .exportedDisk, .sentToRegistry:
+                .copyFile
+            case .readClipboard, .wroteClipboard, .copiedThroughClipboard: .useClipboard
+            case .tookSnapshot: .takeSnapshot
+            case .reverted, .undidSession: .revert
+            case .deletedSnapshot, .changedSnapshot, .renamedSnapshot, .keptSnapshot, .releasedSnapshot,
+                .renamed, .changedSettings, .grewDisk, .compactedDisk, .resizedDisplay, .showedAppsOnly,
+                .attachedUSB, .detachedUSB, .updatedMacOS, .updatedFirmware, .acceptedHostKeys:
+                .changeSettings
+            case .started, .startedFromDisk, .suspended, .resumed, .paused, .restarted, .stopped, .shutDown,
+                .forcedToStop:
+                .power
+            case .changedForwards, .changedNetwork, .changedNetworkAccess, .isolated: .changeNetwork
+            case .startedSession: .startSession
+            case .releasedSession, .endedSession: .endSession
+            case .tookControl: .takeControl
+            case .returnedControl: .returnControl
+            case .answeredQuestion: .answer
+            case .created, .continuedCreation: .create
+            case .madeAsCopy, .cloned: .clone
+            case .deleted: .delete
+            case .signedIn: .signIn
+            case .movedToVolume, .movedThroughStore, .movedToMac, .takenBack: .move
+            }
+        }
+
+        // For a client that doesn't know the event.
+        public var title: String {
+            switch self {
+            case .readAboutMachine: "Read about the machine"
+            case .lookedAtScreen: "Look at the screen"
+            case .searchedScreen: "Look for text on the screen"
+            case .readControls: "Read the screen’s controls"
+            case .openedScreen: "Open the screen"
+            case .usedControl: "Use a control"
+            case .usedInput: "Use the keyboard and pointer"
+            case .typedText: "Type text"
+            case .ranProgram: "Run a program"
+            case .ranProgramInCopy: "Run a program in a copy"
+            case .openedTerminal: "Open a terminal"
+            case .readFile: "Read a file"
+            case .receivedFile: "Get a file from it"
+            case .wroteFile: "Write a file"
+            case .sentFile: "Send it a file"
+            case .copiedFromMac: "Copy files from the Mac"
+            case .copiedToMac: "Copy files to the Mac"
+            case .copiedFiles: "Copy files"
+            case .copiedWorkspace: "Copy a workspace in"
+            case .tookWorkspaceChanges: "Take the workspace’s changes"
+            case .exportedDisk: "Export a disk"
+            case .sentToRegistry: "Send it to a registry"
+            case .readClipboard: "Read the clipboard"
+            case .wroteClipboard: "Write the clipboard"
+            case .copiedThroughClipboard: "Copy files through the clipboard"
+            case .tookSnapshot: "Take a snapshot"
+            case .reverted: "Revert to a snapshot"
+            case .undidSession: "Undo the agent’s session"
+            case .deletedSnapshot: "Delete a snapshot"
+            case .changedSnapshot: "Change a snapshot"
+            case .renamedSnapshot: "Rename a snapshot"
+            case .keptSnapshot: "Keep a snapshot"
+            case .releasedSnapshot: "Let a snapshot go"
+            case .started: "Start it"
+            case .startedFromDisk: "Start it from its disk"
+            case .suspended: "Suspend it"
+            case .resumed: "Resume it"
+            case .paused: "Pause it"
+            case .restarted: "Restart it"
+            case .stopped: "Stop it"
+            case .shutDown: "Shut it down"
+            case .forcedToStop: "Force it to stop"
+            case .renamed: "Rename it"
+            case .changedSettings: "Change settings"
+            case .grewDisk: "Make the disk larger"
+            case .compactedDisk: "Compact the disk"
+            case .resizedDisplay: "Change the display’s size"
+            case .showedAppsOnly: "Show the apps without the desktop"
+            case .attachedUSB: "Attach a USB device"
+            case .detachedUSB: "Detach a USB device"
+            case .updatedMacOS: "Update macOS"
+            case .updatedFirmware: "Update its firmware"
+            case .acceptedHostKeys: "Accept its new SSH keys"
+            case .changedForwards: "Change port forwards"
+            case .changedNetwork: "Change the network"
+            case .changedNetworkAccess: "Change network access"
+            case .isolated: "Isolate it"
+            case .startedSession: "Start using the machine"
+            case .releasedSession: "Stop using the machine"
+            case .endedSession: "End the agent’s session"
+            case .tookControl: "Take control"
+            case .returnedControl: "Give control back"
+            case .answeredQuestion: "Answer a question"
+            case .created: "Create it"
+            case .continuedCreation: "Go on creating it"
+            case .madeAsCopy: "Make it as a copy"
+            case .cloned: "Clone it"
+            case .deleted: "Delete it"
+            case .signedIn: "Sign in"
+            case .movedToVolume: "Move it to another volume"
+            case .movedThroughStore: "Move it through its store"
+            case .movedToMac: "Move it to another Mac"
+            case .takenBack: "Take it back"
+            }
+        }
+    }
+
     public enum Outcome: String, Codable, Hashable, Sendable, CaseIterable {
         case done, failed, refused, asked
     }
@@ -267,12 +422,11 @@ public struct ServedStep: Codable, Hashable, Sendable {
     public var sessionID: String?
     public var actor: Actor
     public var actorName: String
-    public var action: Action
-    public var title: String
+    public var event: Event
     public var outcome: Outcome
 
     public init(
-        id: UInt64, time: Date, sessionID: String?, actor: Actor, actorName: String, action: Action, title: String,
+        id: UInt64, time: Date, sessionID: String?, actor: Actor, actorName: String, event: Event,
         outcome: Outcome
     ) {
         self.id = id
@@ -280,8 +434,7 @@ public struct ServedStep: Codable, Hashable, Sendable {
         self.sessionID = sessionID
         self.actor = actor
         self.actorName = actorName
-        self.action = action
-        self.title = title
+        self.event = event
         self.outcome = outcome
     }
 }
@@ -337,9 +490,49 @@ public struct ServedSnapshot: Codable, Hashable, Sendable {
         }
     }
 
+    // What a snapshot was taken for, where nobody named it.
+    public struct Occasion: Codable, Hashable, Sendable {
+        public enum Kind: String, Codable, Hashable, Sendable, CaseIterable {
+            case beforeAgentSession, beforeUndoingSession, beforeReverting, beforeProgramReverted, hourly, daily
+            case scheduled, beforeOSMatesUpdate, beforeMacOSUpdate, beforeWindowsDrivers, beforeFirmwareUpdate
+            case askedByAccount, checkpoint, receivedCheckpoint
+        }
+
+        public var kind: Kind
+        // The agent, the snapshot, the version or the account, by the kind.
+        public var subject: String?
+
+        public init(_ kind: Kind, _ subject: String? = nil) {
+            self.kind = kind
+            self.subject = subject
+        }
+
+        public init?(_ origin: SnapshotOrigin) {
+            switch origin {
+            case .manual, .agent: return nil
+            case .agentSession(let mark): self.init(.beforeAgentSession, mark.clientName)
+            case .codeSession(let agent, _): self.init(.beforeAgentSession, agent.title)
+            case .beforeRevert(_, let client?): self.init(.beforeUndoingSession, client)
+            case .beforeRevert(let target, nil): self.init(.beforeReverting, target)
+            case .beforeGuestRevert(let target): self.init(.beforeProgramReverted, target)
+            case .schedule(.hourly): self.init(.hourly)
+            case .schedule(.daily): self.init(.daily)
+            case .schedule(.never): self.init(.scheduled)
+            case .beforeUpdate(_, let to): self.init(.beforeOSMatesUpdate, to.version)
+            case .beforeMacOSUpdate(let mark): self.init(.beforeMacOSUpdate, (mark.to ?? mark.upgrade)?.description)
+            case .beforeDrivers(let set, _): self.init(.beforeWindowsDrivers, set)
+            case .beforeFirmwareUpdate(_, let to): self.init(.beforeFirmwareUpdate, to)
+            case .guest(let account): self.init(.askedByAccount, account)
+            case .checkpoint(let sequence): self.init(.checkpoint, String(sequence))
+            case .received(let sequence): self.init(.receivedCheckpoint, String(sequence))
+            }
+        }
+    }
+
     public var id: UUID
     // What a person, an agent or a guest's program called it.
     public var name: String?
+    public var occasion: Occasion?
     public var title: String
     public var createdAt: Date
     public var contents: Contents
@@ -351,7 +544,8 @@ public struct ServedSnapshot: Codable, Hashable, Sendable {
     public init(_ details: SnapshotDetails) {
         let record = details.record
         id = record.id
-        name = record.origin.automaticName == nil ? record.name : nil
+        occasion = record.origin.gave(record.name) ? Occasion(record.origin) : nil
+        name = occasion == nil ? record.name : nil
         title = record.name
         createdAt = record.createdAt
         contents = record.includesMemory ? .diskAndMemory : record.isCrashConsistent ? .diskAfterPowerCut : .disk

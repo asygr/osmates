@@ -193,6 +193,17 @@
         }
       }
     },
+    "%@, Without the Internet" : {
+      "comment" : "A network’s name",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, không có internet"
+          }
+        }
+      }
+    },
     "24 Hours" : {
       "comment" : "How long an Allow lasts",
       "localizations" : {
@@ -270,6 +281,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Giới thiệu về OSMates"
+          }
+        }
+      }
+    },
+    "Accept its new SSH keys" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chấp nhận khóa SSH mới"
           }
         }
       }
@@ -511,6 +533,17 @@
         }
       }
     },
+    "Allowed Sites" : {
+      "comment" : "What of the internet a machine reaches",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trang được phép"
+          }
+        }
+      }
+    },
     "Alt" : {
       "localizations" : {
         "vi" : {
@@ -623,12 +656,45 @@
         }
       }
     },
+    "Answer a question" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trả lời một câu hỏi"
+          }
+        }
+      }
+    },
+    "Arriving" : {
+      "comment" : "A machine",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang chuyển đến"
+          }
+        }
+      }
+    },
     "Asked At" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yêu cầu lúc"
+          }
+        }
+      }
+    },
+    "Asked For by %@" : {
+      "comment" : "A snapshot, and an account in the machine",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do %@ yêu cầu"
           }
         }
       }
@@ -649,6 +715,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang hỏi máy Mac…"
+          }
+        }
+      }
+    },
+    "Attach a USB device" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gắn một thiết bị USB"
+          }
+        }
+      }
+    },
+    "Before %@’s Session" : {
+      "comment" : "A snapshot",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trước phiên của %@"
+          }
+        }
+      }
+    },
+    "Before a macOS Update" : {
+      "comment" : "A snapshot",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trước bản cập nhật macOS"
+          }
+        }
+      }
+    },
+    "Before a Program in the Machine Reverted to “%@”" : {
+      "comment" : "A snapshot, and another one’s name",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trước khi một chương trình trong máy ảo khôi phục về “%@”"
           }
         }
       }
@@ -693,12 +803,78 @@
         }
       }
     },
+    "Before Firmware %@" : {
+      "comment" : "A snapshot, and the version of an update",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trước vi chương trình %@"
+          }
+        }
+      }
+    },
+    "Before macOS %@" : {
+      "comment" : "A snapshot, and the version of an update",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trước macOS %@"
+          }
+        }
+      }
+    },
     "Before New Drivers" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trước trình điều khiển mới"
+          }
+        }
+      }
+    },
+    "Before OSMates %@" : {
+      "comment" : "A snapshot, and the version of an update",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trước OSMates %@"
+          }
+        }
+      }
+    },
+    "Before Reverting to “%@”" : {
+      "comment" : "A snapshot, and another one’s name",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trước khi khôi phục về “%@”"
+          }
+        }
+      }
+    },
+    "Before Undoing %@’s Session" : {
+      "comment" : "A snapshot",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trước khi hoàn tác phiên của %@"
+          }
+        }
+      }
+    },
+    "Before Windows Drivers %@" : {
+      "comment" : "A snapshot, and the drivers’ version",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trước trình điều khiển Windows %@"
           }
         }
       }
@@ -874,6 +1050,72 @@
         }
       }
     },
+    "Change a snapshot" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thay đổi một snapshot"
+          }
+        }
+      }
+    },
+    "Change network access" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thay đổi quyền truy cập mạng"
+          }
+        }
+      }
+    },
+    "Change port forwards" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thay đổi chuyển tiếp cổng"
+          }
+        }
+      }
+    },
+    "Change settings" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thay đổi cài đặt"
+          }
+        }
+      }
+    },
+    "Change the display’s size" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thay đổi kích cỡ màn hình"
+          }
+        }
+      }
+    },
+    "Change the network" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thay đổi mạng"
+          }
+        }
+      }
+    },
     "Change the network of “%@”" : {
       "comment" : "Confirmed with Touch ID",
       "localizations" : {
@@ -916,6 +1158,28 @@
         }
       }
     },
+    "Checkpoint %@" : {
+      "comment" : "A snapshot",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mốc lưu %@"
+          }
+        }
+      }
+    },
+    "Checkpoint %@, Received" : {
+      "comment" : "A snapshot from another Mac",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mốc lưu %@, đã nhận"
+          }
+        }
+      }
+    },
     "Choose Files…" : {
       "localizations" : {
         "vi" : {
@@ -938,6 +1202,17 @@
     },
     "Clone" : {
       "comment" : "A button: copy a machine",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhân bản"
+          }
+        }
+      }
+    },
+    "Clone it" : {
+      "comment" : "A machine’s activity",
       "localizations" : {
         "vi" : {
           "stringUnit" : {
@@ -1033,6 +1308,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Command"
+          }
+        }
+      }
+    },
+    "Compact the disk" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thu gọn ổ đĩa"
           }
         }
       }
@@ -1224,6 +1510,61 @@
         }
       }
     },
+    "Copy a workspace in" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sao chép một không gian làm việc vào"
+          }
+        }
+      }
+    },
+    "Copy files" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sao chép tệp"
+          }
+        }
+      }
+    },
+    "Copy files from the Mac" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sao chép tệp từ máy Mac"
+          }
+        }
+      }
+    },
+    "Copy files through the clipboard" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sao chép tệp qua bảng nhớ tạm"
+          }
+        }
+      }
+    },
+    "Copy files to the Mac" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sao chép tệp sang máy Mac"
+          }
+        }
+      }
+    },
     "Copy from Machine" : {
       "localizations" : {
         "vi" : {
@@ -1264,12 +1605,33 @@
         }
       }
     },
+    "Create it" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tạo máy ảo"
+          }
+        }
+      }
+    },
     "Creating…" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang tạo…"
+          }
+        }
+      }
+    },
+    "Daily Snapshot" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snapshot hằng ngày"
           }
         }
       }
@@ -1284,6 +1646,17 @@
         }
       }
     },
+    "Delete a snapshot" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa một snapshot"
+          }
+        }
+      }
+    },
     "Delete a snapshot of “%@”" : {
       "comment" : "Confirmed with Touch ID",
       "localizations" : {
@@ -1291,6 +1664,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Xóa một snapshot của “%@”"
+          }
+        }
+      }
+    },
+    "Delete it" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa máy ảo"
           }
         }
       }
@@ -1392,6 +1776,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desktop"
+          }
+        }
+      }
+    },
+    "Detach a USB device" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tháo một thiết bị USB"
           }
         }
       }
@@ -1652,6 +2047,17 @@
         }
       }
     },
+    "End the agent’s session" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kết thúc phiên của agent"
+          }
+        }
+      }
+    },
     "Enter a name such as mac-studio.local, or an IP address such as 192.168.1.20." : {
       "localizations" : {
         "vi" : {
@@ -1693,6 +2099,7 @@
       }
     },
     "Everything" : {
+      "comment" : "What of the internet a machine reaches",
       "localizations" : {
         "vi" : {
           "stringUnit" : {
@@ -1708,6 +2115,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang giải nén"
+          }
+        }
+      }
+    },
+    "Export a disk" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xuất một ổ đĩa"
           }
         }
       }
@@ -1758,6 +2176,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang hoàn tất"
+          }
+        }
+      }
+    },
+    "Force it to stop" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bắt buộc dừng"
           }
         }
       }
@@ -1883,6 +2312,17 @@
         }
       }
     },
+    "Get a file from it" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lấy một tệp từ máy ảo"
+          }
+        }
+      }
+    },
     "Get OSMates for Mac" : {
       "localizations" : {
         "vi" : {
@@ -1893,12 +2333,34 @@
         }
       }
     },
+    "Give control back" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trả quyền điều khiển"
+          }
+        }
+      }
+    },
     "Give the copy a new TPM?" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dùng TPM mới cho bản sao?"
+          }
+        }
+      }
+    },
+    "Go on creating it" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếp tục tạo máy ảo"
           }
         }
       }
@@ -2031,6 +2493,16 @@
         }
       }
     },
+    "Hourly Snapshot" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snapshot hằng giờ"
+          }
+        }
+      }
+    },
     "iCloud can’t be reached now. Try again later." : {
       "localizations" : {
         "vi" : {
@@ -2127,6 +2599,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang cài đặt môi trường desktop"
+          }
+        }
+      }
+    },
+    "Installing Updates" : {
+      "comment" : "The state of a machine",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang cài đặt bản cập nhật"
+          }
+        }
+      }
+    },
+    "Installing Updates, %lld%%" : {
+      "comment" : "The state of a machine",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang cài đặt bản cập nhật, %lld%%"
+          }
+        }
+      }
+    },
+    "Isolate it" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cô lập máy ảo"
           }
         }
       }
@@ -2503,6 +3008,17 @@
         }
       }
     },
+    "Keep a snapshot" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giữ một snapshot"
+          }
+        }
+      }
+    },
     "Kept" : {
       "localizations" : {
         "vi" : {
@@ -2549,6 +3065,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thoát bản demo"
+          }
+        }
+      }
+    },
+    "Leaving This Mac" : {
+      "comment" : "A machine",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang rời máy Mac này"
           }
         }
       }
@@ -2814,6 +3341,17 @@
         }
       }
     },
+    "Let a snapshot go" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ngừng giữ một snapshot"
+          }
+        }
+      }
+    },
     "Let OSMates delete “%@”" : {
       "comment" : "Confirmed with Touch ID",
       "localizations" : {
@@ -2873,6 +3411,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mạng cục bộ đang tắt"
+          }
+        }
+      }
+    },
+    "Look at the screen" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xem màn hình"
+          }
+        }
+      }
+    },
+    "Look for text on the screen" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tìm văn bản trên màn hình"
           }
         }
       }
@@ -2977,6 +3537,28 @@
         }
       }
     },
+    "Make it as a copy" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tạo bằng cách nhân bản"
+          }
+        }
+      }
+    },
+    "Make the disk larger" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tăng kích cỡ ổ đĩa"
+          }
+        }
+      }
+    },
     "Making the Disk Larger…" : {
       "localizations" : {
         "vi" : {
@@ -3047,6 +3629,39 @@
         }
       }
     },
+    "Move it through its store" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển qua kho lưu trữ"
+          }
+        }
+      }
+    },
+    "Move it to another Mac" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển sang máy Mac khác"
+          }
+        }
+      }
+    },
+    "Move it to another volume" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển sang ổ khác"
+          }
+        }
+      }
+    },
     "Move the pointer or press a key to wake it." : {
       "localizations" : {
         "vi" : {
@@ -3063,6 +3678,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chuyển sang máy Mac khác"
+          }
+        }
+      }
+    },
+    "Moved to %@" : {
+      "comment" : "A machine, and a Mac’s name",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã chuyển sang %@"
+          }
+        }
+      }
+    },
+    "Moved to Another Mac" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã chuyển sang máy Mac khác"
           }
         }
       }
@@ -3424,6 +4060,28 @@
         }
       }
     },
+    "Not in %@ Any More" : {
+      "comment" : "A machine and its store",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không còn trong %@"
+          }
+        }
+      }
+    },
+    "Not in Its Store Any More" : {
+      "comment" : "A machine",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không còn trong kho lưu trữ"
+          }
+        }
+      }
+    },
     "Not Installed" : {
       "comment" : "OSMates Agent in a machine",
       "localizations" : {
@@ -3461,6 +4119,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Không phải máy ảo mong đợi"
+          }
+        }
+      }
+    },
+    "Nothing" : {
+      "comment" : "What of the internet a machine reaches",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có gì"
           }
         }
       }
@@ -3546,6 +4215,39 @@
         }
       }
     },
+    "On %@" : {
+      "comment" : "Where a machine is: a Mac’s name",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trên %@"
+          }
+        }
+      }
+    },
+    "On Another Mac" : {
+      "comment" : "Where a machine is",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trên máy Mac khác"
+          }
+        }
+      }
+    },
+    "On No Mac" : {
+      "comment" : "Where a machine is: only in its store",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không ở máy Mac nào"
+          }
+        }
+      }
+    },
     "On the machine’s clipboard. Paste it there." : {
       "localizations" : {
         "vi" : {
@@ -3562,6 +4264,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nằm trên %@ này cho đến khi bạn xóa"
+          }
+        }
+      }
+    },
+    "On This Mac" : {
+      "comment" : "Where a machine is",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trên máy Mac này"
           }
         }
       }
@@ -3627,6 +4340,17 @@
         }
       }
     },
+    "Open a terminal" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở terminal"
+          }
+        }
+      }
+    },
     "Open in New Window" : {
       "localizations" : {
         "vi" : {
@@ -3683,6 +4407,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hãy mở cửa sổ của máy ảo trên máy Mac."
+          }
+        }
+      }
+    },
+    "Open the screen" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở màn hình"
           }
         }
       }
@@ -3947,6 +4682,17 @@
         }
       }
     },
+    "Pause it" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tạm dừng"
+          }
+        }
+      }
+    },
     "Paused" : {
       "localizations" : {
         "vi" : {
@@ -4033,6 +4779,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang chuẩn bị"
+          }
+        }
+      }
+    },
+    "Preparing to Move" : {
+      "comment" : "A machine",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang chuẩn bị chuyển"
           }
         }
       }
@@ -4136,12 +4893,56 @@
         }
       }
     },
+    "Read a file" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đọc một tệp"
+          }
+        }
+      }
+    },
+    "Read about the machine" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đọc thông tin về máy ảo"
+          }
+        }
+      }
+    },
     "Read Only" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chỉ đọc"
+          }
+        }
+      }
+    },
+    "Read the clipboard" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đọc bảng nhớ tạm"
+          }
+        }
+      }
+    },
+    "Read the screen’s controls" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đọc các điều khiển trên màn hình"
           }
         }
       }
@@ -4298,6 +5099,28 @@
         }
       }
     },
+    "Rename a snapshot" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đổi tên một snapshot"
+          }
+        }
+      }
+    },
+    "Rename it" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đổi tên máy ảo"
+          }
+        }
+      }
+    },
     "Rename Machine" : {
       "localizations" : {
         "vi" : {
@@ -4368,6 +5191,17 @@
         }
       }
     },
+    "Restart it" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khởi động lại"
+          }
+        }
+      }
+    },
     "Restart this %@, then try again." : {
       "localizations" : {
         "vi" : {
@@ -4398,6 +5232,17 @@
         }
       }
     },
+    "Resume it" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếp tục chạy"
+          }
+        }
+      }
+    },
     "Return Control" : {
       "localizations" : {
         "vi" : {
@@ -4414,6 +5259,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Khôi phục"
+          }
+        }
+      }
+    },
+    "Revert to a snapshot" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khôi phục về một snapshot"
           }
         }
       }
@@ -4481,6 +5337,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bấm phím phải"
+          }
+        }
+      }
+    },
+    "Run a program" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chạy một chương trình"
+          }
+        }
+      }
+    },
+    "Run a program in a copy" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chạy một chương trình trong bản sao"
           }
         }
       }
@@ -4585,6 +5463,16 @@
         }
       }
     },
+    "Scheduled Snapshot" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snapshot theo lịch"
+          }
+        }
+      }
+    },
     "Screen in “%@”" : {
       "localizations" : {
         "vi" : {
@@ -4651,6 +5539,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gửi tệp"
+          }
+        }
+      }
+    },
+    "Send it a file" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gửi một tệp vào máy ảo"
+          }
+        }
+      }
+    },
+    "Send it to a registry" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gửi máy ảo đến registry"
           }
         }
       }
@@ -4741,6 +5651,17 @@
         }
       }
     },
+    "Shared With the Mac" : {
+      "comment" : "A machine’s network",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dùng chung với máy Mac"
+          }
+        }
+      }
+    },
     "Shell Ended" : {
       "localizations" : {
         "vi" : {
@@ -4801,7 +5722,29 @@
         }
       }
     },
+    "Show the apps without the desktop" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiển thị ứng dụng không kèm màn hình nền"
+          }
+        }
+      }
+    },
     "Shut Down" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tắt máy"
+          }
+        }
+      }
+    },
+    "Shut it down" : {
+      "comment" : "A machine’s activity",
       "localizations" : {
         "vi" : {
           "stringUnit" : {
@@ -4837,6 +5780,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang tắt…"
+          }
+        }
+      }
+    },
+    "Sign in" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đăng nhập"
           }
         }
       }
@@ -5043,6 +5997,39 @@
         }
       }
     },
+    "Start it" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khởi động"
+          }
+        }
+      }
+    },
+    "Start it from its disk" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khởi động từ ổ đĩa"
+          }
+        }
+      }
+    },
+    "Start using the machine" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bắt đầu dùng máy ảo"
+          }
+        }
+      }
+    },
     "Start When You Log In" : {
       "localizations" : {
         "vi" : {
@@ -5185,6 +6172,28 @@
         }
       }
     },
+    "Stop it" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dừng"
+          }
+        }
+      }
+    },
+    "Stop using the machine" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ngừng dùng máy ảo"
+          }
+        }
+      }
+    },
     "Stopping" : {
       "localizations" : {
         "vi" : {
@@ -5221,6 +6230,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ngủ đông"
+          }
+        }
+      }
+    },
+    "Suspend it" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho ngủ đông"
           }
         }
       }
@@ -5275,12 +6295,45 @@
         }
       }
     },
+    "Take a snapshot" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tạo snapshot"
+          }
+        }
+      }
+    },
     "Take Control" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Giành quyền điều khiển"
+          }
+        }
+      }
+    },
+    "Take control" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giành quyền điều khiển"
+          }
+        }
+      }
+    },
+    "Take it back" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lấy lại máy ảo"
           }
         }
       }
@@ -5301,6 +6354,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tạo snapshot…"
+          }
+        }
+      }
+    },
+    "Take the workspace’s changes" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lấy các thay đổi của không gian làm việc"
           }
         }
       }
@@ -6596,6 +7660,17 @@
         }
       }
     },
+    "Type text" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhập văn bản"
+          }
+        }
+      }
+    },
     "Undo %@’s session on “%@”?" : {
       "localizations" : {
         "en" : {
@@ -6642,6 +7717,17 @@
         }
       }
     },
+    "Undo the agent’s session" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoàn tác phiên của agent"
+          }
+        }
+      }
+    },
     "Undo the agent’s session on “%@”" : {
       "comment" : "Confirmed with Touch ID",
       "localizations" : {
@@ -6679,6 +7765,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hãy cập nhật trong cửa sổ của máy ảo trên máy Mac."
+          }
+        }
+      }
+    },
+    "Update its firmware" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cập nhật vi chương trình"
+          }
+        }
+      }
+    },
+    "Update macOS" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cập nhật macOS"
           }
         }
       }
@@ -6743,6 +7851,17 @@
         }
       }
     },
+    "Use a control" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dùng một điều khiển"
+          }
+        }
+      }
+    },
     "Use as Trackpad" : {
       "localizations" : {
         "vi" : {
@@ -6759,6 +7878,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dùng chạm trực tiếp"
+          }
+        }
+      }
+    },
+    "Use the keyboard and pointer" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dùng bàn phím và con trỏ"
           }
         }
       }
@@ -6834,6 +7964,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang chờ %@"
+          }
+        }
+      }
+    },
+    "Waiting for %@ to Stop" : {
+      "comment" : "The state of a machine, and the machines it waits for",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang chờ %@ dừng"
           }
         }
       }
@@ -6965,6 +8106,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Không có agent"
+          }
+        }
+      }
+    },
+    "Write a file" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ghi một tệp"
+          }
+        }
+      }
+    },
+    "Write the clipboard" : {
+      "comment" : "A machine’s activity",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ghi vào bảng nhớ tạm"
           }
         }
       }

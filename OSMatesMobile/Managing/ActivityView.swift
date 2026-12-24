@@ -102,7 +102,7 @@ struct ActivityRow: View {
     var body: some View {
         Label {
             VStack(alignment: .leading) {
-                Text(verbatim: step.title)
+                Text(verbatim: step.words)
                 if let program = step.program {
                     Text(verbatim: program).font(.subheadline).foregroundStyle(.secondary)
                 }

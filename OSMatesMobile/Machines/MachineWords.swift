@@ -35,6 +35,38 @@ extension MachineDetails.GuestAgent {
     }
 }
 
+extension MachineWhereabouts {
+    var title: String {
+        switch self {
+        case .thisMac: String(localized: "On This Mac", comment: "Where a machine is")
+        case .otherMac(let mac?): String(localized: "On \(mac)", comment: "Where a machine is: a Mac’s name")
+        case .otherMac: String(localized: "On Another Mac", comment: "Where a machine is")
+        case .moved(let mac?): String(localized: "Moved to \(mac)", comment: "A machine, and a Mac’s name")
+        case .moved: String(localized: "Moved to Another Mac")
+        case .parked: String(localized: "On No Mac", comment: "Where a machine is: only in its store")
+        case .leaving: String(localized: "Leaving This Mac", comment: "A machine")
+        case .arriving: String(localized: "Arriving", comment: "A machine")
+        case .preparing: String(localized: "Preparing to Move", comment: "A machine")
+        case .missing(let store?): String(localized: "Not in \(store) Any More", comment: "A machine and its store")
+        case .missing: String(localized: "Not in Its Store Any More", comment: "A machine")
+        case .other(let words): words
+        }
+    }
+}
+
+extension Choice {
+    var title: String {
+        switch kind {
+        case .sharedWithMac: String(localized: "Shared With the Mac", comment: "A machine’s network")
+        case .hostOnlyNetwork: String(localized: "\(name), Without the Internet", comment: "A network’s name")
+        case .everything: String(localized: "Everything", comment: "What of the internet a machine reaches")
+        case .allowedSites: String(localized: "Allowed Sites", comment: "What of the internet a machine reaches")
+        case .nothing: String(localized: "Nothing", comment: "What of the internet a machine reaches")
+        case .network, .other: name
+        }
+    }
+}
+
 enum Sizes {
     static func memory(_ bytes: Int64) -> String { bytes.formatted(.byteCount(style: .memory)) }
     static func disk(_ bytes: Int64) -> String { bytes.formatted(.byteCount(style: .file)) }

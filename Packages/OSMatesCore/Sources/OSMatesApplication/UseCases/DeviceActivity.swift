@@ -70,140 +70,140 @@ extension ServedStep {
             case .app, .cli, .window, .remote, .device: .person
             case .osmatesd, .guest: .osmates
             }
-        guard let (action, title) = words else { return nil }
+        guard let event = words else { return nil }
         self.init(
             id: record.seq, time: date, sessionID: by.kind == .agent ? by.session : nil, actor: actor,
-            actorName: by.client ?? (actor == .osmates ? "OSMates" : "This Mac"), action: action, title: title,
+            actorName: by.client ?? (actor == .osmates ? "OSMates" : "This Mac"), event: event,
             outcome: Outcome(outcome?.result))
     }
 
-    private static func words(_ operation: String, _ detail: [String: AuditValue]) -> (Action, String)? {
+    private static func words(_ operation: String, _ detail: [String: AuditValue]) -> Event? {
         if operation == "personControl", case .string(let change)? = detail["change"] {
             return PersonControl(rawValue: change).map(words)
         }
         return operations[operation] ?? JobKind(rawValue: operation).flatMap(words)
     }
 
-    private static func words(_ change: PersonControl) -> (Action, String) {
+    private static func words(_ change: PersonControl) -> Event {
         switch change {
-        case .pause: (.takeControl, "Took control")
-        case .resume: (.returnControl, "Gave control back")
-        case .end: (.endSession, "Ended the agent’s session")
+        case .pause: .tookControl
+        case .resume: .returnedControl
+        case .end: .endedSession
         }
     }
 
     // The app and the command line order most work as jobs, which the trail has by their kind.
-    private static func words(_ job: JobKind) -> (Action, String)? {
+    private static func words(_ job: JobKind) -> Event? {
         switch job {
-        case .createMachine: (.create, "Created it")
-        case .resumeCreation: (.create, "Went on creating it")
-        case .cloneMachine: (.clone, "Made it as a copy")
-        case .deleteMachine: (.delete, "Deleted it")
-        case .startMachine: (.power, "Started it")
-        case .startFromDisk: (.power, "Started it from its disk")
-        case .suspend: (.power, "Suspended it")
-        case .shutDown: (.power, "Shut it down")
-        case .restart: (.power, "Restarted it")
-        case .forceStop: (.power, "Forced it to stop")
-        case .snapshot: (.takeSnapshot, "Took a snapshot")
-        case .revert: (.revert, "Reverted to a snapshot")
-        case .deleteSnapshot: (.changeSettings, "Deleted a snapshot")
-        case .undoSession: (.revert, "Undid the agent’s session")
-        case .signIn: (.signIn, "Signed in")
-        case .execute: (.run, "Ran a program")
-        case .run: (.run, "Ran a program in a copy")
-        case .transfer: (.copyFile, "Copied files")
-        case .clipboard: (.useClipboard, "Copied files through the clipboard")
-        case .workspacePush: (.copyFile, "Copied a workspace in")
-        case .workspaceDiff: (.copyFile, "Took the workspace’s changes")
-        case .exportDisk: (.copyFile, "Exported a disk")
-        case .pushTemplate: (.copyFile, "Sent it to a registry")
-        case .compactDisk: (.changeSettings, "Compacted the disk")
-        case .growDisk: (.changeSettings, "Made the disk larger")
-        case .updateMacOS: (.changeSettings, "Updated macOS")
-        case .updateFirmware: (.changeSettings, "Updated its firmware")
-        case .moveMachine: (.move, "Moved it to another volume")
-        case .roam: (.move, "Moved it through its store")
-        case .sendMachine: (.move, "Moved it to another Mac")
+        case .createMachine: .created
+        case .resumeCreation: .continuedCreation
+        case .cloneMachine: .madeAsCopy
+        case .deleteMachine: .deleted
+        case .startMachine: .started
+        case .startFromDisk: .startedFromDisk
+        case .suspend: .suspended
+        case .shutDown: .shutDown
+        case .restart: .restarted
+        case .forceStop: .forcedToStop
+        case .snapshot: .tookSnapshot
+        case .revert: .reverted
+        case .deleteSnapshot: .deletedSnapshot
+        case .undoSession: .undidSession
+        case .signIn: .signedIn
+        case .execute: .ranProgram
+        case .run: .ranProgramInCopy
+        case .transfer: .copiedFiles
+        case .clipboard: .copiedThroughClipboard
+        case .workspacePush: .copiedWorkspace
+        case .workspaceDiff: .tookWorkspaceChanges
+        case .exportDisk: .exportedDisk
+        case .pushTemplate: .sentToRegistry
+        case .compactDisk: .compactedDisk
+        case .growDisk: .grewDisk
+        case .updateMacOS: .updatedMacOS
+        case .updateFirmware: .updatedFirmware
+        case .moveMachine: .movedToVolume
+        case .roam: .movedThroughStore
+        case .sendMachine: .movedToMac
         // About no machine that is there.
         case .moveImageCache, .pullTemplate: nil
         }
     }
 
-    static let tools: [String: (Action, String)] = [
-        "screen_capture": (.look, "Looked at the screen"),
-        "screen_text": (.look, "Looked for text on the screen"),
-        "screen_elements": (.look, "Read the screen’s controls"),
-        "element_action": (.useControl, "Used a control"),
-        "input_actions": (.click, "Used the keyboard and pointer"),
-        "type_text": (.type, "Typed text"),
-        "vm_exec": (.run, "Ran a program"),
-        "vm_run": (.run, "Ran a program in a copy"),
-        "vm_read_file": (.readFile, "Read a file"),
-        "vm_write_file": (.writeFile, "Wrote a file"),
-        "vm_push": (.copyFile, "Copied files from the Mac"),
-        "vm_pull": (.copyFile, "Copied files to the Mac"),
-        "vm_workspace_push": (.copyFile, "Copied a workspace in"),
-        "vm_workspace_diff": (.copyFile, "Took the workspace’s changes"),
-        "vm_read_clipboard": (.useClipboard, "Read the clipboard"),
-        "vm_write_clipboard": (.useClipboard, "Wrote the clipboard"),
-        "vm_snapshot": (.takeSnapshot, "Took a snapshot"),
-        "vm_revert": (.revert, "Reverted to a snapshot"),
-        "vm_start": (.power, "Started it"),
-        "vm_stop": (.power, "Shut it down"),
-        "vm_suspend": (.power, "Suspended it"),
-        "vm_rename": (.changeSettings, "Renamed it"),
-        "vm_grow_disk": (.changeSettings, "Made the disk larger"),
-        "vm_resize": (.changeSettings, "Changed the display’s size"),
-        "vm_apps_only": (.changeSettings, "Showed the apps without the desktop"),
-        "vm_usb_attach": (.changeSettings, "Attached a USB device"),
-        "vm_usb_detach": (.changeSettings, "Detached a USB device"),
-        "vm_clone": (.clone, "Cloned it"),
-        "vm_forward": (.changeNetwork, "Changed port forwards"),
-        "vm_egress": (.changeNetwork, "Changed network access"),
-        "control_acquire": (.startSession, "Took the machine"),
-        "control_release": (.endSession, "Gave the machine back"),
-        "vm_sign_in": (.signIn, "Signed in"),
+    static let tools: [String: Event] = [
+        "screen_capture": .lookedAtScreen,
+        "screen_text": .searchedScreen,
+        "screen_elements": .readControls,
+        "element_action": .usedControl,
+        "input_actions": .usedInput,
+        "type_text": .typedText,
+        "vm_exec": .ranProgram,
+        "vm_run": .ranProgramInCopy,
+        "vm_read_file": .readFile,
+        "vm_write_file": .wroteFile,
+        "vm_push": .copiedFromMac,
+        "vm_pull": .copiedToMac,
+        "vm_workspace_push": .copiedWorkspace,
+        "vm_workspace_diff": .tookWorkspaceChanges,
+        "vm_read_clipboard": .readClipboard,
+        "vm_write_clipboard": .wroteClipboard,
+        "vm_snapshot": .tookSnapshot,
+        "vm_revert": .reverted,
+        "vm_start": .started,
+        "vm_stop": .shutDown,
+        "vm_suspend": .suspended,
+        "vm_rename": .renamed,
+        "vm_grow_disk": .grewDisk,
+        "vm_resize": .resizedDisplay,
+        "vm_apps_only": .showedAppsOnly,
+        "vm_usb_attach": .attachedUSB,
+        "vm_usb_detach": .detachedUSB,
+        "vm_clone": .cloned,
+        "vm_forward": .changedForwards,
+        "vm_egress": .changedNetworkAccess,
+        "control_acquire": .startedSession,
+        "control_release": .releasedSession,
+        "vm_sign_in": .signedIn,
     ]
 
-    private static let operations: [String: (Action, String)] = [
-        "start": (.power, "Started it"), "startMachine": (.power, "Started it"),
-        "startMachineFromDisk": (.power, "Started it from its disk"),
-        "stop": (.power, "Stopped it"), "shutDownMachine": (.power, "Shut it down"),
-        "forceStopMachine": (.power, "Forced it to stop"), "restartMachine": (.power, "Restarted it"),
-        "suspendMachine": (.power, "Suspended it"), "pause": (.power, "Paused it"),
-        "resume": (.power, "Resumed it"), "resumeMachine": (.power, "Resumed it"),
-        "cloneMachine": (.clone, "Cloned it"), "deleteMachine": (.delete, "Deleted it"),
-        "createSnapshot": (.takeSnapshot, "Took a snapshot"), "takeSnapshot": (.takeSnapshot, "Took a snapshot"),
-        "revertSnapshot": (.revert, "Reverted to a snapshot"),
-        "deleteSnapshot": (.changeSettings, "Deleted a snapshot"),
-        "editSnapshot": (.changeSettings, "Changed a snapshot"),
-        "updateSnapshot": (.changeSettings, "Renamed a snapshot"),
-        "keepSnapshot": (.changeSettings, "Kept a snapshot"),
-        "releaseSnapshot": (.changeSettings, "Let a snapshot go"),
-        "changeSetting": (.changeSettings, "Changed a setting"),
-        "updateSettings": (.changeSettings, "Changed settings"),
-        "growDisk": (.changeSettings, "Made the disk larger"),
-        "changeNetwork": (.changeNetwork, "Changed the network"),
-        "changeForwards": (.changeNetwork, "Changed port forwards"),
-        "isolate": (.changeNetwork, "Isolated it"),
-        "acquireControl": (.startSession, "Took the machine"),
-        "releaseControl": (.endSession, "Gave the machine back"),
-        "endAgentSession": (.endSession, "Ended the agent’s session"),
-        "takeControl": (.takeControl, "Took control"), "returnControl": (.returnControl, "Gave control back"),
-        "undoAgentSession": (.revert, "Undid the agent’s session"),
-        "answerApproval": (.answer, "Answered a question"),
-        "perform": (.click, "Used the keyboard and pointer"),
-        "openView": (.look, "Opened the screen"),
-        "moveMachine": (.move, "Moved it to another Mac"), "takeMachineBack": (.move, "Took it back"),
-        "attachUSB": (.changeSettings, "Attached a USB device"),
-        "detachUSB": (.changeSettings, "Detached a USB device"),
-        "signIn": (.signIn, "Signed in"),
-        "openTerminal": (.run, "Opened a terminal"),
-        "acceptHostKeys": (.changeSettings, "Accepted its new SSH keys"),
-        "uploadFile": (.writeFile, "Sent it a file"), "downloadFile": (.readFile, "Got a file from it"),
-        "getClipboard": (.useClipboard, "Read the clipboard"),
-        "setClipboard": (.useClipboard, "Wrote the clipboard"),
+    private static let operations: [String: Event] = [
+        "start": .started, "startMachine": .started,
+        "startMachineFromDisk": .startedFromDisk,
+        "stop": .stopped, "shutDownMachine": .shutDown,
+        "forceStopMachine": .forcedToStop, "restartMachine": .restarted,
+        "suspendMachine": .suspended, "pause": .paused,
+        "resume": .resumed, "resumeMachine": .resumed,
+        "cloneMachine": .cloned, "deleteMachine": .deleted,
+        "createSnapshot": .tookSnapshot, "takeSnapshot": .tookSnapshot,
+        "revertSnapshot": .reverted,
+        "deleteSnapshot": .deletedSnapshot,
+        "editSnapshot": .changedSnapshot,
+        "updateSnapshot": .renamedSnapshot,
+        "keepSnapshot": .keptSnapshot,
+        "releaseSnapshot": .releasedSnapshot,
+        "changeSetting": .changedSettings,
+        "updateSettings": .changedSettings,
+        "growDisk": .grewDisk,
+        "changeNetwork": .changedNetwork,
+        "changeForwards": .changedForwards,
+        "isolate": .isolated,
+        "acquireControl": .startedSession,
+        "releaseControl": .releasedSession,
+        "endAgentSession": .endedSession,
+        "takeControl": .tookControl, "returnControl": .returnedControl,
+        "undoAgentSession": .undidSession,
+        "answerApproval": .answeredQuestion,
+        "perform": .usedInput,
+        "openView": .openedScreen,
+        "moveMachine": .movedToMac, "takeMachineBack": .takenBack,
+        "attachUSB": .attachedUSB,
+        "detachUSB": .detachedUSB,
+        "signIn": .signedIn,
+        "openTerminal": .openedTerminal,
+        "acceptHostKeys": .acceptedHostKeys,
+        "uploadFile": .sentFile, "downloadFile": .receivedFile,
+        "getClipboard": .readClipboard,
+        "setClipboard": .wroteClipboard,
     ]
 }
 

@@ -269,10 +269,10 @@ struct FoundMachine: Sendable {
         case .elsewhere(let mac, let since):
             .init(.otherMac, title: mac.map { "On \($0)" } ?? "On Another Mac", macName: mac, since: since)
         case .fork(let mac):
-            .init(.otherMac, title: mac.map { "Moved to \($0)" } ?? "Moved to Another Mac", macName: mac)
+            .init(.moved, title: mac.map { "Moved to \($0)" } ?? "Moved to Another Mac", macName: mac)
         case .enabling: .init(.preparing, title: "Preparing to Move")
         case .arriving: .init(.arriving, title: "Arriving")
-        case .missing(let store): .init(.missing, title: "Not in \(store) Any More")
+        case .missing(let store): .init(.missing, title: "Not in \(store) Any More", storeName: store)
         }
     }
 
@@ -291,13 +291,17 @@ struct FoundMachine: Sendable {
     }
 
     // Only what says more than the state's own word.
-    private var stateTitle: String? {
+    private var stateDetail: ServedSummary.StateDetail? {
         let status = listed.status
-        if let wait = status.startWait { return wait.description }
-        if let wait = status.shutdownWait, wait.work == .installingUpdates {
-            return wait.percent.map { "Installing Updates, \($0)%" } ?? "Installing Updates"
+        if let wait = status.startWait {
+            return .init(.waitingForMachines, title: wait.description, waitsFor: wait.running)
         }
-        return condition.phase == .paused ? status.pauseReason?.cause : nil
+        if let wait = status.shutdownWait, wait.work == .installingUpdates {
+            return .init(
+                .installingUpdates, title: wait.percent.map { "Installing Updates, \($0)%" } ?? "Installing Updates",
+                percent: wait.percent)
+        }
+        return nil
     }
 
     private var stateProblem: ServedProblem? {
@@ -313,7 +317,7 @@ struct FoundMachine: Sendable {
     var summary: ServedSummary {
         let configuration = listed.configuration
         return ServedSummary(
-            id: id, name: name, state: state, stateTitle: stateTitle, stateProblem: stateProblem,
+            id: id, name: name, state: state, stateDetail: stateDetail, stateProblem: stateProblem,
             system: configuration.map { ServedSummary.System($0.operatingSystem) },
             systemTitle: configuration?.source.flatMap { MachineTemplate.named($0.image)?.title },
             cpuCount: configuration?.cpuCount, memorySize: configuration?.memorySize,
