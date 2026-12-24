@@ -284,4 +284,5 @@ and 0137 to 0140 were never used.
 | 0274 | [The phone answers a question by one signed token, over the Mac's connection or iCloud](0274-questions-and-notifications-on-the-phone.md) | proposed |
 | 0275 | [A failure carries its cause, and the app words it in the language of the person who reads](0275-failures-carry-their-cause.md) | proposed |
 | 0276 | [A device's terminal is SSH with its own key, and its files go through the guest agent](0276-terminal-and-files-of-a-machine-on-the-phone.md) | proposed |
+| 0278 | [The browser's page is a client of the remote API, in plain modules, and `osmatesd` decides for its session](0278-the-browsers-page-is-a-client-of-the-remote-api.md) | proposed |
 | 0281 | [The iPhone and iPad app goes to App Store Connect by hand from GitHub Actions, and a release signs CloudKit](0281-app-store-release-of-the-mobile-app.md) | proposed |

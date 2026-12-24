@@ -11484,6 +11484,16 @@
         }
       }
     },
+    "Answer a cloud client’s sign-in" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trả lời yêu cầu đăng nhập của ứng dụng khách đám mây"
+          }
+        }
+      }
+    },
     "Answer a device that asks to pair" : {
       "localizations" : {
         "vi" : {
@@ -14976,6 +14986,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "So sánh các máy Mac của kho lưu trữ trên từng máy và xóa những máy bạn không biết, sau đó dùng khóa khôi phục của kho để tham gia lại trên máy Mac này."
+          }
+        }
+      }
+    },
+    "Confirm with a passkey" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xác nhận bằng mã khóa"
           }
         }
       }
@@ -29538,6 +29558,16 @@
         }
       }
     },
+    "Open the screen on another device" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở màn hình trên thiết bị khác"
+          }
+        }
+      }
+    },
     "OpenGL" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -36074,6 +36104,16 @@
         }
       }
     },
+    "Sign out of a browser" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đăng xuất khỏi trình duyệt"
+          }
+        }
+      }
+    },
     "Sign this Mac out and free its place for another Mac" : {
       "localizations" : {
         "vi" : {
@@ -36557,6 +36597,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Khởi động không có mạng"
+          }
+        }
+      }
+    },
+    "Start a cloud client’s sign-in" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bắt đầu đăng nhập cho ứng dụng khách đám mây"
           }
         }
       }
@@ -57342,7 +57392,14 @@
       }
     },
     "“%@” is on this Mac now" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” hiện ở trên máy Mac này"
+          }
+        }
+      }
     },
     "“%@” is on “%@” already." : {
       "localizations" : {
@@ -57736,7 +57793,14 @@
       }
     },
     "“%@” moved it here." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” đã chuyển máy ảo đến đây."
+          }
+        }
+      }
     },
     "“%@” moved to another Mac" : {
       "localizations" : {

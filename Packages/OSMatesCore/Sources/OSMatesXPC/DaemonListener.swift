@@ -1054,16 +1054,14 @@ struct Router: Sendable {
                 return (.done, nil)
             case .registerPasskey(let registration):
                 return (.deviceReference(try await passkeyHelper().registerPasskey(registration)), nil)
-            // A sign-in starts the passkey's session in the trail, as a paired Mac's connection does.
+            // The session it opens is told as a DeviceCall, with its end.
             case .passkeySignedIn(let passkey, let count):
-                let reference = try await passkeyHelper().passkeySignedIn(passkey, signCount: count)
-                await audit?.session(AuditActor(device: reference), opened: true, detail: ["route": AuditValue("web")])
-                return (.deviceReference(reference), nil)
+                return (.deviceReference(try await passkeyHelper().passkeySignedIn(passkey, signCount: count)), nil)
             case .addPushSubscription(let passkey, let subscription):
                 try await passkeyHelper().addPushSubscription(subscription, for: passkey)
                 return (.done, nil)
-            case .removePushSubscription(let passkey, let endpoint):
-                try await passkeyHelper().removePushSubscription(endpoint, for: passkey)
+            case .removePushSubscription(let passkey, let subscription):
+                try await passkeyHelper().removePushSubscription(subscription, for: passkey)
                 return (.done, nil)
             case .reportCloud(let state):
                 try await cloudHelper().reportCloud(state)

@@ -146,6 +146,7 @@ let package = Package(
             name: "OSMatesRemote",
             dependencies: [
                 core,
+                .product(name: "OSMatesBrowserPage", package: "OSMatesRemoteAPI"),
                 .product(name: "OSMatesRemoteAPI", package: "OSMatesRemoteAPI"),
                 .product(name: "OSMatesRemoteProtocol", package: "OSMatesRemoteAPI"),
                 .product(name: "OSMatesScreenWire", package: "OSMatesRemoteAPI"),

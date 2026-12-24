@@ -31,10 +31,12 @@ struct RemoteHTTPChannel: Sendable {
 
     let requests: HTTP1Channel
     let limits: RemoteAPIListener.Limits
-    let sockets: RemoteSockets?
+    // Of the connection's caller.
+    let sockets: @Sendable (any Channel) -> RemoteSockets?
     // Runs once TLS is up, and closes the connection by its false.
     let identify: @Sendable (any Channel) -> Bool
-    let caller: @Sendable (any Channel) -> RemoteCaller?
+    // With the head of its first request, which holds a browser's cookie.
+    let caller: @Sendable (any Channel, HTTPRequestHead) -> RemoteCaller?
     // False for a connection that was closed meanwhile; else the closure runs when its device is removed.
     let whenRemoved: @Sendable (any Channel, @escaping @Sendable () -> Void) -> Bool
 
@@ -63,8 +65,8 @@ struct RemoteHTTPChannel: Sendable {
         let kind = try pipeline.configureUpgradableHTTPServerPipeline(configuration: configuration)
         try pipeline.addHandler(
             RemoteConnectionHandler(limits: limits.connection, identify: identify) { [self] channel, head in
-                guard let subprotocols = Self.handshake(head), let device = caller(channel)?.device?.id,
-                    let behind = sockets?.take(head.uri, by: device, offering: subprotocols)
+                guard let subprotocols = Self.handshake(head), let device = caller(channel, head)?.id,
+                    let behind = sockets(channel)?.take(head.uri, by: device, offering: subprotocols)
                 else { return false }
                 ticket.put(behind)
                 return true
@@ -103,15 +105,17 @@ struct RemoteHTTPChannel: Sendable {
             upgradePipelineHandler: { channel, _ in
                 channel.eventLoop.makeCompletedFuture {
                     guard let behind = ticket.take() else { throw ChannelError.eof }
+                    let sockets = sockets(channel)
                     let timing = sockets?.timing ?? ScreenSocket.Timing()
                     let socket: any RemoteSocket =
                         switch behind {
                         case .screen(let worker): ScreenSocket(channel: channel, worker: worker, timing: timing)
                         case .terminal(let stream): TerminalSocket(channel: channel, behind: stream, timing: timing)
                         }
+                    // Removed since its ticket was taken: the other end hears it, and nothing behind it opens.
                     guard whenRemoved(channel, { socket.end(.deviceRemoved) }) else {
-                        behind.close()
-                        throw ChannelError.alreadyClosed
+                        socket.end(.deviceRemoved)
+                        return .socket
                     }
                     sockets?.follow(socket)
                     try socket.start()

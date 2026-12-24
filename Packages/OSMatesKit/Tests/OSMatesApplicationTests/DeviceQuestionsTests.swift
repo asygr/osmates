@@ -208,6 +208,55 @@ struct QuestionWorld: Sendable {
         }
     }
 
+    // A browser at the tailnet name, which needs no listener of the devices.
+    @Test func aBrowsersAnswerCountsForItsPasskeyAndItsRequest() async throws {
+        let passkey = Passkey(
+            name: "Laptop", site: TailnetName("studio.tail1234.ts.net")!, credential: Data(count: 16),
+            publicKey: P256.Signing.PrivateKey().publicKey.derRepresentation, addedAt: .now)
+        world.access.passkeys(are: [passkey])
+        let (session, dev, ticket) = try await world.ask()
+        guard case .question(let entry) = try await world.access.answer(.question(ticket.id.rawValue, for: passkey.id))
+        else {
+            Issue.record("no question")
+            return
+        }
+        let quick = try #require(entry.question.quickAllow)
+        #expect(entry.token == nil)
+        func begin(_ operation: String) async throws -> UUID {
+            let request = DeviceRequest(
+                device: passkey.id, session: UUID(), address: "100.64.0.9", operation: operation, method: "POST",
+                target: "/v1/questions/\(entry.question.id)/answer", isAudited: true)
+            guard case .admission(.run(let run)) = try await world.access.answer(.begin(request)) else {
+                throw TestFailure(description: "not admitted")
+            }
+            return run
+        }
+        func answer(_ run: UUID) async throws -> DeviceReply {
+            try await world.access.answer(.browserAnswer(quick, digest: entry.digest, to: entry.question.id, run: run))
+        }
+        let elsewhere = try await answer(begin("pauseMachine"))
+        guard case .refused(.notAdmitted) = elsewhere else {
+            Issue.record("\(elsewhere)")
+            return
+        }
+        guard case .question(let closed) = try await answer(begin("answerQuestion")) else {
+            Issue.record("not answered")
+            return
+        }
+        #expect(closed.closing?.reason == .allowed && closed.closing?.isByCaller == true)
+        try await world.agents.access.authorize(.observe(dev), for: session, on: dev)
+        #expect(world.answers.count == 1 && world.answers.first?.detail["way"] == AuditValue("web"))
+
+        world.access.passkeys(are: [])
+        let gone = DeviceRequest(
+            device: passkey.id, session: UUID(), address: "100.64.0.9", operation: "listQuestions", method: "GET",
+            target: "/v1/questions")
+        guard case .admission(.refused(.notPaired)) = try await world.access.answer(.begin(gone)) else {
+            Issue.record("a removed passkey was admitted")
+            return
+        }
+    }
+
     @Test func anAnswerNeedsItsRequestAndTheTrail() async throws {
         try await world.serve()
         let (_, _, ticket) = try await world.ask()

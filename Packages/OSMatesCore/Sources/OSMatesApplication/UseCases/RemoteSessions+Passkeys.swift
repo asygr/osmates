@@ -98,12 +98,21 @@ extension RemoteSessions: RemotePasskeyService, RemotePasskeyHelperService {
         changed()
     }
 
-    public func removePushSubscription(_ endpoint: String, for id: RemoteDeviceID) async throws {
+    public func removePushSubscription(_ subscription: String, for id: RemoteDeviceID) async throws {
         guard let index = try deviceBook().passkeys.firstIndex(where: { $0.id == id }),
-            try deviceBook().passkeys[index].subscriptions.contains(where: { $0.endpoint == endpoint })
+            try deviceBook().passkeys[index].subscriptions.contains(where: { $0.id == subscription })
         else { return }
-        try changeDevices { $0.passkeys[index].subscriptions.removeAll { $0.endpoint == endpoint } }
+        try changeDevices { $0.passkeys[index].subscriptions.removeAll { $0.id == subscription } }
         changed()
+    }
+
+    // What the remote API takes a browser for, with the Tailnet listener's switch.
+    func passkeysChanged() {
+        guard let settings = try? currentSettings(), settings.tailnet, let book = try? deviceBook() else {
+            api?.passkeys(are: [])
+            return
+        }
+        api?.passkeys(are: book.passkeys)
     }
 
     // A passkey speaks only while the Tailnet listener is on, and only at the name it was made at.

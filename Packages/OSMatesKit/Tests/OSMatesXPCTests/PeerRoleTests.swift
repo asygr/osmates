@@ -751,7 +751,7 @@ import Testing
                     credential: Data([1]), publicKey: Data("key".utf8), signCount: 0)),
             .passkeySignedIn(.passkey(), signCount: 1),
             .addPushSubscription(.passkey(), DaemonRequestAuditTests.subscription),
-            .removePushSubscription(.passkey(), endpoint: "https://web.push.apple.com/a"),
+            .removePushSubscription(.passkey(), id: DaemonRequestAuditTests.subscription.id),
             // Cloud clients' authorization server (ADR-0194).
             .reportCloud(.off), .recordFunnel(nil),
             .registerCloudClient(

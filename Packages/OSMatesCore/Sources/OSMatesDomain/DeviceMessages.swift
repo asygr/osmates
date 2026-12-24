@@ -77,13 +77,15 @@ public struct DeviceListenerState: Codable, Hashable, Sendable {
 // What osmates-remoted asks of osmatesd for the remote API: it carries, and osmatesd decides and keeps.
 public enum DeviceCall: Codable, Hashable, Sendable {
     case serving(DeviceListenerReport)
-    // A connection of a paired device, by an ID the helper gives it.
+    // A paired device's connection or a browser's session, by an ID the helper gives it.
     case connected(UUID, RemoteDeviceID, address: String)
     case disconnected(UUID)
     // From the User-Agent.
     case uses(RemoteDeviceID, appVersion: String?, systemVersion: String?)
 
     case begin(DeviceRequest)
+    // What a browser's person confirmed a request with, for the passkey and the session that were asked.
+    case confirm(PasskeyAssertion, ticket: String, by: RemoteDeviceID, session: UUID)
     case end(UUID, DeviceRequestEnd)
     // Refused before osmatesd was asked, with the contract's code.
     case refused(DeviceRequest, code: String)
@@ -106,6 +108,8 @@ public enum DeviceCall: Codable, Hashable, Sendable {
     case question(String, for: RemoteDeviceID)
     // A compact JWE as it came, for the question of the request's path.
     case answer(String, to: String, way: RemoteAnswerWay, run: UUID)
+    // A browser's, whose request is the proof. The digest is of the question the person was shown.
+    case browserAnswer(RemoteDecision, digest: String, to: String, run: UUID)
     case notifications(RemoteDeviceID)
 
     case machines(MachineRead, by: RemoteDeviceID)

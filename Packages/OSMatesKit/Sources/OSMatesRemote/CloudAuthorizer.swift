@@ -8,183 +8,205 @@ import Synchronization
 // redirect URI is shown and never redirected (RFC 6749 section 4.1.2.1); any later one goes back to the client with
 // the issuer (RFC 9207).
 public actor CloudAuthorizer {
-    // What the page shows before the person continues.
-    public struct Ask: Hashable, Sendable, Encodable {
-        public var request: String
-        public var client: String
-        public var redirectHost: String
-        public var documentHost: String?
-        public var localhostOnly: Bool
+    public enum Refusal: Error, Hashable, Sendable {
+        case off
+        // Shown on the page: the client or its redirect URI isn't one to send anything to, or the request is over.
+        case invalid(String)
     }
 
     public enum Step: Hashable, Sendable {
-        case ask(Ask)
+        case asks
+        case waitsForMac
         // The client's redirect, with a code or an error.
-        case redirect(String)
-        // Shown on the page: the client or its redirect URI isn't one to send anything to.
-        case refused(String)
-        // The Mac hasn't answered yet: the page asks again.
-        case waiting
+        case done(String)
     }
 
-    // A Continue the Mac answers, which the page polls for, since a browser's request doesn't wait minutes.
-    struct Answering {
-        let passkey: RemoteDeviceID
-        var step: Step?
+    // A request as the page reads it, as often as it asks.
+    public struct Shown: Hashable, Sendable {
+        public var id: String
+        public var step: Step
+        public var client: CloudClientFacts
     }
 
-    struct Pending {
+    private struct Request {
         let passkey: RemoteDeviceID
         let client: CloudClientFacts
         let redirectURI: String
         let redirectGiven: Bool
-        let checked: OAuthAuthorization.Checked
+        // Nil for a request that goes back to its client with an error at once.
+        let checked: OAuthAuthorization.Checked?
         let state: String?
-        let until: ContinuousClock.Instant
+        var step = Result<Step, Refusal>.success(.asks)
+        var until: ContinuousClock.Instant
     }
 
-    static let maximumPending = 16
+    static let maximumRequests = 16
     // A metadata document is fetched again after this.
     static let documentKept: Duration = .seconds(5 * 60)
+    static let expired = Refusal.invalid("This request ran out. Start again in the client.")
 
     private let site: TailnetName
     private let service: any CloudClientHelperService
     private let documents: any ClientDocumentSource
     private let enabled: @Sendable () async -> Bool
     private let clock: @Sendable () -> ContinuousClock.Instant
-    private var pending: [String: Pending] = [:]
-    private var answering: [String: Answering] = [:]
+    private let poll: Duration
+    private var requests: [String: Request] = [:]
     private var fetched: [String: (data: Data, until: ContinuousClock.Instant)] = [:]
 
     public init(
         site: TailnetName, service: any CloudClientHelperService, documents: any ClientDocumentSource,
-        enabled: @escaping @Sendable () async -> Bool,
+        enabled: @escaping @Sendable () async -> Bool, poll: Duration = .milliseconds(100),
         clock: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
     ) {
         self.site = site
         self.service = service
         self.documents = documents
         self.enabled = enabled
+        self.poll = poll
         self.clock = clock
     }
 
     var issuer: String { CloudListener.issuer(site) }
 
-    public func begin(query: String, as passkey: RemoteDeviceID) async -> Step {
-        guard await enabled() else { return .refused("Cloud Clients are off on this Mac.") }
+    public func begin(query: String, as passkey: RemoteDeviceID) async throws(Refusal) -> Shown {
+        guard await enabled() else { throw .off }
         let authorization: OAuthAuthorization
         do {
             authorization = try OAuthAuthorization(query: query)
         } catch {
-            return .refused(error.reason)
+            throw .invalid(error.reason)
         }
-        let registration: CloudRegistration
-        var documentHost: String?
-        if CloudClientRecord.isID(authorization.clientID) {
-            guard let client = try? await service.cloudClient(authorization.clientID) else {
-                return .refused("This Mac doesn't know the client. Add the connector again in the client.")
-            }
-            registration = CloudRegistration(
-                name: client.name, redirectURIs: client.redirectURIs, authMethod: client.authMethod)
-        } else if ClientMetadataDocument.isDocumentURL(authorization.clientID) {
-            let data: Data
-            do {
-                data = try await document(authorization.clientID)
-            } catch {
-                return .refused("The client's metadata document couldn't be read from its address.")
-            }
-            switch ClientMetadataDocument.client(data, url: authorization.clientID) {
-            case .failure(let error): return .refused(error.reason)
-            case .success(let found): registration = found
-            }
-            documentHost = URLComponents(string: authorization.clientID)?.host?.lowercased()
-        } else {
-            return .refused("The client_id isn't one this Mac takes.")
-        }
+        let (registration, documentHost) = try await client(authorization.clientID)
         guard let redirect = authorization.redirect(among: registration.redirectURIs),
             let redirectHost = OAuthRedirect.host(of: redirect)
-        else { return .refused("The redirect URI isn't one the client registered.") }
-        let checked: OAuthAuthorization.Checked
-        switch authorization.check(resource: CloudListener.resource(site)) {
-        case .failure(let error):
-            return .redirect(
-                OAuthAuthorization.answer(redirect, error: error, state: authorization.state, issuer: issuer))
-        case .success(let ok): checked = ok
-        }
+        else { throw .invalid("The redirect URI isn't one the client registered.") }
         let facts = CloudClientFacts(
             clientID: authorization.clientID, name: registration.name, redirectHost: redirectHost,
             documentHost: documentHost,
             localhostOnly: registration.redirectURIs.allSatisfy(OAuthRedirect.isLoopback))
+        let until = clock() + CloudListener.requestLifetime
+        switch authorization.check(resource: CloudListener.resource(site)) {
+        case .failure(let error):
+            let answer = OAuthAuthorization.answer(
+                redirect, error: error, state: authorization.state, issuer: issuer)
+            return try keep(
+                Request(
+                    passkey: passkey, client: facts, redirectURI: redirect, redirectGiven: true, checked: nil,
+                    state: authorization.state, step: .success(.done(answer)), until: until))
+        case .success(let checked):
+            return try keep(
+                Request(
+                    passkey: passkey, client: facts, redirectURI: redirect,
+                    redirectGiven: authorization.redirectURI != nil, checked: checked, state: authorization.state,
+                    until: until))
+        }
+    }
+
+    private func client(
+        _ id: String
+    ) async throws(Refusal) -> (registration: CloudRegistration, documentHost: String?) {
+        if CloudClientRecord.isID(id) {
+            guard let client = try? await service.cloudClient(id) else {
+                throw .invalid("This Mac doesn't know the client. Add the connector again in the client.")
+            }
+            return (
+                CloudRegistration(
+                    name: client.name, redirectURIs: client.redirectURIs, authMethod: client.authMethod), nil
+            )
+        }
+        guard ClientMetadataDocument.isDocumentURL(id) else {
+            throw .invalid("The client_id isn't one this Mac takes.")
+        }
+        guard let data = try? await document(id) else {
+            throw .invalid("The client's metadata document couldn't be read from its address.")
+        }
+        switch ClientMetadataDocument.client(data, url: id) {
+        case .failure(let error): throw .invalid(error.reason)
+        case .success(let found): return (found, URLComponents(string: id)?.host?.lowercased())
+        }
+    }
+
+    private func keep(_ request: Request) throws(Refusal) -> Shown {
         let now = clock()
-        pending = pending.filter { $0.value.until > now }
-        if pending.count >= Self.maximumPending, let oldest = pending.min(by: { $0.value.until < $1.value.until }) {
-            pending[oldest.key] = nil
+        requests = requests.filter { $0.value.until > now }
+        if requests.count >= Self.maximumRequests {
+            // One the Mac is asked about stays.
+            let oldest = requests.filter { $0.value.step != .success(.waitsForMac) }
+                .min { $0.value.until < $1.value.until }
+            guard let oldest else { throw .invalid("Too many clients ask at once. Try again in a while.") }
+            requests[oldest.key] = nil
         }
         let id = PasskeyInvite.makeCode()
-        pending[id] = Pending(
-            passkey: passkey, client: facts, redirectURI: redirect, redirectGiven: authorization.redirectURI != nil,
-            checked: checked, state: authorization.state, until: now + CloudListener.requestLifetime)
-        return .ask(
-            Ask(
-                request: id, client: facts.name, redirectHost: facts.redirectHost, documentHost: facts.documentHost,
-                localhostOnly: facts.localhostOnly))
+        requests[id] = request
+        return try shown(id, as: request.passkey)
     }
 
-    // Continue asks the Mac and waits for its answer, which `poll` gives; Don't Allow on either side sends the client
-    // access_denied.
-    public func answer(_ id: String, allow: Bool, profile: AgentProfile, as passkey: RemoteDeviceID) async -> Step {
-        guard let request = pending[id], request.passkey == passkey, request.until > clock() else {
-            return .refused("This request has expired. Start again from the client.")
+    private func shown(_ id: String, as passkey: RemoteDeviceID) throws(Refusal) -> Shown {
+        guard let request = requests[id], request.passkey == passkey,
+            request.until > clock() || request.step == .success(.waitsForMac)
+        else { throw Self.expired }
+        return Shown(id: id, step: try request.step.get(), client: request.client)
+    }
+
+    // Where the request stands, once the Mac answered or `wait` is over.
+    public func request(_ id: String, as passkey: RemoteDeviceID, waiting wait: Duration) async throws(Refusal) -> Shown
+    {
+        let deadline = ContinuousClock.now + wait
+        while true {
+            let shown = try shown(id, as: passkey)
+            guard shown.step == .waitsForMac, ContinuousClock.now < deadline,
+                (try? await Task.sleep(for: poll)) != nil
+            else { return shown }
         }
-        pending[id] = nil
-        guard allow else { return await consent(request, allow: false, profile: profile, as: passkey) }
-        if answering.count >= Self.maximumPending, let done = answering.first(where: { $0.value.step != nil }) {
-            answering[done.key] = nil
+    }
+
+    // Continue asks the Mac, and `request` says what it answered. Don't Allow on either side sends the client
+    // access_denied. The same answer again changes nothing.
+    public func answer(
+        _ id: String, continues: Bool, profile: AgentProfile, as passkey: RemoteDeviceID
+    ) async throws(Refusal) -> Shown {
+        let shown = try shown(id, as: passkey)
+        guard shown.step == .asks, let request = requests[id], let checked = request.checked else { return shown }
+        guard continues else {
+            requests[id]?.step = .success(denied(request, "The person didn't allow the client."))
+            return try self.shown(id, as: passkey)
         }
-        answering[id] = Answering(passkey: passkey)
+        requests[id]?.step = .success(.waitsForMac)
         Task {
-            let step = await self.consent(request, allow: true, profile: profile, as: passkey)
+            let step = await self.consent(request, checked, profile: profile, as: passkey)
             self.answered(id, step)
         }
-        return .waiting
+        return try self.shown(id, as: passkey)
     }
 
-    // The Mac's answer once, to the passkey that asked.
-    public func poll(_ id: String, as passkey: RemoteDeviceID) -> Step {
-        guard let found = answering[id], found.passkey == passkey else {
-            return .refused("This request has expired. Start again from the client.")
-        }
-        guard let step = found.step else { return .waiting }
-        answering[id] = nil
-        return step
+    // The page has a while to read what the Mac took minutes to say.
+    private func answered(_ id: String, _ step: Result<Step, Refusal>) {
+        requests[id]?.step = step
+        requests[id]?.until = clock() + CloudListener.requestLifetime
     }
 
-    private func answered(_ id: String, _ step: Step) {
-        answering[id]?.step = step
+    private func denied(_ request: Request, _ reason: String) -> Step {
+        .done(
+            OAuthAuthorization.answer(
+                request.redirectURI, error: OAuthError(.accessDenied, reason), state: request.state, issuer: issuer))
     }
 
-    private func consent(_ request: Pending, allow: Bool, profile: AgentProfile, as passkey: RemoteDeviceID) async
-        -> Step
-    {
-        let denied = { (reason: String) -> Step in
-            .redirect(
-                OAuthAuthorization.answer(
-                    request.redirectURI, error: OAuthError(.accessDenied, reason), state: request.state,
-                    issuer: self.issuer))
-        }
-        guard allow else { return denied("The person didn't allow the client.") }
+    private func consent(
+        _ request: Request, _ checked: OAuthAuthorization.Checked, profile: AgentProfile, as passkey: RemoteDeviceID
+    ) async -> Result<Step, Refusal> {
         do {
             let code = try await service.requestCloudConsent(
                 CloudConsentRequest(
                     client: request.client, redirectURI: request.redirectURI, redirectGiven: request.redirectGiven,
-                    challenge: request.checked.challenge, resource: request.checked.resource,
-                    scope: request.checked.scope, profile: profile, passkey: passkey))
-            return .redirect(
-                OAuthAuthorization.answer(request.redirectURI, code: code, state: request.state, issuer: issuer))
+                    challenge: checked.challenge, resource: checked.resource, scope: checked.scope, profile: profile,
+                    passkey: passkey))
+            return .success(
+                .done(OAuthAuthorization.answer(request.redirectURI, code: code, state: request.state, issuer: issuer)))
         } catch ServiceError.deviceNotAllowed {
-            return denied("The client wasn't allowed on the Mac.")
+            return .success(denied(request, "The client wasn't allowed on the Mac."))
         } catch {
-            return .refused(CloudEndpoint.message(error))
+            return .failure(.invalid(CloudEndpoint.message(error)))
         }
     }
 
@@ -193,7 +215,7 @@ public actor CloudAuthorizer {
         fetched = fetched.filter { $0.value.until > now }
         if let kept = fetched[url] { return kept.data }
         let data = try await documents.document(url)
-        if fetched.count < Self.maximumPending {
+        if fetched.count < Self.maximumRequests {
             fetched[url] = (data, now + Self.documentKept)
         }
         return data

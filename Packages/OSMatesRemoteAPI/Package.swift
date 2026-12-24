@@ -14,6 +14,8 @@ let package = Package(
         .library(name: "OSMatesScreenWire", targets: ["OSMatesScreenWire"]),
         // For iOS, iPadOS and macOS. On watchOS it has no picture and no sound.
         .library(name: "OSMatesScreenViewer", targets: ["OSMatesScreenViewer"]),
+        // The page for browsers, in the Mac's network process.
+        .library(name: "OSMatesBrowserPage", targets: ["OSMatesBrowserPage"]),
         // For tests and the app's demo, never a program of the Mac.
         .library(name: "OSMatesFakeMac", targets: ["OSMatesFakeMac"]),
         // For tests: what the fake Mac and the real one both have to do.
@@ -35,6 +37,9 @@ let package = Package(
             ]),
         .target(name: "OSMatesScreenWire"),
         .target(name: "OSMatesScreenViewer", dependencies: ["OSMatesScreenWire"]),
+        // Its files are in the program itself, so there is no bundle beside it to read or change.
+        .target(
+            name: "OSMatesBrowserPage", path: "Browser", exclude: ["Tests"], resources: [.embedInCode("app")]),
         .target(
             name: "OSMatesFakeMac",
             dependencies: [

@@ -5,8 +5,9 @@ How an iPhone, an iPad, an Apple Watch, another Mac or a signed-in browser talks
 
 No released OSMates speaks it yet. Remote access works today as
 [Architecture](architecture.md#osmates-remoted-remotes-helper) describes. The package `Packages/OSMatesRemoteAPI` has
-the document, the code both sides share, the screen's messages and a fake Mac for tests. The Mac's server is in
-`OSMatesRemote`, for Debug builds. An operation it lacks answers 404 `noSuchOperation`. It has these so far:
+the document, the code both sides share, the screen's messages, the browser's page and a fake Mac for tests. The Mac's
+server is in `OSMatesRemote`: at port 7332 for browsers in every build, for devices in Debug builds. An operation it
+lacks answers 404 `noSuchOperation`. It has these so far:
 
 - `/hello`, pairing, the devices and their notifications, and `/v1/mac`.
 - Machines: what they are, their pictures, use of the disk, activity, snapshots, settings, jobs and creations, every
@@ -14,6 +15,8 @@ the document, the code both sides share, the screen's messages and a fake Mac fo
 - Questions and their answers, and `/mcp` for a paired Mac. Only a release is signed for iCloud
   ([ADR-0281](adr/0281-app-store-release-of-the-mobile-app.md)).
 - A machine's screen: `openView`, `openSocket` and the WebSocket of section 5.1.
+- For browsers, passkeys, sessions, confirmations, Web Push and the sign-in of cloud clients
+  ([ADR-0278](adr/0278-the-browsers-page-is-a-client-of-the-remote-api.md)).
 
 The iPhone and iPad app ([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)) pairs with it over TLS in
 `MobileAppPairingTests`. `MachineContract` holds the fake Mac and this one to the same answers about machines.
@@ -282,7 +285,7 @@ A refused upgrade reaches URLSession as `-1005` without a status. That is why th
 |---|---|
 | Messages | Binary only. No `permessage-deflate`. |
 | Largest message | 8 MiB to the client, which sets `maximumMessageSize` to it. 512 KiB to the Mac, which reads a message in pieces and closes with 4002 once it is too long |
-| Liveness | Each side pings every 10 s, the Mac every 0.5 s while it sends pictures. 30 s without anything closes. The client keeps a `receive()` waiting, or it gets no pong |
+| Liveness | Each side pings every 10 s, the Mac every 0.5 s while it sends pictures. 30 s without anything closes. The client keeps a `receive()` waiting, or it gets no pong. A page can neither send nor see a ping: its browser answers them, and it goes by the screen's Marks |
 | Before the Mac stops | The event `stopping`, then the close |
 
 | Close code | Meaning |
@@ -304,7 +307,7 @@ it.
 | What | Where in `Packages/OSMatesRemoteAPI` |
 |---|---|
 | The messages, the limits and `InputClock` in Swift | `Sources/OSMatesScreenWire`, which depends on no other module |
-| The messages and the limits for a browser | `Browser/screen-wire.js` |
+| The messages and the limits for a browser | `Browser/app/screen-wire.js` |
 | Bytes of every message, of messages to refuse, and every number below | `Vectors/screen.txt`, which the tests of both read |
 
 #### Format
@@ -527,13 +530,14 @@ and `status`, never by the words.
 
 | Status | For |
 |---|---|
-| 400 | A request or token that can't be read, or fields that are wrong, all in `errors` |
+| 400 | A request or token that can't be read, or fields that are wrong, all in `errors`. For browsers another page's `Origin` too |
 | 401 | `deviceNotPaired`, `signInNeeded`, `confirmationRequired` |
 | 404 | `noSuch...`, and `callerNotAllowed` |
 | 409 | The state doesn't allow it: `machineRunning`, `turnedOff`, `editionRequired`, `questionClosed` and most others |
 | 410 | `questionExpired`, `ticketExpired` |
 | 412 | `changedSinceShown` for `If-Match` |
 | 413 | `tooLarge` |
+| 421 | A browser's `Host` that isn't this name |
 | 422 | `idempotencyKeyReused` |
 | 426 | A socket path without an upgrade |
 | 429, 503 | With `Retry-After` |
@@ -665,7 +669,8 @@ beforehand whether it can work at all, so the person isn't asked for something t
 
 The 401 also holds `confirmation`: a ticket and WebAuthn request options with user verification required. The page calls
 `navigator.credentials.get`, sends the result to `POST /v1/confirmations`, then sends the first request again, byte for
-byte. The Mac bound the ticket to the session and the request, and spends it with that request.
+byte. The ticket is the challenge. `osmatesd` bound it to the passkey, the session, the method, the target and the body,
+checks the assertion itself, and takes a ticket once, right or wrong. The request then runs once within 2 minutes.
 
 ## 9. Questions and answers
 
@@ -827,8 +832,8 @@ The numbers can rise in `/v1`. Those in the document are checked for a drop.
 
 | What | Rule |
 |---|---|
-| `Host` | exactly one, the tailnet name and port. Checked with the method and `Origin` before a body is read |
-| `Origin` | the page's own, on every request that isn't a GET and on the socket's upgrade |
+| `Host` | exactly one, the tailnet name and port, or 421. Checked with `Origin` before a body is read |
+| `Origin` | the page's own, on every request that isn't a GET and on the socket's upgrade, or 400 |
 | Cookie | `__Host-osm`: `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/`. The Mac keeps only its SHA-256, in memory |
 | Session | ends on sign-out, with its passkey, after its time, and with the way in. Its sockets end with it |
 | Passkey, at every use | type, challenge, `Origin`, no cross-origin use, SHA-256 of the RP ID, user present, user verified, ES256. The sign count has to rise, unless both counts are zero, as with synced passkeys |
@@ -846,8 +851,21 @@ same-origin`, and `Cache-Control: no-store` where it isn't a picture with an ETa
 ```
 Content-Security-Policy: default-src 'none'; script-src https://<name>:7332/app/; style-src https://<name>:7332/app/;
   img-src 'self' blob:; media-src blob:; connect-src 'self' wss://<name>:7332; worker-src https://<name>:7332/app/;
-  manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+  manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none';
+  require-trusted-types-for 'script'; trusted-types osmates
 ```
+
+`/`, `/passkeys/new`, `/oauth/authorize`, `/approve/<id>` and `/view/<id>` are one document, whose script reads the
+address.
+
+What a browser can't do here:
+
+| What | Where |
+|---|---|
+| A machine's screen | Firefox on Android, which has no WebCodecs |
+| Command, Alt-Tab, Escape and the like for the machine | everywhere but Chromium in full screen, which has Keyboard Lock |
+| Web Push on an iPhone or iPad | in a tab. The page has to be on the Home Screen |
+| The clipboard, files, a terminal, snapshots and settings | the page has none of them |
 
 The name and the port stay as they are for good, because passkeys belong to them.
 

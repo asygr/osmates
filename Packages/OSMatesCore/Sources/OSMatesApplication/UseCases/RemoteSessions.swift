@@ -193,6 +193,11 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
 
     public func start() async {
         api?.whenRemoved { [weak self] device in Task { await self?.endSessions(of: device) } }
+        api?.whenPasskeySigns { [weak self] passkey, count in
+            _ = try await self?.passkeySignedIn(passkey, signCount: count)
+        }
+        passkeysChanged()
+        await api?.start()
         if let network = try? currentSettings().network { await api?.turned(on: network) }
         if needsHelper {
             await launcher.wake()
@@ -324,6 +329,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
             cloud = .starting
         }
         changed()
+        passkeysChanged()
         await api?.turned(on: new.network)
         if !new.network { await api?.stopped() }
         for (id, entry) in sessions {
@@ -476,7 +482,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
     public func helperEnded() async {
         helpers = max(0, helpers - 1)
         guard helpers == 0 else { return }
-        await api?.stopped()
+        await api?.helperEnded()
         guard helpers == 0, needsHelper else { return }
         let clock = ContinuousClock()
         if let lastWake, clock.now - lastWake < timing.wakeEvery { return }

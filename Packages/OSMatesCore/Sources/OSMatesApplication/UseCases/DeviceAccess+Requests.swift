@@ -2,17 +2,20 @@ import CryptoKit
 import Foundation
 import OSMatesDomain
 
-// A paired device's requests: one answer for each Idempotency-Key, the confirmation, and the trail.
+// A device's and a browser's requests: one answer for each Idempotency-Key, the confirmation, and the trail.
 extension DeviceAccess {
     // Throws when the devices can't be read, which doesn't say that this one was removed.
     func begin(_ request: DeviceRequest) async throws -> DeviceAdmission {
-        guard let device = try book().device(request.device) else { return .refused(.notPaired) }
-        guard let keys = listener?.keys else { return .refused(.turnedOff) }
+        let device = try book().device(request.device)
+        let passkey = passkey(request.device)
+        guard let caller = device?.reference ?? passkey?.reference else { return .refused(.notPaired) }
+        // The page is served without the devices' listener.
+        guard let keys = passkey == nil ? listener?.keys : try macKeys() else { return .refused(.turnedOff) }
         let fingerprint = request.fingerprint(keys.requests)
         // Before the confirmation: the person isn't asked again for an answer that got lost.
         if let key = request.key {
             do {
-                if let kept = try await kept(key, request, fingerprint, of: device) { return kept }
+                if let kept = try await kept(key, request, fingerprint, of: caller) { return kept }
             } catch let refusal as DeviceRefusalReason {
                 await refused(request, code: refusal.name)
                 return .refused(refusal)
@@ -20,8 +23,10 @@ extension DeviceAccess {
                 return .refused(.notKept)
             }
         }
-        if request.needsConfirmation {
-            guard let key = device.keys.confirmation else {
+        if request.needsConfirmation, let passkey {
+            if let asked = await confirmation(request, fingerprint, from: passkey) { return asked }
+        } else if request.needsConfirmation {
+            guard let device, let key = device.keys.confirmation else {
                 await refused(request, code: DeviceRefusalReason.confirmationImpossible.name)
                 return .refused(.confirmationImpossible)
             }
@@ -33,7 +38,7 @@ extension DeviceAccess {
                 return .confirm(nonce: nonce, keyID: key.thumbprint, macID: keys.macID)
             }
         }
-        return await run(request, fingerprint, of: device)
+        return await run(request, fingerprint, of: caller)
     }
 
     private func confirms(_ request: DeviceRequest, _ fingerprint: Data, with key: JWK, on macID: String) -> Bool {
@@ -44,7 +49,7 @@ extension DeviceAccess {
     }
 
     private func kept(
-        _ key: String, _ request: DeviceRequest, _ fingerprint: Data, of device: PairedDevice
+        _ key: String, _ request: DeviceRequest, _ fingerprint: Data, of device: DeviceReference
     ) async throws -> DeviceAdmission? {
         if let other = underWay(key, of: device.id) {
             throw other.fingerprint == fingerprint ? DeviceRefusalReason.keyInUse : .keyReused
@@ -56,7 +61,7 @@ extension DeviceAccess {
         if let line = attempt.line { detail["repeats"] = AuditValue(line) }
         let ticket = try? await audit.begin(
             AuditCall(op: request.operation, machine: Self.machine(of: request), detail: detail),
-            by: AuditActor(device: device.reference), tool: nil)
+            by: AuditActor(device: device), tool: nil)
         await audit.end(ticket, .ok, detail: ["status": AuditValue(answer.status)])
         return .again(answer)
     }
@@ -65,7 +70,9 @@ extension DeviceAccess {
         running.values.lazy.compactMap(\.attempt).first { $0.device == device && $0.key == key }
     }
 
-    private func run(_ request: DeviceRequest, _ fingerprint: Data, of device: PairedDevice) async -> DeviceAdmission {
+    private func run(
+        _ request: DeviceRequest, _ fingerprint: Data, of device: DeviceReference
+    ) async -> DeviceAdmission {
         let id = UUID()
         let at = now()
         // Has its place before the first wait, so that the same request twice runs once.
@@ -74,7 +81,7 @@ extension DeviceAccess {
         }
         // Only a confirmed request that needs it gets here.
         running[id] = Running(
-            device: device.reference, address: request.address, operation: request.operation, machine: request.machine,
+            device: device, address: request.address, operation: request.operation, machine: request.machine,
             isConfirmed: request.needsConfirmation, fingerprint: fingerprint, attempt: attempt)
         var ticket: AuditTicket?
         if request.isAudited {
@@ -84,7 +91,7 @@ extension DeviceAccess {
                 ticket = try await audit.begin(
                     AuditCall(
                         op: request.operation, machine: Self.machine(of: request), detail: detail, mustBeWritten: true),
-                    by: AuditActor(device: device.reference), tool: nil)
+                    by: AuditActor(device: device), tool: nil)
             } catch {
                 running[id] = nil
                 return .refused(.auditUnavailable)
@@ -164,7 +171,7 @@ extension DeviceAccess {
     }
 
     private static func detail(of request: DeviceRequest) -> [String: AuditValue] {
-        connectionDetail.merging(["address": AuditValue(request.address)]) { $1 }
+        connectionDetail(of: request.device).merging(["address": AuditValue(request.address)]) { $1 }
     }
 
     private static func machine(of request: DeviceRequest) -> AuditMachine? {
@@ -181,13 +188,15 @@ extension DeviceAccess {
         connections[id] = actor
         seen(device)
         await audit.session(
-            actor, opened: true, detail: Self.connectionDetail.merging(["address": AuditValue(address)]) { $1 })
+            actor, opened: true,
+            detail: Self.connectionDetail(of: device).merging(["address": AuditValue(address)]) { $1 })
     }
 
     func disconnected(_ id: UUID) async {
+        confirmations.end(id)
         guard let actor = connections.removeValue(forKey: id) else { return }
         if let device = actor.session.flatMap(RemoteDeviceID.init) { seen(device) }
-        await audit.session(actor, opened: false, detail: Self.connectionDetail)
+        await audit.session(actor, opened: false, detail: Self.connectionDetail(of: actor))
     }
 
     // For the list on the Mac, to the minute: each request would otherwise write the file.

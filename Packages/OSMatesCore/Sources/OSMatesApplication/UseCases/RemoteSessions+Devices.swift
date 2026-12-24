@@ -36,6 +36,7 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
             throw ServiceError.storageFailed(.storage(.notSaved(.pairedMacs, FailureReason(error))))
         }
         devices = changed
+        passkeysChanged()
     }
 
     // MARK: - The person's

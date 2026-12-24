@@ -34,7 +34,7 @@ import Testing
 
     // A guest that asks its person about unsaved work stays on, and the job says so.
     @Test func shuttingDownNeverCutsThePower() async throws {
-        let mac = try await ContractMac(shutDownTimeout: .milliseconds(300))
+        let mac = try await ContractMac(shutDownTimeout: .seconds(1))
         let id = try await mac.make("Alpha")
         try await mac.start(id)
         mac.launcher.ignoresShutDown.withLock { $0 = true }
@@ -248,9 +248,9 @@ import Testing
         let world = DeviceWorld([studio, phone])
         try await world.access.serve()
         try await world.access.allowArrivals(from: studio.id, as: "ab")
-        #expect(try await world.access.paired(studio.id).sendsAs == "ab")
+        #expect(try world.store.load().device(studio.id)?.sendsAs == "ab")
         try await world.access.allowArrivals(from: studio.id, as: nil)
-        #expect(try await world.access.paired(studio.id).sendsAs == nil)
+        #expect(try world.store.load().device(studio.id)?.sendsAs == nil)
         await #expect(throws: DeviceRefusalReason.notPaired) {
             try await world.access.allowArrivals(from: phone.id, as: "ab")
         }

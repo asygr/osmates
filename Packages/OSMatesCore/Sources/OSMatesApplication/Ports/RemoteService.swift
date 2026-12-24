@@ -89,8 +89,8 @@ public protocol RemotePasskeyHelperService: Sendable {
     // Refused when the counter didn't rise, so that a copied passkey's later use fails.
     func passkeySignedIn(_ passkey: RemoteDeviceID, signCount: UInt32) async throws -> DeviceReference
     func addPushSubscription(_ subscription: PushSubscription, for passkey: RemoteDeviceID) async throws
-    // The push service said the subscription is gone, or the browser turned notifications off.
-    func removePushSubscription(_ endpoint: String, for passkey: RemoteDeviceID) async throws
+    // By its ID: the push service said it is gone, or the browser turned notifications off.
+    func removePushSubscription(_ subscription: String, for passkey: RemoteDeviceID) async throws
 }
 
 // Cloud Clients for the person: the clients allowed, the Mac's answer each new one waits for, and revocation

@@ -271,7 +271,7 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     case registerPasskey(PasskeyRegistration)
     case passkeySignedIn(RemoteDeviceID, signCount: UInt32)
     case addPushSubscription(RemoteDeviceID, PushSubscription)
-    case removePushSubscription(RemoteDeviceID, endpoint: String)
+    case removePushSubscription(RemoteDeviceID, id: String)
     // Cloud Clients' authorization server as the helper serves it, and what it serves (ADR-0194).
     case reportCloud(CloudState)
     case recordFunnel(FunnelRecord?)

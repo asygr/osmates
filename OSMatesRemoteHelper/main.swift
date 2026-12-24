@@ -166,24 +166,19 @@ let cloud = CloudService(
     listen: { identity, endpoint in try await CloudWebListener(security: .tls(identity), endpoint: endpoint) })
 let clientDocuments = URLSessionClientDocuments()
 
-// The browser's sessions outlive a listener that reloads Tailscale's renewed certificate.
-let webSessions = WebSessions()
+// The browsers' sessions outlive a listener that reloads Tailscale's renewed certificate.
+let browserSessions = BrowserSessions(service: daemon, screen: { SocketPairs.screen($0) })
 let pushSigner = KeychainPushSigner(keychain: keychain)
 let tailnet = TailnetService(
     source: TailscaleCommand(), service: daemon,
-    endpoint: { name in
-        WebEndpoint(
-            site: name, macName: macName, requests: daemon, service: daemon, sessions: webSessions,
-            signer: pushSigner, views: daemon, viewChannel: { ViewSocket($0) },
+    listen: { found, identity, machineNetworks in
+        try await BrowserListener(
+            found, identity: identity, macName: macName, service: daemon, sessions: browserSessions, push: pushSigner,
             authorizer: CloudAuthorizer(
-                site: name, service: daemon, documents: clientDocuments, enabled: { await cloud.isOn }),
-            activity: { activity.clientActed() })
+                site: found.name, service: daemon, documents: clientDocuments, enabled: { await cloud.isOn }),
+            machineNetworks: machineNetworks, activity: { activity.clientActed() })
     },
-    listen: { found, identity, endpoint, machineNetworks in
-        try await TailnetWebListener(
-            security: .tls(identity), addresses: found.addresses, endpoint: endpoint, machineNetworks: machineNetworks)
-    },
-    sessions: webSessions,
+    sessions: browserSessions,
     push: WebPushSender(macName: macName, requests: daemon, service: daemon, signer: pushSigner), cloud: cloud)
 
 // The listeners and the helper's life meet the MCP endpoints here (ADR-0004 rule 2).

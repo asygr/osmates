@@ -1,11 +1,14 @@
 import CryptoKit
 import Foundation
 
-// A paired device's request to the remote API as osmatesd decides on it: what the document says of the operation, and
+// A caller's request to the remote API as osmatesd decides on it: what the document says of the operation, and
 // what the request proves. The helper has read it, and osmatesd never sees its body
 // (docs/remote-protocol.md sections 7, 8 and 13).
 public struct DeviceRequest: Codable, Hashable, Sendable {
+    // A paired device, or the passkey a browser is signed in with.
     public var device: RemoteDeviceID
+    // A browser's, which the helper opened when the person signed in.
+    public var session: UUID?
     public var address: String
     public var operation: String
     public var method: String
@@ -21,11 +24,13 @@ public struct DeviceRequest: Codable, Hashable, Sendable {
     public var signature: DeviceSignature?
 
     public init(
-        device: RemoteDeviceID, address: String, operation: String, method: String, target: String,
+        device: RemoteDeviceID, session: UUID? = nil, address: String, operation: String, method: String,
+        target: String,
         bodyDigest: Data? = nil, machine: String? = nil, needsConfirmation: Bool = false, key: String? = nil,
         isAudited: Bool = true, signature: DeviceSignature? = nil
     ) {
         self.device = device
+        self.session = session
         self.address = address
         self.operation = operation
         self.method = method
@@ -103,6 +108,8 @@ public enum DeviceAdmission: Codable, Hashable, Sendable {
     case again(DeviceAnswer)
     // A new nonce for this request, with the thumbprints of the key that has to sign it and of this Mac.
     case confirm(nonce: String, keyID: String, macID: String)
+    // What a browser's passkey has to sign. The same request then runs once.
+    case confirmWithPasskey(PasskeyChallenge)
     case refused(DeviceRefusalReason)
 }
 
@@ -110,6 +117,9 @@ public enum DeviceAdmission: Codable, Hashable, Sendable {
 public enum DeviceRefusalReason: Error, Codable, Hashable, Sendable {
     case notPaired, turnedOff
     case confirmationImpossible
+    // A browser's confirmation that came too late or twice, or didn't check out.
+    case ticketExpired
+    case passkeyInvalid(WebAuthn.Problem)
     case keyReused, keyInUse
     // An earlier request with this key was cut off, and may have been carried out.
     case outcomeUnknown
@@ -159,7 +169,8 @@ public enum DeviceRefusalReason: Error, Codable, Hashable, Sendable {
         case .unreadable: "invalidRequest"
         case .tooSoon: "tooManyRequests"
         case .questionClosed: "questionClosed"
-        case .turnedOff, .outcomeUnknown, .auditUnavailable, .notKept, .notAdmitted, .pairingClosed,
+        case .passkeyInvalid: "passkeyInvalid"
+        case .turnedOff, .ticketExpired, .outcomeUnknown, .auditUnavailable, .notKept, .notAdmitted, .pairingClosed,
             .pairingSecretWrong, .pairingBusy, .commitmentBroken, .noSuchPairing, .notAnIPhone, .noSuchQuestion,
             .questionExpired, .questionChanged, .notOffered, .badToken:
             String(describing: self)

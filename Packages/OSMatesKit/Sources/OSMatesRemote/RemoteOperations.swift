@@ -4,25 +4,36 @@ import OSMatesDomain
 import OSMatesRemoteAPI
 import OSMatesRemoteProtocol
 import OSMatesScreenWire
+import OpenAPIRuntime
 
 // The operations this Mac has. Another one answers `noSuchOperation`.
 struct RemoteOperations: UnimplementedOperations {
     let service: any DeviceCallService
-    let events: RemoteEvents
-    let sockets: RemoteSockets?
+    // At the tailnet name alone.
+    let browser: BrowserServices?
+    private let devicesEvents: RemoteEvents
+    private let devicesSockets: RemoteSockets?
 
-    init(service: any DeviceCallService, events: RemoteEvents? = nil, sockets: RemoteSockets? = nil) {
+    init(
+        service: any DeviceCallService, events: RemoteEvents? = nil, sockets: RemoteSockets? = nil,
+        browser: BrowserServices? = nil
+    ) {
         self.service = service
-        self.events = events ?? RemoteEvents(service: service)
-        self.sockets = sockets
+        self.browser = browser
+        devicesEvents = events ?? RemoteEvents(service: service)
+        devicesSockets = sockets
     }
 
+    // A browser's end with its session, so the session has its own.
+    var events: RemoteEvents { RemoteCaller.current?.session?.events ?? devicesEvents }
+    var sockets: RemoteSockets? { RemoteCaller.current?.session?.sockets ?? devicesSockets }
+
     func getHello(_ input: Operations.GetHello.Input) async throws -> Operations.GetHello.Output {
-        .ok(.init(body: .json(.init(apiVersions: [1], isPaired: RemoteCaller.current?.device != nil))))
+        .ok(.init(body: .json(.init(apiVersions: [1], isPaired: RemoteCaller.current?.id != nil))))
     }
 
     func getMac(_ input: Operations.GetMac.Input) async throws -> Operations.GetMac.Output {
-        guard case .mac(let mac) = try await answer(.mac(RemoteCaller.current?.device?.id)) else {
+        guard case .mac(let mac) = try await answer(.mac(RemoteCaller.current?.id)) else {
             throw Self.otherReply
         }
         return .ok(.init(body: .json(.init(mac))))
@@ -30,38 +41,42 @@ struct RemoteOperations: UnimplementedOperations {
 
     // MARK: - Pairing
 
+    // Only a certificate's key pairs.
+    private func pairingCaller() throws -> DevicePairingDesk.Caller {
+        guard let caller = RemoteCaller.current, let key = caller.key else { throw Self.unreadable }
+        return .init(key: key, address: caller.address)
+    }
+
     func startPairing(_ input: Operations.StartPairing.Input) async throws -> Operations.StartPairing.Output {
-        guard case .json(let body) = input.body, let caller = RemoteCaller.current else { throw Self.unreadable }
+        guard case .json(let body) = input.body else { throw Self.unreadable }
         let request = try DevicePairingRequest(body)
         return .created(
             .init(
-                body: .json(
-                    try await pairing(
-                        .startPairing(request, by: .init(key: caller.key, address: caller.address))))))
+                body: .json(try await pairing(.startPairing(request, by: pairingCaller())))))
     }
 
     func revealPairingNonce(
         _ input: Operations.RevealPairingNonce.Input
     ) async throws -> Operations.RevealPairingNonce.Output {
-        guard case .json(let body) = input.body, let caller = RemoteCaller.current else { throw Self.unreadable }
+        guard case .json(let body) = input.body else { throw Self.unreadable }
         var check = FieldCheck()
         let nonce = check.nonce(body.nonce, "/nonce")
         try check.finish()
         guard let nonce else { throw Self.unreadable }
         let id = try pairingID(input.path.pairingId)
-        return .ok(.init(body: .json(try await pairing(.revealNonce(nonce, of: id, by: caller.key)))))
+        return .ok(.init(body: .json(try await pairing(.revealNonce(nonce, of: id, by: pairingCaller().key)))))
     }
 
     func getPairing(_ input: Operations.GetPairing.Input) async throws -> Operations.GetPairing.Output {
         let wait = input.query.wait ?? 0
-        guard (0...30).contains(wait), let caller = RemoteCaller.current else { throw Self.unreadable }
+        guard (0...30).contains(wait) else { throw Self.unreadable }
         let id = try pairingID(input.path.pairingId)
-        return .ok(.init(body: .json(try await pairing(.pairing(id, by: caller.key, wait: .seconds(wait))))))
+        return .ok(.init(body: .json(try await pairing(.pairing(id, by: pairingCaller().key, wait: .seconds(wait))))))
     }
 
     func cancelPairing(_ input: Operations.CancelPairing.Input) async throws -> Operations.CancelPairing.Output {
-        if let caller = RemoteCaller.current, let id = UUID(uuidString: input.path.pairingId) {
-            _ = try await answer(.cancelPairing(id, by: caller.key))
+        if let id = UUID(uuidString: input.path.pairingId) {
+            _ = try await answer(.cancelPairing(id, by: pairingCaller().key))
         }
         return .noContent
     }
@@ -121,8 +136,8 @@ struct RemoteOperations: UnimplementedOperations {
     }
 
     func caller() throws -> RemoteDeviceID {
-        guard let device = RemoteCaller.current?.device else { throw ProblemError(.notPaired) }
-        return device.id
+        guard let id = RemoteCaller.current?.id else { throw ProblemError(.notPaired) }
+        return id
     }
 
     func getNotifications(_ input: Operations.GetNotifications.Input) async throws -> Operations.GetNotifications.Output
@@ -179,13 +194,20 @@ struct RemoteOperations: UnimplementedOperations {
         .ok(.init(body: .json(try await question(answer(input.body, to: input.path.questionId, by: .confirmed)))))
     }
 
-    // osmatesd opens and checks the token. What brought it says nothing of it.
+    // osmatesd opens and checks a device's token, and what brought it says nothing of it. A browser has no key to sign
+    // one with: its session is the proof, and its passkey for `confirmAnswer`.
     private func answer(
         _ body: Components.RequestBodies.Answer, to question: String, by way: RemoteAnswerWay
     ) async throws -> DeviceCall {
-        guard case .applicationJose(let body) = body else { throw ProblemError(.badToken) }
         guard let run = RemoteCaller.run else { throw ProblemError(.notAdmitted) }
-        let data = try await BodyLimit.collect(body, upTo: BodyLimit.json)
+        let token: HTTPBody
+        switch body {
+        case .json(let answer):
+            guard let decision = RemoteDecision(answer.decision) else { throw Self.unreadable }
+            return .browserAnswer(decision, digest: answer.digest, to: question, run: run)
+        case .applicationJose(let body): token = body
+        }
+        let data = try await BodyLimit.collect(token, upTo: BodyLimit.json)
         guard let token = String(data: data, encoding: .utf8) else { throw ProblemError(.badToken) }
         return .answer(token, to: question, way: way, run: run)
     }
@@ -217,7 +239,7 @@ struct RemoteOperations: UnimplementedOperations {
 
     // Reached only without an upgrade the connection took: a ticket stays good for one.
     func openSocket(_ input: Operations.OpenSocket.Input) async throws -> Operations.OpenSocket.Output {
-        guard sockets?.holds(input.path.ticketId, for: RemoteCaller.current?.device?.id) ?? false else {
+        guard sockets?.holds(input.path.ticketId, for: RemoteCaller.current?.id) ?? false else {
             throw ProblemError(404, .noSuchTicket, "The ticket was used, ran out or belongs to somebody else.")
         }
         return .upgradeRequired(.init())

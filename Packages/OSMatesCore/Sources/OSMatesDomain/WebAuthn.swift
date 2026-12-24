@@ -9,7 +9,7 @@ public enum WebAuthn {
     public static let maximumClientData = 4096
     public static let maximumAuthenticatorData = 4096
 
-    public enum Problem: Error, Hashable, Sendable {
+    public enum Problem: Error, Codable, Hashable, Sendable {
         case malformed
         case wrongType
         case wrongChallenge

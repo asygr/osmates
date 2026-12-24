@@ -6732,8 +6732,18 @@ extension Components {
             public var state: Components.Schemas.Authorization.StatePayload
             /// - Remark: Generated from `#/components/schemas/Authorization/clientName`.
             public var clientName: Swift.String?
+            /// Where the client gets its code.
+            ///
             /// - Remark: Generated from `#/components/schemas/Authorization/clientHost`.
             public var clientHost: Swift.String?
+            /// Who published the client's name, when a document on the internet did.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Authorization/documentHost`.
+            public var documentHost: Swift.String?
+            /// The client gets its code on the computer of this browser, where any program can say it is the client.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Authorization/isOnThisComputer`.
+            public var isOnThisComputer: Swift.Bool?
             /// What the client may be given.
             ///
             /// - Remark: Generated from `#/components/schemas/Authorization/profiles`.
@@ -6748,7 +6758,9 @@ extension Components {
             ///   - id:
             ///   - state:
             ///   - clientName:
-            ///   - clientHost:
+            ///   - clientHost: Where the client gets its code.
+            ///   - documentHost: Who published the client's name, when a document on the internet did.
+            ///   - isOnThisComputer: The client gets its code on the computer of this browser, where any program can say it is the client.
             ///   - profiles: What the client may be given.
             ///   - redirect: With `done`: where the browser goes, with the code or the refusal.
             public init(
@@ -6756,6 +6768,8 @@ extension Components {
                 state: Components.Schemas.Authorization.StatePayload,
                 clientName: Swift.String? = nil,
                 clientHost: Swift.String? = nil,
+                documentHost: Swift.String? = nil,
+                isOnThisComputer: Swift.Bool? = nil,
                 profiles: [Components.Schemas.Choice]? = nil,
                 redirect: Swift.String? = nil
             ) {
@@ -6763,6 +6777,8 @@ extension Components {
                 self.state = state
                 self.clientName = clientName
                 self.clientHost = clientHost
+                self.documentHost = documentHost
+                self.isOnThisComputer = isOnThisComputer
                 self.profiles = profiles
                 self.redirect = redirect
             }
@@ -6771,6 +6787,8 @@ extension Components {
                 case state
                 case clientName
                 case clientHost
+                case documentHost
+                case isOnThisComputer
                 case profiles
                 case redirect
             }

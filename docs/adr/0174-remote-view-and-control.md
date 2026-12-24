@@ -586,3 +586,7 @@ date: 2026-11-10
   removed reaches the machine after it, also from a worker that was hung meanwhile. The remote API's screen
   ([ADR-0267](0267-the-macs-end-of-a-machines-screen.md)) uses the same gate, the same canvas and the limit of two
   viewers.
+- 2026-12-24, the page at the tailnet name is a client of the remote API's.
+  [ADR-0278](0278-the-browsers-page-is-a-client-of-the-remote-api.md) replaces its routes, its view, its control and its
+  own HTTP server as the amendments above have them. The name, the port, the certificate, the check before TLS, passkeys,
+  the cookie and Web Push stay.

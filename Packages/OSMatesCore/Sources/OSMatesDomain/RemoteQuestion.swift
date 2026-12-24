@@ -200,11 +200,12 @@ public struct RemoteClosing: Codable, Hashable, Sendable {
     }
 }
 
-// A question as one device reads it.
+// A question as one device or browser reads it.
 public struct RemoteQuestionEntry: Codable, Hashable, Sendable {
     public var question: RemoteQuestion
-    public var token: String
-    // Of the token.
+    // Nil for a browser, which has no key to check it with.
+    public var token: String?
+    // Of the token, or for a browser of the question.
     public var digest: String
     public var closing: RemoteClosing?
 }

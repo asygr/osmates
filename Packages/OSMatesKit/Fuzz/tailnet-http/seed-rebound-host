@@ -1,6 +1,6 @@
-POST /v1/web/questions/apr-0123456789ab
+POST /v1/questions/apr-0123456789ab/answer
 Host: attacker.example:7332
 Origin: https://attacker.example:7332
 Content-Type: application/json
 
-{"allow":true}
+{"digest":"d","decision":{"isAllowed":true}}
