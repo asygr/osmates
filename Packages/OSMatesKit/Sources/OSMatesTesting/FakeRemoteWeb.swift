@@ -12,6 +12,8 @@ public final class FakePasskeyHelper: RemotePasskeyHelperService, Sendable {
         var signIns: [(RemoteDeviceID, UInt32)] = []
         var subscriptions: [(RemoteDeviceID, PushSubscription)] = []
         var removed: [(RemoteDeviceID, String)] = []
+        var questions: [[ApprovalRequest]] = []
+        var cursors: [UInt64?] = []
         var refusal: ServiceError?
     }
 
@@ -24,6 +26,27 @@ public final class FakePasskeyHelper: RemotePasskeyHelperService, Sendable {
     public var signIns: [(RemoteDeviceID, UInt32)] { state.withLock { $0.signIns } }
     public var subscriptions: [(RemoteDeviceID, PushSubscription)] { state.withLock { $0.subscriptions } }
     public var removed: [(RemoteDeviceID, String)] { state.withLock { $0.removed } }
+
+    // The sequence each read of the questions came after.
+    public var cursors: [UInt64?] { state.withLock { $0.cursors } }
+
+    public func ask(_ questions: [ApprovalRequest]) {
+        state.withLock { $0.questions.append(questions) }
+    }
+
+    public func questions(for passkey: RemoteDeviceID, after sequence: UInt64?, waiting wait: Duration) async throws
+        -> [ApprovalRequest]
+    {
+        state.withLock { $0.cursors.append(sequence) }
+        let deadline = ContinuousClock.now + wait
+        repeat {
+            if let batch = state.withLock({ $0.questions.isEmpty ? nil : $0.questions.removeFirst() }) {
+                return batch
+            }
+            try await Task.sleep(for: .milliseconds(5))
+        } while ContinuousClock.now < deadline
+        return []
+    }
 
     // What the next registration or sign-in is refused with, as osmatesd would.
     public func refuse(_ error: ServiceError?) {

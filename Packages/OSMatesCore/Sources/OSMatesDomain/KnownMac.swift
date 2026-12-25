@@ -167,7 +167,7 @@ public struct MacDevicePublicKeys: Codable, Hashable, Sendable {
 // What a connection to another Mac is for.
 public enum KnownMacDial: Codable, Hashable, Sendable {
     // Asks the Mac at an address to pair, and says the six digits.
-    case pair(MacDevicePublicKeys, model: String)
+    case pair(address: String, MacDevicePublicKeys, model: String)
     // The app's requests of the remote API.
     case requests(KnownMac)
     // The WebSocket at the path a view's ticket names.

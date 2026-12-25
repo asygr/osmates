@@ -46,7 +46,6 @@ public actor WebPushSender {
     private static let logger = Logger(subsystem: "com.osmates.OSMates", category: "remote")
 
     private let macName: String
-    private let requests: any RemoteDeviceRequests
     private let service: any RemotePasskeyHelperService
     private let signer: any PushSigner
     private let transport: any PushTransport
@@ -59,12 +58,11 @@ public actor WebPushSender {
     private var sent: Set<ApprovalID> = []
 
     public init(
-        macName: String, requests: any RemoteDeviceRequests, service: any RemotePasskeyHelperService,
-        signer: any PushSigner, transport: any PushTransport = URLSessionPushTransport(), wait: Duration = .seconds(30),
+        macName: String, service: any RemotePasskeyHelperService, signer: any PushSigner,
+        transport: any PushTransport = URLSessionPushTransport(), wait: Duration = .seconds(30),
         now: @escaping @Sendable () -> Date = { .now }
     ) {
         self.macName = macName
-        self.requests = requests
         self.service = service
         self.signer = signer
         self.transport = transport
@@ -98,7 +96,7 @@ public actor WebPushSender {
         var sequence: UInt64?
         var first = true
         while !Task.isCancelled {
-            guard let questions = try? await requests.questions(as: reader, after: sequence, waiting: wait) else {
+            guard let questions = try? await service.questions(for: reader, after: sequence, waiting: wait) else {
                 try? await Task.sleep(for: .seconds(5))
                 continue
             }
@@ -159,7 +157,7 @@ public actor WebPushSender {
 }
 
 // The VAPID key in the person's login keychain, kept as the device key is, with the helper on its access list: made the
-// first time a browser subscribes, found again by its label and tag (ADR-0151 point 3, ADR-0174).
+// first time a browser subscribes, found again by its label and tag (ADR-0174, ADR-0263).
 public final class KeychainPushSigner: PushSigner, Sendable {
     public static let label = "OSMates web push"
     static let tag = Data("com.osmates.OSMates.webpush".utf8)

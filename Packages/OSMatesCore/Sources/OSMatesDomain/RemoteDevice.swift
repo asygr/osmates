@@ -1,23 +1,18 @@
 import CryptoKit
 import Foundation
 
-// This Network: mTLS on every interface between the person's Macs, announced over Bonjour (ADR-0151).
+// This Network: the remote API over mTLS on every interface, announced over Bonjour (ADR-0263).
 public enum NetworkListener {
     public static let port: UInt16 = 7331
     public static let serviceType = "_osmates._tcp"
 }
 
-// A device that is the person on this Mac: `mac-` for a paired Mac or `key-` for a passkey with 12 lowercase hexadecimal
-// digits this Mac gives it, or for a device of the remote API the RFC 7638 thumbprint of its TLS key.
+// A device that is the person on this Mac: the RFC 7638 thumbprint of a paired device's TLS key, or `key-` and 12
+// lowercase hexadecimal digits this Mac gives a passkey.
 public struct RemoteDeviceID: Hashable, Sendable, Codable, LosslessStringConvertible, Comparable {
-    static let macPrefix = "mac-"
     static let passkeyPrefix = "key-"
 
     public let rawValue: String
-
-    public init() {
-        rawValue = Self.macPrefix + UUID().uuidString.lowercased().filter(\.isHexDigit).prefix(12)
-    }
 
     public static func passkey() -> RemoteDeviceID {
         RemoteDeviceID(unchecked: passkeyPrefix + UUID().uuidString.lowercased().filter(\.isHexDigit).prefix(12))
@@ -33,13 +28,13 @@ public struct RemoteDeviceID: Hashable, Sendable, Codable, LosslessStringConvert
     }
 
     public init?(_ description: String) {
-        guard Self.isGiven(description) || Self.isThumbprint(description) else { return nil }
+        guard Self.isPasskey(description) || Self.isThumbprint(description) else { return nil }
         rawValue = description
     }
 
-    private static func isGiven(_ text: String) -> Bool {
-        (text.hasPrefix(macPrefix) || text.hasPrefix(passkeyPrefix))
-            && text.dropFirst(4).isASCIIHex(count: 12, allowingUppercase: false)
+    private static func isPasskey(_ text: String) -> Bool {
+        text.hasPrefix(passkeyPrefix)
+            && text.dropFirst(passkeyPrefix.count).isASCIIHex(count: 12, allowingUppercase: false)
     }
 
     // 32 bytes in the one base64url form they have.
@@ -48,7 +43,6 @@ public struct RemoteDeviceID: Hashable, Sendable, Codable, LosslessStringConvert
     }
 
     public var isPasskey: Bool { rawValue.hasPrefix(Self.passkeyPrefix) }
-    // A device of the remote API, never a Mac of today's pairing or a passkey.
     public var isThumbprint: Bool { Self.isThumbprint(rawValue) }
 
     public var description: String { rawValue }
@@ -94,7 +88,7 @@ public struct DeviceFingerprint: Hashable, Sendable, Codable, CustomStringConver
         return p256Prefix + point
     }
 
-    // Four groups of four, as both Macs show it beside the code.
+    // Four groups of four.
     public var short: String {
         stride(from: 0, to: 16, by: 4).map { offset in
             let start = hex.index(hex.startIndex, offsetBy: offset)
@@ -119,7 +113,7 @@ public struct DeviceFingerprint: Hashable, Sendable, Codable, CustomStringConver
     }
 }
 
-// A Mac's name as the other Mac reported it: printable, at most 64 characters, never empty.
+// A device's name, as it reported it or the person typed it: printable, at most 64 characters, never empty.
 public enum DeviceName {
     public static let maximumLength = 64
 
@@ -129,7 +123,7 @@ public enum DeviceName {
         return printable
     }
 
-    // As a device of the remote API may call itself, or say its model: 1 to 64 Unicode scalars, all printable.
+    // As a device may call itself, or say its model: 1 to 64 Unicode scalars, all printable.
     public static func isSayable(_ name: String) -> Bool {
         (1...maximumLength).contains(name.unicodeScalars.count) && GuestText.printable(name) == name
             && !name.allSatisfy(\.isWhitespace)
@@ -143,55 +137,7 @@ public enum DeviceName {
     }
 }
 
-// A Mac that may connect to this one: the person typed its code here (ADR-0151 point 4).
-public struct PairedMac: Codable, Hashable, Sendable, Identifiable {
-    public var id: RemoteDeviceID
-    public var name: String
-    public var fingerprint: DeviceFingerprint
-    public var pairedAt: Date
-    public var lastSeenAt: Date?
-
-    public init(
-        id: RemoteDeviceID = RemoteDeviceID(), name: String, fingerprint: DeviceFingerprint, pairedAt: Date,
-        lastSeenAt: Date? = nil
-    ) {
-        self.id = id
-        self.name = name
-        self.fingerprint = fingerprint
-        self.pairedAt = Date(timeIntervalSince1970: pairedAt.timeIntervalSince1970.rounded(.down))
-        self.lastSeenAt = lastSeenAt.map { Date(timeIntervalSince1970: $0.timeIntervalSince1970.rounded(.down)) }
-    }
-
-    // What the trail records of it: never a code or a nonce.
-    public var reference: DeviceReference {
-        DeviceReference(id: id, name: name, fingerprint: fingerprint)
-    }
-}
-
-// A Mac this one reaches: the person confirmed here that it said it paired with this Mac.
-public struct RemoteMac: Codable, Hashable, Sendable, Identifiable {
-    public var id: RemoteDeviceID
-    public var name: String
-    public var fingerprint: DeviceFingerprint
-    // As the person typed it or Bonjour resolved it: a name or an address, with a port when not 7331.
-    public var address: String
-    public var pairedAt: Date
-    public var lastSeenAt: Date?
-
-    public init(
-        id: RemoteDeviceID = RemoteDeviceID(), name: String, fingerprint: DeviceFingerprint, address: String,
-        pairedAt: Date, lastSeenAt: Date? = nil
-    ) {
-        self.id = id
-        self.name = name
-        self.fingerprint = fingerprint
-        self.address = address
-        self.pairedAt = Date(timeIntervalSince1970: pairedAt.timeIntervalSince1970.rounded(.down))
-        self.lastSeenAt = lastSeenAt.map { Date(timeIntervalSince1970: $0.timeIntervalSince1970.rounded(.down)) }
-    }
-}
-
-// A paired Mac as the trail and a session's origin name it.
+// A paired device as the trail and a session's origin name it.
 public struct DeviceReference: Codable, Hashable, Sendable {
     public var id: RemoteDeviceID
     public var name: String
@@ -208,55 +154,13 @@ public struct DeviceReference: Codable, Hashable, Sendable {
 public struct RemoteDeviceBook: Codable, Hashable, Sendable {
     // This Mac's device certificate's, as osmates-remoted reported it.
     public var thisMac: DeviceFingerprint?
-    public var paired: [PairedMac]
-    public var reached: [RemoteMac]
     // The browsers' passkeys at this Mac's tailnet name, each a device (ADR-0174).
     public var passkeys: [Passkey]
 
-    public init(
-        thisMac: DeviceFingerprint? = nil, paired: [PairedMac] = [], reached: [RemoteMac] = [],
-        passkeys: [Passkey] = []
-    ) {
+    public init(thisMac: DeviceFingerprint? = nil, passkeys: [Passkey] = []) {
         self.thisMac = thisMac
-        self.paired = paired
-        self.reached = reached
         self.passkeys = passkeys
     }
-
-    // By id or name: ids are unique, and a name two lists hold needs its id.
-    public func find(_ name: String) throws(RemoteDeviceProblem) -> DeviceMatch {
-        if let id = RemoteDeviceID(name), !id.isThumbprint {
-            if let mac = paired.first(where: { $0.id == id }) { return .paired(mac) }
-            if let mac = reached.first(where: { $0.id == id }) { return .reached(mac) }
-            if let passkey = passkeys.first(where: { $0.id == id }) { return .passkey(passkey) }
-            throw .noSuchMac(name)
-        }
-        let matches =
-            paired.filter { $0.name == name }.map(DeviceMatch.paired)
-            + reached.filter { $0.name == name }.map(DeviceMatch.reached)
-            + passkeys.filter { $0.name == name }.map(DeviceMatch.passkey)
-        guard let match = matches.first else { throw .noSuchMac(name) }
-        guard matches.count == 1 else { throw .ambiguous(name) }
-        return match
-    }
-
-    // A Mac this one reaches, by id or name.
-    public func reachedMac(_ name: String) throws(RemoteDeviceProblem) -> RemoteMac {
-        let found = reached.filter { $0.id.rawValue == name || $0.name == name }
-        guard let mac = found.first else { throw .noSuchMac(name) }
-        guard found.count == 1 else { throw .ambiguous(name) }
-        return mac
-    }
-
-    public var listing: RemoteDevices {
-        RemoteDevices(thisMac: thisMac, paired: paired, reached: reached, passkeys: passkeys.map(\.listing))
-    }
-}
-
-public enum DeviceMatch: Hashable, Sendable {
-    case paired(PairedMac)
-    case reached(RemoteMac)
-    case passkey(Passkey)
 }
 
 public enum RemoteDeviceProblem: Error, Hashable, Sendable, Worded {
@@ -266,7 +170,7 @@ public enum RemoteDeviceProblem: Error, Hashable, Sendable, Worded {
 
     public func description(in words: Wording) -> String {
         switch self {
-        case .noSuchMac(let name): words("No Mac or passkey \(GuestText.quoted(name)) is paired with this one.")
+        case .noSuchMac(let name): words("There is no paired device \(GuestText.quoted(name)).")
         case .ambiguous(let name):
             words(
                 """
@@ -283,15 +187,52 @@ public enum RemoteDeviceProblem: Error, Hashable, Sendable, Worded {
     }
 }
 
-// `osmates remote devices`: the Macs that may connect here and those this Mac reaches.
+// `osmates remote devices`: the devices that may connect here, and the Macs this one reaches.
 public struct RemoteDevices: Codable, Hashable, Sendable {
+    public struct Paired: Codable, Hashable, Sendable {
+        public var id: RemoteDeviceID
+        public var name: String
+        public var kind: PairedDevice.Kind
+        public var model: String?
+        public var fingerprint: DeviceFingerprint
+        public var pairedAt: Date
+        public var lastSeenAt: Date?
+
+        public init(_ device: PairedDevice) {
+            id = device.id
+            name = device.name
+            kind = device.kind
+            model = device.model
+            fingerprint = device.fingerprint
+            pairedAt = device.pairedAt
+            lastSeenAt = device.lastUsedAt
+        }
+    }
+
+    public struct Reached: Codable, Hashable, Sendable {
+        public var id: RemoteDeviceID
+        public var name: String
+        public var fingerprint: DeviceFingerprint
+        // Where it answered last.
+        public var address: String
+        public var pairedAt: Date
+
+        public init(_ mac: KnownMac) {
+            id = mac.id
+            name = mac.name
+            fingerprint = mac.fingerprint
+            address = (mac.lastAddress ?? mac.addresses.first)?.text ?? ""
+            pairedAt = mac.pairedAt
+        }
+    }
+
     public var thisMac: DeviceFingerprint?
-    public var paired: [PairedMac]
-    public var reached: [RemoteMac]
+    public var paired: [Paired]
+    public var reached: [Reached]
     public var passkeys: [PasskeyListing]
 
     public init(
-        thisMac: DeviceFingerprint?, paired: [PairedMac], reached: [RemoteMac], passkeys: [PasskeyListing] = []
+        thisMac: DeviceFingerprint?, paired: [Paired], reached: [Reached], passkeys: [PasskeyListing] = []
     ) {
         self.thisMac = thisMac
         self.paired = paired
@@ -359,17 +300,14 @@ public enum DeviceAddress: Hashable, Sendable, CustomStringConvertible {
     }
 }
 
-// What the other Mac's osmatesd found above `osmates mcp --mac`, with the profile it asked for (ADR-0151 point 6).
+// What the other Mac's osmatesd found above `osmates mcp --mac`, with the profile it asked for (ADR-0279).
 public struct DeviceMCPHello: Codable, Hashable, Sendable {
     public var client: AgentClient
     public var profile: AgentProfile
-    // A session the host kept 2 minutes after its connection was cut, which this one takes back.
-    public var resuming: RemoteSessionID?
 
-    public init(client: AgentClient, profile: AgentProfile, resuming: RemoteSessionID? = nil) {
+    public init(client: AgentClient, profile: AgentProfile) {
         self.client = client
         self.profile = profile
-        self.resuming = resuming
     }
 
     // A program's client as the host keys it: a guest's or a token's can't come from another Mac.
@@ -388,7 +326,7 @@ public struct DeviceMCPHello: Codable, Hashable, Sendable {
     }
 }
 
-// A paired Mac stands for the client above its `osmates mcp --mac` (ADR-0150 point 8, ADR-0151 point 6).
+// A paired Mac stands for the client above its `osmates mcp --mac` (ADR-0150 point 8, ADR-0279).
 // A cloud client stands for its grant, by the access token it sent (ADR-0194).
 public enum RemoteCredential: Codable, Hashable, Sendable {
     case token(RemoteTokenDigest)
@@ -415,7 +353,7 @@ public enum RemoteCredentialID: Codable, Hashable, Sendable {
         if case .cloud(let id) = self { id } else { nil }
     }
 
-    // `remote:<token id>`, `remote:<device id>:<client key>` (ADR-0151 point 6) or `remote:<grant id>`.
+    // `remote:<token id>`, `remote:<device id>:<client key>` or `remote:<grant id>`.
     public var clientKey: String {
         switch self {
         case .token(let id): AgentClient.remoteKeyPrefix + id.rawValue
@@ -456,18 +394,18 @@ public enum RemoteNetworkState: Codable, Hashable, Sendable {
     public var isListening: Bool { self == .listening || self == .localNetworkDenied }
 }
 
-// Read with the keychain's dialogs off: the helper never waits on one in the background (ADR-0151 point 3).
+// Read with the keychain's dialogs off: the helper never waits on one in the background.
 public enum DeviceKeyProblem: String, Codable, Hashable, Sendable, CaseIterable {
     // A build the key's access list doesn't name, or a locked login keychain; Allow… reads it with the dialog.
     case needsPermission
     // The person said no in that dialog.
     case denied
-    // The key or its certificate is gone, or isn't the one the paired Macs know.
+    // The key or its certificate is gone, or isn't the one the paired devices know.
     case missing
     // The keychain refused it otherwise.
     case unreadable
 
-    // Only a new key, which every paired Mac pairs with again, is left.
+    // Only a new key, which every paired device pairs with again, is left.
     public var needsNewKey: Bool { self != .needsPermission }
 
     // What each surface says before how it offers to go on.
@@ -511,7 +449,7 @@ public enum DeviceKeyOutcome: Codable, Hashable, Sendable {
     }
 }
 
-// `osmates remote key new`: the new key, and the Macs that must pair again.
+// `osmates remote key new`: the new key, and the devices that must pair again.
 public struct DeviceKeyRenewal: Codable, Hashable, Sendable {
     public var status: RemoteStatus
     public var dropped: [DeviceReference]
@@ -531,7 +469,7 @@ public struct RemoteHelperHello: Codable, Hashable, Sendable {
     }
 }
 
-// An outgoing connection osmatesd asks osmates-remoted to make for the app or the command line (ADR-0151 point 5).
+// A connection to another Mac that osmatesd asks osmates-remoted to make (ADR-0279).
 public struct RemoteDialID: Hashable, Sendable, Codable, LosslessStringConvertible {
     public let rawValue: String
 
@@ -563,79 +501,23 @@ public struct RemoteDialID: Hashable, Sendable, Codable, LosslessStringConvertib
     }
 }
 
-public enum RemoteDialRoute: Codable, Hashable, Sendable {
-    // A pairing from this Mac's side.
-    case pair
-    case events
-    case mcp(DeviceMCPHello)
-    case view(machine: String)
-    // Over the other Mac's remote API.
-    case known(KnownMacDial)
-}
-
-// A dial in osmatesd's state for the helper: where, the key to pin unless it pairs, and what for.
+// A dial in osmatesd's state for the helper.
 public struct RemoteDial: Codable, Hashable, Sendable {
     public var id: RemoteDialID
-    public var address: String
-    public var pin: DeviceFingerprint?
-    // The Mac this one reaches, unless it pairs, and its name, which a refusal names.
-    public var mac: RemoteDeviceID?
-    public var name: String?
-    public var route: RemoteDialRoute
+    public var to: KnownMacDial
 
-    public init(
-        id: RemoteDialID = RemoteDialID(), address: String, pin: DeviceFingerprint?, mac: RemoteDeviceID?,
-        name: String? = nil, route: RemoteDialRoute
-    ) {
+    public init(id: RemoteDialID = RemoteDialID(), to: KnownMacDial) {
         self.id = id
-        self.address = address
-        self.pin = pin
-        self.mac = mac
-        self.name = name
-        self.route = route
+        self.to = to
     }
 }
 
 // What the helper answers a dial: the socket comes with it as the request's attachment (ADR-0084 point 10).
 public enum RemoteDialOutcome: Codable, Hashable, Sendable {
-    // The host's session for MCP, which a cut connection takes back within 2 minutes.
-    case connected(session: RemoteSessionID?)
+    case connected
     // What the other Mac said of a machine this one sends there, without a socket.
     case answered(ArrivalAnswer)
-    // A ServiceError's code and text, as the host or this helper refused it.
-    case failed(DeviceRefusal)
+    case failed(FailureReason)
     // This Mac's device key doesn't serve without the person, whether or not This Network is on.
     case keyRefused(DeviceKeyProblem)
-}
-
-// What the app or the command line asks for: a paired Mac or an address, and a route.
-public struct RemoteMacRequest: Codable, Hashable, Sendable {
-    public enum Route: Codable, Hashable, Sendable {
-        case pair
-        case events
-        // The client above the command osmatesd finds itself, from the process that asks.
-        case mcp(profile: AgentProfile, resuming: RemoteSessionID?)
-        // A machine of the paired Mac, by its id or name there: view messages on the socket (ADR-0174).
-        case view(machine: String)
-    }
-
-    // By id or name for events and MCP; an address or a name to pair with.
-    public var mac: String
-    public var route: Route
-
-    public init(mac: String, route: Route) {
-        self.mac = mac
-        self.route = route
-    }
-}
-
-// The socket osmatesd hands over comes with this, as the reply's attachment.
-public struct RemoteMacConnection: Codable, Hashable, Sendable {
-    public var mac: RemoteMac?
-    public var session: RemoteSessionID?
-
-    public init(mac: RemoteMac?, session: RemoteSessionID?) {
-        self.mac = mac
-        self.session = session
-    }
 }

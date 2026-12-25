@@ -3,8 +3,8 @@ import Synchronization
 import XCTest
 
 enum RemoteUITestSupport {
-    // `osmates remote pair` as the other Mac: it asks on a terminal, so script(1) gives it one, and the test reads what
-    // it prints and types its answers.
+    // `osmates remote pair` as the other Mac: --to asks on a terminal, so script(1) gives it one, and the test reads
+    // what it prints and types its answers.
     final class PairingCommand {
         // What it printed so far, as the pipe's handler adds it on its own queue.
         private final class Printed: Sendable {
@@ -34,20 +34,15 @@ enum RemoteUITestSupport {
             printed.text.withLock { $0 }
         }
 
-        // How many times, as the host, it asked for the code the other Mac shows.
-        var codeAsks: Int {
-            text.ranges(of: "Type the code").count
-        }
-
         @discardableResult
         func waitFor(_ words: String, timeout: TimeInterval) -> Bool {
             UITestSupport.waitUntil(timeout: timeout) { self.text.contains(words) }
         }
 
-        // The 6 digits it says to type on the host.
-        func code(timeout: TimeInterval) -> String? {
-            _ = UITestSupport.waitUntil(timeout: timeout) { self.text.firstMatch(of: /Type (\d{6}) on/) != nil }
-            return text.firstMatch(of: /Type (\d{6}) on/).map { String($0.output.1) }
+        // The 6 digits it prints.
+        func digits(timeout: TimeInterval) -> String? {
+            _ = UITestSupport.waitUntil(timeout: timeout) { self.text.firstMatch(of: /show (\d{6})/) != nil }
+            return text.firstMatch(of: /show (\d{6})/).map { String($0.output.1) }
         }
 
         func send(_ line: String) {

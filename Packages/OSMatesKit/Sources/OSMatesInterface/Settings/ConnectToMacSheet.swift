@@ -2,8 +2,9 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// Connect to a Mac…: this Mac picks the other, which has Pair a Mac… open. Both show a number to compare, or this one a
-// code to type there. A typed name or address reaches it over the person's VPN (ADR-0151 points 4 and 5, ADR-0279). Its buttons only dismiss: the presenter's onDismiss ends the attempt, however it closes.
+// Connect to a Mac…: this Mac picks the other, which has Pair a Mac… open, and both show a number to compare. A typed
+// name or address reaches it over the person's VPN (ADR-0279). Its buttons only dismiss: the presenter's onDismiss ends
+// the attempt, however it closes.
 public struct ConnectToMacSheet: View {
     @Environment(PairingModel.self) private var pairing
     @Environment(NearbyMacsModel.self) private var nearby
@@ -76,26 +77,6 @@ public struct ConnectToMacSheet: View {
             title()
             WaitingLine(String(localized: "Connecting…", bundle: .module))
                 .accessibilityIdentifier("connect.connecting")
-        case .code(let code, let host, let fingerprint):
-            PageTitle(
-                title: String(localized: "Pair with “\(host)”", bundle: .module),
-                lead: String(localized: "Type this code on “\(host)”.", bundle: .module), font: .title2)
-            Text(Self.spaced(code))
-                .font(.largeTitle.bold().monospacedDigit())
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity)
-                .accessibilityIdentifier("connect.code")
-            PairingKeyNote(key: fingerprint.short, mac: host)
-        case .confirm(let host, let name):
-            PageTitle(
-                title: String(localized: "Did “\(host)” say it paired with “\(name)”?", bundle: .module),
-                lead: String(
-                    localized: "Keep the pairing only if it did: then this Mac reaches its machines.",
-                    bundle: .module),
-                font: .title2
-            )
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("connect.question")
         case .compare(let digits):
             title(
                 String(
@@ -130,16 +111,6 @@ public struct ConnectToMacSheet: View {
         PageTitle(title: String(localized: "Connect to a Mac", bundle: .module), lead: lead, font: .title2)
     }
 
-    // Read in two halves, and still the six digits when VoiceOver reads them or the person copies them.
-    static func spaced(_ code: String) -> AttributedString {
-        var text = AttributedString(code)
-        if code.count > 3 {
-            let third = text.index(text.startIndex, offsetByCharacters: 2)
-            text[third..<text.index(afterCharacter: third)].kern = 12
-        }
-        return text
-    }
-
     @ViewBuilder private var buttons: some View {
         switch pairing.joining {
         case .kept?, .failed?:
@@ -151,21 +122,6 @@ public struct ConnectToMacSheet: View {
             .buttonStyle(.glassProminent)
             .keyboardShortcut(.defaultAction)
             .accessibilityIdentifier("connect.close")
-        case .confirm?:
-            cancel
-            // Neither leads: the person answers what the other Mac said.
-            Button {
-                Task { await pairing.confirm(false) }
-            } label: {
-                Text("It Didn’t", bundle: .module)
-            }
-            .accessibilityIdentifier("connect.decline")
-            Button {
-                Task { await pairing.confirm(true) }
-            } label: {
-                Text("It Did", bundle: .module)
-            }
-            .accessibilityIdentifier("connect.keep")
         case .compare?:
             cancel
             // It doesn't lead, so that a comparison comes first.
@@ -175,7 +131,7 @@ public struct ConnectToMacSheet: View {
                 Text("Numbers Match", bundle: .module)
             }
             .accessibilityIdentifier("connect.match")
-        case .connecting?, .code?, .allowing?:
+        case .connecting?, .allowing?:
             cancel
         case nil:
             cancel

@@ -4,23 +4,25 @@ import Foundation
 import OSMatesApplication
 import OSMatesDomain
 import OSMatesMacClient
+import OSMatesMobileApplication
+import OSMatesMobileDomain
 import OSMatesPlatform
 import OSMatesXPC
 
-// Local's tokens (ADR-0150), This Network's paired Macs (ADR-0151), the browser at the tailnet name (ADR-0174) and cloud
-// clients at its Funnel name (ADR-0194).
+// Local's tokens (ADR-0150), This Network's paired devices (ADR-0263) and the Macs this one reaches (ADR-0279), the
+// browser at the tailnet name (ADR-0174) and cloud clients at its Funnel name (ADR-0194).
 struct RemoteCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "remote",
         abstract:
-            "Serve the MCP tools over HTTP on this Mac, pair it with your other Macs, and reach it from a browser.",
+            "Serve the MCP tools over HTTP on this Mac, pair it with your other devices, and reach it from a browser.",
         discussion: """
             With Local on, OSMates serves MCP over Streamable HTTP at \(LocalListener.url), on this Mac's loopback \
             only. Each request needs a token you made, as `Authorization: Bearer <token>`, and its session is held \
             to the token's profile.
 
-            With This Network on, your other Macs pair with this one on port \(NetworkListener.port) and see its \
-            machines. An agent there drives them with `osmates mcp --mac`.
+            With This Network on, your other Macs, iPhones and iPads pair with this Mac on port \
+            \(NetworkListener.port) and see its machines. An agent on a Mac drives them with `osmates mcp --mac`.
 
             With the tailnet browser on, a browser in your Tailscale tailnet opens this Mac on port \
             \(TailnetListener.port) and signs in with a passkey. With Cloud Clients on, a cloud MCP client reaches \
@@ -34,27 +36,18 @@ struct RemoteCommand: AsyncParsableCommand {
             $ osmates remote set local on
             $ osmates remote token create my-script --profile operator
             """,
-        subcommands: subcommands,
-        defaultSubcommand: Status.self)
-
-    // A Debug build also plays a paired Mac's view for guest checks (RemoteViewDriver).
-    #if DEBUG
-        static let subcommands: [any ParsableCommand.Type] = [
-            Status.self, Change.self, Tokens.self, Token.self, Connections.self, Devices.self, Pair.self, Unpair.self,
-            Key.self, PasskeyCommand.self, Clients.self, RemoteViewDriver.self,
-        ]
-    #else
-        static let subcommands: [any ParsableCommand.Type] = [
+        subcommands: [
             Status.self, Change.self, Tokens.self, Token.self, Connections.self, Devices.self, Pair.self, Unpair.self,
             Key.self, PasskeyCommand.self, Clients.self,
-        ]
-    #endif
+        ],
+        defaultSubcommand: Status.self)
 
     struct Status: AsyncParsableCommand, JSONCommand {
         static let configuration = CommandConfiguration(
             commandName: "status",
             abstract:
-                "Say whether Local and This Network are on, where clients connect, the paired Macs and this Mac's key.")
+                "Say whether Local and This Network are on, where clients connect, the paired devices and this Mac's key."
+        )
 
         @OptionGroup var output: OutputOptions<RemoteStatus>
 
@@ -75,7 +68,7 @@ struct RemoteCommand: AsyncParsableCommand {
             discussion: """
                 `set local on` listens on port \(LocalListener.port) of \(LocalListener.host) and \
                 \(LocalListener.ipv6Host) alone, out of reach of machines and other computers. `set network on` \
-                listens on port \(NetworkListener.port) of every interface for your paired Macs alone, and announces \
+                listens on port \(NetworkListener.port) of every interface for your paired devices alone, and announces \
                 this Mac as \(NetworkListener.serviceType). Machines are shut out before any TLS.
 
                 `set tailnet on` serves HTTPS on port \(TailnetListener.port) of this Mac's tailnet addresses, with a \
@@ -253,7 +246,7 @@ struct RemoteCommand: AsyncParsableCommand {
                 ?? (status.networkListening
                     ? "listens on port \(NetworkListener.port)" : "starts on port \(NetworkListener.port)")
             lines.append(
-                "This Network is on and \(state), with \(count(status.pairedMacs, "Mac")) that may connect here.")
+                "This Network is on and \(state), with \(count(status.pairedDevices, "device")) that may connect here.")
             if status.localNetworkDenied {
                 lines.append(
                     "Your other Macs don't list this one: OSMates can't use the local network. Turn on OSMates in "
@@ -265,7 +258,7 @@ struct RemoteCommand: AsyncParsableCommand {
         // A Mac that only connects out needs its key too.
         if let key = status.deviceKey {
             if !status.settings.network {
-                lines.append("Connections to your paired Macs fail: \(key.reason).")
+                lines.append("Connections to your other Macs fail: \(key.reason).")
             }
             lines.append(Key.next(key))
         }
@@ -312,7 +305,7 @@ struct RemoteCommand: AsyncParsableCommand {
         static let configuration = CommandConfiguration(
             commandName: "devices",
             abstract:
-                "List the Macs and passkeys that may connect to this one and the Macs this one reaches, with their keys."
+                "List the devices and passkeys that may connect to this Mac and the Macs this one reaches, with their keys."
         )
 
         @OptionGroup var output: OutputOptions<RemoteDevices>
@@ -326,9 +319,8 @@ struct RemoteCommand: AsyncParsableCommand {
             if let fingerprint = devices.thisMac {
                 print("This Mac's key: \(fingerprint.short)")
             }
-            if MacClientSwitch.isOn { try await OtherMacsCommand.list() }
             guard !devices.paired.isEmpty || !devices.reached.isEmpty || !devices.passkeys.isEmpty else {
-                print("No Mac or passkey is paired yet. Pair a Mac with `osmates remote pair`.")
+                print("No device or passkey is paired yet. Pair one with `osmates remote pair`.")
                 return
             }
             for passkey in devices.passkeys {
@@ -336,134 +328,152 @@ struct RemoteCommand: AsyncParsableCommand {
                 let push = passkey.notifications == 0 ? "" : ", \(count(passkey.notifications, "browser")) notified"
                 print("\(passkey.name) (\(passkey.id)): a passkey at \(passkey.site)\(seen)\(push)")
             }
-            for mac in devices.paired {
-                let seen = mac.lastSeenAt.map { ", last seen \($0.formatted(.iso8601))" } ?? ""
-                print("\(mac.name) (\(mac.id)): may connect here, key \(mac.fingerprint.short)\(seen)")
+            for device in devices.paired {
+                let seen = device.lastSeenAt.map { ", last seen \($0.formatted(.iso8601))" } ?? ""
+                print(
+                    "\(device.name) (\(device.id)): \(RemoteCommand.kind(device.kind)), may connect here, key "
+                        + "\(device.fingerprint.short)\(seen)")
             }
             for mac in devices.reached {
-                let seen = mac.lastSeenAt.map { ", last reached \($0.formatted(.iso8601))" } ?? ""
                 print(
-                    "\(mac.name) (\(mac.id)): this Mac reaches it at \(mac.address), key \(mac.fingerprint.short)\(seen)"
-                )
+                    "\(mac.name) (\(mac.id)): this Mac reaches it at \(mac.address), key \(mac.fingerprint.short)")
             }
+        }
+    }
+
+    static func kind(_ kind: PairedDevice.Kind) -> String {
+        switch kind {
+        case .iPhone: "iPhone"
+        case .iPad: "iPad"
+        case .appleWatch: "Apple Watch"
+        case .mac: "Mac"
         }
     }
 
     struct Pair: AsyncParsableCommand {
         static let configuration = CommandConfiguration(
-            commandName: "pair", abstract: "Pair this Mac with another of yours.",
+            commandName: "pair", abstract: "Pair this Mac with another Mac, an iPhone or an iPad of yours.",
             discussion: """
-                Without --to, this Mac is the host: a pairing window opens for 5 minutes, and once the other Mac \
-                connects you type the 6 digits it shows here. With --to, this Mac connects to that one, which must \
-                have its window open: it shows the code to type there, then asks you to confirm that the other Mac \
-                said it paired with this one. Each Mac then keeps the other's key, and the code is never kept.
+                Without --to, this Mac waits 5 minutes for a device that wants to use it. You allow it in OSMates on \
+                this Mac, which opens to ask. With --to, this Mac asks to use that one, which must wait for it, by \
+                this command or by Pair a Mac in Settings > Remote, and you answer here, on a terminal. Either way \
+                both screens show the same 6 digits, and you compare them.
                 """)
 
         @Option(help: "The other Mac: a name or an address on your network or VPN, with :port when not 7331.")
         var to: String?
 
         func run() async throws {
-            guard isatty(STDIN_FILENO) != 0 else {
-                throw ValidationError("Pairing asks you to type or confirm a code, which needs a terminal.")
-            }
-            if let to, MacClientSwitch.isOn {
-                try await OtherMacsCommand.pair(to: to)
-            } else if let to {
-                try await pair(to: to)
+            if let to {
+                guard isatty(STDIN_FILENO) != 0 else {
+                    throw ValidationError("Pairing with --to asks you to compare a number, which needs a terminal.")
+                }
+                try await ask(to)
             } else {
-                try await host()
+                try await wait()
             }
         }
 
-        // The window here; the person types the code the other Mac shows.
-        private func host() async throws {
+        private func wait() async throws {
             let service = makeService()
-            var status = try await service.openPairingWindow()
-            let until = status.expires.map { " until \(Wording.english.time($0))" } ?? ""
-            print(
-                "Pairing is open\(until). On the other Mac, choose Connect to a Mac... in Settings > Remote and pick "
-                    + "this Mac, or run `osmates remote pair --to <this Mac's name or address>`.")
+            var status = try await service.openDeviceWindow(.compare)
+            guard let window = status.window else { throw Self.ended("No device was paired.") }
+            let signals = onFirstSignal(of: [SIGINT, SIGTERM]) { number in
+                Task {
+                    try? await service.closeDeviceWindow()
+                    OSMatesCommand.end(by: number)
+                }
+            }
+            defer { for signal in signals { signal.cancel() } }
+            // A device that pairs anew keeps its ID, and a Watch comes with its iPhone.
+            let before = Dictionary(uniqueKeysWithValues: status.devices.map { ($0.id, $0.pairedAt) })
+            printNow(
+                """
+                This Mac waits until \(Wording.english.time(window.expiresAt)). On another Mac, choose Connect to a \
+                Mac in Settings > Remote, or run `osmates remote pair --to <address>`. On an iPhone or iPad, choose \
+                Add a Mac, then Enter Address Instead. This Mac's addresses:
+                """)
+            for address in window.addresses { printNow("  \(address.text)") }
+            var asked: PairedDevicesStatus.Question?
             while true {
-                if let fingerprint = status.askingFingerprint, let name = status.askingName {
-                    print(
-                        "Type the code \(GuestText.quoted(name)) shows (its key \(fingerprint.short)): ", terminator: ""
-                    )
-                    guard let typed = readLine(strippingNewline: true) else {
-                        try? await service.closePairingWindow()
-                        throw ExitCode.failure
-                    }
-                    switch try await service.typePairingCode(typed) {
-                    case .paired(let mac):
-                        print("Paired with \(mac.name) (\(mac.id)). Confirm on \(mac.name) that this Mac said so.")
-                        return
-                    case .wrong(let left):
-                        print("That isn't the code. \(count(left, "try")) left.")
-                        continue
-                    case .ended(let end):
-                        printError(end.reason)
-                        throw ExitCode.failure
-                    }
+                if let added = status.devices.first(where: { $0.owner == nil && before[$0.id] != $0.pairedAt }) {
+                    printNow("Paired with \(added.name). It can use this Mac now.")
+                    return
                 }
-                if !status.open {
-                    printError((status.ended ?? .expired).reason)
-                    throw ExitCode.failure
+                if let question = status.question, let digits = question.digits {
+                    if question.id != asked?.id {
+                        let kind = RemoteCommand.kind(question.kind)
+                        printNow(
+                            """
+                            \(GuestText.quoted(question.name)) (\(kind), \(question.address)) asks to use this Mac. \
+                            It must show \(digits). Compare them, then allow it in OSMates on this Mac.
+                            """)
+                    }
+                    asked = question
+                } else if let asked {
+                    try await service.closeDeviceWindow()
+                    let name = GuestText.quoted(asked.name)
+                    throw Self.ended(
+                        Date.now < asked.expiresAt
+                            ? "\(name) wasn't paired: it was not allowed, or it stopped asking."
+                            : "\(name) wasn't paired: nobody allowed it in time.")
+                } else if status.window == nil {
+                    throw Self.ended("No device was paired: none asked in time.")
                 }
-                status = try await service.pairingStatus(after: status.sequence, waiting: .seconds(30))
+                status = try await service.pairedDevicesStatus(after: status.sequence, waiting: .seconds(30))
             }
         }
 
-        // The other Mac's window: this Mac shows the code, then the person confirms what the host said.
-        private func pair(to address: String) async throws {
-            let (_, socket) = try await makeService().connectRemoteMac(RemoteMacRequest(mac: address, route: .pair))
-            let lines = LineSocket(socket, limit: DeviceProtocol.maximumFrame)
-            defer { lines.close() }
-            for await line in lines.lines {
-                guard let progress = try? DeviceFrames.progress(line) else { break }
-                switch progress {
-                case .code(let code, let host, let fingerprint):
-                    print("Type \(code) on \(GuestText.quoted(host)) (its key \(fingerprint.short)).")
-                case .hostPaired(let host, let named):
-                    print(
-                        "Did \(GuestText.quoted(host)) say it paired with \(GuestText.quoted(named))? [y/N] ",
-                        terminator: "")
-                    let keep = readLine()?.lowercased().hasPrefix("y") == true
-                    await lines.send(DeviceFrames.encode(PairingProgress.keep(keep)))
-                case .kept(let mac):
-                    print(
-                        "Paired with \(mac.name) (\(mac.id)). Its machines show in OSMates' library, and `osmates mcp "
-                            + "--mac \(GuestText.quoted(mac.name))` drives them.")
-                    return
-                case .failed(let reason):
-                    printError(reason.description)
-                    throw ExitCode.failure
-                case .refused(let refusal):
-                    throw ServiceError(refusal)
-                case .keep:
-                    break
+        private static func ended(_ reason: String) -> ExitCode {
+            printError(reason)
+            return .failure
+        }
+
+        private static func agrees(_ question: String) -> Bool {
+            print("\(question) [y/N] ", terminator: "")
+            return readLine()?.lowercased().hasPrefix("y") == true
+        }
+
+        private func ask(_ address: String) async throws {
+            let service = makeService()
+            let pairing = RelayedPairing(macs: service) { LineSocket($0, limit: $1) }
+            do throws(PairingFailure) {
+                let conversation = try await pairing.ask(address)
+                defer { conversation.close() }
+                guard Self.agrees("Do both Macs show \(conversation.digits)?") else {
+                    await conversation.cancel()
+                    throw .otherDigits
                 }
+                print("Now allow this Mac on the other one.")
+                guard let mac = KnownMac(try await conversation.allowed()) else { throw .notSaved }
+                do { try await service.addKnownMac(mac) } catch { throw .notSaved }
+                print(
+                    "Paired with \(mac.name) (\(mac.id)). Its machines show in OSMates' library, and `osmates mcp "
+                        + "--mac \(GuestText.quoted(mac.name))` drives them.")
+            } catch {
+                printError("Can't pair with \(address): \(error.reason(address)).")
+                throw ExitCode.failure
             }
-            printError("The pairing ended before it was kept.")
-            throw ExitCode.failure
         }
     }
 
     struct Unpair: AsyncParsableCommand {
         static let configuration = CommandConfiguration(
             commandName: "unpair",
-            abstract: "Unpair a Mac or remove a passkey, by its name or id as `osmates remote devices` lists it.",
+            abstract:
+                "Unpair a Mac, iPhone or iPad, or remove a passkey, by its name or id in `osmates remote devices`.",
             discussion: """
-                A Mac that may connect here loses its connections and its agents' sessions here at once, with their \
-                hold on machines, and what you allowed its agents. A Mac this one reaches goes from Remote Macs. A \
-                passkey's browsers are signed out and get no more notifications.
+                A device that may connect here loses its connections and its agents' sessions here at once, with \
+                their hold on machines, and what you allowed its agents. A Mac this one reaches goes from Remote \
+                Macs. A name removes both when two Macs use each other. A passkey's browsers are signed out and get \
+                no more notifications.
                 """)
 
-        @Argument(help: "The Mac's or the passkey's name or id.")
-        var mac: String
+        @Argument(help: "The device's or the passkey's name or id.")
+        var device: String
 
         func run() async throws {
-            let gone = MacClientSwitch.isOn ? try await OtherMacsCommand.forget(mac) : nil
-            let device: DeviceReference
-            if let gone { device = gone } else { device = try await makeService().unpairDevice(mac) }
+            let device = try await makeService().unpairDevice(device)
             print("Unpaired \(device.name) (\(device.id)).")
         }
     }
@@ -474,10 +484,10 @@ struct RemoteCommand: AsyncParsableCommand {
             commandName: "key", abstract: "Allow this Mac's device key again, or make a new one.",
             discussion: """
                 After an update or a build from source, the login keychain can ask before OSMates uses this Mac's \
-                device key, and This Network stops and connections to your paired Macs fail until you answer. \
+                device key, and This Network stops and connections to your other Macs fail until you answer. \
                 `key allow` shows the keychain's dialog on this Mac's screen: choose Always Allow, and the key and \
                 every pairing stay as they are. `key new` makes a new key when the old one is gone or refused: every \
-                paired Mac then pairs again.
+                paired device then pairs again.
                 """,
             subcommands: [Allow.self, New.self])
 
@@ -487,9 +497,9 @@ struct RemoteCommand: AsyncParsableCommand {
                 "Run `osmates remote key allow` and choose Always Allow in the keychain's dialog on this Mac's screen."
             case .denied:
                 "Run `osmates remote key allow` to be asked again, or `osmates remote key new` for a new key, which "
-                    + "every paired Mac pairs with again."
+                    + "every paired device pairs with again."
             case .missing, .unreadable:
-                "Run `osmates remote key new` for a new key, which every paired Mac pairs with again."
+                "Run `osmates remote key new` for a new key, which every paired device pairs with again."
             }
         }
 
@@ -515,9 +525,9 @@ struct RemoteCommand: AsyncParsableCommand {
 
         struct New: AsyncParsableCommand, JSONCommand {
             static let configuration = CommandConfiguration(
-                abstract: "Make a new device key for this Mac; every paired Mac pairs again.",
+                abstract: "Make a new device key for this Mac; every paired device pairs again.",
                 discussion: """
-                    The Macs that may connect here and those this Mac reaches pin the old key, so each pairing goes \
+                    The devices that may connect here and the Macs this one reaches pin the old key, so each pairing goes \
                     with it, and their sessions here end with their hold on machines. Without --yes, it asks first.
                     """)
 
@@ -530,17 +540,17 @@ struct RemoteCommand: AsyncParsableCommand {
                 // JSON output carries only the result (ADR-0130), so it never asks.
                 if !yes, output.json {
                     throw ValidationError(
-                        "Pass --yes with --json: a new key unpairs every Mac, and --json asks nothing.")
+                        "Pass --yes with --json: a new key unpairs every device, and --json asks nothing.")
                 }
                 let service = makeService()
                 if !yes {
                     let devices = try await service.remoteDevices()
-                    let macs = devices.paired.count + devices.reached.count
+                    let paired = devices.paired.count + devices.reached.count
                     guard isatty(STDIN_FILENO) != 0 else {
                         throw ValidationError("Pass --yes to make a new key without a terminal to ask on.")
                     }
                     print(
-                        "A new key unpairs \(count(macs, "Mac")), and each pairs with this one again. Make it? [y/N] ",
+                        "A new key unpairs \(count(paired, "device")), and each pairs with this one again. Make it? [y/N] ",
                         terminator: "")
                     guard readLine()?.lowercased().hasPrefix("y") == true else {
                         print("Nothing changed.")
@@ -552,8 +562,8 @@ struct RemoteCommand: AsyncParsableCommand {
                     try output.printJSON(renewal)
                     return
                 }
-                for mac in renewal.dropped {
-                    print("Unpaired \(mac.name) (\(mac.id)).")
+                for device in renewal.dropped {
+                    print("Unpaired \(device.name) (\(device.id)).")
                 }
                 print(RemoteCommand.describe(renewal.status))
             }

@@ -44,7 +44,8 @@ final class ClientMac: KnownMacService, KnownMacConnector {
     let store: Store
     let macs: KnownMacs
     let remote: RemoteSessions
-    private let following: Task<Void, Never>
+    let helper: RemoteHelper
+    private let running: Task<Void, Never>
 
     init(store: Store = Store(), keys: MemoryKeys? = nil) async throws {
         let keys = try keys ?? MemoryKeys()
@@ -52,7 +53,7 @@ final class ClientMac: KnownMacService, KnownMacConnector {
             store: store, maker: Maker(keys: keys), model: "Mac16,10",
             timing: .init(poll: .milliseconds(5), arrival: .seconds(1)))
         let remote = RemoteSessions(
-            store: FakeRemoteStore(settings: RemoteSettings()),
+            store: FakeRemoteStore(settings: RemoteSettings(local: true)),
             access: AgentAccess(
                 store: FakePermissionStore(), identities: FakeCodeIdentity(), processes: FakeProcessMonitor(),
                 presenter: FakeApprovalPresenter(), files: FakeHostFileSystem(), library: .fake(),
@@ -61,7 +62,6 @@ final class ClientMac: KnownMacService, KnownMacConnector {
             timing: RemoteSessions.Timing(poll: .milliseconds(5), wakePause: .zero), knownMacs: macs)
         macs.dial { dial, limit in await remote.dial(dial, within: limit) }
         await remote.helperConnected()
-        let first = try await remote.helperHello(RemoteHelperHello(fingerprint: nil))
         let dialing = MacDialing(
             relay: MacRelay(identity: try await keys.tls(), agent: Self.agent), name: "MacBook",
             lines: { LineSocket($0, limit: $1) }, screen: { SocketPairs.screen($0) },
@@ -70,23 +70,14 @@ final class ClientMac: KnownMacService, KnownMacConnector {
                 let own = socket.map { FileHandle(fileDescriptor: dup($0.fileDescriptor), closeOnDealloc: true) }
                 try await remote.dialed(id, outcome, socket: own)
             })
-        (self.keys, self.store, self.macs, self.remote) = (keys, store, macs, remote)
-        following = Task {
-            var sequence = first.sequence
-            var taken: Set<RemoteDialID> = []
-            await withTaskGroup(of: Void.self) { group in
-                while !Task.isCancelled,
-                    let state = try? await remote.helperState(after: sequence, waiting: .seconds(20))
-                {
-                    sequence = state.sequence
-                    for dial in state.dials where taken.insert(dial.id).inserted {
-                        guard case .known(let known) = dial.route else { continue }
-                        group.addTask { await dialing.dial(dial, known) }
-                    }
-                }
-                group.cancelAll()
-            }
-        }
+        let helper = RemoteHelper(
+            daemon: remote, endpoint: FakeRemoteEndpoint(), listen: { _ in FakeRemoteListener() },
+            network: RemoteHelper.Network(
+                service: remote, listen: { _ in throw ServiceError.remoteUnavailable("This Network is off") },
+                dial: { dial, _, answering in await dialing.dial(dial, answering: answering) },
+                key: { _, _ in .ready(DeviceTLSKey.random().fingerprint) }, agents: FakeRemoteEndpoint()))
+        (self.keys, self.store, self.macs, self.remote, self.helper) = (keys, store, macs, remote, helper)
+        running = Task { _ = await helper.run() }
     }
 
     // osmatesd ended and another one took over.
@@ -96,7 +87,8 @@ final class ClientMac: KnownMacService, KnownMacConnector {
     }
 
     func close() async {
-        following.cancel()
+        running.cancel()
+        await helper.drain()
         await remote.helperEnded()
     }
 

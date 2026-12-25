@@ -7,9 +7,7 @@ import OSMatesRemoteProtocol
 import OSMatesXPC
 
 extension OtherMacsClient {
-    // Nil while this Mac reaches others over the device protocol.
-    static func app(service: XPCVirtualMachineService) -> OtherMacsClient? {
-        guard MacClientSwitch.isOn else { return nil }
+    static func app(service: XPCVirtualMachineService) -> OtherMacsClient {
         let system = ProcessInfo.processInfo.operatingSystemVersion
         return OtherMacsClient(
             service: service,

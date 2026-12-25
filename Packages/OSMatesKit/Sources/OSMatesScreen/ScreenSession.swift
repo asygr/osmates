@@ -342,7 +342,6 @@ extension RemoteViewEnd {
         case .machineStopped: .machineStopped
         case .inputOverflow, .malformed: .malformed
         case .inputStalled: .inputTooLate
-        case .notAllowed: .deviceRemoved
         }
     }
 }

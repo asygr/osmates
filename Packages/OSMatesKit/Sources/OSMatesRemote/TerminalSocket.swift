@@ -53,7 +53,7 @@ final class TerminalSocket: RemoteSocket {
         try channel.syncOptions?.setOption(ChannelOptions.writeBufferWaterMark, value: ScreenSocket.waterMarks)
         try channel.syncOptions?.setOption(ChannelOptions.autoRead, value: false)
         let pipeline = channel.pipeline.syncOperations
-        try pipeline.addHandler(WebSocketFrameCheck(readsMasked: true))
+        try pipeline.addHandler(WebSocketFrameCheck())
         try pipeline.addHandler(
             NIOWebSocketFrameAggregator(
                 minNonFinalFragmentSize: 0, maxAccumulatedFrameCount: 1 << 12,
@@ -241,7 +241,7 @@ final class TerminalSocketHandler: ChannelInboundHandler {
             NIOWebSocketFrameAggregator.Error.tooManyFragments:
             socket.end(.malformed)
         case is NIOWebSocketError, is NIOWebSocketFrameAggregator.Error:
-            socket.end(code: DeviceClose.protocolError.code)
+            socket.end(code: WebSocketFrameCheck.protocolError)
         // As in ScreenSocketHandler: closing now would lose the code.
         case ByteToMessageDecoderError.dataReceivedInErrorState where socket.hasEnded: break
         default:

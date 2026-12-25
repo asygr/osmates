@@ -46,7 +46,7 @@ extension VirtualMachineRunner {
             await clipboard.sync?.observeAgent(drives: drives)
             publish { $0.control = state }
         }
-        showControlInViews()
+        showChangeInScreens()
         if wasDriving != drives {
             await noteSoundControl()
         }
@@ -153,9 +153,7 @@ extension VirtualMachineRunner {
 
     // Bounded by a deadline that does not wait on the presenter, to keep ADR-0031's 30 seconds.
     func approach(_ cue: AgentPointerCue?) async {
-        guard var cue else { return }
-        showAgentPointerInViews(at: cue.point, of: cue)
-        guard let presenter = pointerPresenter else { return }
+        guard var cue, let presenter = pointerPresenter else { return }
         let started = ContinuousClock.now
         approaches.removeAll { started - $0.at >= timing.approachWindow }
         let left = timing.approachBudget - approaches.reduce(.zero) { $0 + $1.took }
@@ -167,11 +165,8 @@ extension VirtualMachineRunner {
     }
 
     func performed(_ cue: AgentPointerCue?) async {
-        guard let cue else { return }
-        showAgentPointerInViews(at: cue.pointAfter, of: cue)
-        guard let presenter = pointerPresenter else { return }
-        let shown = cue
-        Task { await presenter.performed(shown) }
+        guard let cue, let presenter = pointerPresenter else { return }
+        Task { await presenter.performed(cue) }
     }
 
     // A cue that is not animated only places the pointer.

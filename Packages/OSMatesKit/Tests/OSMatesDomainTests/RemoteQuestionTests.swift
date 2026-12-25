@@ -66,9 +66,9 @@ import Testing
     }
 
     @Test func anAgentOfAnotherMacIsNamedWithIt() {
-        let mac = PairedMac(
-            name: "Laptop", fingerprint: DeviceFingerprint(spki: Data([1])), pairedAt: Self.asked)
-        let question = Self.question(Self.use, client: .onMac(Self.agent, mac: mac), mac: mac.reference)
+        let mac = DeviceReference(
+            id: .passkey(), name: "Laptop", fingerprint: DeviceFingerprint(spki: Data([1])))
+        let question = Self.question(Self.use, client: .onMac(Self.agent, mac: mac), mac: mac)
         #expect(question.agent.name == "claude-code" && question.agent.device == "Laptop")
         #expect(question.agent.identity == "signed" && question.agent.signer == "Anthropic PBC")
     }

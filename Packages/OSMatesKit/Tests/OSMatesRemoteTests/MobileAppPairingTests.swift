@@ -31,7 +31,7 @@ import Testing
 
         init(
             rules: [String: OperationRule] = OperationRule.all, world: DeviceWorld = DeviceWorld(),
-            calls given: DeviceCalls? = nil, agents: MCPEndpoint? = nil
+            calls given: DeviceCalls? = nil, agents: (any DeviceMCPEndpoint)? = nil
         ) async throws {
             let library = MachineLibrary.fake()
             let remote = RemoteSessions(
@@ -49,7 +49,7 @@ import Testing
             let calls = given ?? world.calls
             let events = RemoteEvents(service: calls)
             let listener = try await RemoteAPIListener(
-                port: 0, identity: try DeviceTLSTests.identity(), state: first,
+                port: 0, identity: try DeviceIdentity.inMemory(), state: first,
                 service: calls,
                 api: RemoteAPI(
                     service: calls, operations: RemoteOperations(service: calls, events: events), rules: rules,

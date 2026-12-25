@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-// An iPhone, an iPad, an Apple Watch or another Mac that the remote API knows by its TLS key
+// An iPhone, an iPad, an Apple Watch or another Mac that may connect to this one, known by its TLS key
 // (docs/remote-protocol.md sections 2 to 4).
 public struct PairedDevice: Codable, Hashable, Sendable, Identifiable {
     public enum Kind: String, Codable, Hashable, Sendable, CaseIterable {
@@ -115,7 +115,7 @@ public struct DeviceTLSKey: Codable, Hashable, Sendable {
     }
 }
 
-// The devices of the remote API, which osmatesd alone writes, apart from the Macs of today's pairing.
+// The devices that may connect here, which osmatesd alone writes.
 public struct PairedDeviceBook: Codable, Hashable, Sendable {
     public static let removedKept = 256
 

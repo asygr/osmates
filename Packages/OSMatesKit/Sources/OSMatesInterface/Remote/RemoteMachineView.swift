@@ -21,8 +21,7 @@ public struct RemoteMachineView<Display: View>: View {
                 display
                     .overlay {
                         RemoteAgentPointer(
-                            holder: model.lease?.name, pointer: model.shownAgentPointer,
-                            place: model.agentPointerPlace.map { CGPoint(x: $0.x, y: $0.y) })
+                            holder: model.lease?.name, pointer: model.agentPointer, place: model.agentPointerPlace)
                     }
                     .opacity(model.heldReason == nil ? 1 : 0.3)
                     .accessibilityHidden(model.heldReason != nil)
@@ -205,26 +204,15 @@ public enum RemoteMachineWords {
     public static var displayPicker: String { String(localized: "Display", bundle: .module) }
 
     // The window has no I/O menu, so while VoiceOver keeps Control-Option, leaving the window releases the keyboard.
-    public static func displayHelp(releasesWithChord: Bool, needsTakeControl: Bool = false) -> String {
-        if needsTakeControl {
-            return releasesWithChord
-                ? String(
-                    localized:
-                        "Click the display to send keys to the machine. Press Control-Option to release the keyboard. While an agent uses the machine, choose Take Control first.",
-                    bundle: .module)
-                : String(
-                    localized:
-                        "Click the display to send keys to the machine. Switch to another window to release the keyboard. While an agent uses the machine, choose Take Control first.",
-                    bundle: .module)
-        }
-        return releasesWithChord
+    public static func displayHelp(releasesWithChord: Bool) -> String {
+        releasesWithChord
             ? String(
                 localized:
-                    "Click the display to send keys to the machine. Press Control-Option to release the keyboard. While an agent uses the machine, click, scroll or type in it to take control.",
+                    "Click the display to send keys to the machine. Press Control-Option to release the keyboard. While an agent uses the machine, choose Take Control first.",
                 bundle: .module)
             : String(
                 localized:
-                    "Click the display to send keys to the machine. Switch to another window to release the keyboard. While an agent uses the machine, click, scroll or type in it to take control.",
+                    "Click the display to send keys to the machine. Switch to another window to release the keyboard. While an agent uses the machine, choose Take Control first.",
                 bundle: .module)
     }
 
@@ -245,17 +233,16 @@ public enum RemoteMachineWords {
             : String(localized: "\(lease.holder) is using this machine.", bundle: .module)
     }
 
-    public static func ended(_ end: RemoteViewEnd, machine: String, mac: String) -> String {
+    public static func ended(_ end: RemoteMachineModel.End, machine: String, mac: String) -> String {
         switch end {
         case .closed: String(localized: "The View of “\(machine)” Ended", bundle: .module)
         case .machineStopped: String(localized: "“\(machine)” Is Off", bundle: .module)
-        case .inputOverflow, .inputStalled: String(localized: "Input Didn’t Reach “\(machine)”", bundle: .module)
         case .malformed: String(localized: "The View of “\(machine)” Broke Off", bundle: .module)
         case .notAllowed: String(localized: "“\(mac)” No Longer Lets This Mac In", bundle: .module)
         }
     }
 
-    public static func whatToDo(after end: RemoteViewEnd, mac: String) -> String {
+    public static func whatToDo(after end: RemoteMachineModel.End, mac: String) -> String {
         switch end {
         case .closed:
             String(
@@ -263,13 +250,6 @@ public enum RemoteMachineWords {
                 bundle: .module)
         case .machineStopped:
             String(localized: "Start it on “\(mac)” from here, and the view opens again.", bundle: .module)
-        case .inputOverflow:
-            String(localized: "More input came than “\(mac)” takes at once. Open the view again.", bundle: .module)
-        case .inputStalled:
-            String(
-                localized:
-                    "Input waited more than 10 seconds for “\(mac)”, so the view ended rather than let it land late. Check the network between the two Macs, then open the view again.",
-                bundle: .module)
         case .malformed:
             String(
                 localized:

@@ -53,8 +53,7 @@
     "RemoteEra": {
       "enum": [
         "modern",
-        "legacy",
-        "stdio"
+        "legacy"
       ],
       "type": "string"
     },

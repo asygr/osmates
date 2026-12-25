@@ -245,12 +245,10 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
         return device.reference
     }
 
-    // A Mac of the remote API, whose agents may open sessions. Read as stored, so that it needs no turn of this actor.
-    nonisolated func pairedMac(_ id: RemoteDeviceID) -> PairedMac? {
+    // Whose agents may open sessions. Read as stored, so that it needs no turn of this actor.
+    nonisolated func pairedMac(_ id: RemoteDeviceID) -> DeviceReference? {
         guard let device = try? store.load().device(id), device.kind == .mac else { return nil }
-        return PairedMac(
-            id: device.id, name: device.name, fingerprint: device.fingerprint, pairedAt: device.pairedAt,
-            lastSeenAt: device.lastUsedAt)
+        return device.reference
     }
 
     // MARK: - The devices

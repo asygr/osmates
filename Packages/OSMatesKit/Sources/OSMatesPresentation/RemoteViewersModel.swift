@@ -3,7 +3,7 @@ import OSMatesApplication
 import OSMatesDomain
 import Observation
 
-// Which machines a paired Mac or a browser views, and by which devices, for the menu bar extra's marks: one long read
+// Which machines a paired device or a browser views, and by which devices, for the menu bar extra's marks: one long read
 // of osmatesd's at a time, for the app's life (ADR-0174).
 @MainActor
 @Observable

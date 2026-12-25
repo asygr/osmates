@@ -3,7 +3,7 @@ import NIOTransportServices
 import OSMatesDomain
 import OSMatesPlatform
 
-// Decides on an accepted connection while it is unstarted, so before any TLS (ADR-0151 point 2).
+// Decides on an accepted connection while it is unstarted, so before any TLS (ADR-0263).
 final class PeerGate: Sendable {
     private let machineNetworks: Shared<[IPRange]>
     private let admits: @Sendable (DevicePeer, DevicePeerFilter) -> Bool

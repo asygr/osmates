@@ -57,7 +57,7 @@ public struct DevicePeer: Hashable, Sendable {
     }
 }
 
-// Interface types aren't filtered, so the person's VPN still connects (ADR-0151 point 2).
+// Interface types aren't filtered, so the person's VPN still connects (ADR-0263).
 public struct DevicePeerFilter: Hashable, Sendable {
     public var interfaces: Set<String>
     public var ranges: [IPRange]

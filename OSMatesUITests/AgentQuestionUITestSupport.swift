@@ -50,7 +50,7 @@ extension UITestSupport {
     }
 
     // Pairs this Mac with itself, as PairingUITests does through a Debug helper that dials with a second identity
-    // (ADR-0151 point 4): `osmates remote pair` is the Mac this one reaches through Settings > Remote > Connect to a
+    // (ADR-0279): `osmates remote pair` is the Mac this one reaches through Settings > Remote > Connect to a
     // Mac…; returns the name this Mac keeps for it. The caller restores the helper's defaults and unpairs. A failed
     // assertion stops the test past any defer, so the test's teardown ends the other Mac's command.
     @MainActor
@@ -58,7 +58,7 @@ extension UITestSupport {
         let other = try RemoteUITestSupport.PairingCommand(["remote", "pair"])
         test.addTeardownBlock { @MainActor in other.end() }
         defer { other.end() }
-        try require(other.waitFor("Pairing is open", timeout: 30), other.text)
+        try require(other.waitFor("This Mac waits until", timeout: 30), other.text)
         SettingsUITestSupport.open("Remote", in: app)
         SettingsUITestSupport.click("settings.remote.connect", in: app)
         let address = app.textFields["connect.address"].firstMatch
@@ -66,13 +66,14 @@ extension UITestSupport {
         address.click()
         address.typeText("127.0.0.1")
         app.buttons["connect.connect"].firstMatch.click()
-        let shown = app.descendants(matching: .any)["connect.code"].firstMatch
-        XCTAssertTrue(shown.waitForExistence(timeout: 30))
-        other.send(text(of: shown))
+        let match = app.buttons["connect.match"].firstMatch
+        XCTAssertTrue(match.waitForExistence(timeout: 30))
+        try require(other.digits(timeout: 30) != nil, other.text)
+        match.click()
+        let allow = app.buttons["deviceQuestion.allow"].firstMatch
+        XCTAssertTrue(allow.waitForExistence(timeout: 10))
+        allow.click()
         try require(other.waitFor("Paired with", timeout: 30), other.text)
-        let keep = app.buttons["connect.keep"].firstMatch
-        XCTAssertTrue(keep.waitForExistence(timeout: 10))
-        keep.click()
         XCTAssertTrue(app.descendants(matching: .any)["connect.kept"].firstMatch.waitForExistence(timeout: 10))
         app.buttons["connect.close"].firstMatch.click()
         app.typeKey("w", modifierFlags: .command)

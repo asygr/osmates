@@ -1,12 +1,11 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-23
 ---
 
 # ADR-0265: A machine's screen, sound and input go over one WebSocket in a small format of our own, in a module without dependencies
 
-- Will replace the view's messages of [ADR-0174](0174-remote-view-and-control.md), for a paired Mac and the browser,
-  once the Mac's server and both viewers speak it. Until then those stand.
+- Replaces the view's messages of [ADR-0174](0174-remote-view-and-control.md), for a paired Mac and the browser.
 
 ## Context
 

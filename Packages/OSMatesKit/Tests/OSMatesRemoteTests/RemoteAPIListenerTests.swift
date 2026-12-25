@@ -21,9 +21,9 @@ import X509
     let stranger: DeviceIdentity
 
     init() throws {
-        studio = try DeviceTLSTests.identity()
-        phone = try DeviceTLSTests.identity()
-        stranger = try DeviceTLSTests.identity()
+        studio = try DeviceIdentity.inMemory()
+        phone = try DeviceIdentity.inMemory()
+        stranger = try DeviceIdentity.inMemory()
     }
 
     func state(
@@ -113,9 +113,22 @@ import X509
         return descriptor
     }
 
+    // The first bytes a client's TLS sends.
+    static func clientHello() async throws -> Data {
+        let server = try LoopbackPeer.listening()
+        let options = NWProtocolTLS.Options()
+        sec_protocol_options_set_min_tls_protocol_version(options.securityProtocolOptions, .TLSv13)
+        let connection = NWConnection(
+            host: "127.0.0.1", port: try #require(NWEndpoint.Port(rawValue: server.port)),
+            using: NWParameters(tls: options, tcp: NWProtocolTCP.Options()))
+        connection.start(queue: .global())
+        defer { connection.cancel() }
+        return try await server.accept().read()
+    }
+
     // Loopback stands for a machine's network: the first bytes of a handshake get an answer from everyone else.
     @Test(arguments: Way.allCases) func aMachineNetworksPeerGetsNoByteOfTheHandshake(_ way: Way) async throws {
-        let hello = try await ListenerAdmissionTests.clientHello()
+        let hello = try await Self.clientHello()
         let seen = Mutex<[DevicePeer]>([])
         let listener = try await listen(
             state(paired: [phone]),
@@ -225,10 +238,10 @@ import X509
 
     @Test func aClientWithoutADevicesCertificateOrTLS13StaysOut() async throws {
         let listener = try await listen(state(window: Self.soon))
-        let expired = try DeviceTLSTests.identity(notValidAfter: .now.addingTimeInterval(-60))
+        let expired = try DeviceIdentity.inMemory(notValidAfter: .now.addingTimeInterval(-60))
         #expect(try await RemoteAPIClient(listener.port, as: expired).isRefusedByTLS())
 
-        let older = DeviceTLS.client(phone, pin: nil) { _ in }
+        let older = DeviceTLS.client(phone)
         sec_protocol_options_set_min_tls_protocol_version(older.securityProtocolOptions, .TLSv12)
         sec_protocol_options_set_max_tls_protocol_version(older.securityProtocolOptions, .TLSv12)
         #expect(try await RemoteAPIClient(listener.port, older).isRefusedByTLS())
@@ -295,7 +308,7 @@ import X509
 
     @Test func aClientThatOffersHTTP2SpeaksHTTP11() async throws {
         let listener = try await listen(state(paired: [phone]))
-        let options = DeviceTLS.client(phone, pin: nil) { _ in }
+        let options = DeviceTLS.client(phone)
         for name in ["h2", "http/1.1"] {
             sec_protocol_options_add_tls_application_protocol(options.securityProtocolOptions, name)
         }

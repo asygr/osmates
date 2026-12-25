@@ -38,8 +38,9 @@ public struct BonjourNearbyMacs: NearbyMacs {
         }
     }
 
+    // A service on the loopback interface is this Mac's own.
     static func names(_ results: Set<NWBrowser.Result>) -> [String] {
-        results.compactMap { result in
+        results.filter { !$0.interfaces.contains { $0.type == .loopback } }.compactMap { result in
             if case .service(let name, _, _, _) = result.endpoint { name } else { nil }
         }.sorted()
     }

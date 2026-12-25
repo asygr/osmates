@@ -1,6 +1,6 @@
 import AppKit
 
-// Under the toolbar while a paired Mac or a browser views the machine, in the system's text and symbol (ADR-0174). One
+// Under the toolbar while a paired device or a browser views the machine, in the system's text and symbol (ADR-0174). One
 // line, which the window's width may cut short; the full text is the row's label and help.
 @MainActor
 public final class ViewedAccessory: NSTitlebarAccessoryViewController {

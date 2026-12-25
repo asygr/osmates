@@ -2,7 +2,7 @@ import Foundation
 import OSMatesDomain
 import Testing
 
-// Who the Device listener takes before TLS: never a machine's network (ADR-0151 point 2).
+// Who This Network's listener takes before TLS: never a machine's network (ADR-0263).
 struct ListenerPeerTests {
     static func range(_ interface: String, _ text: String, loopback: Bool = false, pointToPoint: Bool = false)
         -> HostInterfaceRange

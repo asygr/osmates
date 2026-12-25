@@ -8,12 +8,10 @@ import Testing
 // osmatesd's side of a device's view: a running machine with a display, at most 2 views, the worker's socket handed
 // back, and each view's start and end in the trail by the device (ADR-0174 point 1).
 extension VirtualMachineSupervisorTests {
-    static let studio = DeviceReference(
-        id: RemoteDeviceID("mac-0123456789ab") ?? RemoteDeviceID(), name: "Studio",
-        fingerprint: DeviceFingerprint(spki: Data("studio".utf8)))
+    static let studio = KnownMacsTests.mac().reference
 
     static let phone = DeviceReference(
-        id: RemoteDeviceID("key-0123456789ab") ?? RemoteDeviceID(), name: "iPhone",
+        id: .passkey(), name: "iPhone",
         fingerprint: DeviceFingerprint(spki: Data("phone".utf8)))
 
     func viewingSupervisor(_ audit: FakeAuditRecorder) -> VirtualMachineSupervisor {
@@ -35,7 +33,7 @@ extension VirtualMachineSupervisorTests {
     func viewSessions(_ audit: FakeAuditRecorder) -> [(opened: Bool, detail: [String: AuditValue])] {
         audit.entries.compactMap { entry in
             guard case .session(let actor, let opened, let detail) = entry, actor == AuditActor(device: Self.studio),
-                detail["route"] == AuditValue("/v1/view")
+                detail["route"] == AuditValue("/v1/machines/{machineId}/views")
             else { return nil }
             return (opened, detail)
         }
@@ -119,7 +117,7 @@ extension VirtualMachineSupervisorTests {
         try await supervisor.remoteViewEnded(opened.view, .closed, worker: 7, for: machine.id)
         let phone = audit.entries.compactMap { entry -> Bool? in
             guard case .session(let actor, let opened, let detail) = entry, actor == AuditActor(device: Self.phone),
-                detail["route"] == AuditValue("/v1/view")
+                detail["route"] == AuditValue("/v1/machines/{machineId}/views")
             else { return nil }
             return opened
         }

@@ -101,7 +101,7 @@ extension VirtualMachineRunner {
                 heldByCallers.note(action, by: caller)
             }
             let cue = action.points.first.flatMap { shown[$0.display] }.flatMap {
-                AgentPointerCue(action: action, width: $0.width, height: $0.height, epoch: $0.frame.epoch)
+                AgentPointerCue(action: action, width: $0.width, height: $0.height)
             }
             await approach(cue)
             try Task.checkCancellation()

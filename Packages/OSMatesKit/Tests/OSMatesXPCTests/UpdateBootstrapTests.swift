@@ -198,12 +198,13 @@ import XPC
         RemoteDetachedSession(
             id: RemoteSessionID("00112233445566778899aabbccddeeff")!,
             credential: .token(RemoteTokenID("tok-0123456789ab")!), era: .modern, address: "127.0.0.1:52150"),
-        // A paired Mac's `osmates mcp --mac` session (ADR-0151 point 6).
+        // A paired Mac's agent (ADR-0279).
         RemoteDetachedSession(
             id: RemoteSessionID("ffeeddccbbaa99887766554433221100")!,
             credential: .device(
-                RemoteDeviceID("mac-0123456789ab")!, client: #"identifier "com.anthropic.claude-code""#),
-            era: .stdio, address: "192.168.1.20:52160",
+                RemoteDeviceID("NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs")!,
+                client: #"identifier "com.anthropic.claude-code""#),
+            era: .legacy, address: "192.168.1.20:52160",
             handoff: Data(#"{"answered":[],"lines":[],"replies":[],"unread":""}"#.utf8), profile: .operator,
             client: AgentClient(
                 key: #"identifier "com.anthropic.claude-code""#, kind: .team, name: "claude",

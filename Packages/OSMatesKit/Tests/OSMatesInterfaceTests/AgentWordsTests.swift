@@ -42,7 +42,7 @@ import Testing
 
     @Test func voiceOverHearsTheQuestionTheMacAndWhatItGives() {
         let question = Self.question(.machine(Self.dev, name: "dev", shares: []))
-        let spoken = AgentWords.spoken(WaitingQuestion(question, mac: RemoteDeviceID(), macName: "Studio"))
+        let spoken = AgentWords.spoken(WaitingQuestion(question, mac: .passkey(), macName: "Studio"))
         #expect(spoken.hasPrefix(question.title(in: .app)) && spoken.hasSuffix(question.detail(in: .app)))
         #expect(spoken.contains("“Studio”"))
     }

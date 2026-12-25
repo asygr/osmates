@@ -224,7 +224,7 @@ extension MachineCondition {
             isRoamJobRunning: machine.roam != nil)
     }
 
-    // A paired Mac's machine, which this Mac only shows (ADR-0151).
+    // A paired Mac's machine (ADR-0279).
     public init(_ machine: RemoteMachine) {
         self.init(
             phase: Phase(machine.state), origin: nil, system: machine.system,

@@ -62,7 +62,7 @@ import Testing
         #expect(throws: ClientError.commandNotFound("claude")) { try plan(registrar) }
     }
 
-    // Claude Code's file is read before its command runs: another Mac's entry of that name stays (ADR-0151 point 6).
+    // Claude Code's file is read before its command runs: another Mac's entry of that name stays.
     @Test func anotherMacsEntryIsLeftToIt() throws {
         try claude(in: ".local/bin")
         let file = home.appending(path: ".claude.json")

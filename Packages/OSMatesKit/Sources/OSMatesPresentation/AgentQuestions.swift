@@ -3,7 +3,7 @@ import OSMatesApplication
 import OSMatesDomain
 import Observation
 
-// This Mac's question, or a paired Mac's with that Mac (ADR-0151).
+// This Mac's question, or a paired Mac's with that Mac (ADR-0279).
 public struct WaitingQuestion: Identifiable, Hashable, Sendable {
     public struct ID: Hashable, Sendable {
         public var question: ApprovalID

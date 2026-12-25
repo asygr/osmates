@@ -8,7 +8,7 @@ import SwiftASN1
 import Synchronization
 import X509
 
-// Subject `OSMates device`, random serial, in the login keychain (ADR-0151 point 3).
+// Subject `OSMates device`, random serial, in the login keychain (ADR-0263).
 public struct DeviceIdentity: @unchecked Sendable {
     public let identity: SecIdentity
     public let spki: Data
@@ -19,19 +19,6 @@ public struct DeviceIdentity: @unchecked Sendable {
         self.spki = spki
         fingerprint = DeviceFingerprint(spki: spki)
     }
-}
-
-// Who connected, as TLS proved it, and from where.
-public struct DevicePeerIdentity: Sendable {
-    public var spki: Data
-    public var address: String
-
-    public init(spki: Data, address: String) {
-        self.spki = spki
-        self.address = address
-    }
-
-    public var fingerprint: DeviceFingerprint { DeviceFingerprint(spki: spki) }
 }
 
 // Why the device key doesn't serve now.
@@ -100,7 +87,7 @@ public enum KeychainIdentities {
         }
     }
 
-    // Never makes a key in place of one that fails, since every paired Mac pins it.
+    // Never makes a key in place of one that fails, since every paired device pins it.
     public static func device(
         label: String = label, expected: DeviceFingerprint?, keychain: DeviceKeychain
     ) throws -> DeviceIdentity {
@@ -333,62 +320,20 @@ public enum DeviceKey {
     }
 }
 
-// Pinned paired Macs, and any self-signed certificate while the pairing window is open (ADR-0151 point 2).
-public final class DeviceTrust: Sendable {
-    private let state = Mutex<(paired: [DeviceFingerprint: RemoteDeviceID], pairingUntil: Date?)>(([:], nil))
-
-    public init() {}
-
-    public func update(paired: [PairedMac], pairingUntil: Date?) {
-        state.withLock { state in
-            state.paired = Dictionary(paired.map { ($0.fingerprint, $0.id) }) { first, _ in first }
-            state.pairingUntil = pairingUntil
-        }
-    }
-
-    public func device(of fingerprint: DeviceFingerprint) -> RemoteDeviceID? {
-        state.withLock { $0.paired[fingerprint] }
-    }
-
-    public func isPairing(at now: Date = .now) -> Bool {
-        state.withLock { $0.pairingUntil.map { now < $0 } ?? false }
-    }
-
-    func admits(_ certificate: SecCertificate) -> Bool {
-        guard let spki = DeviceKey.spki(of: certificate), DeviceKey.isSelfSigned(certificate) else { return false }
-        return device(of: DeviceFingerprint(spki: spki)) != nil || isPairing()
-    }
-}
-
 // A client certificate is required, as Network.framework has no optional one (SecProtocolOptions.h).
 enum DeviceTLS {
     static let queue = DispatchQueue(label: "com.osmates.remote.verify")
-
-    static func server(_ identity: DeviceIdentity, trust: DeviceTrust) -> NWProtocolTLS.Options {
-        server(identity, admits: trust.admits)
-    }
 
     // Every connection proves its key: a resumed session would skip the verify block. No option asks for early data.
     static func remoteAPI(
         _ identity: DeviceIdentity, admits: @escaping @Sendable (DeviceFingerprint) -> Bool
     ) -> NWProtocolTLS.Options {
-        let options = server(identity) { certificate in
-            guard let spki = DeviceKey.spki(of: certificate), DeviceKey.isSelfSigned(certificate) else { return false }
-            return admits(DeviceFingerprint(spki: spki))
-        }
-        let security = options.securityProtocolOptions
-        sec_protocol_options_set_tls_resumption_enabled(security, false)
-        sec_protocol_options_set_tls_tickets_enabled(security, false)
-        sec_protocol_options_add_tls_application_protocol(security, "http/1.1")
-        return options
-    }
-
-    private static func server(
-        _ identity: DeviceIdentity, admits: @escaping @Sendable (SecCertificate) -> Bool
-    ) -> NWProtocolTLS.Options {
         let options = NWProtocolTLS.Options()
         let security = options.securityProtocolOptions
         sec_protocol_options_set_min_tls_protocol_version(security, .TLSv13)
+        sec_protocol_options_set_tls_resumption_enabled(security, false)
+        sec_protocol_options_set_tls_tickets_enabled(security, false)
+        sec_protocol_options_add_tls_application_protocol(security, "http/1.1")
         if let local = sec_identity_create(identity.identity) {
             sec_protocol_options_set_local_identity(security, local)
         }
@@ -396,7 +341,10 @@ enum DeviceTLS {
         sec_protocol_options_set_verify_block(
             security,
             { _, peerTrust, complete in
-                complete(DeviceKey.leaf(of: peerTrust).map(admits) ?? false)
+                guard let leaf = DeviceKey.leaf(of: peerTrust), let spki = DeviceKey.spki(of: leaf),
+                    DeviceKey.isSelfSigned(leaf)
+                else { return complete(false) }
+                complete(admits(DeviceFingerprint(spki: spki)))
             }, queue)
         return options
     }
@@ -409,27 +357,5 @@ enum DeviceTLS {
             let leaf = DeviceKey.leaf(of: metadata.securityProtocolMetadata)
         else { return nil }
         return DeviceKey.spki(of: leaf)
-    }
-
-    // Without a pin, as for a pairing, any self-signed device certificate, which `seen` records for the code.
-    static func client(
-        _ identity: DeviceIdentity, pin: DeviceFingerprint?, seen: @escaping @Sendable (Data) -> Void
-    ) -> NWProtocolTLS.Options {
-        let options = NWProtocolTLS.Options()
-        let security = options.securityProtocolOptions
-        sec_protocol_options_set_min_tls_protocol_version(security, .TLSv13)
-        if let local = sec_identity_create(identity.identity) {
-            sec_protocol_options_set_local_identity(security, local)
-        }
-        sec_protocol_options_set_verify_block(
-            security,
-            { _, peerTrust, complete in
-                guard let leaf = DeviceKey.leaf(of: peerTrust), let spki = DeviceKey.spki(of: leaf),
-                    DeviceKey.isSelfSigned(leaf)
-                else { return complete(false) }
-                seen(spki)
-                complete(pin.map { DeviceFingerprint(spki: spki) == $0 } ?? true)
-            }, queue)
-        return options
     }
 }

@@ -20,7 +20,7 @@ public struct ServerCommand: Hashable, Sendable {
         ServerCommand(path: path, arguments: profile == .full ? ["mcp"] : ["mcp", "--profile", profile.rawValue])
     }
 
-    // `osmates mcp --mac <Mac>` beside the local server, under a name of its own (ADR-0036 point 11, ADR-0151).
+    // `osmates mcp --mac <Mac>` beside the local server, under a name of its own (ADR-0036 point 11, ADR-0279).
     public static func osmates(path: String, profile: AgentProfile, mac: String) -> ServerCommand {
         ServerCommand(
             path: path,

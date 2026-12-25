@@ -137,7 +137,7 @@ public final class VirtualizationEngine: VirtualMachineEngine {
     // - rootDiskImage: an ASIF image a measurement attaches in place of a machine's root disk; nil attaches the
     //   bundle's (ADR-0124).
     // - makeVideo: without it, machines record no video.
-    // - makeViewSource: without it, no paired Mac views a machine.
+    // - makeViewSource: without it, no paired device views a machine.
     // - sound: without it, no run records the Mac's input and the microphone's answer stays unknown.
     // - makeGPURenderer: without it, every Linux display is the framework's.
     // - openGuestInput: without it, a Linux display on the accelerated GPU takes no input.

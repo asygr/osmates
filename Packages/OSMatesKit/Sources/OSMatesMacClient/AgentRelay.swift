@@ -16,16 +16,23 @@ extension MacRelay {
         _ hello: DeviceMCPHello, on mac: OSMatesMobileDomain.PairedMac, over program: any LineChannel
     ) async {
         defer { program.close() }
+        guard let field = try? AgentField(hello.client)?.field() else {
+            await program.send(RelayLine.encode(RelayReply.failed(.unreachable)))
+            return
+        }
         let door = MacDoor { [identity, agent] () async throws(MacFailure) in
             try await ReachedMac.reach(mac, with: identity, agent: agent)
         }
-        do throws(MacFailure) {
-            guard let field = try? AgentField(hello.client)?.field() else { throw .unreachable }
-            let address = try await door.open().address
-            guard await program.send(RelayLine.encode(RelayReply.reached(address))) else { return await door.close() }
-            await AgentRelay(door: door, field: field, agent: agent.text, mac: mac.name, program: program).run()
-        } catch {
-            await program.send(RelayLine.encode(RelayReply.failed(error)))
+        let relay = AgentRelay(door: door, field: field, agent: agent.text, mac: mac.name, program: program)
+        await withTaskCancellationHandler {
+            do throws(MacFailure) {
+                let address = try await door.open().address
+                if await program.send(RelayLine.encode(RelayReply.reached(address))) { await relay.run() }
+            } catch {
+                await program.send(RelayLine.encode(RelayReply.failed(error)))
+            }
+        } onCancel: {
+            Task { await relay.cancel() }
         }
         await door.close()
     }
@@ -53,12 +60,14 @@ extension AgentField {
 actor MacDoor {
     private let reach: @Sendable () async throws(MacFailure) -> ReachedMac
     private var opening: Task<Result<ReachedMac, MacFailure>, Never>?
+    private var isClosed = false
 
     init(reach: @escaping @Sendable () async throws(MacFailure) -> ReachedMac) {
         self.reach = reach
     }
 
     func open() async throws(MacFailure) -> ReachedMac {
+        guard !isClosed else { throw .unreachable }
         let task =
             opening
             ?? Task { [reach] in
@@ -76,14 +85,19 @@ actor MacDoor {
         if case .success(let mac)? = await gone?.value { mac.close() }
     }
 
-    func close() async { await lost() }
+    // For good.
+    func close() async {
+        isClosed = true
+        opening?.cancel()
+        await lost()
+    }
 }
 
 // The client's side of MCP's Streamable HTTP, both eras.
 actor AgentRelay {
     static let path = "/mcp"
     // As long as the longest answer over stdio.
-    static let longestAnswer = DeviceProtocol.maximumLine
+    static let longestAnswer = 16 << 20
     static let internalError = -32603
 
     private let door: MacDoor
@@ -119,6 +133,12 @@ actor AgentRelay {
         for task in running.values { await task.value }
         listening?.cancel()
         if session != nil { _ = try? await send(.delete, nil, nil) }
+    }
+
+    // Ends `run` without an answer to the calls under way.
+    func cancel() async {
+        for task in running.values { task.cancel() }
+        await door.close()
     }
 
     private func take(_ message: JSONRPCMessage, _ line: Data) async {
@@ -288,14 +308,16 @@ actor AgentRelay {
 public struct AgentLines: Sendable {
     private let channel: any LineChannel
 
-    public static let longest = DeviceProtocol.maximumLine + 1
+    public static let longest = AgentRelay.longestAnswer + 1
 
     public init(_ channel: any LineChannel) {
         self.channel = channel
     }
 
-    // Throws why the Mac isn't reached, before a line was read.
-    public func run(input: AsyncStream<Data>, output: @escaping @Sendable (Data) -> Void) async throws(MacFailure) {
+    // Throws why the Mac isn't reached, before a line was read. False when the connection ended before the input.
+    public func run(
+        input: AsyncStream<Data>, output: @escaping @Sendable (Data) -> Void
+    ) async throws(MacFailure) -> Bool {
         defer { channel.close() }
         var answers = channel.lines.makeAsyncIterator()
         switch await answers.next().flatMap({ RelayLine.decode(RelayReply.self, $0) }) {
@@ -305,11 +327,14 @@ public struct AgentLines: Sendable {
         }
         let pumping = Task { [channel] in
             for await line in input {
-                guard await channel.send(line) else { return }
+                guard await channel.send(line) else { return false }
             }
+            guard !Task.isCancelled else { return false }
             channel.finishWriting()
+            return true
         }
         while let line = await answers.next() { output(line) }
         pumping.cancel()
+        return await pumping.value
     }
 }

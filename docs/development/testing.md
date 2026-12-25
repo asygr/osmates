@@ -161,12 +161,9 @@ connection. Every wait has a bound and passes a cancel on
 A system call can block too. With low-latency rate control, VideoToolbox's first compression session makes a reaction
 observer that lists the Mac's cameras through CoreMediaIO, and on hosted runners that list sometimes never comes:
 views waiting for it once held every thread of the pool until the unit run's deadline, and every later session of the
-process waits behind it. `ViewStream` makes each session on a thread of its own and holds its view as
-`encoderUnavailable` when none comes within 5 seconds ([ADR-0174](../adr/0174-remote-view-and-control.md)). It and the
-view sources take the encoder's factory, and `ViewStreamTests` and `ViewSourcesTests` give them one that answers each
-frame at once. `LowLatencyEncoderTests` and `RendererFramesTests` make the hardware encoder's sessions with
-VideoToolbox's default rate control, which lists no camera, and `LowLatencyEncoderTests` checks that a view's encoder
-asks for low latency.
+process waits behind it. `PictureSender` takes the encoder's factory, and its tests give it one that answers each frame at
+once ([ADR-0267](../adr/0267-the-macs-end-of-a-machines-screen.md)). `ScreenEncoderTests` alone makes the hardware
+encoder's sessions, and not in a virtual Mac.
 
 `LIBDISPATCH_COOPERATIVE_POOL_STRICT=1` narrows the pool, so a test that blocks it hangs on any Mac. Use it to check
 that every run ends: tests that measure wall-clock time fail under it.

@@ -38,11 +38,17 @@ struct PairedDevicesSection: View {
                 Button(action: add) {
                     Text("Add iPhone or iPad…", bundle: .module)
                 }
+                .disabled(!devices.isServed)
                 .help(Text("Show a code that pairs an iPhone or iPad with this Mac", bundle: .module))
                 .accessibilityIdentifier("settings.remote.addDevice")
             }
         } header: {
             Text(SettingsItem.pairedDevices.title)
+        } footer: {
+            if !devices.isServed {
+                Text("To add one, turn on This Network.", bundle: .module)
+                    .foregroundStyle(.primary)
+            }
         }
         .settingsItem(.pairedDevices)
         .confirmationDialog(

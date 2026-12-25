@@ -4,34 +4,24 @@ import OSMatesApplication
 import OSMatesDomain
 
 // An engine machine's picture for its views: the framebuffer it draws itself, on each new frame id (ADR-0174 point 3).
-public actor EngineViewSource: ViewSource, CanvasSource {
+public actor EngineViewSource: CanvasSource {
     public typealias Frames = @Sendable (_ after: FrameID?) async -> (image: CGImage, frame: FrameID)?
     public typealias Display = @Sendable () async -> DisplayState?
 
     private let frames: Frames
     private let display: Display
     private let interval: Duration
-    private let encoder: ViewStream.MakeEncoder
     private let canvas = ViewCanvasBuffer()
     private var hub: ViewHub?
     private var looking: Task<Void, Never>?
     private var lastFrame: FrameID?
 
     public init(
-        frames: @escaping Frames, display: @escaping Display, interval: Duration = .milliseconds(33),
-        encoder: @escaping ViewStream.MakeEncoder = ViewStream.hardwareEncoder
+        frames: @escaping Frames, display: @escaping Display, interval: Duration = .milliseconds(33)
     ) {
         self.frames = frames
         self.display = display
         self.interval = interval
-        self.encoder = encoder
-    }
-
-    public func open(_ view: UUID, write: @escaping @Sendable (ViewMessage) -> Void) async throws -> any ViewPicture {
-        let hub = madeHub()
-        let stream = await hub.attach(view, write: write)
-        startLooking()
-        return HubPicture(view: view, hub: hub, stream: stream) { [weak self] in await self?.viewEnded() }
     }
 
     public func attach(
@@ -39,21 +29,18 @@ public actor EngineViewSource: ViewSource, CanvasSource {
     ) async -> @Sendable () async -> Void {
         let hub = madeHub()
         await hub.attach(view, make)
-        startLooking()
+        if looking == nil {
+            looking = Task { [weak self] in await self?.look() }
+        }
         return { [weak self] in
             await hub.detach(view)
             await self?.viewEnded()
         }
     }
 
-    private func startLooking() {
-        guard looking == nil else { return }
-        looking = Task { [weak self] in await self?.look() }
-    }
-
     private func madeHub() -> ViewHub {
         if let hub { return hub }
-        let made = ViewHub(canvas: canvas, interval: interval, encoder: encoder) {}
+        let made = ViewHub(canvas: canvas, interval: interval) {}
         hub = made
         return made
     }

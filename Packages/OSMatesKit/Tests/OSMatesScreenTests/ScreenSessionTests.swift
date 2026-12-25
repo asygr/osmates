@@ -24,7 +24,7 @@ import Testing
 
         init(_ handle: FileHandle, of session: ScreenSession) {
             self.session = session
-            socket = ViewSocket(handle, largest: ScreenLink.maximumPayload)
+            socket = ViewSocket(handle)
             Task { [socket, weak self] in
                 for await data in socket.messages {
                     guard let link = try? ScreenLink.decode(data) else { continue }
@@ -200,9 +200,9 @@ import Testing
         machine.hold()
         try peer.input(key(4, true))
         try await eventually { machine.waiting == 1 }
-        await session.end(.notAllowed)
+        await session.end(.machineStopped)
         machine.release()
-        try await eventually { peer.close == .deviceRemoved && peer.hasEnded }
+        try await eventually { peer.close == .machineStopped && peer.hasEnded }
         #expect(machine.taken.isEmpty)
     }
 

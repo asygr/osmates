@@ -164,9 +164,8 @@ import Testing
     }
 
     @Test func onlyTheAppListsAndAnswers() async throws {
-        // A paired Mac lists and answers them too, through the helper's asDevice (ADR-0151 point 7).
-        #expect(DaemonRequest.approvals(after: nil, wait: .zero).allowedCallers == [.app, .device])
-        #expect(DaemonRequest.answerApproval(ApprovalID(), .deny).allowedCallers == [.app, .device])
+        #expect(DaemonRequest.approvals(after: nil, wait: .zero).allowedCallers == [.app])
+        #expect(DaemonRequest.answerApproval(ApprovalID(), .deny).allowedCallers == [.app])
 
         let fromApp = await send(.approvals(after: nil, wait: .zero), from: peer(.app))
         guard case .approvals = fromApp else {
@@ -177,16 +176,8 @@ import Testing
         #expect(Self.refusal(fromCommandLine) != nil)
     }
 
-    // ADR-0151 point 7, ADR-0174.
-    @Test func aDevicesSetIsItsWindowsAndWhoViewsIsTheApps() {
-        let devices = Set(
-            DaemonRequestAuditTests.everything.filter { $0.allowedCallers.contains(.device) }.map(\.caseName))
-        #expect(
-            devices == [
-                "library", "approvals", "answerApproval", "openRemoteView", "signIn", "personControl", "sessionUndo",
-                "undoAgentSession", "startMachine", "stop", "suspendMachine",
-            ])
-        #expect(DaemonRequest.sessionUndo(machine: "dev").allowedCallers == [.device])
+    // ADR-0174.
+    @Test func whoViewsIsTheAppsToRead() {
         let viewers = DaemonRequest.remoteViewers(after: nil, wait: .zero)
         #expect(viewers.allowedCallers == [.app] && viewers.isReadOnly)
     }
@@ -199,13 +190,15 @@ import Testing
         #expect(answer.allowedCallers == [.app] && !answer.isReadOnly)
     }
 
-    // So is a device's: a program that can run `osmates` can't let one in.
-    @Test func onlyTheAppAnswersADevice() {
+    // `osmates remote pair` opens the window, and the person allows the device in the app (ADR-0266).
+    @Test func onlyTheAppLetsADeviceIn() {
         let status = DaemonRequest.pairedDevices(after: nil, wait: .zero)
-        #expect(status.allowedCallers == [.app] && status.isReadOnly)
+        #expect(status.allowedCallers == [.app, .person] && status.isReadOnly)
+        let window: [DaemonRequest] = [.openDeviceWindow(.scan), .closeDeviceWindow]
+        #expect(window.allSatisfy { $0.allowedCallers == [.app, .person] && !$0.isReadOnly })
         let changes: [DaemonRequest] = [
-            .openDeviceWindow(.scan), .closeDeviceWindow, .answerDevicePairing(UUID(), allow: true),
-            .removePairedDevice(RemoteDeviceID()), .allowArrivals(from: RemoteDeviceID(), as: "ab"),
+            .answerDevicePairing(UUID(), allow: true), .removePairedDevice(.passkey()),
+            .allowArrivals(from: .passkey(), as: "ab"),
             .knownMac(.keys), .knownMac(.connect(.requests(mac: "Studio"))),
             .knownMac(.connect(.screen(mac: "Studio", path: "/v1/view"))),
         ]
@@ -661,7 +654,7 @@ import Testing
     }
 
     // A Windows machine's apps alone are the person's, its window's and an agent's within its gate (ADR-0249 point 2).
-    @Test func appsAloneAreEveryonesButADevicesAndChangeSomething() {
+    @Test func appsAloneAreEveryonesAndChangeSomething() {
         let request = DaemonRequest.setSeamless(machine: "win", on: true)
         #expect(request.allowedCallers == [.app, .person, .worker, .agent])
         #expect(!request.isReadOnly)
@@ -729,28 +722,19 @@ import Testing
         #expect(PeerRole.remote.machServiceName == "com.osmates.OSMates.Daemon.remote")
         #expect(PeerRole.remote.signingIdentifier == "com.osmates.OSMates.Remote")
         #expect(DaemonCaller(.remote) == .remote && peer(.remote).caller == .remote)
-        let fingerprint = DeviceFingerprint(spki: Data("laptop".utf8))
         let helpers: [DaemonRequest] = [
             .remoteHello(RemoteHelperHello(fingerprint: nil)), .remoteHelperState(after: nil, wait: .zero),
             .endRemoteSession(RemoteSessionID()), .checkRemoteToken(RemoteTokenDigest(of: "osm_x")),
             .openRemoteAgentSession(
                 RemoteAgentHello(credential: .token(RemoteTokenDigest(of: "osm_x")), era: .modern, address: "")),
-            // This Network's, and a paired Mac's requests the helper carries (ADR-0151).
-            .reportRemoteNetwork(.listening),
-            .askPairing(PairingAsk(name: "Laptop", fingerprint: fingerprint, code: "042917")),
-            .pairingAskEnded(fingerprint), .forgetPairedMac(fingerprint),
-            .rememberRemoteMac(
-                RemoteMac(name: "Studio", fingerprint: fingerprint, address: "studio.local", pairedAt: .now)),
-            .remoteDialed(RemoteDialID(), .connected(session: nil)),
-            .deviceConnection(RemoteDeviceID(), route: .events, address: "192.168.1.20:52160", opened: true),
-            .asDevice(RemoteDeviceID(), .library(includingSpace: false)),
+            .reportRemoteNetwork(.listening), .remoteDialed(RemoteDialID(), .connected),
             .deviceKeyDone(DeviceKeyRequest(number: 1, action: .allow), .refused(.denied)),
             .reportTailnet(.serving(DaemonRequestAuditTests.site)),
             .registerPasskey(
                 PasskeyRegistration(
                     code: "AAAAAAAAAAAAAAAAAAAAAA", name: "iPhone", site: DaemonRequestAuditTests.site,
                     credential: Data([1]), publicKey: Data("key".utf8), signCount: 0)),
-            .passkeySignedIn(.passkey(), signCount: 1),
+            .passkeySignedIn(.passkey(), signCount: 1), .passkeyQuestions(.passkey(), after: nil, wait: .zero),
             .addPushSubscription(.passkey(), DaemonRequestAuditTests.subscription),
             .removePushSubscription(.passkey(), id: DaemonRequestAuditTests.subscription.id),
             // Cloud clients' authorization server (ADR-0194).
@@ -773,9 +757,7 @@ import Testing
         let persons: [DaemonRequest] = [
             .remoteStatus, .changeRemoteSettings(RemoteSettingsChange(local: true)), .remoteTokens,
             .createRemoteToken(RemoteTokenRequest(name: "ci")), .revokeRemoteToken("ci"), .remoteConnections,
-            .remoteDevices, .unpairDevice("Laptop"), .openPairingWindow, .pairingStatus(after: nil, wait: .zero),
-            .typePairingCode("042917"), .closePairingWindow,
-            .connectRemoteMac(RemoteMacRequest(mac: "Studio", route: .events)), .allowDeviceKey, .renewDeviceKey,
+            .remoteDevices, .unpairDevice("Laptop"), .allowDeviceKey, .renewDeviceKey,
             .invitePasskey, .cloudGrants, .revokeCloudGrant(CloudGrantID()),
             .knownMac(.list(after: nil, wait: .zero)), .knownMac(.forget("Studio")),
             .knownMac(.connect(.pair(address: "studio.local"))), .knownMac(.connect(.agent(mac: "Studio"))),

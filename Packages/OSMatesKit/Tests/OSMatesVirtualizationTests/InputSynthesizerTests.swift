@@ -322,7 +322,7 @@ import Virtualization
     // (ADR-0174 point 12).
     @Test func aClosedGateSendsNoPressMoveOrScrollAndAReleaseStillGoes() async throws {
         let gate = ViewInputGate()
-        let viewer = synthesizer(deadline: gate.deadline(after: gate.mark))
+        let viewer = synthesizer(deadline: gate.deadline(at: .now + .seconds(10)))
         gate.close()
         let point = DisplayPoint(x: 5, y: 5)
 
@@ -340,8 +340,7 @@ import Virtualization
     }
 
     @Test func anItemPastItsDeadlineLeavesNothingDown() async throws {
-        let gate = ViewInputGate(opened: .now - .seconds(20))
-        let viewer = synthesizer(deadline: gate.deadline(after: 0))
+        let viewer = synthesizer(deadline: ViewInputGate().deadline(at: .now - .seconds(1)))
 
         await #expect(throws: InputError.inputExpired) {
             try await viewer.perform([.keystrokes([KeystrokeRun(modifiers: [.shift], keys: [.a])])])
@@ -355,7 +354,7 @@ import Virtualization
         let gate = ViewInputGate()
         let point = DisplayPoint(x: 5, y: 5)
 
-        try await synthesizer(deadline: gate.deadline(after: gate.mark)).perform([
+        try await synthesizer(deadline: gate.deadline(at: .now + .seconds(10))).perform([
             .move(to: point), .buttonDown(.left, at: point),
         ])
 

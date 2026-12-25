@@ -56,7 +56,7 @@ enum LibraryFixtures {
         let agent = ControlSummary(holder: "Codex", name: "Codex", isPaused: false)
         return [
             RemoteMacsModel.Mac(
-                id: RemoteDeviceID(), name: "Mac mini", reachable: true,
+                id: .passkey(), name: "Mac mini", reachable: true,
                 machines: [
                     RemoteMachine(id: VirtualMachineID(), name: "build-linux", state: .running, system: .linux),
                     RemoteMachine(
@@ -64,7 +64,7 @@ enum LibraryFixtures {
                     RemoteMachine(id: VirtualMachineID(), name: "sonoma", state: .stopped, system: .macOS),
                 ], problem: nil),
             RemoteMacsModel.Mac(
-                id: RemoteDeviceID(), name: "Studio", reachable: false,
+                id: .passkey(), name: "Studio", reachable: false,
                 machines: [RemoteMachine(id: VirtualMachineID(), name: "tahoe", state: .stopped, system: .macOS)],
                 problem: Explanation(problem: "It did not answer on the network.")),
         ]

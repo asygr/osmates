@@ -34,7 +34,7 @@ public actor KnownMacs {
     private let timing: Timing
     private let dialer = Mutex<Dialer?>(nil)
     private var loaded: KnownMacBook?
-    private var sequence: UInt64 = 1
+    private let revisions = Mutex<UInt64>(1)
 
     public init(store: any KnownMacStore, maker: any MacDeviceKeyMaker, model: String, timing: Timing = Timing()) {
         self.store = store
@@ -58,6 +58,11 @@ public actor KnownMacs {
         }
     }
 
+    // Read before the Macs it stands for, so that a change in between is only told twice.
+    nonisolated var revision: UInt64 { revisions.withLock { $0 } }
+
+    func macs() throws -> [KnownMac] { try book().macs }
+
     private func change(_ body: (inout KnownMacBook) -> Void) throws {
         let old = try book()
         var changed = old
@@ -69,7 +74,7 @@ public actor KnownMacs {
             throw ServiceError.storageFailed("The Macs this one connects to cannot be saved: \(error)")
         }
         loaded = changed
-        sequence += 1
+        revisions.withLock { $0 += 1 }
     }
 
     private func find(_ name: String) throws -> KnownMac {
@@ -89,20 +94,20 @@ public actor KnownMacs {
 
     // MARK: - Connections
 
-    // `client` is the program above `osmates mcp --mac`, which osmatesd found (ADR-0151 point 5).
+    // `client` is the program above `osmates mcp --mac`, which osmatesd found (ADR-0279).
     public func connect(_ asked: KnownMacRequest.Dial, client: AgentClient?) async throws -> (
         mac: DeviceReference?, socket: FileHandle
     ) {
-        var address: String?
         let dial: KnownMacDial
         switch asked {
         case .pair(let typed):
+            let address: DeviceAddress
             do {
-                address = try DeviceAddress(typed).description
+                address = try DeviceAddress(typed)
             } catch {
                 throw ServiceError.invalidInput(FailureReason(error))
             }
-            dial = .pair(try pairingKeys().publicKeys, model: model)
+            dial = .pair(address: address.description, try pairingKeys().publicKeys, model: model)
         case .requests(let mac): dial = .requests(try find(mac))
         case .screen(let mac, let path):
             guard path.hasPrefix("/v1/"), path.utf8.count <= KnownMacDial.longestPath else {
@@ -117,7 +122,7 @@ public actor KnownMacs {
             }
             dial = .agent(known, DeviceMCPHello(client: client, profile: .readOnly))
         }
-        let (outcome, socket) = try await self.dial(dial, at: address, within: timing.dial)
+        let (outcome, socket) = try await self.dial(dial, within: timing.dial)
         guard case .connected = outcome, let socket else {
             throw ServiceError.remoteUnavailable("osmates-remoted handed over no socket")
         }
@@ -125,18 +130,15 @@ public actor KnownMacs {
     }
 
     private func dial(
-        _ dial: KnownMacDial, at address: String? = nil, within limit: Duration
+        _ dial: KnownMacDial, within limit: Duration
     ) async throws -> (outcome: RemoteDialOutcome, socket: FileHandle?) {
         guard let dialer = dialer.withLock({ $0 }) else {
             throw ServiceError.remoteUnavailable("this osmatesd connects to no other Mac")
         }
-        let answer = try await dialer(
-            RemoteDial(
-                address: address ?? dial.mac?.addresses.first?.text ?? "", pin: dial.mac?.fingerprint,
-                mac: dial.mac?.id, name: dial.mac?.name, route: .known(dial)), limit)
+        let answer = try await dialer(RemoteDial(to: dial), limit)
         switch answer.outcome {
         case .connected, .answered: return answer
-        case .failed(let refusal): throw ServiceError(refusal)
+        case .failed(let reason): throw ServiceError.remoteUnavailable(reason)
         case .keyRefused(let problem):
             throw ServiceError.remoteUnavailable(.remote(.deviceKey(problem)))
         }
@@ -161,10 +163,10 @@ public actor KnownMacs {
 extension KnownMacs: KnownMacService {
     public func knownMacs(after known: UInt64?, waiting wait: Duration) async throws -> KnownMacList {
         let deadline = ContinuousClock.now + wait
-        while let known, sequence == known, ContinuousClock.now < deadline {
+        while let known, revision == known, ContinuousClock.now < deadline {
             try await Task.sleep(for: timing.poll)
         }
-        return KnownMacList(sequence: sequence, macs: try book().macs)
+        return KnownMacList(sequence: revision, macs: try book().macs)
     }
 
     public func addKnownMac(_ mac: KnownMac) async throws {

@@ -25,10 +25,9 @@ extension DaemonRequest {
             .snapshotCodeSession, .revertSnapshot, .deleteSnapshot, .editSnapshot,
             .startJob, .cancelJob, .acquireControl, .releaseControl, .personControl, .undoAgentSession,
             .answerApproval, .grant, .revoke, .setMachineBackups, .startAtLogin,
-            .changeRemoteSettings, .createRemoteToken, .revokeRemoteToken, .unpairDevice, .openPairingWindow,
-            .typePairingCode, .closePairingWindow, .connectRemoteMac, .rememberRemoteMac, .forgetPairedMac,
+            .changeRemoteSettings, .createRemoteToken, .revokeRemoteToken, .unpairDevice,
             .allowDeviceKey, .renewDeviceKey, .addCredential, .changeCredential, .removeCredential, .grantCredential,
-            .revokeCredential, .trustCredentialAuthority, .invitePasskey, .registerPasskey, .openRemoteView,
+            .revokeCredential, .trustCredentialAuthority, .invitePasskey, .registerPasskey,
             .addCIRunner, .removeCIRunner, .requestCloudConsent,
             .answerCloudConsent, .revokeCloudGrant, .changeAuditExportSchedule, .setImageRepositories,
             .openDeviceWindow, .closeDeviceWindow, .answerDevicePairing, .removePairedDevice, .allowArrivals,
@@ -62,19 +61,16 @@ extension DaemonRequest {
             .permissions, .bringBackStatus, .auditRecords, .auditMachines, .verifyAudit, .auditExportSchedule,
             .recordings, .recordingIndex, .daemonLog, .notices, .handleNotice, .remoteHello, .remoteHelperState,
             .endRemoteSession, .checkRemoteToken, .openRemoteAgentSession, .remoteStatus, .remoteTokens,
-            .remoteConnections, .remoteDevices, .pairingStatus, .reportRemoteNetwork, .askPairing, .pairingAskEnded,
-            .remoteDialed, .deviceConnection, .deviceKeyDone, .credentials, .edition, .managedPolicy, .reportTailnet,
-            .passkeySignedIn, .remoteViewEnded, .sessionUndo, .remoteViewers, .ciRunners, .reportCloud,
+            .remoteConnections, .remoteDevices, .reportRemoteNetwork, .remoteDialed, .deviceKeyDone, .credentials,
+            .edition, .managedPolicy, .reportTailnet,
+            .passkeySignedIn, .remoteViewEnded, .remoteViewers, .ciRunners, .reportCloud,
             .recordFunnel, .registerCloudClient, .cloudClient, .cloudToken, .checkCloudToken, .cloudGrants,
             .cloudConsents, .imageRepositories, .organizationImages, .account, .beginBrowserSignIn,
             .deviceCodeOutcome, .cancelSignIn, .accountMacs, .refreshAccount, .teamReport, .dismissRecoveryKeyOffer,
-            .pairedDevices:
+            .pairedDevices, .passkeyQuestions:
             .none
         // osmatesd records each by its device, and of a request what the document says to keep.
         case .deviceCall, .openDeviceScreen, .openDeviceTerminal, .addPushSubscription, .removePushSubscription:
-            .none
-        // The router records a paired Mac's request as its own, by the Mac (ADR-0151 point 7).
-        case .asDevice:
             .none
         }
     }
@@ -158,7 +154,7 @@ extension DaemonRequest {
             .editSnapshot(let name, _, _), .snapshotScreen(let name, _), .resourceLimits(let name),
             .log(_, let name, _), .acquireControl(let name, _, _), .releaseControl(let name),
             .personControl(_, let name), .undoAgentSession(let name, _), .makeTemplate(let name),
-            .removeTemplate(let name), .openRemoteView(let name), .sessionUndo(let name), .authorizeTPM(let name, _, _),
+            .removeTemplate(let name), .authorizeTPM(let name, _, _),
             .openDeviceScreen(let name, _), .openDeviceTerminal(let name, _, _):
             AuditMachine(name: name)
         case .events(_, let name, _): name.map { AuditMachine(name: $0) }
@@ -180,9 +176,7 @@ extension DaemonRequest {
             .setMachineBackups, .startAtLogin, .remoteHello,
             .remoteHelperState, .endRemoteSession, .checkRemoteToken, .openRemoteAgentSession, .remoteStatus,
             .changeRemoteSettings, .remoteTokens, .createRemoteToken, .revokeRemoteToken, .remoteConnections,
-            .reportRemoteNetwork, .askPairing, .pairingAskEnded, .forgetPairedMac, .rememberRemoteMac, .remoteDialed,
-            .deviceConnection, .asDevice, .remoteDevices, .unpairDevice, .openPairingWindow, .pairingStatus,
-            .typePairingCode, .closePairingWindow, .connectRemoteMac, .deviceKeyDone, .allowDeviceKey,
+            .reportRemoteNetwork, .remoteDialed, .remoteDevices, .unpairDevice, .deviceKeyDone, .allowDeviceKey,
             .renewDeviceKey, .credentials, .addCredential, .changeCredential, .removeCredential,
             .revokeCredential(_, .all), .edition, .managedPolicy, .reportTailnet, .registerPasskey, .passkeySignedIn,
             .addPushSubscription, .removePushSubscription, .invitePasskey, .remoteViewers, .ciRunners, .addCIRunner,
@@ -192,7 +186,7 @@ extension DaemonRequest {
             .finishBrowserSignIn, .beginDeviceCode, .deviceCodeOutcome, .cancelSignIn, .signOutAccount, .accountMacs,
             .removeAccountMac, .refreshAccount, .importAccountFile, .teamReport, .createRecoveryKey,
             .dismissRecoveryKeyOffer, .roaming, .deviceCall, .pairedDevices, .openDeviceWindow,
-            .closeDeviceWindow,
+            .closeDeviceWindow, .passkeyQuestions,
             .answerDevicePairing, .removePairedDevice, .allowArrivals, .knownMac:
             nil
         }
@@ -290,13 +284,7 @@ extension DaemonRequest {
                 "fingerprint": AuditValue(DeviceFingerprint(spki: registration.publicKey).hex),
             ]
         case .undoAgentSession(_, let snapshot): ["snapshot": AuditValue(snapshot.uuidString)]
-        // Never a code or a nonce: the reply names the Mac that paired (ADR-0151 point 11).
         case .unpairDevice(let name): ["mac": AuditValue(name)]
-        case .forgetPairedMac(let fingerprint): ["fingerprint": AuditValue(fingerprint.hex)]
-        case .rememberRemoteMac(let mac):
-            ["name": AuditValue(mac.name), "fingerprint": AuditValue(mac.fingerprint.hex)]
-        case .connectRemoteMac(let request):
-            ["mac": AuditValue(request.mac), "route": AuditValue(Self.route(request.route))]
         // Never the secret, which only the reply carries (ADR-0150 point 7).
         case .createRemoteToken(let request):
             ["name": AuditValue(request.name), "profile": AuditValue(request.profile.rawValue)].merging(
@@ -353,27 +341,16 @@ extension DaemonRequest {
             .status, .notices,
             .handleNotice, .startAtLogin, .remoteHello, .remoteHelperState, .endRemoteSession, .checkRemoteToken,
             .openRemoteAgentSession, .remoteStatus, .remoteTokens, .remoteConnections, .reportRemoteNetwork,
-            .askPairing, .pairingAskEnded, .remoteDialed, .deviceConnection, .asDevice, .remoteDevices,
-            .openPairingWindow, .pairingStatus, .typePairingCode, .closePairingWindow, .deviceKeyDone,
+            .remoteDialed, .remoteDevices, .deviceKeyDone,
             .allowDeviceKey, .renewDeviceKey, .credentials, .edition, .managedPolicy, .reportTailnet, .passkeySignedIn,
-            .addPushSubscription, .removePushSubscription, .invitePasskey, .openRemoteView, .remoteViewEnded,
-            .sessionUndo, .remoteViewers, .ciRunners, .reportCloud,
+            .addPushSubscription, .removePushSubscription, .invitePasskey, .remoteViewEnded,
+            .remoteViewers, .ciRunners, .reportCloud,
             .recordFunnel, .registerCloudClient, .cloudClient, .cloudToken, .checkCloudToken, .cloudGrants,
             .cloudConsents, .imageRepositories, .organizationImages, .account, .beginBrowserSignIn,
             .finishBrowserSignIn, .beginDeviceCode, .deviceCodeOutcome, .cancelSignIn, .accountMacs, .refreshAccount,
             .importAccountFile, .teamReport, .dismissRecoveryKeyOffer, .deviceCall, .openDeviceScreen,
-            .openDeviceTerminal, .pairedDevices,
-            .closeDeviceWindow:
+            .openDeviceTerminal, .pairedDevices, .closeDeviceWindow, .passkeyQuestions:
             [:]
-        }
-    }
-
-    private static func route(_ route: RemoteMacRequest.Route) -> String {
-        switch route {
-        case .pair: "pair"
-        case .events: "events"
-        case .mcp: "mcp"
-        case .view(let machine): "view \(machine)"
         }
     }
 
@@ -441,9 +418,6 @@ extension DaemonReply {
         case .lease(let lease): (.ok, lease.map { ["holder": AuditValue($0.holder.name)] } ?? [:])
         case .grant(let grant): (.ok, ["grant": AuditValue(grant.id.uuidString)])
         case .remoteTokenCreated(let created): (.ok, ["token": AuditValue(created.token.id.rawValue)])
-        case .pairingTyped(.paired(let mac)): (.ok, Self.detail(of: mac.reference))
-        case .pairingTyped(.wrong(let left)): (.ok, ["triesLeft": AuditValue(left)])
-        case .pairingTyped(.ended(let end)): (.ok, ["ended": AuditValue(end.rawValue)])
         case .deviceReference(let device), .knownMac(.forgotten(let device)), .knownMac(.connected(let device?)):
             (.ok, Self.detail(of: device))
         case .devicePairingAnswered(let answer):
@@ -454,12 +428,8 @@ extension DaemonReply {
                     "keys": .array(answer.keys.map { AuditValue($0) }),
                 ]) { $1 }
             )
-        case .remoteMac(let mac):
-            (.ok, Self.detail(of: DeviceReference(id: mac.id, name: mac.name, fingerprint: mac.fingerprint)))
         case .remoteView(let opened): (.ok, ["view": AuditValue(opened.view.uuidString)])
-        case .remoteMacConnection(let connection):
-            (.ok, connection.session.map { ["session": AuditValue("remote:\($0)")] } ?? [:])
-        // Every Mac a new key unpaired, as an unpairing names each.
+        // Every device a new key unpaired, as an unpairing names each.
         case .deviceKeyRenewed(let renewal):
             (
                 .ok,
@@ -485,7 +455,7 @@ extension DaemonReply {
         }
     }
 
-    // A paired Mac by its id, name and fingerprint.
+    // A paired device by its id, name and fingerprint.
     public static func detail(of device: DeviceReference) -> [String: AuditValue] {
         [
             "mac": AuditValue(device.id.rawValue), "name": AuditValue(device.name),

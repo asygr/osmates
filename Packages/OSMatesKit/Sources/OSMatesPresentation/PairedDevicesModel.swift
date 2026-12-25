@@ -3,7 +3,7 @@ import OSMatesApplication
 import OSMatesDomain
 import Observation
 
-// The iPhones and iPads of the remote API: the list, the sheet that adds one, and the question of one that asks. One
+// The devices of the remote API: the list, the sheet that adds one, and the question of one that asks. One
 // long read of osmatesd's at a time for the app's life; a question is announced unless the sheet shows it.
 @MainActor
 @Observable

@@ -1394,7 +1394,7 @@ public final class FakeMachineControl: MachineControl {
     public let viewRefusal = Mutex<ServiceError?>(nil)
     public let viewHold = Mutex<(isOn: Bool, waiting: [CheckedContinuation<Void, Never>])>((false, []))
 
-    public func openView(_ view: UUID, viewer: String, as kind: RemoteViewKind) async throws -> FileHandle {
+    public func openView(_ view: UUID, viewer: String) async throws -> FileHandle {
         let held = viewHold.withLock { $0.isOn }
         if held {
             await withCheckedContinuation { continuation in viewHold.withLock { $0.waiting.append(continuation) } }

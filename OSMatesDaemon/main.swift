@@ -442,7 +442,7 @@ Task {
         }
     }
 }
-// A network a machine is about to join is closed out on port 7331 before the machine gets its lease (ADR-0151 point 2).
+// A network a machine is about to join is closed out on port 7331 before the machine gets its lease (ADR-0263).
 networks.whenCreated { try await remote.machineNetworksChanged() }
 // What the person is told: osmatesd decides, and only the app posts (ADR-0110).
 let noticeLogger = Logger(subsystem: "com.osmates.OSMates", category: "notices")
@@ -737,8 +737,6 @@ do {
         },
         remote: DaemonListener.Remote(
             service: remote, helper: remote, devices: remote, deviceHelper: remote,
-            pairedReference: { try await remote.pairedReference($0) },
-            connect: { request, client in try await remote.connect(request, client: client) },
             clientAbove: { access.clientAbove($0) },
             open: { hello in
                 let (session, info, attachment) = try await remote.open(hello)

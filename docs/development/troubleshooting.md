@@ -55,10 +55,10 @@ into the app's Info.plist by the last build phase), and the engine refuses memor
 
 ## Keychain asks for the device key after a rebuild
 
-This Network and connections to paired Macs use this Mac's device key in the login keychain
-([ADR-0151](../adr/0151-mac-pairing-and-remote-machine-control.md) point 3). The key's access list names the helper
+This Network and connections to other Macs use this Mac's device key in the login keychain
+([ADR-0263](../adr/0263-the-remote-apis-server.md)). The key's access list names the helper
 that made it, and each rebuild of a Debug or source build is a new program to the keychain, so the keychain refuses
-the key until you allow it. This Network stops listening, connections to paired Macs fail, and `osmates remote status`
+the key until you allow it. This Network stops listening, connections to other Macs fail, and `osmates remote status`
 and Settings > Remote say the key needs your permission. Your pairings stay.
 
 ```sh
@@ -66,7 +66,7 @@ and Settings > Remote say the key needs your permission. Your pairings stay.
 ```
 
 Choose Always Allow in the keychain's dialog on this Mac's screen. Allow… in Settings > Remote does the same. Don't
-use `osmates remote key new` for this: it makes a new key, and every paired Mac has to pair again.
+use `osmates remote key new` for this: it makes a new key, and every paired device has to pair again.
 
 ## An agent's question does not show
 

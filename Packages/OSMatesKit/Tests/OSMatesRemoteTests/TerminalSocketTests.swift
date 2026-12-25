@@ -19,8 +19,8 @@ import Testing
     private let mac: ScreenWorld
 
     init() throws {
-        studio = try DeviceTLSTests.identity()
-        phone = try DeviceTLSTests.identity()
+        studio = try DeviceIdentity.inMemory()
+        phone = try DeviceIdentity.inMemory()
         mac = ScreenWorld([phone])
     }
 

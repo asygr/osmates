@@ -26,8 +26,8 @@
       "type": "boolean"
     },
     "AllowRemoteNetwork": {
-      "title": "Allow the person's other Macs",
-      "description": "False: no paired Mac connects to this one, and turning This Network on is refused.",
+      "title": "Allow the person's other devices",
+      "description": "False: no paired device connects to this Mac, and turning This Network on is refused.",
       "type": "boolean"
     },
     "AllowRemoteTailnet": {

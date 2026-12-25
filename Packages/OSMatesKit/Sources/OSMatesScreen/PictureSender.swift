@@ -139,7 +139,7 @@ actor PictureSender: CanvasViewer {
     var interval: Duration { frameRate.map { .seconds(1 / $0) } ?? .seconds(1) }
 
     var inFlight: Int {
-        guard wanted != nil, !encoderFailed else { return ViewLedger.maximumInFlight }
+        guard wanted != nil, !encoderFailed else { return Self.maximumInFlight }
         return (isFresh ? 1 : 0) + (encoding != nil || making != nil ? 1 : 0)
     }
 

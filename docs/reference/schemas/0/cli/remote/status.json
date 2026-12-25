@@ -358,7 +358,7 @@
     "networkProblem": {
       "$ref": "#/$defs/StatedReason"
     },
-    "pairedMacs": {
+    "pairedDevices": {
       "type": "integer"
     },
     "passkeys": {
@@ -387,7 +387,7 @@
     "helperRunning",
     "localNetworkDenied",
     "networkListening",
-    "pairedMacs",
+    "pairedDevices",
     "passkeys",
     "reachedMacs",
     "settings",

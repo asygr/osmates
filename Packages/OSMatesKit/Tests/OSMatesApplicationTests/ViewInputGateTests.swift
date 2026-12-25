@@ -20,18 +20,16 @@ import Testing
 
     @Test func aHandOffRunsOnlyWhileTheViewIsOpenAndBeforeItsDeadline() throws {
         let clock = Clock()
-        let gate = ViewInputGate(opened: clock.base, now: { clock.now })
-        clock.advance(.milliseconds(1_250))
-        #expect(gate.mark == 1_250)
-        let deadline = gate.deadline(after: 1_000)
+        let gate = ViewInputGate(now: { clock.now })
+        let deadline = gate.deadline(at: clock.now + .seconds(10))
         var handed = 0
         #expect(try deadline.admit { handed += 1 } == .delivered)
-        clock.advance(.milliseconds(9_750))
-        #expect(try deadline.admit { handed += 1 } == .delivered, "exactly 10 seconds after the mark")
+        clock.advance(.seconds(10))
+        #expect(try deadline.admit { handed += 1 } == .delivered, "at its deadline")
         clock.advance(.milliseconds(1))
         #expect(!deadline.isLive)
         #expect(try deadline.admit { handed += 1 } == .expired)
-        let fresh = gate.deadline(after: gate.mark)
+        let fresh = gate.deadline(at: clock.now + .seconds(10))
         gate.close()
         #expect(try fresh.admit { handed += 1 } == .closed)
         #expect(handed == 2)
@@ -40,7 +38,7 @@ import Testing
     // The view's end waits for a hand-off already inside the gate, and none submits after it returns.
     @Test func closeWaitsForAHandOffUnderWayAndAdmitsNoneAfter() async throws {
         let gate = ViewInputGate()
-        let deadline = gate.deadline(after: gate.mark)
+        let deadline = gate.deadline(at: .now + .seconds(30))
         let entered = FakeSignal()
         let submitted = Mutex(0)
         // The hand-off and the close each block their thread, so each runs on one of its own.

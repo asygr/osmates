@@ -205,8 +205,6 @@ date: 2026-11-10
   accessory and the menu bar extra's mark, and the remote window's End and Undo Agent Session, Start, Shut Down,
   Suspend, Send Keys and agent's pointer, and the browser's Take Control, Resume Agent, End and Undo Agent Session,
   Sign In, Start, Shut Down, Suspend and Send Keys, with keys through the page's copy of the machine window's router.
-- A Debug build's `osmates remote view-driver <Mac> <machine>` plays a view without the remote window, for guest checks;
-  Release builds don't have it.
 - Not built yet: the ScreenCast portal's capture for GNOME and KDE on Wayland, `osmates-agent-pipewire`.
 - A macOS machine needs Screen & System Audio Recording allowed once in the guest; a view says so and what to do. A
   GNOME or KDE machine on Wayland holds its view as `waylandUnsupported` until the portal's capture is built.
@@ -590,3 +588,9 @@ date: 2026-11-10
   [ADR-0278](0278-the-browsers-page-is-a-client-of-the-remote-api.md) replaces its routes, its view, its control and its
   own HTTP server as the amendments above have them. The name, the port, the certificate, the check before TLS, passkeys,
   the cookie and Web Push stay.
+- 2026-12-24, a paired Mac's view and control go over the remote API, as [ADR-0279](0279-a-mac-is-a-client-of-another.md)
+  has it. That replaces points 1, 2 and 9 to 12 and the amendments about them: the view's socket and messages are
+  [ADR-0265](0265-the-screens-messages-are-a-format-of-our-own.md)'s, its pictures and pace
+  [ADR-0267](0267-the-macs-end-of-a-machines-screen.md)'s, and its window
+  [ADR-0268](0268-one-viewer-module-for-ios-and-macos.md)'s. Input goes to a machine only after Take Control. Points 3 to 8,
+  the sources, the guest's capture and the canvas, stay.

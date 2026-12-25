@@ -3,14 +3,15 @@ import OSMatesApplication
 import OSMatesDomain
 import Observation
 
-// Settings > Remote (ADR-0150, ADR-0151, ADR-0174, ADR-0194).
+// Settings > Remote (ADR-0150, ADR-0174, ADR-0194, ADR-0263).
 @MainActor
 @Observable
 public final class RemoteSettingsModel {
     // A change that failed, which the pane's alert words as a RecoverableFailure (ADR-0104).
     public struct Failure: Identifiable, Sendable {
         public enum Action: Hashable, Sendable {
-            case local, create, revoke, network, unpair, allowKey, newKey, tailnet, invite, cloudClients, revokeClient
+            case local, create, revoke, network, allowKey, newKey, tailnet, invite, removePasskey, cloudClients,
+                revokeClient
         }
 
         public let id = UUID()
@@ -107,7 +108,7 @@ public final class RemoteSettingsModel {
         }
     }
 
-    // Off ends the paired Macs' sessions here; on listens on port 7331 for them alone.
+    // Off ends the paired devices' sessions here; on listens on port 7331 for them alone.
     public func setNetwork(_ on: Bool) async {
         do {
             status = try await service.changeRemoteSettings(RemoteSettingsChange(network: on))
@@ -170,12 +171,11 @@ public final class RemoteSettingsModel {
         Task { await reload() }
     }
 
-    // A Mac that connects here loses its sessions and grants here; one this Mac reaches goes from Remote Macs.
-    public func unpair(_ id: RemoteDeviceID) async {
+    public func removePasskey(_ id: RemoteDeviceID) async {
         do {
             _ = try await deviceService.unpairDevice(id.rawValue)
         } catch {
-            failure = Failure(action: .unpair, error: error)
+            failure = Failure(action: .removePasskey, error: error)
         }
         await reload()
     }
@@ -192,7 +192,7 @@ public final class RemoteSettingsModel {
         await reload()
     }
 
-    // Every paired Mac pairs again: the pane says so before it asks this.
+    // Every paired device pairs again: the pane says so before it asks this.
     public func newKey() async {
         isAskingForKey = true
         defer { isAskingForKey = false }

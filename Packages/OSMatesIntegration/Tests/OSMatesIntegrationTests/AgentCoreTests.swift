@@ -269,7 +269,7 @@ final class MCPSession: @unchecked Sendable {
     private var nextID = 1
 
     // Allows the test runner on `machine` first, as the person would, unless a test leaves that to the panel
-    // (ADR-0282). With `mac`, the session is on that paired Mac (ADR-0151 point 6).
+    // (ADR-0282). With `mac`, the session is on that paired Mac (ADR-0279).
     init(
         environment: IntegrationEnvironment, machine: String, allowing: Bool = true, profile: AgentProfile = .full,
         mac: String? = nil

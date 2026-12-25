@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-// ADR-0150, ADR-0151, ADR-0160.
+// ADR-0150, ADR-0263, ADR-0160.
 @Suite(.timeLimit(.minutes(1))) struct ReleaseRemoteTests {
     static let helper = "OSMates.app/Contents/Helpers/osmates-remoted"
     static let daemon = "OSMates.app/Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd"

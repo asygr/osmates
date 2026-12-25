@@ -27,8 +27,6 @@ public indirect enum ExplanationCause: Codable, Hashable, Sendable {
     case updateCancelled(machine: String)
     case failedToStart(detail: FailureReason?)
     case stayedSuspended(detail: FailureReason?)
-    // The other Mac closed the connection (ADR-0151).
-    case pairingCutShort
     case backgroundService(BackgroundServiceProblem)
 
     public func explanation(in words: Wording) -> Explanation {
@@ -92,8 +90,6 @@ public indirect enum ExplanationCause: Codable, Hashable, Sendable {
         case .stayedSuspended(let detail):
             detail.map { Explanation(problem: $0.text(in: words)) }
                 ?? words.explanation(problem: "The machine stayed suspended.")
-        case .pairingCutShort:
-            words.explanation(problem: "The other Mac closed the connection before the pairing was kept.")
         case .backgroundService(let problem):
             problem.explanation(in: words)
         }

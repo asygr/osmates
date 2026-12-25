@@ -136,9 +136,10 @@ import Testing
         for manifest in ["OSMatesCore", "OSMatesKit", "OSMatesEdition"] {
             let text = try String(
                 contentsOf: Self.repository.appending(path: "Packages/\(manifest)/Package.swift"), encoding: .utf8)
-            #expect(!text.contains("OSMatesFakeMac"), "\(manifest)")
-            // Tests may link more, to pair with this Mac's listener.
-            let linking = text.components(separatedBy: ".testTarget(")[0].components(separatedBy: ".target(")
+            // Tests may link more, to pair with this Mac's listener or to open a fake Mac's screen.
+            let sources = text.components(separatedBy: ".testTarget(")[0]
+            #expect(!sources.contains("OSMatesFakeMac"), "\(manifest)")
+            let linking = sources.components(separatedBy: ".target(")
                 .filter { $0.contains("name: \"OSMatesMobile") }
             let expected = manifest == "OSMatesKit" ? 1 : 0
             #expect(

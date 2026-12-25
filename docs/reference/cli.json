@@ -12947,15 +12947,15 @@
         ]
       },
       {
-        "abstract": "Serve the MCP tools over HTTP on this Mac, pair it with your other Macs, and reach it from a browser.",
+        "abstract": "Serve the MCP tools over HTTP on this Mac, pair it with your other devices, and reach it from a browser.",
         "arguments": [],
         "commandName": "remote",
         "defaultSubcommand": "status",
-        "discussion": "With Local on, OSMates serves MCP over Streamable HTTP at http://127.0.0.1:7330/mcp, on this Mac's loopback only. Each request needs a token you made, as `Authorization: Bearer <token>`, and its session is held to the token's profile.\n\nWith This Network on, your other Macs pair with this one on port 7331 and see its machines. An agent there drives them with `osmates mcp --mac`.\n\nWith the tailnet browser on, a browser in your Tailscale tailnet opens this Mac on port 7332 and signs in with a passkey. With Cloud Clients on, a cloud MCP client reaches this Mac through your Tailscale Funnel on port 8443.\n\nAll four are off until you turn them on.\n\nMCP over HTTP and tokens: https://osmates.com/docs/mcp-http\n\nExamples:\n$ osmates remote set local on\n$ osmates remote token create my-script --profile operator",
+        "discussion": "With Local on, OSMates serves MCP over Streamable HTTP at http://127.0.0.1:7330/mcp, on this Mac's loopback only. Each request needs a token you made, as `Authorization: Bearer <token>`, and its session is held to the token's profile.\n\nWith This Network on, your other Macs, iPhones and iPads pair with this Mac on port 7331 and see its machines. An agent on a Mac drives them with `osmates mcp --mac`.\n\nWith the tailnet browser on, a browser in your Tailscale tailnet opens this Mac on port 7332 and signs in with a passkey. With Cloud Clients on, a cloud MCP client reaches this Mac through your Tailscale Funnel on port 8443.\n\nAll four are off until you turn them on.\n\nMCP over HTTP and tokens: https://osmates.com/docs/mcp-http\n\nExamples:\n$ osmates remote set local on\n$ osmates remote token create my-script --profile operator",
         "shouldDisplay": true,
         "subcommands": [
           {
-            "abstract": "Say whether Local and This Network are on, where clients connect, the paired Macs and this Mac's key.",
+            "abstract": "Say whether Local and This Network are on, where clients connect, the paired devices and this Mac's key.",
             "arguments": [
               {
                 "abstract": "Print machine-readable JSON.",
@@ -13054,7 +13054,7 @@
               }
             ],
             "commandName": "set",
-            "discussion": "`set local on` listens on port 7330 of 127.0.0.1 and ::1 alone, out of reach of machines and other computers. `set network on` listens on port 7331 of every interface for your paired Macs alone, and announces this Mac as _osmates._tcp. Machines are shut out before any TLS.\n\n`set tailnet on` serves HTTPS on port 7332 of this Mac's tailnet addresses, with a certificate Tailscale issues; the tailnet must issue HTTPS certificates. `set cloud-clients on` needs the tailnet browser and Funnel in the tailnet's policy. It adds a funnel from port 8443 to 127.0.0.1:7333, unless that port serves something else.\n\noff closes the part and ends its sessions. `set tailnet off` also signs every browser out and turns Cloud Clients off.\n\nRemote access: https://osmates.com/docs/remote\n\nExamples:\n$ osmates remote set local on\n$ osmates remote set tailnet off",
+            "discussion": "`set local on` listens on port 7330 of 127.0.0.1 and ::1 alone, out of reach of machines and other computers. `set network on` listens on port 7331 of every interface for your paired devices alone, and announces this Mac as _osmates._tcp. Machines are shut out before any TLS.\n\n`set tailnet on` serves HTTPS on port 7332 of this Mac's tailnet addresses, with a certificate Tailscale issues; the tailnet must issue HTTPS certificates. `set cloud-clients on` needs the tailnet browser and Funnel in the tailnet's policy. It adds a funnel from port 8443 to 127.0.0.1:7333, unless that port serves something else.\n\noff closes the part and ends its sessions. `set tailnet off` also signs every browser out and turns Cloud Clients off.\n\nRemote access: https://osmates.com/docs/remote\n\nExamples:\n$ osmates remote set local on\n$ osmates remote set tailnet off",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",
@@ -13240,7 +13240,7 @@
             ]
           },
           {
-            "abstract": "List the Macs and passkeys that may connect to this one and the Macs this one reaches, with their keys.",
+            "abstract": "List the devices and passkeys that may connect to this Mac and the Macs this one reaches, with their keys.",
             "arguments": [
               {
                 "abstract": "Print machine-readable JSON.",
@@ -13270,7 +13270,7 @@
             ]
           },
           {
-            "abstract": "Pair this Mac with another of yours.",
+            "abstract": "Pair this Mac with another Mac, an iPhone or an iPad of yours.",
             "arguments": [
               {
                 "abstract": "The other Mac: a name or an address on your network or VPN, with :port when not 7331.",
@@ -13293,7 +13293,7 @@
               }
             ],
             "commandName": "pair",
-            "discussion": "Without --to, this Mac is the host: a pairing window opens for 5 minutes, and once the other Mac connects you type the 6 digits it shows here. With --to, this Mac connects to that one, which must have its window open: it shows the code to type there, then asks you to confirm that the other Mac said it paired with this one. Each Mac then keeps the other's key, and the code is never kept.",
+            "discussion": "Without --to, this Mac waits 5 minutes for a device that wants to use it. You allow it in OSMates on this Mac, which opens to ask. With --to, this Mac asks to use that one, which must wait for it, by this command or by Pair a Mac in Settings > Remote, and you answer here, on a terminal. Either way both screens show the same 6 digits, and you compare them.",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",
@@ -13301,20 +13301,20 @@
             ]
           },
           {
-            "abstract": "Unpair a Mac or remove a passkey, by its name or id as `osmates remote devices` lists it.",
+            "abstract": "Unpair a Mac, iPhone or iPad, or remove a passkey, by its name or id in `osmates remote devices`.",
             "arguments": [
               {
-                "abstract": "The Mac's or the passkey's name or id.",
+                "abstract": "The device's or the passkey's name or id.",
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
                 "parsingStrategy": "default",
                 "shouldDisplay": true,
-                "valueName": "mac"
+                "valueName": "device"
               }
             ],
             "commandName": "unpair",
-            "discussion": "A Mac that may connect here loses its connections and its agents' sessions here at once, with their hold on machines, and what you allowed its agents. A Mac this one reaches goes from Remote Macs. A passkey's browsers are signed out and get no more notifications.",
+            "discussion": "A device that may connect here loses its connections and its agents' sessions here at once, with their hold on machines, and what you allowed its agents. A Mac this one reaches goes from Remote Macs. A name removes both when two Macs use each other. A passkey's browsers are signed out and get no more notifications.",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",
@@ -13325,7 +13325,7 @@
             "abstract": "Allow this Mac's device key again, or make a new one.",
             "arguments": [],
             "commandName": "key",
-            "discussion": "After an update or a build from source, the login keychain can ask before OSMates uses this Mac's device key, and This Network stops and connections to your paired Macs fail until you answer. `key allow` shows the keychain's dialog on this Mac's screen: choose Always Allow, and the key and every pairing stay as they are. `key new` makes a new key when the old one is gone or refused: every paired Mac then pairs again.",
+            "discussion": "After an update or a build from source, the login keychain can ask before OSMates uses this Mac's device key, and This Network stops and connections to your other Macs fail until you answer. `key allow` shows the keychain's dialog on this Mac's screen: choose Always Allow, and the key and every pairing stay as they are. `key new` makes a new key when the old one is gone or refused: every paired device then pairs again.",
             "shouldDisplay": true,
             "subcommands": [
               {
@@ -13360,7 +13360,7 @@
                 ]
               },
               {
-                "abstract": "Make a new device key for this Mac; every paired Mac pairs again.",
+                "abstract": "Make a new device key for this Mac; every paired device pairs again.",
                 "arguments": [
                   {
                     "abstract": "Do not ask first.",
@@ -13402,7 +13402,7 @@
                   }
                 ],
                 "commandName": "new",
-                "discussion": "The Macs that may connect here and those this Mac reaches pin the old key, so each pairing goes with it, and their sessions here end with their hold on machines. Without --yes, it asks first.",
+                "discussion": "The devices that may connect here and the Macs this one reaches pin the old key, so each pairing goes with it, and their sessions here end with their hold on machines. Without --yes, it asks first.",
                 "shouldDisplay": true,
                 "superCommands": [
                   "osmates",

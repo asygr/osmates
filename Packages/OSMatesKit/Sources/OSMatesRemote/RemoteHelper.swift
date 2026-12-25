@@ -3,13 +3,12 @@ import OSMatesApplication
 import OSMatesDomain
 import os
 
-// A listener the helper keeps in step with osmatesd's state: This Network's (ADR-0151 point 2).
+// A listener the helper keeps in step with osmatesd's state: This Network's.
 public protocol DeviceListening: RemoteListener {
     func update(_ state: RemoteHelperState) async
 }
 
-// Exits when nothing is on and no dial runs, osmatesd is silent 10 seconds or of another build (ADR-0150 point 3,
-// ADR-0151 point 5).
+// Exits when nothing is on and no dial runs, osmatesd is silent 10 seconds or of another build (ADR-0150 point 3).
 public actor RemoteHelper {
     public struct Timing: Sendable {
         // osmatesd answers within this, past a wait it was asked for.
@@ -56,14 +55,13 @@ public actor RemoteHelper {
         // Closes out `state`'s machine networks before it takes a connection; throws a DeviceKeyFailure when the key
         // needs the person.
         public var listen: @Sendable (RemoteHelperState) async throws -> any DeviceListening
-        // Returns once the connection the dial made ends; `thisMac` is the key the paired Macs know. It calls
+        // Returns once the connection the dial made ends; `thisMac` is the key the other Macs know. It calls
         // `answering` before it hands osmatesd its socket, and ends soon after a cancel.
         public var dial: Dial
         // May wait on the keychain's dialog for as long as the person takes.
         public var key: @Sendable (DeviceKeyRequest, _ thisMac: DeviceFingerprint?) async -> DeviceKeyOutcome
-        public var sessions: any DeviceSessionEndpoint
-        // The remote API's `/mcp`.
-        public var agents: (any RemoteSessionHolder)?
+        // The programs of paired devices, at `/mcp`.
+        public var agents: any RemoteSessionHolder
         // Browsed while the listener listens: a browse macOS refuses says Bonjour doesn't announce this Mac either,
         // since the listener's own announcement fails without a word (TN3179).
         public var nearby: (any NearbyMacs)?
@@ -75,14 +73,12 @@ public actor RemoteHelper {
             key: @escaping @Sendable (DeviceKeyRequest, _ thisMac: DeviceFingerprint?) async -> DeviceKeyOutcome = {
                 _, _ in .refused(.unreadable)
             },
-            sessions: any DeviceSessionEndpoint, agents: (any RemoteSessionHolder)? = nil,
-            nearby: (any NearbyMacs)? = nil
+            agents: any RemoteSessionHolder, nearby: (any NearbyMacs)? = nil
         ) {
             self.service = service
             self.listen = listen
             self.dial = dial
             self.key = key
-            self.sessions = sessions
             self.agents = agents
             self.nearby = nearby
         }
@@ -107,9 +103,10 @@ public actor RemoteHelper {
     private var browsing: (task: Task<Void, Never>, number: Int)?
     private var browses = 0
     private var reported: RemoteNetworkState?
-    private var dialing: [RemoteDialID: Task<Void, Never>] = [:]
-    // The dials that began to hand osmatesd their socket, which its state then drops; a dial it drops otherwise, it
-    // stopped waiting for, and the dial is cancelled.
+    // With the Mac it goes to; nil while pairing.
+    private var dialing: [RemoteDialID: (task: Task<Void, Never>, mac: RemoteDeviceID?)] = [:]
+    // The dials that began to hand osmatesd their socket, which its state then drops. They run until either end goes or
+    // osmatesd forgets their Mac. A dial it drops otherwise, it stopped waiting for.
     private var answering: Set<RemoteDialID> = []
     // The person's ask of the device key under way, off the path that follows osmatesd's state, and the last one taken.
     private var keying: Task<Void, Never>?
@@ -134,8 +131,7 @@ public actor RemoteHelper {
     }
 
     private var holders: [any RemoteSessionHolder] {
-        let network: [any RemoteSessionHolder] = network.map { [$0.sessions] + ($0.agents.map { [$0] } ?? []) } ?? []
-        return [endpoint] + network + (cloud.map { [$0] } ?? [])
+        [endpoint] + (network.map { [$0.agents] } ?? []) + (cloud.map { [$0] } ?? [])
     }
 
     // Something is on, osmatesd waits for a dial or the device key, or a dial's connection or a key's ask still runs.
@@ -256,7 +252,7 @@ public actor RemoteHelper {
 
     // A port 7331 another program holds fails This Network alone, which osmatesd shows; Local goes on. The listener has
     // the state's machine networks before osmatesd hears it listens, and each state's before the next state is asked
-    // for, which is how osmatesd knows a new network is closed out (ADR-0151 point 2).
+    // for, which is how osmatesd knows a new network is closed out (ADR-0263).
     private func followNetwork(_ state: RemoteHelperState, _ network: Network) async {
         if state.settings.network, networkListener == nil {
             let deadline = ContinuousClock.now + timing.bind
@@ -290,21 +286,22 @@ public actor RemoteHelper {
             networkListener = nil
             stopBrowsing()
             await open.close()
-            await network.sessions.closeAll()
-            await network.agents?.closeAll()
+            await network.agents.closeAll()
             await report(.off, to: network)
         }
         await networkListener?.update(state)
         guard draining == nil else { return }
         let asked = Set(state.dials.map(\.id))
-        for (id, task) in dialing where !asked.contains(id) && !answering.contains(id) {
-            task.cancel()
+        for (id, dial) in dialing
+        where !(asked.contains(id) || answering.contains(id)) || !Self.knows(dial.mac, state) {
+            dial.task.cancel()
         }
-        for dial in state.dials where dialing[dial.id] == nil {
-            dialing[dial.id] = Task {
+        for dial in state.dials where dialing[dial.id] == nil && Self.knows(dial.to.mac?.id, state) {
+            let task = Task {
                 await network.dial(dial, state.thisMac) { await self.answers(dial.id) }
                 self.dialEnded(dial.id)
             }
+            dialing[dial.id] = (task, dial.to.mac?.id)
         }
         if let request = state.keyRequest, request.number > keyAsked, keying == nil {
             keyAsked = request.number
@@ -316,10 +313,17 @@ public actor RemoteHelper {
         }
     }
 
-    // A new key serves from a new listener, which the state after osmatesd hears of it brings.
+    private static func knows(_ mac: RemoteDeviceID?, _ state: RemoteHelperState) -> Bool {
+        mac.map(state.knownMacs.contains) ?? true
+    }
+
+    // A new key ends what runs with the old one, a pairing too. It serves from a new listener, which the state after
+    // osmatesd hears of it brings.
     private func keyDone(renewed: Bool) async {
         keying = nil
-        guard renewed, let open = networkListener else { return }
+        guard renewed else { return }
+        endDials()
+        guard let open = networkListener else { return }
         networkListener = nil
         stopBrowsing()
         reported = nil
@@ -353,6 +357,10 @@ public actor RemoteHelper {
         answering.insert(id)
     }
 
+    private func endDials() {
+        for dial in dialing.values { dial.task.cancel() }
+    }
+
     private func dialEnded(_ id: RemoteDialID) {
         dialing[id] = nil
         answering.remove(id)
@@ -383,9 +391,7 @@ public actor RemoteHelper {
         networkListener = nil
         await tailnet?.close()
         await cloud?.close()
-        for task in dialing.values {
-            task.cancel()
-        }
+        endDials()
         keying?.cancel()
     }
 

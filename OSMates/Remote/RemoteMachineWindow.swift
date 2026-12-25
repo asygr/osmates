@@ -1,11 +1,8 @@
-import OSMatesApplication
 import OSMatesDomain
 import OSMatesInterface
 import OSMatesMacClient
-import OSMatesPlatform
 import OSMatesPresentation
 import OSMatesScreenViewer
-import OSMatesVideo
 import SwiftUI
 
 extension FocusedValues {
@@ -13,9 +10,7 @@ extension FocusedValues {
     @Entry var remoteMachine: RemoteMachineModel?
 }
 
-// A paired Mac's machine in a window of this Mac, opened from Remote Macs. The view's socket comes through this Mac's
-// osmates-remoted, which parsed every message on it, and the window's commands go on the Mac's events connection
-// (ADR-0151 point 5, ADR-0174).
+// A machine of another Mac in a window of this Mac, opened from Remote Macs (ADR-0279).
 struct RemoteMachineWindow: View {
     static let id = "remote-machine"
 
@@ -25,21 +20,17 @@ struct RemoteMachineWindow: View {
     }
 
     let key: Key
-    let connector: any RemoteMacConnector
-    // Over the remote API (ADR-0279), or nil for the device protocol.
-    let otherMacs: OtherMacsClient?
+    let otherMacs: OtherMacsClient
     @Environment(RemoteMacsModel.self) private var remoteMacs
     @State private var session: RemoteWindowSession?
 
     var body: some View {
         Group {
             if let session {
-                RemoteMachineView(model: session.model, openAgain: { Task { await session.model.open() } }) {
+                RemoteMachineView(model: session.model, openAgain: { session.model.open() }) {
                     RemoteDisplay(
                         view: session.display,
-                        help: RemoteMachineWords.displayHelp(
-                            releasesWithChord: session.capture.releasesWithChord,
-                            needsTakeControl: session.model.needsTakeControl),
+                        help: RemoteMachineWords.displayHelp(releasesWithChord: session.capture.releasesWithChord),
                         pointer: session.model.pointerLook.map {
                             RemoteDisplay.Pointer(look: $0, scale: session.model.pictureScale)
                         })
@@ -55,10 +46,9 @@ struct RemoteMachineWindow: View {
         .task {
             guard session == nil, let found = found else { return }
             let session = RemoteWindowSession(
-                mac: found.mac, machine: found.machine, connector: connector,
-                otherMacs: otherMacs, remoteMacs: remoteMacs)
+                mac: found.mac, machine: found.machine, otherMacs: otherMacs, remoteMacs: remoteMacs)
             self.session = session
-            await session.model.open()
+            session.model.open()
         }
         .onChange(of: found?.machine) { _, machine in
             if let machine {
@@ -80,40 +70,23 @@ struct RemoteMachineWindow: View {
     }
 }
 
-// One window's view, its decoder on the window's layer, and its capture.
+// One window's view and its capture.
 @MainActor
 final class RemoteWindowSession {
     let display: RemoteDisplayView
     let model: RemoteMachineModel
     let capture: RemoteInputCapture
-    private let decoder: (any ShownFrames)?
 
     init(
-        mac: RemoteMacsModel.Mac, machine: RemoteMachine, connector: any RemoteMacConnector,
-        otherMacs: OtherMacsClient?, remoteMacs: RemoteMacsModel
+        mac: RemoteMacsModel.Mac, machine: RemoteMachine, otherMacs: OtherMacsClient, remoteMacs: RemoteMacsModel
     ) {
         let (macID, machineID) = (mac.id, machine.id)
-        let view: RemoteMachineModel.Connection.View
-        if let otherMacs {
-            let layer = ScreenLayer()
-            display = RemoteDisplayView(layer: layer.layer)
-            decoder = nil
-            view = .screen(otherMacs.screen(of: machineID, on: macID, in: layer))
-        } else {
-            display = RemoteDisplayView()
-            let decoder = RendererFrames.showing(in: display.videoLayer, macOS: SystemHostFacts.macOS)
-            self.decoder = decoder
-            view = .frames(
-                open: {
-                    let (_, socket) = try await connector.connectRemoteMac(
-                        RemoteMacRequest(mac: macID.rawValue, route: .view(machine: machineID.description)))
-                    return ViewSocket(socket)
-                }, decoder: decoder)
-        }
+        let layer = ScreenLayer()
+        display = RemoteDisplayView(layer: layer.layer)
         model = RemoteMachineModel(
             machine: machine, on: mac.name,
             connection: RemoteMachineModel.Connection(
-                view: view,
+                screen: otherMacs.screen(of: machineID, on: macID, in: layer),
                 signIn: { locked in try await remoteMacs.signIn(machineID, on: macID, assumingLocked: locked) },
                 control: { change in try await remoteMacs.control(change, of: machineID, on: macID) },
                 sessionUndo: { try await remoteMacs.sessionUndo(of: machineID, on: macID) },
@@ -133,6 +106,5 @@ final class RemoteWindowSession {
     func close() {
         capture.end()
         model.close()
-        if let decoder { Task { await decoder.end() } }
     }
 }

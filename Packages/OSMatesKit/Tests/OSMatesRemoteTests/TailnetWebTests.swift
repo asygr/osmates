@@ -143,19 +143,17 @@ import X509
         }
         let waiting = question(1, path: "/Users/me/first.iso")
         let helper = FakePasskeyHelper()
-        let questions = FakeRemoteDeviceHelper()
-        questions.ask([waiting])
+        helper.ask([waiting])
         let signer = FakePushSigner()
         let transport = FakePushTransport()
         let sender = WebPushSender(
-            macName: "Studio", requests: questions, service: helper, signer: signer, transport: transport,
-            wait: .milliseconds(50))
+            macName: "Studio", service: helper, signer: signer, transport: transport, wait: .milliseconds(50))
         await sender.follow([passkey], serving: Self.site)
         try await Task.sleep(for: .milliseconds(150))
         #expect(transport.posts.isEmpty, "a question shown before is not sent")
 
         let fresh = question(2, path: "/Users/me/secret-name.iso")
-        questions.ask([fresh])
+        helper.ask([fresh])
         try await eventually { !transport.posts.isEmpty }
         await sender.stop()
         let post = try #require(transport.posts.first)
@@ -179,8 +177,7 @@ import X509
                 addedAt: .now))
         let helper = FakePasskeyHelper()
         let sender = WebPushSender(
-            macName: "Studio", requests: FakeRemoteDeviceHelper(), service: helper, signer: FakePushSigner(),
-            transport: FakePushTransport(status: 410))
+            macName: "Studio", service: helper, signer: FakePushSigner(), transport: FakePushTransport(status: 410))
         let passkey = WebAuthenticator().tailnetPasskey
         await sender.send(Data("{}".utf8), to: subscription, of: passkey.id, site: Self.site)
         #expect(helper.removed.map(\.1) == [subscription.id])

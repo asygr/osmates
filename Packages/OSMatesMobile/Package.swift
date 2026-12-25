@@ -39,7 +39,7 @@ let package = Package(
         .target(
             name: "OSMatesMobileDevice",
             dependencies: ["OSMatesMobileApplication", "OSMatesMobileDomain", remoteProtocol]),
-        // Makes keys and their certificates. Apart, so that the Mac's app links no swift-asn1 (ADR-0151).
+        // Makes keys and their certificates. Apart, so that the Mac's app links no swift-asn1 (ADR-0263).
         .target(
             name: "OSMatesMobileKeys",
             dependencies: [

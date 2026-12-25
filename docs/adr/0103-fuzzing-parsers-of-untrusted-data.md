@@ -288,10 +288,6 @@ Tools on this platform:
   bearer and the checks of a POST, a GET and a DELETE. A request's Content-Length and an Accept quality take
   no sign, as point 9 says.
 
-- Amended by
-  [ADR-0151](0151-mac-pairing-and-remote-machine-control.md) on
-  2026-11-04: the fuzz targets `pairing-message` and `device-message` for the device protocol's frames.
-
 - Amended by [ADR-0160](0160-proxy-credentials.md) on 2026-11-09: the fuzz targets `egress-credential-hello`, the
   worker's buffered ClientHello on a flow to a granted host and the route it names, `credential-http-messages`,
   `osmatesd`'s HTTP/1.1 heads and chunked bodies from the guest and the service, and `credential-websocket-frames`, a
@@ -307,19 +303,13 @@ Tools on this platform:
   `variable-store-layout`, in `DomainFuzzTests`, reads a Windows machine's `nvram.bin` headers before a firmware
   update, and `agent-replies` gains `bitlocker/status`, `bitlocker/suspend` and `bitlocker/resume`.
 - Point 7 is amended by [ADR-0174](0174-remote-view-and-control.md) on 2026-11-10: `capture-frames`, in
-  `GuestAgentFuzzTests`, reads a guest's capture connection after two credits and a full request, and
-  `view-message`, in `DomainFuzzTests`, reads a view's messages both ways.
+  `GuestAgentFuzzTests`, reads a guest's capture connection after two credits and a full request.
 - Point 7 is amended by [ADR-0174](0174-remote-view-and-control.md) on 2026-11-11: `webauthn`, in `DomainFuzzTests`, checks a
   browser's passkey registration and sign-in at the tailnet name, and `tailnet-http`, in `RemoteFuzzTests`, reads a
   tailnet peer's request to that browser's endpoint, its Host, Origin, cookie, path and JSON body, with and without a
   live session.
-- Point 7 is amended by [ADR-0174](0174-remote-view-and-control.md) on 2026-11-11: `device-message` also reads `/v1/view`'s opening frame, a view's refusal
-  with its reason, a paired Mac's `signIn` and its `signedIn` answer, and its `control` and the `controlled` answer.
 - Point 7 is amended by [ADR-0174](0174-remote-view-and-control.md) on 2026-11-11: `tailnet-http` also reads a view's
   upgrade at the tailnet name, which only this origin, a live session and one machine pass.
-- Point 7 is amended by [ADR-0174](0174-remote-view-and-control.md) on 2026-11-11: `device-message` also reads a
-  paired Mac's `control` with `end`, `sessionUndo`, `undoAgentSession` and `power`, and the `sessionUndo`, `undone`
-  and `powered` answers.
 - Point 7 is amended by [ADR-0174](0174-remote-view-and-control.md) on 2026-11-12: `tailnet-http` also reads a
   signed-in page's control bodies, which reach osmatesd only from their routes, as the session's passkey, naming a
   machine within the device protocol's bounds.

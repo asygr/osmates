@@ -12,15 +12,12 @@ extension IntegrationTests {
         static let helperDomain = "com.osmates.OSMates.Remote"
         static let testIdentity = "OSMates device (integration)"
         static let testName = "OSMates integration"
-        // A Debug helper serves the remote API here, beside today's listener (ADR-0263).
-        static let apiPort: UInt16 = 7341
-
         static let decoder: JSONDecoder = {
             let decoder = PublishedJSON.decoder()
             return decoder
         }()
 
-        // `osmates remote pair` asks for a code or a confirmation only on a terminal, so it runs under script(1).
+        // `osmates remote pair --to` asks its question only on a terminal, so it runs under script(1).
         final class PairTerminal: @unchecked Sendable {
             let process = Process()
             let input = Pipe()
@@ -115,7 +112,6 @@ extension IntegrationTests {
         // Restore the helper's prior test defaults to preserve any existing identity.
         static let testDefaults = [
             ("OSMATES_REMOTE_TEST_OUTGOING_IDENTITY", testIdentity), ("OSMATES_REMOTE_TEST_OUTGOING_NAME", testName),
-            ("OSMATES_REMOTE_TEST_API_PORT", "\(apiPort)"),
         ]
 
         static func currentDefaults() -> [String: String] {
@@ -134,7 +130,7 @@ extension IntegrationTests {
         func networkOn(_ environment: IntegrationEnvironment) async throws -> [String: String] {
             let before = try status(environment)
             try #require(!before.helperRunning, "osmates-remoted runs, so it would not read the test identity")
-            try #require(!before.settings.network && before.pairedMacs == 0 && before.reachedMacs == 0)
+            try #require(!before.settings.network && before.pairedDevices == 0 && before.reachedMacs == 0)
             let prior = Self.currentDefaults()
             do {
                 for (key, value) in Self.testDefaults {
@@ -179,23 +175,34 @@ extension IntegrationTests {
             }
         }
 
-        // The host's window and the other side's dial, until the other side shows its code.
-        func startPairing(_ environment: IntegrationEnvironment) async throws -> (PairTerminal, PairTerminal, String) {
+        // The host's window and the other side's ask, until both show the number.
+        func startPairing(_ environment: IntegrationEnvironment) async throws -> (PairTerminal, PairTerminal) {
             let host = try PairTerminal(environment.cli, [])
-            _ = try await host.next("Pairing is open")
+            _ = try await host.next("This Mac waits until")
             let joining = try PairTerminal(environment.cli, ["--to", "127.0.0.1"])
-            let code = try #require(try await joining.next(#"Type (\d{6}) on"#).last)
-            _ = try await host.next("Type the code .*\(Self.testName).* shows")
-            return (host, joining, code)
+            let digits = try await joining.next(#"show (\d{6})\? \[y/N\]"#).last
+            #expect(try await host.next("\(Self.testName).* show (\\d{6})\\.").last == digits)
+            return (host, joining)
         }
 
-        // The code typed on the host and the pairing kept on the other side.
+        // In the app, whose window for the question opens as it comes to the front.
+        func answer(_ button: String, _ environment: IntegrationEnvironment) async throws {
+            let bundle = "com.osmates.OSMates"
+            try IntegrationEnvironment.run(URL(filePath: "/usr/bin/open"), ["-b", bundle])
+            let pressed = try await environment.eventually(timeout: .seconds(30)) {
+                guard let button = Accessibility.application(bundle).flatMap({ Accessibility.element(button, in: $0) })
+                else { return false }
+                return Accessibility.isEnabled(button) && Accessibility.press(button)
+            }
+            try #require(pressed, "\(Accessibility.application(bundle).map(Accessibility.dump) ?? "no app")")
+        }
+
         func pair(_ environment: IntegrationEnvironment) async throws {
-            let (host, joining, code) = try await startPairing(environment)
-            host.type(code)
-            _ = try await host.next("Paired with \(Self.testName)")
-            _ = try await joining.next(#"\[y/N\]"#)
+            let (host, joining) = try await startPairing(environment)
             joining.type("y")
+            _ = try await joining.next("Now allow this Mac")
+            try await answer("deviceQuestion.allow", environment)
+            _ = try await host.next("Paired with \(Self.testName)")
             _ = try await joining.next("Paired with")
             #expect(try await host.end() && host.process.terminationStatus == 0, "\(host.text)")
             #expect(try await joining.end() && joining.process.terminationStatus == 0, "\(joining.text)")
@@ -213,23 +220,20 @@ extension IntegrationTests {
             #expect(try status(environment).fingerprint == before)
         }
 
-        @Test(.timeLimit(.minutes(10))) func pairsWithItselfAfterFiveWrongCodesEndAWindow() async throws {
+        @Test(.enabled(if: Accessibility.isTrusted), .timeLimit(.minutes(10)))
+        func pairsWithItselfOnceBothSidesSayYes() async throws {
             let environment = try #require(environment)
             let prior = try await networkOn(environment)
             defer { restore(environment, prior) }
 
-            let (host, joining, code) = try await startPairing(environment)
-            let wrong = String(format: "%06d", (Int(code)! + 1) % 1_000_000)
-            for left in (1...4).reversed() {
-                host.type(wrong)
-                _ = try await host.next("That isn't the code. \(left) tr")
-            }
-            host.type(wrong)
-            #expect(try await host.end(), "the fifth wrong code ends the window: \(host.text)")
-            #expect(host.process.terminationStatus != 0)
-            #expect(try await joining.end(), "the other side ends with it: \(joining.text)")
-            #expect(joining.process.terminationStatus != 0 && !joining.text.contains("Paired with"))
-            #expect(try devices(environment).paired.isEmpty)
+            let (host, joining) = try await startPairing(environment)
+            joining.type("y")
+            try await answer("deviceQuestion.deny", environment)
+            #expect(try await host.end() && host.process.terminationStatus != 0, "\(host.text)")
+            #expect(try await joining.end() && joining.process.terminationStatus != 0, "\(joining.text)")
+            #expect(!joining.text.contains("Paired with"))
+            let none = try devices(environment)
+            #expect(none.paired.isEmpty && none.reached.isEmpty)
 
             try await pair(environment)
 
@@ -239,10 +243,11 @@ extension IntegrationTests {
             #expect(devices.paired.first?.fingerprint != devices.thisMac, "the dial used the second identity")
             let audit = try environment.run(
                 environment.cli, "audit", "show", "--newest-first", "--json", "--limit", "200")
-            #expect(audit.contains("typePairingCode") && !audit.contains(code))
+            #expect(audit.contains("answerDevicePairing"))
         }
 
-        @Test(.timeLimit(.minutes(20))) func anAgentOnThePairedSideDrivesALinuxMachineThroughMac() async throws {
+        @Test(.enabled(if: Accessibility.isTrusted), .timeLimit(.minutes(20)))
+        func anAgentOnThePairedSideDrivesALinuxMachineThroughMac() async throws {
             let environment = try #require(environment)
             let prior = try await networkOn(environment)
             defer { restore(environment, prior) }
@@ -286,19 +291,9 @@ extension IntegrationTests {
             let before = try connections(environment)
             let held = try environment.info(of: name).control?.holder.session.description
             let connection = try #require(before.first { $0.device == device.id }, "\(before)")
-            #expect(held == connection.session && connection.era == .stdio && connection.attached)
+            #expect(held == connection.session && connection.attached)
             #expect(connection.client.hasSuffix(" on \(Self.testName)"), "\(connection.client)")
 
-            let label = "gui/\(getuid())/\(Self.helperDomain)"
-            try IntegrationEnvironment.run(URL(filePath: "/bin/launchctl"), ["kill", "SIGTERM", label])
-            try await Task.sleep(for: .seconds(3))
-            let back = try await environment.eventually(timeout: .seconds(90), every: .seconds(2)) {
-                try connections(environment).contains { $0.session == connection.session && $0.attached }
-            }
-            #expect(back, "the command took its session back within 2 minutes")
-            #expect(try environment.info(of: name).control?.holder.session.description == held, "the lease stayed")
-            let listedAgain = try session.call("vm_list", [:])
-            #expect(MCPSession.text(of: listedAgain).contains(name))
             _ = try session.call("control_release", ["vm": name])
 
             // The session's own record carries the transport and the Mac; it names no machine.
@@ -412,7 +407,7 @@ extension IntegrationTests {
             Before=shutdown.target
 
             [Service]
-            ExecStart=/usr/bin/python3 \(bootProbe) \(bootLog) 7331 \(apiPort)
+            ExecStart=/usr/bin/python3 \(bootProbe) \(bootLog) 7331
 
             [Install]
             WantedBy=sysinit.target
@@ -548,29 +543,23 @@ extension IntegrationTests {
             try #require(!bridge6.isEmpty, "IPv6 coverage unmet: the bridge of \(gateway) has no IPv6 address")
             addresses += bridge6
             try #require(addresses.count >= 4, "the gateway, its IPv6, the LAN and the bridge's IPv6: \(addresses)")
-            for port in [7331, Self.apiPort] {
-                try probeFromGuest(
-                    environment, name, port: port, addresses: addresses, interface: interface, gateway6: gateway6,
-                    hello: hello)
-            }
+            try probeFromGuest(
+                environment, name, addresses: addresses, interface: interface, gateway6: gateway6, hello: hello)
             try await probeFromTheBoot(environment, name, gateway: gateway, hello: hello)
         }
 
-        // The listeners are up, so what a guest gets says who it is.
+        // The listener is up, so what a guest gets says who it is.
         func answersOnTheMac(_ hello: String) throws {
-            for port in [7331, Self.apiPort] {
-                for address in ["127.0.0.1", "::1"] {
-                    let client = try LoopbackClient(address, port: port, timeout: 5)
-                    try client.send(Self.bytes(hex: hello))
-                    let answer = try client.receive(upTo: 5)
-                    #expect(
-                        answer?.first == 0x16,
-                        "\(address) port \(port) gets the ServerHello: \(answer.map { Array($0) } ?? [])")
-                }
+            for address in ["127.0.0.1", "::1"] {
+                let client = try LoopbackClient(address, port: 7331, timeout: 5)
+                try client.send(Self.bytes(hex: hello))
+                let answer = try client.receive(upTo: 5)
+                #expect(
+                    answer?.first == 0x16, "\(address) gets the ServerHello: \(answer.map { Array($0) } ?? [])")
             }
         }
 
-        // The machine's network ends with it and is made again while both listeners are up: the guest tries them from
+        // The machine's network ends with it and is made again while the listener is up: the guest tries them from
         // the first address it gets.
         func probeFromTheBoot(
             _ environment: IntegrationEnvironment, _ name: String, gateway: String, hello: String
@@ -604,13 +593,11 @@ extension IntegrationTests {
             // Seconds, port, address, what came.
             let lines = log.split(separator: "\n").dropLast().map { $0.split(separator: " ", maxSplits: 3) }
             try #require(lines.allSatisfy { $0.count == 4 }, "\(log.prefix(500))")
-            for port in [7331, Self.apiPort] {
-                for isIPv6 in [false, true] {
-                    let tries = lines.filter { $0[1] == "\(port)" && $0[2].contains(":") == isIPv6 }
-                    let first = tries.first { $0[3].hasPrefix("CLOSED") }
-                    print("port \(port) IPv\(isIPv6 ? 6 : 4): \(tries.count) tries, first closed: \(first ?? [])")
-                    #expect(first != nil, "a try of port \(port) reached the Mac: \(tries.prefix(5))")
-                }
+            for isIPv6 in [false, true] {
+                let tries = lines.filter { $0[2].contains(":") == isIPv6 }
+                let first = tries.first { $0[3].hasPrefix("CLOSED") }
+                print("IPv\(isIPv6 ? 6 : 4): \(tries.count) tries, first closed: \(first ?? [])")
+                #expect(first != nil, "a try reached the Mac: \(tries.prefix(5))")
             }
             // A path that isn't up yet has no answer; one that is has a close.
             let wrong = lines.filter { line in
@@ -620,12 +607,12 @@ extension IntegrationTests {
         }
 
         func probeFromGuest(
-            _ environment: IntegrationEnvironment, _ name: String, port: UInt16, addresses: [String],
-            interface: String, gateway6: String, hello: String
+            _ environment: IntegrationEnvironment, _ name: String, addresses: [String], interface: String,
+            gateway6: String, hello: String
         ) throws {
             let seen = try environment.guestOutput(
-                name, ["python3", "-c", Self.handshake, "\(port)"] + addresses)
-            print("port \(port)\n\(seen)")
+                name, ["python3", "-c", Self.handshake, "7331"] + addresses)
+            print(seen)
             let lines = seen.split(separator: "\n")
             #expect(lines.count == addresses.count, "\(seen)")
             for line in lines {
@@ -635,15 +622,15 @@ extension IntegrationTests {
             let raw: String
             do {
                 let result = try environment.exec(
-                    name, ["python3", "-c", Self.loopbackOverTheInterface, interface, gateway6, hello, "\(port)"])
+                    name, ["python3", "-c", Self.loopbackOverTheInterface, interface, gateway6, hello, "7331"])
                 raw = String(decoding: result.standardOutput, as: UTF8.self)
-                Attachment.record(result.standardOutput, named: "pairing-probe-\(port).txt")
-                Attachment.record(result.standardError, named: "pairing-probe-stderr-\(port).txt")
+                Attachment.record(result.standardOutput, named: "pairing-probe.txt")
+                Attachment.record(result.standardError, named: "pairing-probe-stderr.txt")
                 try #require(
                     result.exitCode == 0,
                     "The raw probe failed: \(String(decoding: result.standardError, as: UTF8.self))")
             } catch {
-                Attachment.record(String(describing: error), named: "pairing-probe-error-\(port).txt")
+                Attachment.record(String(describing: error), named: "pairing-probe-error.txt")
                 throw error
             }
             print(raw)

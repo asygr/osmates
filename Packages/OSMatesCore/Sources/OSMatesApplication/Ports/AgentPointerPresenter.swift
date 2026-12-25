@@ -19,24 +19,17 @@ public struct AgentPointerCue: Hashable, Sendable {
     public var height: Int
     // False once the caller's time for approaches is spent: the pointer takes its place at once.
     public var animated: Bool
-    // A view's pointer names it (ADR-0108, ADR-0174).
-    public var epoch: DisplayEpoch?
 
-    public init(
-        point: DisplayPoint, kind: Kind, width: Int, height: Int, animated: Bool = true, epoch: DisplayEpoch? = nil
-    ) {
+    public init(point: DisplayPoint, kind: Kind, width: Int, height: Int, animated: Bool = true) {
         self.point = point
         self.kind = kind
         self.width = width
         self.height = height
         self.animated = animated
-        self.epoch = epoch
     }
 
     // Nil for an action without points: keys, typing and pastes show nothing.
-    public init?(
-        action: InputAction, width: Int, height: Int, animated: Bool = true, epoch: DisplayEpoch? = nil
-    ) {
+    public init?(action: InputAction, width: Int, height: Int, animated: Bool = true) {
         let kind: Kind
         switch action {
         case .move: kind = .move
@@ -48,13 +41,11 @@ public struct AgentPointerCue: Hashable, Sendable {
         case .press, .keyDown, .keyUp, .type, .keystrokes, .paste: return nil
         }
         guard let point = action.points.first else { return nil }
-        self.init(point: point, kind: kind, width: width, height: height, animated: animated, epoch: epoch)
+        self.init(point: point, kind: kind, width: width, height: height, animated: animated)
     }
 
     // The box clamped to the display, its centre the target; nil for a box wholly off it.
-    public init?(
-        element box: ElementBox, width: Int, height: Int, animated: Bool = true, epoch: DisplayEpoch? = nil
-    ) {
+    public init?(element box: ElementBox, width: Int, height: Int, animated: Bool = true) {
         let left = max(0, box.x)
         let top = max(0, box.y)
         let right = min(width, box.x + box.width)
@@ -62,8 +53,7 @@ public struct AgentPointerCue: Hashable, Sendable {
         guard right > left, bottom > top else { return nil }
         let clamped = ElementBox(x: left, y: top, width: right - left, height: bottom - top, display: box.display)
         self.init(
-            point: clamped.center, kind: .element(clamped), width: width, height: height, animated: animated,
-            epoch: epoch)
+            point: clamped.center, kind: .element(clamped), width: width, height: height, animated: animated)
     }
 
     public var pointAfter: DisplayPoint {

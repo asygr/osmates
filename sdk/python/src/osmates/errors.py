@@ -42,7 +42,6 @@ ERROR_CODES: frozenset[str] = frozenset(
         "credentialTrustUnavailable",
         "credentialsStillGranted",
         "deviceNotAllowed",
-        "deviceProtocolMismatch",
         "discHeldByGuest",
         "discNotNow",
         "discUnavailable",

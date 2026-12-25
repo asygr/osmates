@@ -53,8 +53,7 @@ import Testing
             expectMarked(Explanation(left).explanation(in: words).description, "isolation, \(part)")
         }
         for failure in [
-            RemoteFailure.pairingUnanswered(address: "studio.local"), .pairingNotUnderstood(address: "studio.local"),
-            .pairingEndedBeforeCode(host: "Studio"), .pairingNotKept, .pairingNotSaved(.machine(.didNotStop("dev"))),
+            RemoteFailure.updating, .networkOff, .keyTooLate, .noLongerPaired, .noSignIn,
         ] {
             expectMarked(failure.description(in: words), "\(failure)")
         }

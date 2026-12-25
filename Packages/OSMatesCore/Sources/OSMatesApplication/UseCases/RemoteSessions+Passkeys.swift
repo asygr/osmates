@@ -1,7 +1,8 @@
 import Foundation
 import OSMatesDomain
 
-// The browser at this Mac's tailnet name: passkeys are devices, each the person within a paired Mac's limits (ADR-0174).
+// The browser at this Mac's tailnet name: passkeys are devices, each the person within a paired device's limits
+// (ADR-0174).
 extension RemoteSessions: RemotePasskeyService, RemotePasskeyHelperService {
     // MARK: - The person's
 
@@ -104,6 +105,13 @@ extension RemoteSessions: RemotePasskeyService, RemotePasskeyHelperService {
         else { return }
         try changeDevices { $0.passkeys[index].subscriptions.removeAll { $0.id == subscription } }
         changed()
+    }
+
+    public func questions(for id: RemoteDeviceID, after sequence: UInt64?, waiting wait: Duration) async throws
+        -> [ApprovalRequest]
+    {
+        _ = try passkey(id)
+        return try await access.approvals(after: sequence, waiting: wait)
     }
 
     // What the remote API takes a browser for, with the Tailnet listener's switch.

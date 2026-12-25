@@ -88,12 +88,10 @@ import Testing
             Self.registration(code: Self.code(of: try await remote.invitePasskey())))
         let state = try await remote.helperHello(RemoteHelperHello(fingerprint: nil))
         #expect(state.passkeys.map(\.id) == [added.id])
-        #expect(try await remote.pairedReference(added.id) == added)
         #expect(try await remote.remoteStatus().passkeys == 1)
 
         _ = try await remote.changeRemoteSettings(RemoteSettingsChange(tailnet: false))
         #expect(try await remote.helperHello(RemoteHelperHello(fingerprint: nil)).passkeys.isEmpty)
-        await #expect(throws: ServiceError.self) { try await remote.pairedReference(added.id) }
         #expect(try await remote.remoteStatus().tailnet == .off)
     }
 

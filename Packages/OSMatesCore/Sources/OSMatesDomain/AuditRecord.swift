@@ -56,7 +56,7 @@ public enum AuditRecordType: String, Codable, Hashable, Sendable, CaseIterable {
 public struct AuditActor: Codable, Hashable, Sendable {
     public enum Kind: String, Codable, Hashable, Sendable, CaseIterable {
         case app, cli, window, osmatesd, agent, guest, remote
-        // A paired Mac, by its id, name and fingerprint (ADR-0151 point 11).
+        // A paired device, by its id, name and fingerprint.
         case device
     }
 
@@ -66,7 +66,7 @@ public struct AuditActor: Codable, Hashable, Sendable {
     public var client: String?
     public var clientKind: String?
     public var organization: String?
-    // A paired Mac's device certificate.
+    // Of a paired device's certificate.
     public var fingerprint: String?
 
     public init(

@@ -1,8 +1,7 @@
 import Foundation
 import OSMatesDomain
 
-// The devices of the remote API, for the person at this Mac (docs/remote-protocol.md section 4). Only the app asks:
-// what a device may do starts with an answer in its window.
+// The paired devices, for the person at this Mac, in the app or a terminal (docs/remote-protocol.md section 4).
 public protocol PairedDeviceService: Sendable {
     // Once its sequence is past `after`, waiting up to `wait`.
     func pairedDevicesStatus(after sequence: UInt64?, waiting wait: Duration) async throws -> PairedDevicesStatus
@@ -10,7 +9,7 @@ public protocol PairedDeviceService: Sendable {
     func openDeviceWindow(_ method: DevicePairingMethod) async throws -> PairedDevicesStatus
     func closeDeviceWindow() async throws
     func answerDevicePairing(_ id: UUID, allow: Bool) async throws -> DevicePairingAnswer
-    // With its Watches. It is told at its next request.
+    // With its Watches. It is told at its next request. `unpairDevice` takes a name too, and other kinds of pairings.
     func removePairedDevice(_ id: RemoteDeviceID) async throws -> DeviceReference
     // `mac` is the one of a store both Macs use, by its device ID there; nil lets it send nothing again.
     func allowArrivals(from device: RemoteDeviceID, as mac: String?) async throws

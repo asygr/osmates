@@ -123,7 +123,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         let makeVideo: VirtualizationEngine.VideoMaker = { file, width, height, limits, frames in
             try DisplayVideo(file: file, width: width, height: height, limits: limits, frames: frames)
         }
-        // A paired Mac's views: the guest's own capture on Virtualization.framework, the framebuffer on the engine
+        // A device's views: the guest's own capture on Virtualization.framework, the framebuffer on the engine
         // (ADR-0174 point 3).
         let makeGuestViews: VirtualizationEngine.ViewSourceMaker = { connect, display in
             GuestScreenSource(
@@ -131,7 +131,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                     do {
                         return try await GuestScreenCapture.open(
                             over: try await connect(),
-                            settings: GuestScreenCapture.Settings(maximumPixels: ViewStream.maximumPixels))
+                            settings: GuestScreenCapture.Settings())
                     } catch GuestScreenCapture.Failure.agentTooOld {
                         throw CaptureOpenFailure.agentTooOld
                     }
@@ -140,12 +140,6 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         let makeEngineViews: HypervisorEngine.ViewSourceMaker = { frames, display in
             EngineViewSource(frames: frames, display: display)
         }
-        // The remote API is a Debug build's until it takes the place of the paired Macs' protocol (ADR-0263).
-        #if DEBUG
-            let screenHost: (any ScreenHosting)? = ScreenHost()
-        #else
-            let screenHost: (any ScreenHosting)? = nil
-        #endif
         // ANGLE's libraries, which the worker's bundle embeds, load only for a machine with the accelerated GPU, and
         // the render server starts only for it, on either engine.
         let frameworks =
@@ -324,7 +318,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
             screenReader: VisionTextRecognizer(), capacity: FileMachineStore.volume(holding:),
             suspensions: FileSuspensionStore(), hostBuild: SystemHostFacts.system.description,
             build: build, listening: LoopbackListeners(), socketPairs: SocketPairs.make,
-            viewChannels: SocketPairs.views, screenHost: screenHost, screenChannels: SocketPairs.screens,
+            screenHost: ScreenHost(), screenChannels: SocketPairs.screens,
             showWindow: { [weak self] in await self?.personAskedForTheWindow() },
             seamless: SeamlessWindows(
                 set: { [weak self] on, opening in

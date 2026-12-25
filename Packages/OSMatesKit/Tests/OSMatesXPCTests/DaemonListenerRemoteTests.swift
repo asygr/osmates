@@ -57,8 +57,6 @@ import Testing
             restart: Restart(exit: {}), audit: HeldOpenings(holding: stage == .recording ? hold : nil),
             remote: DaemonListener.Remote(
                 service: remote, helper: remote, devices: remote, deviceHelper: remote,
-                pairedReference: { try await remote.pairedReference($0) },
-                connect: { request, client in try await remote.connect(request, client: client) },
                 clientAbove: { _ in nil },
                 open: { hello in
                     let (session, info, attachment) = try await remote.open(hello)

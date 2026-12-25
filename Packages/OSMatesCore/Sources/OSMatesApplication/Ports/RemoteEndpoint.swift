@@ -100,7 +100,7 @@ public enum HTTPReply: Sendable {
     case stream(HTTPReplyStream)
 }
 
-// What holds the helper's agent sessions: the HTTP endpoint's and the paired Macs' (ADR-0150 point 9, ADR-0151).
+// What holds the helper's agent sessions: the HTTP endpoint's and the paired Macs' (ADR-0150 point 9).
 public protocol RemoteSessionHolder: Sendable {
     // osmatesd's sessions as of its state's sequence: one it ended goes here too, without telling it again.
     func keep(open: Set<RemoteSessionID>, detached: [RemoteDetachedSession], sequence: UInt64) async
@@ -165,44 +165,4 @@ extension RemoteSessionOpener {
     public func checkCloud(_ token: RemoteTokenDigest) async throws -> CloudAccess {
         throw ServiceError.remoteTokenRefused
     }
-}
-
-// Writes one MCP line to a paired Mac; `end` closes its connection, with why when it was refused.
-public struct DeviceSessionPeer: Sendable {
-    public var send: @Sendable (Data) async -> Void
-    public var end: @Sendable (DeviceRefusal?) async -> Void
-
-    public init(
-        send: @escaping @Sendable (Data) async -> Void, end: @escaping @Sendable (DeviceRefusal?) async -> Void
-    ) {
-        self.send = send
-        self.end = end
-    }
-}
-
-// One connection's hold on a paired Mac's session: a later connection that takes the session back has a later number,
-// and what an earlier one does after that changes nothing.
-public struct DeviceAttachment: Hashable, Sendable {
-    public let session: RemoteSessionID
-    public let number: UInt64
-
-    public init(session: RemoteSessionID, number: UInt64) {
-        self.session = session
-        self.number = number
-    }
-}
-
-// The agent sessions of paired Macs' `osmates mcp --mac`, one a command, without sockets (ADR-0151 point 6).
-public protocol DeviceSessionEndpoint: RemoteSessionHolder {
-    // A new session, or the one the command takes back; nothing goes to the Mac until `attach`.
-    func open(_ hello: DeviceMCPHello, device: RemoteDeviceID, address: String) async throws -> DeviceAttachment
-    // The server's lines go to `peer`, those answered while the connection was cut first.
-    func attach(_ attachment: DeviceAttachment, peer: DeviceSessionPeer) async
-    func receive(_ line: Data, on attachment: DeviceAttachment) async
-    // The command's input ended: its running calls answer, then the session ends.
-    func finish(_ attachment: DeviceAttachment) async
-    // The connection was cut: the session waits 2 minutes for the command.
-    func cut(_ attachment: DeviceAttachment) async
-    // An unpaired Mac's sessions end.
-    func endSessions(of device: RemoteDeviceID) async
 }

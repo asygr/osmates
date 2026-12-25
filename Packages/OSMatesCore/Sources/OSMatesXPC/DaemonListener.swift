@@ -54,18 +54,11 @@ public final class DaemonListener: Sendable {
                 services: Services, session: RemoteAgentSession, detached: @Sendable () async -> Void
             )
 
-        // A socket to a paired Mac, and the program above the command that asks for MCP (ADR-0151 point 5).
-        public typealias Connector =
-            @Sendable (RemoteMacRequest, _ client: AgentClient?) async throws -> (
-                connection: RemoteMacConnection, socket: FileHandle
-            )
-
         public var service: any RemoteService
         public var helper: any RemoteHelperService
         public var devices: any RemoteDeviceService
         public var deviceHelper: any RemoteDeviceHelperService
-        public var pairedReference: @Sendable (RemoteDeviceID) async throws -> DeviceReference
-        public var connect: Connector
+        // The program above a command that asks for another Mac's MCP (ADR-0279).
         public var clientAbove: @Sendable (Int32) -> AgentClient?
         public var open: Opener
         public var helperConnected: @Sendable () async -> Void
@@ -78,7 +71,7 @@ public final class DaemonListener: Sendable {
         // Cloud clients at the Funnel name (ADR-0194).
         public var cloud: (any CloudClientService)?
         public var cloudHelper: (any CloudClientHelperService)?
-        // The remote API's devices: the person's list, and the helper's calls.
+        // The paired devices: the person's list, and the helper's calls.
         public var pairedDevices: (any PairedDeviceService)?
         public var deviceCalls: (any DeviceCallService)?
         public var deviceTerminals: (any DeviceTerminalOpener)?
@@ -86,9 +79,7 @@ public final class DaemonListener: Sendable {
 
         public init(
             service: any RemoteService, helper: any RemoteHelperService, devices: any RemoteDeviceService,
-            deviceHelper: any RemoteDeviceHelperService,
-            pairedReference: @escaping @Sendable (RemoteDeviceID) async throws -> DeviceReference,
-            connect: @escaping Connector, clientAbove: @escaping @Sendable (Int32) -> AgentClient?,
+            deviceHelper: any RemoteDeviceHelperService, clientAbove: @escaping @Sendable (Int32) -> AgentClient?,
             open: @escaping Opener, helperConnected: @escaping @Sendable () async -> Void,
             helperEnded: @escaping @Sendable () async -> Void, passkeys: (any RemotePasskeyService)? = nil,
             passkeyHelper: (any RemotePasskeyHelperService)? = nil, views: (any RemoteViewHosting)? = nil,
@@ -101,8 +92,6 @@ public final class DaemonListener: Sendable {
             self.helper = helper
             self.devices = devices
             self.deviceHelper = deviceHelper
-            self.pairedReference = pairedReference
-            self.connect = connect
             self.clientAbove = clientAbove
             self.open = open
             self.helperConnected = helperConnected
@@ -572,9 +561,6 @@ struct Router: Sendable {
         to request: Result<(DaemonRequest, HandedSource?), any Error>,
         from peer: Peer, isFirst: Bool, tool: AuditToolCall? = nil, process: Int32? = nil, origin: AuditOrigin? = nil
     ) async -> (DaemonReply, xpc_object_t?) {
-        if case .success((.asDevice(let device, let inner), _)) = request {
-            return await serveAsDevice(device, inner, from: peer)
-        }
         guard let audit, case .success((let body, _)) = request else {
             return await serve(request, from: peer, isFirst: isFirst, process: process)
         }
@@ -658,7 +644,6 @@ struct Router: Sendable {
         case .worker: return AuditActor(kind: .window)
         case .login: return AuditActor(kind: .osmatesd, session: "login")
         case .remote: return AuditActor(kind: .remote)
-        case .device: return AuditActor(kind: .device)
         case .agent:
             return peer.agent.withLock { $0 }?.session.map(AuditActor.init(agent:)) ?? AuditActor(kind: .agent)
         case .person:
@@ -953,9 +938,6 @@ struct Router: Sendable {
             case .openLauncher(let id, let app):
                 try await launched().openLauncher(of: app, on: id)
                 return (.done, nil)
-            // Only through `asDevice`, which serves it as the device it names.
-            case .openRemoteView, .sessionUndo:
-                throw Self.refusal(of: request, by: caller)
             case .remoteViewers(let sequence, let wait):
                 return (.remoteViewers(try await viewHosting().viewers(after: sequence, waiting: wait)), nil)
             case .openAgentSession, .openRemoteAgentSession:
@@ -999,24 +981,6 @@ struct Router: Sendable {
                 return (.remoteDevices(try await remoted().devices.remoteDevices()), nil)
             case .unpairDevice(let name):
                 return (.deviceReference(try await remoted().devices.unpairDevice(name)), nil)
-            case .openPairingWindow:
-                return (.pairingStatus(try await remoted().devices.openPairingWindow()), nil)
-            case .pairingStatus(let sequence, let wait):
-                return (.pairingStatus(try await remoted().devices.pairingStatus(after: sequence, waiting: wait)), nil)
-            case .typePairingCode(let code):
-                return (.pairingTyped(try await remoted().devices.typePairingCode(code)), nil)
-            case .closePairingWindow:
-                try await remoted().devices.closePairingWindow()
-                return (.done, nil)
-            case .connectRemoteMac(let request):
-                let remote = try remoted()
-                var client: AgentClient?
-                if case .mcp = request.route {
-                    client = process.flatMap(remote.clientAbove)
-                }
-                let (connection, socket) = try await remote.connect(request, client)
-                // XPC sends a duplicate; osmatesd's copy closes with the handle once the reply is made.
-                return (.remoteMacConnection(connection), try MessageEnvelope.attachment(for: socket))
             case .allowDeviceKey:
                 return (.remoteStatus(try await remoted().devices.allowDeviceKey()), nil)
             case .renewDeviceKey:
@@ -1027,28 +991,8 @@ struct Router: Sendable {
             case .deviceKeyDone(let request, let outcome):
                 try await remoted().deviceHelper.deviceKeyDone(request, outcome)
                 return (.done, nil)
-            case .askPairing(let ask):
-                return (.pairingAnswer(try await remoted().deviceHelper.askPairing(ask)), nil)
-            case .pairingAskEnded(let fingerprint):
-                try await remoted().deviceHelper.pairingAskEnded(fingerprint)
-                return (.done, nil)
-            case .forgetPairedMac(let fingerprint):
-                try await remoted().deviceHelper.forgetPairedMac(fingerprint)
-                return (.done, nil)
-            case .rememberRemoteMac(let mac):
-                return (.remoteMac(try await remoted().deviceHelper.rememberRemoteMac(mac)), nil)
             case .remoteDialed(let dial, let outcome):
                 try await remoted().deviceHelper.dialed(dial, outcome, socket: file?.handle)
-                return (.done, nil)
-            case .deviceConnection(let device, let route, let address, let opened):
-                let remote = try remoted()
-                let reference = try await remote.deviceHelper.deviceConnection(
-                    device, route: route, address: address, opened: opened)
-                await audit?.session(
-                    AuditActor(device: reference), opened: opened,
-                    detail: ["route": AuditValue(route.rawValue), "address": AuditValue(address)])
-                return (.deviceReference(reference), nil)
-            case .asDevice:
                 return (.done, nil)
             case .invitePasskey:
                 return (.passkeyInvite(try await passkeyService().invitePasskey()), nil)
@@ -1066,6 +1010,9 @@ struct Router: Sendable {
             case .removePushSubscription(let passkey, let subscription):
                 try await passkeyHelper().removePushSubscription(subscription, for: passkey)
                 return (.done, nil)
+            case .passkeyQuestions(let passkey, let sequence, let wait):
+                let questions = try await passkeyHelper().questions(for: passkey, after: sequence, waiting: wait)
+                return (.approvals(questions), nil)
             case .reportCloud(let state):
                 try await cloudHelper().reportCloud(state)
                 return (.done, nil)
@@ -1101,7 +1048,7 @@ struct Router: Sendable {
                 guard case .viewer(let device) = try await calls.answer(.screen(machine: machine, run: run)) else {
                     throw ServiceError.deviceNotAllowed("no request of its own is under way for this screen")
                 }
-                let (opened, socket) = try await viewHosting().openRemoteView(of: machine, for: device, as: .screen)
+                let (opened, socket) = try await viewHosting().openRemoteView(of: machine, for: device)
                 return (.remoteView(opened), try MessageEnvelope.attachment(for: socket))
             case .openDeviceTerminal(let machine, let key, let run):
                 guard let opener = try remoted().deviceTerminals else { throw Self.noDevices }
@@ -1315,7 +1262,7 @@ extension Router {
 
     private func viewHosting() throws -> any RemoteViewHosting {
         guard let views = try remoted().views else {
-            throw ServiceError.remoteUnavailable("this osmatesd serves no views to paired Macs")
+            throw ServiceError.remoteUnavailable("this osmatesd serves no views to devices")
         }
         return views
     }
@@ -1353,127 +1300,6 @@ extension Router {
             throw ServiceError.remoteUnavailable("this osmatesd serves no browser at the tailnet name")
         }
         return helper
-    }
-
-    // Recorded by the device, never by the helper (ADR-0151 points 1 and 7, ADR-0174).
-    private func serveAsDevice(_ device: RemoteDeviceID, _ asked: DaemonRequest, from peer: Peer) async
-        -> (DaemonReply, xpc_object_t?)
-    {
-        do {
-            guard peer.caller == .remote else { throw Self.refusal(of: .asDevice(device, asked), by: peer.caller) }
-            let reference = try await remoted().pairedReference(device)
-            guard asked.allowedCallers.contains(.device) else {
-                throw ServiceError.deviceNotAllowed("\(Self.asker(device)) may not ask for \(asked.caseName)")
-            }
-            let inner = try Self.deviceRequest(asked, of: device)
-            let actor = AuditActor(device: reference)
-            var ticket: AuditTicket?
-            if let call = inner.auditCall(by: .device), let audit {
-                ticket = try await audit.begin(call, by: actor, tool: nil)
-            }
-            let reply: DaemonReply
-            var attachment: xpc_object_t?
-            switch inner {
-            // XPC sends a duplicate; osmatesd's copy closes with the handle once the reply is made (ADR-0084 point 10).
-            case .openRemoteView(let machine):
-                do {
-                    let (opened, socket) = try await viewHosting().openRemoteView(
-                        of: machine, for: reference, as: .view)
-                    attachment = try MessageEnvelope.attachment(for: socket)
-                    reply = .remoteView(opened)
-                } catch let error as ServiceError {
-                    reply = .failure(error)
-                }
-            // Typed from the password this Mac keeps (ADR-0034); a device never sends one.
-            case .signIn(let machine, let assumingLocked):
-                do {
-                    reply = .verification(try await person.service.signIn(machine, assumingLocked: assumingLocked))
-                } catch let error as ServiceError {
-                    reply = .failure(error)
-                }
-            case .personControl(let change, let machine):
-                do {
-                    reply = .lease(try await person.service.control(change, of: machine))
-                } catch let error as ServiceError {
-                    reply = .failure(error)
-                }
-            case .sessionUndo(let machine):
-                do {
-                    let info = try await person.service.info(of: machine, includingSpace: false)
-                    reply = .sessionUndo(
-                        info.sessionSnapshot.map {
-                            RemoteSessionUndo(
-                                $0,
-                                savedFirst: info.configuration?.savedBeforeRevert(
-                                    state: info.status.state, pauseReason: info.status.pauseReason))
-                        })
-                } catch let error as ServiceError {
-                    reply = .failure(error)
-                }
-            case .undoAgentSession(let machine, let snapshot):
-                do {
-                    reply = .reverted(try await person.service.undoAgentSession(of: machine, expecting: snapshot))
-                } catch let error as ServiceError {
-                    reply = .failure(error)
-                }
-            case .startMachine(let machine, let options):
-                do {
-                    reply = .virtualMachine(try await person.service.startMachine(named: machine, options: options))
-                } catch let error as ServiceError {
-                    reply = .failure(error)
-                }
-            // The person at the device chose Shut Down, which only asks the guest (ADR-0271).
-            case .stop(let id, _, _, _):
-                do {
-                    reply = .stopped(workspaceDiff: try await person.service.requestShutDown(id))
-                } catch let error as ServiceError {
-                    reply = .failure(error)
-                }
-            case .suspendMachine(let machine):
-                do {
-                    reply = .virtualMachine(try await person.service.suspendMachine(named: machine))
-                } catch let error as ServiceError {
-                    reply = .failure(error)
-                }
-            case .library(let includingSpace):
-                reply = .library(try await person.service.library(includingSpace: includingSpace))
-            case .approvals(let sequence, let wait):
-                reply = .approvals(try await person.access.approvals(after: sequence, waiting: wait))
-            case .answerApproval(let id, let answer):
-                do {
-                    try await person.access.answer(id, with: answer, by: reference)
-                    reply = .done
-                } catch let error as ServiceError {
-                    reply = .failure(error)
-                }
-            default:
-                throw ServiceError.deviceNotAllowed("\(Self.asker(device)) may not ask for \(inner.caseName)")
-            }
-            if let ticket {
-                let (outcome, detail) = reply.auditOutcome(keepingText: inner.keepsErrorText)
-                await audit?.end(ticket, outcome, detail: detail)
-            }
-            return (reply, attachment)
-        } catch let error as ServiceError {
-            return (.failure(error), nil)
-        } catch {
-            return (.rejected(String(describing: error)), nil)
-        }
-    }
-
-    // A device's start opens no window on this Mac, and its stop only shuts down (ADR-0174).
-    static func deviceRequest(_ asked: DaemonRequest, of device: RemoteDeviceID) throws -> DaemonRequest {
-        if case .stop(_, let force, let workspace, let discarding) = asked, force || discarding || workspace != .take {
-            throw ServiceError.deviceNotAllowed("\(asker(device)) only shuts a machine down")
-        }
-        if case .startMachine(let machine, _) = asked {
-            return .startMachine(named: machine, options: StartOptions(opensWindow: false))
-        }
-        return asked
-    }
-
-    static func asker(_ device: RemoteDeviceID) -> String {
-        device.isPasskey ? "a browser" : "a paired Mac"
     }
 
     // The caller is shared with every XPC session that takes the session back (ADR-0150 point 9).
