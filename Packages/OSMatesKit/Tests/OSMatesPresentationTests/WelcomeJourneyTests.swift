@@ -414,6 +414,9 @@ import Testing
 
     @Test func aDesktopNeedsAPasswordThenCreatesUbuntusDesktop() async throws {
         defer { removeSuite() }
+        let running = Task { await library.run() }
+        defer { running.cancel() }
+        await images.holdRequests()
         let journey = journey()
         await toTheMachinePage(journey, goal: .desktop)
         let form = try #require(journey.machine.desktopForm)
@@ -439,6 +442,7 @@ import Testing
         #expect(journey.machine.creations.map(\.name) == ["Ubuntu"])
         #expect(journey.finish == .creating("Ubuntu"))
         #expect(outside.notificationAsks == 0, "a Linux creation asks nothing")
+        await images.release()
     }
 
     // A password typed stays when another desktop that takes one is chosen.
@@ -460,6 +464,9 @@ import Testing
 
     @Test func agentsCreateTheTemplateForAgentsWithoutAPassword() async throws {
         defer { removeSuite() }
+        let running = Task { await library.run() }
+        defer { running.cancel() }
+        await images.holdRequests()
         let journey = journey()
         await toTheMachinePage(journey, goal: .agents)
 
@@ -472,12 +479,14 @@ import Testing
         try await observing { item("agent-linux")?.isCreation == true }
         #expect(item("agent-linux")?.creation?.request.image == MachineTemplate.agentLinuxID)
         #expect(journey.finish == .agentsCreating)
+        await images.release()
     }
 
     // Debian's desktop shares the template's image, whose download the image cache shares: both start at once there too.
     @Test(arguments: [(MachineTemplate.ubuntuDesktopID, "Ubuntu"), ("debian-13-desktop", "Debian")])
     func bothMakesTheDesktopAndTheTemplateForAgentsAtOnce(desktop: String, name: String) async throws {
         defer { removeSuite() }
+        await images.holdRequests()
         let journey = journey()
         await toTheMachinePage(journey, goal: .both)
         await journey.machine.choose(try #require(journey.machine.offers.first { $0.id == desktop }))
@@ -491,6 +500,7 @@ import Testing
         let started = try await jobs.jobs().filter { $0.kind == .createMachine }.map(\.machine)
         #expect(Set(started) == [name, "agent-linux"])
         #expect(journey.page == .agents && journey.finish == .creating(name))
+        await images.release()
     }
 
     @Test func noRoomRefusesWithTheReasonAndStartsNothing() async throws {
@@ -594,12 +604,15 @@ import Testing
     // With Both, the template for agents follows an adopted creation, or the status line says why it could not.
     @Test func bothSaysWhyTheTemplateForAgentsCouldNotFollowAnAdoptedCreation() async throws {
         defer { removeSuite() }
+        await images.holdRequests()
         let journey = journey()
         await toTheMachinePage(journey, goal: .both)
         let creator = try #require(library.makeCreator(defaultUser: "me", availableKeys: []))
         creator.choose(id: "debian-13")
         await creator.estimateNow()
         let job = try #require(await creator.create())
+        // Past its own look at the space left.
+        try await eventually { await images.requests.count == 1 }
         await store.setVolume(LibraryVolume(name: "Macintosh HD", available: 1 << 20, free: 1 << 20))
 
         await journey.machine.adopt(job, from: creator)
@@ -611,6 +624,7 @@ import Testing
         }
         #expect(reason.code == "insufficientSpace" && journey.machine.failure?.canResume == false)
         #expect(journey.buttons == WelcomeButtons(canGoBack: true, primary: WelcomeButton(.chooseAnotherSystem)))
+        await images.release()
     }
 
     // A creation that stopped, with its reason.
@@ -676,7 +690,8 @@ import Testing
         await journey.secondary()
 
         try await observing { item("agent-linux") == nil }
-        #expect(journey.page == .machine && journey.machine.creations.isEmpty && journey.machine.phase == .choosing)
+        #expect(journey.page == .machine)
+        #expect(journey.machine.creations.isEmpty && journey.machine.phase == .choosing)
         #expect(journey.machine.agentsForm?.template?.id == MachineTemplate.agentLinuxID)
         await journey.primary()
         #expect(journey.page == .finish && journey.machine.creations.map(\.name) == ["agent-linux"])
@@ -833,6 +848,9 @@ import Testing
     // The desktop's request asks osmatesd to start it once made, so a quit before then loses nothing (ADR-0233).
     @Test func doneFinishesAndTheDesktopsRequestCarriesItsStart() async throws {
         defer { removeSuite() }
+        let running = Task { await library.run() }
+        defer { running.cancel() }
+        await images.holdRequests()
         let journey = journey()
         await toTheMachinePage(journey, goal: .desktop)
         journey.machine.desktopForm?.password = "secret"
@@ -846,6 +864,7 @@ import Testing
 
         #expect(exit == WelcomeJourney.Exit(selection: "Ubuntu"))
         #expect(WelcomeRecord(suite: suite).isFinished)
+        await images.release()
     }
 
     // osmatesd starts a desktop once made, also while the welcome shows; its window stays behind the welcome's page
