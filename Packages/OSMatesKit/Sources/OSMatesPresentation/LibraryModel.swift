@@ -1556,10 +1556,13 @@ public final class LibraryModel {
                 if items.contains(where: { $0.state.runs(job.id) }) { return }
                 guard status.state.isFinal else { continue }
                 if let failure = status.failure {
+                    // No event follows a refused resume, which a listing may have shown as preparing.
+                    try? await reloadListing()
                     // One that began and stopped at once is listed with this failure, and can be resumed.
-                    if action == .create {
-                        try? await reloadListing()
-                        if items.contains(where: { $0.name == name && $0.failure == Explanation(failure) }) { return }
+                    if action == .create,
+                        items.contains(where: { $0.name == name && $0.failure == Explanation(failure) })
+                    {
+                        return
                     }
                     report(action, machine: name, error: failure)
                     if action == .create {
