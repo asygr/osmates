@@ -95,11 +95,13 @@ final class DemoTests: XCTestCase {
         let blurred: Set = ["questionsEarlier"]
         // The audit looks for text in the picture, and also finds the page behind a sheet, which VoiceOver can't reach.
         // A sheet covers that page on an iPhone, never on an iPad.
+        let sheets: Set = ["newMachine", "address"]
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         for scene in scenes {
             try XCTContext.runActivity(named: scene) { _ in
                 let app = XCUIApplication()
-                app.launchArguments = ["-scene", scene]
+                // On a slow Mac the audit would else measure a page that still slides in.
+                app.launchArguments = ["-scene", scene, "-still"]
                 app.launch()
                 XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
                 XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 20))
@@ -111,7 +113,7 @@ final class DemoTests: XCTestCase {
                 }
                 // The audits of contrast and text sizes also fail the system's own colors, toolbars and empty states.
                 var audits: XCUIAccessibilityAuditType = [.hitRegion, .sufficientElementDescription, .trait]
-                if isPad ? scene != "newMachine" && halfHighSheets[scene] == nil : !blurred.contains(scene) {
+                if isPad ? !sheets.contains(scene) && halfHighSheets[scene] == nil : !blurred.contains(scene) {
                     audits.insert(.elementDetection)
                 }
                 try app.performAccessibilityAudit(for: audits)

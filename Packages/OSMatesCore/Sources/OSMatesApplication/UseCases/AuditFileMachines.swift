@@ -105,13 +105,17 @@ public struct AuditFileMachines: Codable, Hashable, Sendable {
             }
             ids.merge(file.ids) { _, last in last }
         }
-        return machines.map { id, machine in
+        // By when each was made, and by the trail's order within one millisecond.
+        let ordered = machines.sorted { one, other in
+            (one.value.created?.time ?? "", one.value.created?.seq ?? 0, one.key.description)
+                < (other.value.created?.time ?? "", other.value.created?.seq ?? 0, other.key.description)
+        }
+        return ordered.map { id, machine in
             let created = machine.created
             let deleted = machine.deleted.flatMap { deleted in deleted.seq > created?.seq ?? 0 ? deleted : nil }
             return AuditedMachine(
                 id: id, names: machine.names, origin: created?.origin, isEphemeral: created?.isEphemeral ?? false,
                 creator: created?.creator, created: created?.time, deleted: deleted?.time, records: machine.records)
         }
-        .sorted { ($0.created ?? "", $0.id.description) < ($1.created ?? "", $1.id.description) }
     }
 }

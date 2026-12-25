@@ -531,6 +531,21 @@ import Testing
         running.cancel()
     }
 
+    // The network is away, so the creation stops before the app first sees it: its row says why, with Resume.
+    @Test func aCreationThatStopsAtOnceIsNoRefusal() async throws {
+        await images.setFailure(ServiceError.invalidInput("The server is gone."))
+        let model = makeModel()
+        #expect(await model.load())
+        let job = try await jobs.startJob(.createMachine(request("dev")))
+        try await eventually { try await jobs.job(job.id, waiting: .zero).state == .failed }
+
+        await model.creationStarted(job)
+
+        try await eventually { item(model, "dev")?.canResume == true }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(model.failure == nil && model.refusedCreations.isEmpty)
+    }
+
     @Test func reportsAResumeRefusedForSpace() async throws {
         let away = Explanation(problem: "The network went away.")
         await store.record(MachineCreation(request: request("cut"), failure: away))
@@ -538,7 +553,12 @@ import Testing
         let model = makeModel()
         let running = try await run(model)
 
+        await images.holdSizes()
         await model.resume(try #require(item(model, "cut")))
+        try await eventually { await images.sizeQuestionsHeld == 1 }
+        try await model.reloadListing()
+        #expect(item(model, "cut")?.canResume == false)
+        await images.releaseSizes()
 
         try await observing { model.failure != nil }
         #expect(model.failure?.action == .resume && model.failure?.machine == "cut")

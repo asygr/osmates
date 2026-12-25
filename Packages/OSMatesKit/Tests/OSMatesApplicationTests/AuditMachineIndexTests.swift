@@ -99,6 +99,7 @@ import Testing
     static func scan(_ files: [AuditFile]) -> [AuditedMachine] {
         var machines: [VirtualMachineID: AuditedMachine] = [:]
         var ids: [String: VirtualMachineID] = [:]
+        var made: [VirtualMachineID: UInt64] = [:]
         for file in files {
             for line in AuditLine.lines(of: file.data).lines {
                 guard case .success(let parsed) = AuditLine.parse(line) else { continue }
@@ -114,6 +115,7 @@ import Testing
                 }
                 if record.type == .event, record.op == "created" {
                     machine.created = record.time
+                    made[id] = record.seq
                     machine.origin = record.detail["origin"]?.string
                     machine.isEphemeral = record.detail["ephemeral"]?.bool ?? false
                     machine.creator = record.detail["creator"]?.string
@@ -124,7 +126,10 @@ import Testing
                 machines[id] = machine
             }
         }
-        return machines.values.sorted { ($0.created ?? "", $0.id.description) < ($1.created ?? "", $1.id.description) }
+        return machines.values.sorted {
+            ($0.created ?? "", made[$0.id] ?? 0, $0.id.description)
+                < ($1.created ?? "", made[$1.id] ?? 0, $1.id.description)
+        }
     }
 
     @Test func answersAsReadingEveryLineWouldWithoutReadingAFile() async throws {

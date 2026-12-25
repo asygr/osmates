@@ -4,7 +4,8 @@ set -euo pipefail
 # usage: uitest-mobile.sh [kind…], each iPhone, iPhone Duo, iPad or Apple Watch; without one, all four.
 # Runs the iPhone and iPad app's UI tests on an iPhone, an iPhone Duo and an iPad simulator and the Apple Watch app's on
 # an Apple Watch, one after the other. It makes them, opens no window and deletes them afterwards. `make
-# build-mobile-app` built the apps and the tests, of which it needs only .build/mobile/Build/Products.
+# build-mobile-app` built the apps and the tests, of which it needs only .build/mobile/Build/Products. A test that fails
+# runs once more, as CI's Macs sometimes stall for a minute while an app opens; one that then passes is a warning.
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 RESULTS="$ROOT/.build/test-results"
@@ -49,11 +50,18 @@ for kind in "$@"; do
     device="$(xcrun simctl create "OSMates UI tests" "$type" "$runtime")"
     # A new simulator's first start takes minutes on CI, longer than a test's wait for the app.
     xcrun simctl bootstatus "$device" -b
-    rm -rf "$RESULTS/mobile-${kind// /-}.xcresult"
+    result="$RESULTS/mobile-${kind// /-}.xcresult"
+    rm -rf "$result"
+    # Without a relaunch xcodebuild 27 runs no failed test again.
     xcodebuild -xctestrun "${tests[0]}" -destination "platform=$platform Simulator,id=$device" \
-        -resultBundlePath "$RESULTS/mobile-${kind// /-}.xcresult" -parallel-testing-enabled NO \
+        -resultBundlePath "$result" -parallel-testing-enabled NO -collect-test-diagnostics never \
+        -retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES \
         -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 -quiet \
         test-without-building || status=$?
+    xcrun xcresulttool get test-results tests --path "$result" | jq -r --arg kind "$kind" '
+        .. | objects | select(.nodeType == "Test Case" and .result == "Passed") |
+        select(any(.children[]?; .nodeType == "Repetition" and .result == "Failed")) |
+        "::warning title=Passed only on its second run::\(.name) on \($kind)"' || true
     xcrun simctl shutdown "$device" 2> /dev/null || true
     xcrun simctl delete "$device"
     device=""

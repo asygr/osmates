@@ -290,7 +290,7 @@ extension LibraryModelTests {
         navigation.selection = nil
 
         _ = try await machine("dev")
-        try await observing { model.items.count == 1 }
+        try await observing { item(model, "dev")?.isCreation == false }
         #expect(detail() == .noSelection)
         model.searchText = "web"
         #expect(detail() == .noResults)

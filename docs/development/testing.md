@@ -105,7 +105,7 @@ deletes each; `scripts/test/uitest-mobile.sh "iPhone Duo"` runs on that one alon
 passes over the iPhone Duo without iOS 27.1, which has no other device. On each it walks through the demo, manages its
 machines, answers its agents' questions, touches and types on a machine's screen and checks what the demo's Mac got, and
 runs Xcode's accessibility audit on the main pages. On the iPad it also uses a pointer and makes the window narrow and
-wide again.
+wide again. A test that fails runs once more, and CI warns of one that passes only then.
 
 The audit leaves out contrast and text sizes, where it also fails the system's own colors, toolbars and empty states, so
 look at those yourself: start a Debug build with `-scene <name>`, one of the cases of

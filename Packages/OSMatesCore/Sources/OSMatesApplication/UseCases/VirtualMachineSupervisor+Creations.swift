@@ -1,6 +1,13 @@
 import Foundation
 import OSMatesDomain
 
+// A creation until its task runs: its identifier comes as its record is written, which a listing can read before then.
+struct StartingCreation {
+    var name: String
+    var job: JobID?
+    var id: VirtualMachineID?
+}
+
 // Creations (ADR-0047).
 extension VirtualMachineSupervisor {
     public func templates() async throws -> [MachineTemplate] {
@@ -54,7 +61,12 @@ extension VirtualMachineSupervisor {
 
     // Creations with their state, which `library()` lists, as clients see them.
     public func creations() async throws -> [CreationStatus] {
-        try await library.creations().map(status(of:)).map { status in
+        let working = Set(activeCreations.keys)
+        let recorded = try await library.creations().filter { creation in
+            // One that ended while the records were read is a machine by now, or gone.
+            !working.contains(creation.id) || isWorkedOn(creation.id) || interruptions[creation.id] != nil
+        }
+        return recorded.map(status(of:)).map { status in
             var status = status
             status.creation = status.creation.forClients
             return status
@@ -81,6 +93,9 @@ extension VirtualMachineSupervisor {
         }
         if deleting.contains(creation.id) {
             return CreationStatus(creation: creation, state: .inProgress(step: .stopping, job: nil))
+        }
+        if let starting = creationsStarting.values.first(where: { $0.id == creation.id }) {
+            return CreationStatus(creation: creation, state: .inProgress(step: .preparing, job: starting.job))
         }
         if let job = claimedResumes[creation.id] {
             return CreationStatus(creation: creation, state: .inProgress(step: .preparing, job: job))
@@ -223,10 +238,14 @@ extension VirtualMachineSupervisor {
             throw error
         }
         let starting = UUID()
-        creationsStarting[starting] = request.name
+        creationsStarting[starting] = StartingCreation(name: request.name, job: job)
         let creation: MachineCreation
         do {
-            creation = try await namingCreations { try await library.beginCreation(request, source: media) }
+            creation = try await namingCreations {
+                try await library.beginCreation(request, source: media) { id in
+                    await self.creationStarts(starting, as: id)
+                }
+            }
         } catch {
             creationsStarting[starting] = nil
             media?.closeAll()
@@ -237,9 +256,13 @@ extension VirtualMachineSupervisor {
         return try await run(creation, media: media, job: job, progress: progress)
     }
 
+    private func creationStarts(_ starting: UUID, as id: VirtualMachineID) {
+        creationsStarting[starting]?.id = id
+    }
+
     func isWorkedOn(_ id: VirtualMachineID) -> Bool {
         activeCreations[id] != nil || pendingInstalls.contains(id) || claimedResumes[id] != nil
-            || endingInstalls.contains(id)
+            || endingInstalls.contains(id) || creationsStarting.values.contains { $0.id == id }
     }
 
     // The library knows a name is a creation's; whether that creation runs or waits for Resume or Delete is known here.

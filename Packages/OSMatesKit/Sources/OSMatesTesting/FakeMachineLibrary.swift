@@ -302,6 +302,20 @@ public actor FakeMachineStore: MachineStore {
         stagedOutOfBackups[creation.id] = outOfBackups
         backupEvents.append(.staged(creation.id, outOfBackups: outOfBackups))
         records[creation.id] = creation
+        await recorded()
+    }
+
+    private var recorded: @Sendable () async -> Void = {}
+    private var listed: (@Sendable () async -> Void)?
+
+    // Runs once a creation's record is written, before the library hears of it.
+    public func onRecorded(_ action: @escaping @Sendable () async -> Void) {
+        recorded = action
+    }
+
+    // Runs during the next listing of the creations, which returns what it read before.
+    public func onNextCreationListing(_ action: @escaping @Sendable () async -> Void) {
+        listed = action
     }
 
     private var heldUpdates: [CheckedContinuation<Void, Never>]?
@@ -336,7 +350,12 @@ public actor FakeMachineStore: MachineStore {
     }
 
     public func creations() async throws -> [MachineCreation] {
-        records.values.sorted { $0.startedAt < $1.startedAt }
+        let creations = records.values.sorted { $0.startedAt < $1.startedAt }
+        if let action = listed {
+            listed = nil
+            await action()
+        }
+        return creations
     }
 
     private var discarding: @Sendable (VirtualMachineID) -> Void = { _ in }

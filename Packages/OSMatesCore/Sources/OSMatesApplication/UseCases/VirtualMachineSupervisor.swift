@@ -364,7 +364,7 @@ public actor VirtualMachineSupervisor {
     // The job that moves the image cache, and the creations named before their task runs, which refuse each other
     // (ADR-0068).
     var imageCacheMove: JobID?
-    var creationsStarting: [UUID: String] = [:]
+    var creationsStarting: [UUID: StartingCreation] = [:]
     var reverting: Set<VirtualMachineID> = []
     var deleting: Set<VirtualMachineID> = []
     // Machines that become templates now, which neither revert nor compact meanwhile (ADR-0161).
@@ -3477,7 +3477,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
 
     private func creationUsingImageCache() -> String? {
         if let active = activeCreations.values.first { return active.record.name }
-        if let starting = creationsStarting.values.first { return starting }
+        if let starting = creationsStarting.values.first { return starting.name }
         let waiting = Array(claimedResumes.keys) + Array(pendingInstalls)
         return waiting.first.map(name(of:))
     }

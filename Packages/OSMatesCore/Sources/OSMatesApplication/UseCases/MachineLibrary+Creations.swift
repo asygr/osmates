@@ -17,10 +17,13 @@ extension MachineLibrary {
     // downloaded or copied; a Linux password itself is never kept (ADR-0215). A disk image by URL without a checksum is
     // refused with the checksum file found beside it (ADR-0090). A Windows ISO is read first, and what Windows installs
     // resolved from it and the Mac, with the product key in the Keychain (ADR-0115).
-    public func beginCreation(_ request: MachineRequest, source: HandedSource?) async throws -> MachineCreation {
+    public func beginCreation(
+        _ request: MachineRequest, source: HandedSource?,
+        recording: @Sendable (VirtualMachineID) async -> Void = { _ in }
+    ) async throws -> MachineCreation {
         // The system an import's survey finds names its template (ADR-0147 point 1).
         if MachineTemplate.isImport(request.image) {
-            return try await beginImport(request, source: source)
+            return try await beginImport(request, source: source, recording: recording)
         }
         let candidate = try template(named: request.image)
         guard source.map({ $0.file != nil }) ?? true else {
@@ -84,6 +87,7 @@ extension MachineLibrary {
             request: request, phase: file == nil ? .download : .copy,
             installationFile: info.map { InstallationFileRecord(name: $0.name, size: $0.size) },
             windowsSetup: windowsSetup, macOSLocale: macOSLocale, linuxLocale: linuxLocale)
+        await recording(creation.id)
         try await storing {
             try await stagingBundle { outOfBackups in
                 try await store.beginCreation(creation, outOfBackups: outOfBackups)

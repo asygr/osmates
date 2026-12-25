@@ -1547,15 +1547,20 @@ public final class LibraryModel {
         importSources.forget(besides: Set(items.filter(\.isCreation).map(\.id)))
     }
 
-    // A creation's job is followed until its creation runs: osmatesd can refuse it before, for its name or the space
-    // it needs, and then lists nothing that would say so.
+    // A creation's job is followed until its creation runs, past its first step: osmatesd can refuse it before, for its
+    // name or the space it needs, and then lists nothing that would say so.
     private func follow(_ job: JobStatus, _ action: Action, of name: String) {
         Task {
             while true {
                 guard let status = try? await jobs.job(job.id, waiting: timing.creationPoll) else { return }
-                if items.contains(where: { $0.state.job == job.id }) { return }
+                if items.contains(where: { $0.state.runs(job.id) }) { return }
                 guard status.state.isFinal else { continue }
                 if let failure = status.failure {
+                    // One that began and stopped at once is listed with this failure, and can be resumed.
+                    if action == .create {
+                        try? await reloadListing()
+                        if items.contains(where: { $0.name == name && $0.failure == Explanation(failure) }) { return }
+                    }
                     report(action, machine: name, error: failure)
                     if action == .create {
                         refusedCreations[name] = Explanation(failure)
@@ -1817,5 +1822,9 @@ extension LibraryEntry.State {
     // The job of a creation that runs.
     var job: JobID? {
         if case .creating(_, let job) = self { job } else { nil }
+    }
+
+    fileprivate func runs(_ job: JobID) -> Bool {
+        if case .creating(let step, job: job) = self { step != .preparing } else { false }
     }
 }
