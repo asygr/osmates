@@ -3,6 +3,7 @@ import OSMatesApplication
 import OSMatesDomain
 import OSMatesExpectations
 import OSMatesTesting
+import Synchronization
 import Testing
 
 // Creations, the library's listing and thumbnails (ADR-0047).
@@ -29,6 +30,33 @@ extension VirtualMachineSupervisorTests {
         #expect(try await supervisor.creations().isEmpty)
         #expect(await store.records.isEmpty)
         _ = try await supervisor.createMachine(linuxRequest())
+    }
+
+    @Test func aCreationIsInProgressFromItsRecordOn() async throws {
+        let supervisor = makeSupervisor()
+        let states = Mutex<[CreationState]>([])
+        await store.onRecorded {
+            let listed = (try? await supervisor.creations()) ?? []
+            states.withLock { $0 = listed.map(\.state) }
+        }
+
+        _ = try await supervisor.createMachine(linuxRequest())
+
+        #expect(states.withLock { $0 } == [.inProgress(step: .preparing, job: nil)])
+    }
+
+    @Test func aCreationThatEndsDuringAListingIsNotListedAsInterrupted() async throws {
+        let supervisor = makeSupervisor()
+        await images.holdRequests()
+        let creation = Task { try await supervisor.createMachine(linuxRequest()) }
+        try await eventually { await images.requests.count == 1 }
+        await store.onNextCreationListing { [images] in
+            await images.release()
+            _ = try? await creation.value
+        }
+
+        #expect(try await supervisor.creations().isEmpty)
+        #expect(try await supervisor.library().machines.map(\.status.name) == ["dev"])
     }
 
     @Test func installProgressReachesTheCreation() async throws {

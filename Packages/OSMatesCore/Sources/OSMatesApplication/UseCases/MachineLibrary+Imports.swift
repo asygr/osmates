@@ -27,7 +27,9 @@ extension MachineLibrary {
     // found. A Windows machine's identifier is the system UUID Windows saw, or the person's, or a new one; a Linux or
     // macOS machine's is new, as its identity is its MAC address or its machine identifier (ADR-0147 points 2 and 5). A
     // Keychain item a delete left under it goes first.
-    func beginImport(_ request: MachineRequest, source: HandedSource?) async throws -> MachineCreation {
+    func beginImport(
+        _ request: MachineRequest, source: HandedSource?, recording: @Sendable (VirtualMachineID) async -> Void
+    ) async throws -> MachineCreation {
         guard let source else {
             throw ServiceError.machineRequestRefused(MachineRequestProblem(.installationFile, .machineRequired))
         }
@@ -82,6 +84,7 @@ extension MachineLibrary {
             id: id, request: request, phase: .copy,
             installationFile: InstallationFileRecord(name: source.name, size: survey.disk.estimate),
             importSurvey: survey)
+        await recording(creation.id)
         try await storing {
             try await stagingBundle { outOfBackups in
                 try await store.beginCreation(creation, outOfBackups: outOfBackups)
