@@ -21,7 +21,7 @@ final class FedQuestions: AgentAccessService, Sendable {
     func show(_ questions: [ApprovalRequest]) {
         let now = Dictionary(questions.map { ($0.id, $0) }) { $1 }
         state.withLock { state in
-            var news = now.values.filter { state.shown[$0.id] != $0 }
+            var news = questions.filter { state.shown[$0.id] != $0 }
             for gone in state.shown.values where now[gone.id] == nil && !gone.state.isFinal {
                 var ended = gone
                 ended.state = .expired
