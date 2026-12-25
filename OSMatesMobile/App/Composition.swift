@@ -18,6 +18,7 @@ enum Composition {
 
     static func make() -> Composition {
         #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-still") { UIView.setAnimationsEnabled(false) }
             if let scene = StagedScene.current { return .ready(scene.model(device: device, agent: agent)) }
         #endif
         let features = BuildFeatures.current
