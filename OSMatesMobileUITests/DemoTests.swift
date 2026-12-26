@@ -111,6 +111,11 @@ final class DemoTests: XCTestCase {
                     let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02))
                     grabber.press(forDuration: 0.1, thenDragTo: top)
                 }
+                if scene == "terminalLost" {
+                    // The shell opens first, and the audit would else measure the keys of a keyboard that goes away.
+                    XCTAssertTrue(app.buttons["New Shell"].waitForExistence(timeout: 20))
+                    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 20))
+                }
                 // The audits of contrast and text sizes also fail the system's own colors, toolbars and empty states.
                 var audits: XCUIAccessibilityAuditType = [.hitRegion, .sufficientElementDescription, .trait]
                 if isPad ? !sheets.contains(scene) && halfHighSheets[scene] == nil : !blurred.contains(scene) {
