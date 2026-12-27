@@ -47,6 +47,8 @@ import Testing
 
     func start(features: UInt64 = features, queues: Int = 5, vectors: Bool = false) {
         driver.start(features: features, queueSizes: [UInt16](repeating: 64, count: queues), vectors: vectors)
+        // The pass for DRIVER_OK would take the first buffers of a test's report on its own.
+        device.drain()
     }
 
     // Blocks from the 5th on, past the rings and the driver's heap.
