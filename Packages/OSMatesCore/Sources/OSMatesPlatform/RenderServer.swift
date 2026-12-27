@@ -154,19 +154,15 @@ public struct RenderServer: Equatable, Sendable {
         return pid
     }
 
-    // The source keeps itself until the server exits; one that exited before the source was there is reaped at once.
+    // On a thread of its own: a process source gets no event for a server that is exiting as the source is registered.
     private static func reap(_ server: pid_t) {
-        let exits = DispatchSource.makeProcessSource(
-            identifier: server, eventMask: .exit, queue: .global(qos: .utility))
-        let reap = { @Sendable in
+        Thread.detachNewThread {
             var status: Int32 = 0
-            guard waitpid(server, &status, WNOHANG) == server else { return }
-            exits.cancel()
+            while waitpid(server, &status, 0) < 0 {
+                guard errno == EINTR else { return }
+            }
             logger.notice("Render server \(server, privacy: .public) exited, \(describe(status), privacy: .public)")
         }
-        exits.setEventHandler(handler: reap)
-        exits.activate()
-        reap()
     }
 
     static func describe(_ status: Int32) -> String {

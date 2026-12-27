@@ -413,11 +413,13 @@
                       "26.2",
                       "26.1",
                       "26.0.1",
-                      "26.0"
+                      "26.0",
+                      "15.6.1",
+                      "14.6.1"
                     ]
                   }
                 },
-                "discussion": "Every release of macOS 26 and 27 that Apple has a restore image of. This Mac may need a software update for a newer one. One older than macOS 27 runs Setup Assistant in the machine's window.",
+                "discussion": "Every release of macOS 26 and 27 that Apple has a restore image of, and the last one of macOS 15 and 14. This Mac may need a software update for a newer one. One older than macOS 27 runs Setup Assistant in the machine's window.",
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "option",

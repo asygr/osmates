@@ -50,8 +50,8 @@ public struct WorkspaceWorkerLauncher: WorkerLauncher {
         worker > 0 && (Darwin.kill(worker, 0) == 0 || errno == EPERM)
     }
 
-    // The kernel's exit event; a worker that exited before the source watched it sends none, so it is looked at once
-    // the source runs.
+    // The kernel's exit event. A worker that exited before the source watched it, or was exiting, sends none, so it is
+    // looked at as well.
     public func exited(_ worker: Int32) async {
         guard isRunning(worker) else { return }
         let source = DispatchSource.makeProcessSource(identifier: worker, eventMask: .exit, queue: Self.exits)
@@ -60,6 +60,11 @@ public struct WorkspaceWorkerLauncher: WorkerLauncher {
         source.activate()
         if !isRunning(worker) {
             exited.finish()
+        }
+        for delay in SystemProcessMonitor.laterLooks {
+            Self.exits.asyncAfter(deadline: .now() + delay) { [self] in
+                if !isRunning(worker) { exited.finish() }
+            }
         }
         for await _ in exit {}
         source.cancel()

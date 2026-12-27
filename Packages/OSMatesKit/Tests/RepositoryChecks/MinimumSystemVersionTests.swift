@@ -83,7 +83,7 @@ import Testing
 
     // A new machine can have any release of the list, and its agent has to start there (ADR-0292).
     @Test func theGuestAgentStartsOnTheOldestMacOSOffered() throws {
-        let target = try #require(MacOSRelease.catalog.map(\.version).min()).description
+        let target = "\(try #require(MacOSRelease.catalog.map(\.version).min()).major).0"
         for (path, text) in [
             ("scripts/build/build-guest-agent.sh", "\nMACOSX_DEPLOYMENT_TARGET=\(target) build aarch64-apple-darwin\n"),
             ("osmates-agent/macos/Info.plist", "<key>LSMinimumSystemVersion</key>\n\t<string>\(target)</string>"),

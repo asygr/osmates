@@ -36,6 +36,21 @@ extension VirtualMachineSupervisorTests {
         #expect(control.stopCount == 0 && launcher.terminated.isEmpty)
     }
 
+    @Test func aStoppedMachineIsNamedWhenItCannotSuspend() async throws {
+        let supervisor = makeSupervisor()
+        let machine = try await createMachine(in: supervisor)
+        await #expect(throws: ServiceError.machineNotRunning("dev")) {
+            try await supervisor.suspendMachine(named: "dev")
+        }
+
+        _ = try await runMachine(machine, in: supervisor)
+        try await supervisor.report(.stopped, detail: nil, for: machine.id)
+        await #expect(throws: ServiceError.machineNotRunning("dev")) {
+            try await supervisor.suspendMachine(named: "dev")
+        }
+        #expect(control.suspendCount == 0)
+    }
+
     // ADR-0111: the listing carries the worker's answer until the machine ends or a new worker checks in.
     @Test func recordsWhetherTheWorkerCanSuspend() async throws {
         let supervisor = makeSupervisor()
