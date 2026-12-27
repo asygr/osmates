@@ -21,6 +21,8 @@ struct AndroidFixture {
     var hashtrees = AndroidImageReader.hashtrees
     var extraProperties: [(String, String)] = []
 
+    static let publishedZip = ProcessInfo.processInfo.environment["OSMATES_ANDROID_IMAGE_ZIP"]
+
     // The images of an unchanged fixture, made and signed once.
     static let whole = AndroidFixture().images()
     static let trusted = AndroidSigner()

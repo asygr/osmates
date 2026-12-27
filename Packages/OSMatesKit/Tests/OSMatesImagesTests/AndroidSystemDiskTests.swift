@@ -52,17 +52,15 @@ import Testing
 }
 
 // AOSP's image itself, where OSMATES_ANDROID_IMAGE_ZIP names its zip: about 7 GB of room and minutes in a debug build.
-@Suite(.enabled(if: PublishedAndroidImageTests.zip != nil), .timeLimit(.minutes(10)))
+@Suite(.enabled(if: AndroidFixture.publishedZip != nil), .timeLimit(.minutes(10)))
 struct PublishedAndroidImageTests {
-    static let zip = ProcessInfo.processInfo.environment["OSMATES_ANDROID_IMAGE_ZIP"]
-
     @Test func isReadUnpackedAndPutOnTheSystemDisk() async throws {
         let root = FileManager.default.temporaryDirectory.appending(
             path: "osmates-android-published-\(UUID().uuidString)", directoryHint: .isDirectory)
         let images = root.appending(path: "images", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: images, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
-        let input = try FileHandle(forReadingFrom: URL(filePath: try #require(Self.zip)))
+        let input = try FileHandle(forReadingFrom: URL(filePath: try #require(AndroidFixture.publishedZip)))
         defer { try? input.close() }
         let probe = Bundle(for: AndroidSystemDiskTests.self).bundleURL.deletingLastPathComponent()
             .appending(path: "OSMatesUnpackerProbe")
