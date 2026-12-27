@@ -97,6 +97,9 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     private var entropy: VirtioEntropy?
     // Takes back the memory a Linux guest no longer uses (ADR-0294).
     private var balloon: VirtioBalloon?
+    // An Android machine's touchscreens, keyboard and sound device, in place of the USB ones (ADR-0295).
+    private var touch: TouchInput?
+    private var virtioSound: VirtioSound?
     private var consolePrompts: ConsolePrompts?
     private let guestAgent: HypervisorEngine.GuestAgentEndpoint?
     // The Mac's battery, which the battery and the AC adapter follow, notified through the event selector (ADR-0050).
@@ -379,9 +382,10 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         // Windows has no sleep state on the engine, and its installed USB devices stay where they were (ADR-0178).
         let usbBelowRootPort = spec.guestSystem != .windows
         let virtioPowerManaged = spec.guestSystem != .windows
+        let takesTouch = takesTouch
         let ports = try XHCIController.ports(
-            fixed: [input.keyboard, input.tablet, serialPort], discs: drives,
-            trailing: [USBAudioDevice(sound: sound), input.mouse])
+            fixed: takesTouch ? [serialPort] : [input.keyboard, input.tablet, serialPort], discs: drives,
+            trailing: takesTouch ? [] : [USBAudioDevice(sound: sound), input.mouse])
         // The camera comes and goes on its own port with its setting (ADR-0198).
         let cameraDevice =
             spec.takesCamera
@@ -421,9 +425,10 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         guard
             let slots = PCISlots(
                 diskCount: diskSpecs.count, socket: linuxDevices, console: linuxDevices, entropy: linuxDevices,
-                balloon: linuxDevices)
+                balloon: linuxDevices, inputs: takesTouch ? displays.count + 1 : 0, sound: takesTouch)
         else {
-            throw HypervisorError.unsupported("more than \(PCISlots.diskLimit - (linuxDevices ? 3 : 0)) disks")
+            let taken = (linuxDevices ? 3 : 0) + (takesTouch ? displays.count + 2 : 0)
+            throw HypervisorError.unsupported("more than \(PCISlots.diskLimit - taken) disks")
         }
         var functions: [Int: any PCIFunction & StatefulDevice] = [
             PCISlots.usb:
@@ -550,6 +555,30 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
                 memory: ram, powerManaged: virtioPowerManaged, interruptLine: interruptLine(forSlot: slot),
                 sendMessage: sendMessage)
             entropy = device
+            functions[slot] = device
+        }
+        if takesTouch {
+            let screens = displays.indices.map { index in
+                VirtioTouchscreen(
+                    memory: ram, index: index, width: specSize.width, height: specSize.height,
+                    powerManaged: virtioPowerManaged, interruptLine: interruptLine(forSlot: slots.input(index)),
+                    sendMessage: sendMessage)
+            }
+            let keyboard = VirtioKeyboard(
+                memory: ram, powerManaged: virtioPowerManaged,
+                interruptLine: interruptLine(forSlot: slots.input(screens.count)), sendMessage: sendMessage)
+            for (index, screen) in screens.enumerated() {
+                functions[slots.input(index)] = screen
+            }
+            functions[slots.input(screens.count)] = keyboard
+            touch = TouchInput(screens: screens, keyboard: keyboard)
+        }
+        if let slot = slots.sound {
+            let device = VirtioSound(
+                memory: ram, sound: sound, powerManaged: virtioPowerManaged,
+                guestClock: { [weak self] in self?.gate.guestTime ?? .zero },
+                interruptLine: interruptLine(forSlot: slot), sendMessage: sendMessage)
+            virtioSound = device
             functions[slot] = device
         }
         if let slot = slots.balloon {
@@ -892,6 +921,8 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         gpu?.stop()
         usbPassthrough?.stop()
         usb?.stop()
+        touch?.stop()
+        virtioSound?.stop()
         sound.stop()
         camera.stop()
         securityKey?.stop()
@@ -1139,11 +1170,15 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         socket?.quiesce()
         virtioConsole?.quiesce()
         entropy?.quiesce()
+        touch?.quiesce()
+        virtioSound?.quiesce()
         balloon?.quiesce()
     }
 
     private func resumeDevices() {
         balloon?.resume()
+        virtioSound?.resume()
+        touch?.resume()
         entropy?.resume()
         virtioConsole?.resume()
         socket?.resume()
@@ -1253,7 +1288,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     }
 
     private func state(of shown: MachineDisplay.Shown, display index: Int = 0) -> DisplayState {
-        let pointer = input.pointer.flatMap { $0.display == index ? $0 : nil }
+        let pointer = (touch.map(\.pointer) ?? input.pointer).flatMap { $0.display == index ? $0 : nil }
         return DisplayState(
             frame: shown.frame, width: shown.width, height: shown.height, pointer: pointer,
             isResizing: shown.isResizing, source: shown.isGPU ? .gpu : .firmware)
@@ -1267,6 +1302,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     // The frame is compared in the read whose size scales the points: the frame's display's, the first point's.
     public func perform(_ actions: [InputAction], shown frame: FrameID?) async throws {
         let map = try checkFrame(of: actions, frame)
+        if let touch { return try await touch.perform(actions, sizes: map.sizes) }
         try await input.perform(actions, map: map)
     }
 
@@ -1274,14 +1310,16 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     public func performViewInput(_ actions: [InputAction], shown frame: FrameID?, deadline: InputDeadline) async throws
     {
         let map = try checkFrame(of: actions, frame)
+        if let touch { return try await touch.perform(actions, sizes: map.sizes, deadline: deadline) }
         try await input.perform(actions, map: map, deadline: deadline)
     }
 
     public func performViewPointer(_ report: MouseReport, deadline: InputDeadline) async throws {
+        guard touch == nil else { throw Self.noMouse }
         try await input.perform(report, deadline: deadline)
     }
 
-    public var takesRelativePointer: Bool { get async { spec.display != nil } }
+    public var takesRelativePointer: Bool { get async { spec.display != nil && !takesTouch } }
     public var viewsShowPointer: Bool { get async { true } }
     public var scrollStep: Double {
         get async { max(input.wheelResolution(ofMouse: false).step, input.wheelResolution(ofMouse: true).step) }
@@ -1422,16 +1460,30 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
 
     // At the display's size, which the zoom's point is in.
     public func perform(_ windowPointer: WindowPointer) async throws {
+        if let touch {
+            guard case .touches(let points) = windowPointer else { throw Self.noMouse }
+            return try touch.touch(points, sizes: tabletMap().sizes)
+        }
         switch windowPointer {
         case .mouse(let report):
             try await input.perform(report)
         case .zoom(let point, let notches, let ends):
             try await input.zoom(at: point, notches: notches, ends: ends, map: tabletMap())
+        case .touches:
+            throw HypervisorError.unsupported("fingers on a machine without a touchscreen")
         }
+    }
+
+    private static let noMouse = HypervisorError.unsupported("a mouse on a machine with a touchscreen")
+
+    // Whether the machine has touchscreens, whose window then sends a trackpad's gestures as fingers (ADR-0295).
+    var takesTouch: Bool {
+        spec.guestSystem?.takesVirtioInputAndSound == true
     }
 
     public func releaseHeldInput() async {
         input.releaseAll()
+        touch?.releaseAll()
     }
 
     // MARK: - Display size (ADR-0044)
@@ -1501,6 +1553,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     // The GPU's scanout took a size of the engine's rule; Windows put its pointer somewhere of its own choosing.
     func displayShows(width: Int, height: Int) {
         input.forgetPointer()
+        touch?.displayShows(width: width, height: height)
         continuation.yield(.displayChanged(DisplaySpec(width: width, height: height, scale: display?.scale ?? 1)))
     }
 

@@ -312,6 +312,8 @@ public enum WindowPointer: Hashable, Sendable {
     case mouse(MouseReport)
     // A pinch's step: Control and the vertical wheel at a pixel, positive notches down; `ends` lets its Control up.
     case zoom(at: DisplayPoint, notches: Double, ends: Bool)
+    // A trackpad gesture's fingers on a touchscreen, all of them at each step; none lifts them (ADR-0295).
+    case touches([DisplayPoint])
 }
 
 // A report of the relative mouse: motion in guest pixels, positive right and down, the buttons down after it, and

@@ -57,7 +57,7 @@ final class USBInput: Sendable {
     }
 
     // A request's key presses, and the time its keyboard spent waiting for the guest and the pace (ADR-0066).
-    private final class Typing {
+    final class Typing {
         let budget: Duration
         let presses: Int
         var waited = Duration.zero

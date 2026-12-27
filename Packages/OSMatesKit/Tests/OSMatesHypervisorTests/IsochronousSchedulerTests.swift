@@ -81,6 +81,16 @@ import Testing
         IsochronousScheduler(guestClock: Self.uptime, wait: waits.wait(on:upTo:)) { service.call() }
     }
 
+    // Whether `stop` returned within 10 s. On a thread of its own: the suite's time limit can't end a blocked one.
+    static func returns(_ stop: @escaping @Sendable () -> Void) -> Bool {
+        let returned = DispatchSemaphore(value: 0)
+        Thread.detachNewThread {
+            stop()
+            returned.signal()
+        }
+        return returned.wait(timeout: .now() + 10) == .success
+    }
+
     @Test func startsOnTheFirstWakeAtUserInitiatedQoS() {
         let service = Service { _ in nil }
         let scheduler = scheduler(service)
@@ -165,6 +175,19 @@ import Testing
         scheduler.wake()
         Thread.sleep(forTimeInterval: 0.1)
         #expect(service.count == count, "no wake after stop")
+    }
+
+    @Test func everyStopReturns() {
+        let service = Service { _ in nil }
+        let scheduler = scheduler(service)
+        scheduler.wake()
+        #expect(service.waitFor(1))
+        for time in 1...3 {
+            #expect(Self.returns { scheduler.stop() }, "stop \(time)")
+        }
+        scheduler.wake()
+        Thread.sleep(forTimeInterval: 0.1)
+        #expect(service.count == 1)
     }
 
     @Test func stopsBeforeItStarted() {

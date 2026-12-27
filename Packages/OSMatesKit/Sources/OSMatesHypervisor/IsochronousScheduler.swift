@@ -10,6 +10,7 @@ final class IsochronousScheduler: Sendable {
     private let guestClock: @Sendable () -> Duration
     // How the thread waits on `signal`: up to a time by the host's uptime, or with nil until a wake.
     private let wait: @Sendable (_ signal: DispatchSemaphore, _ limit: Duration?) -> Void
+    private let name: String
     private let signal = DispatchSemaphore(value: 0)
     private let exited = DispatchSemaphore(value: 0)
     private let state = Mutex(State())
@@ -23,11 +24,12 @@ final class IsochronousScheduler: Sendable {
     }
 
     init(
-        guestClock: @escaping @Sendable () -> Duration,
+        name: String = "xHCI isochronous", guestClock: @escaping @Sendable () -> Duration,
         wait: @escaping @Sendable (_ signal: DispatchSemaphore, _ limit: Duration?) -> Void =
             IsochronousScheduler.wait(on:upTo:),
         service: @escaping @Sendable () -> Duration?
     ) {
+        self.name = name
         self.guestClock = guestClock
         self.wait = wait
         self.service = service
@@ -57,7 +59,7 @@ final class IsochronousScheduler: Sendable {
             break
         case .start:
             let thread = Thread { [self] in run() }
-            thread.name = "xHCI isochronous"
+            thread.name = name
             thread.qualityOfService = .userInitiated
             thread.start()
         case .signal:
@@ -74,6 +76,8 @@ final class IsochronousScheduler: Sendable {
         guard started else { return }
         signal.signal()
         exited.wait()
+        // The thread signals its end once, and another stop waits for it too.
+        exited.signal()
     }
 
     private func run() {
