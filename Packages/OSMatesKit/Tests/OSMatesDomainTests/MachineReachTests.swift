@@ -52,6 +52,7 @@ import Testing
         #expect(reach.shares.map(\.readOnly) == machine.shares.map(\.readOnly))
         #expect(reach.clipboard == (ClipboardSharing.sharesWithTheMac(system) ? machine.clipboard : nil))
         #expect(reach.dragAndDrop == (DragAndDrop.takesFiles(system) ? machine.dragAndDrop != false : nil))
+        #expect(reach.macPrinter == nil, "without a display there is no print panel")
         let policy = machine.egress ?? .open
         #expect(reach.network.mode == policy.mode)
         #expect(reach.network.rules == (policy.mode == .allowlist ? 2 : 0))
@@ -81,6 +82,47 @@ import Testing
         MachineSettingChange.dragAndDrop(true).apply(to: &machine)
         #expect(machine.dragAndDrop == nil, "on is what absent means")
         #expect(MachineDetails(machine).dragAndDrop == nil)
+    }
+
+    // ADR-0293: absent is a machine that never had it, which needs nothing taken out of its Windows.
+    @Test func theMacsPrintersAreOffUntilTurnedOn() throws {
+        var machine = MachineSettingChangeTests.machine(.windows)
+        machine.display = DisplaySpec(width: 800, height: 600)
+        var spec = MachineSettingChangeTests.spec(of: machine)
+        let (on, off) = (MachineSettingChange.macPrinter(true), MachineSettingChange.macPrinter(false))
+        for (change, recorded) in [(off, nil), (on, true), (off, false), (off, false)]
+            as [(MachineSettingChange, Bool?)]
+        {
+            try change.validate(for: spec)
+            change.apply(to: &machine)
+            change.apply(to: &spec)
+            #expect(machine.macPrinter == recorded && spec.macPrinter == recorded)
+            #expect(MachineDetails(machine).macPrinter == recorded)
+            let reach = MachineReach(machine, usbDevices: nil, credentials: [], agents: nil)
+            #expect(reach.macPrinter == (recorded == true))
+        }
+        #expect(on.timing == .live)
+        var isolated = MachineReach(network: .init(mode: .blocked, rules: 0))
+        #expect(isolated.reachesNothing)
+        isolated.macPrinter = true
+        #expect(!isolated.isIsolated && !isolated.reachesNothing)
+    }
+
+    @Test func onlyWindowsWithADisplayPrintsToTheMac() throws {
+        for system in GuestOperatingSystem.allCases {
+            for display in [nil, DisplaySpec(width: 800, height: 600)] {
+                var spec = MachineSettingChangeTests.spec(of: MachineSettingChangeTests.machine(system))
+                spec.display = display
+                try MachineSettingChange.macPrinter(false).validate(for: spec)
+                if system == .windows, display != nil {
+                    try MachineSettingChange.macPrinter(true).validate(for: spec)
+                } else {
+                    #expect(throws: MacPrinterError.notOnThisMachine) {
+                        try MachineSettingChange.macPrinter(true).validate(for: spec)
+                    }
+                }
+            }
+        }
     }
 
     // Off is never refused; on only where the guest takes files across its window.

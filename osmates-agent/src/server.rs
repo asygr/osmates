@@ -14,7 +14,7 @@ use crate::update::{HangUp, Updates};
 use crate::{
     accessibility, app_windows, apps, bitlocker, clipboard, clock, device, disks, display,
     dragdrop, files, grow, home, host, info, keyboard, locale, logon, network, ports, power,
-    rosetta, session, share, trust, usb,
+    printer, rosetta, session, share, trust, usb,
 };
 
 pub const MAX_IN_FLIGHT: usize = 64;
@@ -70,6 +70,7 @@ const METHODS: &[&str] = &[
     "tunnel/send",
     "tunnel/read",
     "tunnel/close",
+    "printer/next",
     "share/mount",
     "share/replay",
     "disk/grow",
@@ -495,6 +496,7 @@ fn dispatch(method: &str, params: Value, data: &[u8], connection: u64) -> Answer
         "tunnel/send" => answer(TUNNELS.send(serde_json::from_value(params)?, data)),
         "tunnel/read" => answer_with(TUNNELS.read(serde_json::from_value(params)?)),
         "tunnel/close" => done(TUNNELS.close(serde_json::from_value(params)?)),
+        "printer/next" => answer(printer::next(serde_json::from_value(params)?)),
         "share/mount" => answer(share::mount(serde_json::from_value(params)?)),
         "share/replay" => answer(share::replay(serde_json::from_value(params)?)),
         "disk/grow" => answer(grow::grow(serde_json::from_value(params)?)),
@@ -704,7 +706,7 @@ mod tests {
         assert_eq!(METHODS.contains(&"dns/open"), linux);
         assert_eq!(
             METHODS.len(),
-            70 + usize::from(captures) + 2 * usize::from(linux)
+            71 + usize::from(captures) + 2 * usize::from(linux)
         );
         for method in METHODS {
             let response = host.call(method, json!({ "process": "0123456789abcdef" }));
@@ -779,6 +781,7 @@ mod tests {
             ("tunnel/send", json!({ "tunnel": 1 })),
             ("tunnel/read", json!({ "tunnel": 1 })),
             ("tunnel/close", json!({ "tunnel": 1 })),
+            ("printer/next", json!({ "tunnel": 1 })),
             ("share/mount", json!({ "generation": 1 })),
             ("share/replay", json!({ "items": 1 })),
             ("disk/grow", json!({ "diskSize": "large" })),

@@ -1646,6 +1646,9 @@
     "macOS": {
       "$ref": "#/$defs/MacOSRecord"
     },
+    "macPrinter": {
+      "type": "boolean"
+    },
     "memorySize": {
       "minimum": 0,
       "type": "integer"

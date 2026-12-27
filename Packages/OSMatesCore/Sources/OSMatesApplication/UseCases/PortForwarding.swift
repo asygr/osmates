@@ -920,7 +920,7 @@ final class RoomSignal: Sendable {
 }
 
 // Time on `clock` since this was asked.
-private func elapsedTime<C: Clock<Duration>>(on clock: C) -> @Sendable () -> Duration {
+func elapsedTime<C: Clock<Duration>>(on clock: C) -> @Sendable () -> Duration {
     let start = clock.now
     return { start.duration(to: clock.now) }
 }

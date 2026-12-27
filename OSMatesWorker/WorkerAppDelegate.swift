@@ -11,6 +11,7 @@ import OSMatesHypervisor
 import OSMatesInterface
 import OSMatesPlatform
 import OSMatesPresentation
+import OSMatesPrinting
 import OSMatesScanout
 import OSMatesScreen
 import OSMatesStorage
@@ -43,6 +44,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     private var toldPointerAccess = false
     private let pasteboard = SystemPasteboard()
     private let openedFileAlerts = OpenedFileAlerts()
+    private let printDesk = MacPrintDesk()
     // The worker's build, read from the app three folders above its bundle, which every message carries (ADR-0093).
     private let own = AppSignature.ownBuild(
         launchedFrom: AppSignature.launchPath(helperBundle: Bundle.main.bundleURL))
@@ -339,6 +341,12 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
             openedFiles: OpenedFiles.Host(
                 files: files, mac: SystemOpenedMacFiles(), store: FileOpenedFileStore(),
                 questions: openedFileAlerts.questions),
+            printing: { [printDesk] report in
+                MacPrinter(
+                    folder: FileManager.default.temporaryDirectory.appending(path: "OSMates Printing/\(id)"),
+                    desk: printDesk, freeSpace: MacPrintDesk.freeSpace, report: report,
+                    log: { logger.notice("\($0, privacy: .public)") })
+            },
             shareEvents: ShareEventReplay.Host(watcher: FSEventsFolderWatcher(), files: files),
             idleSleep: ActivityIdleSleepPrevention(), internetPath: PathMonitorInternetPath(),
             windowsDriverFiles: WindowsDriverFolder(
@@ -619,6 +627,9 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         windowController = controller
         openedFileAlerts.window = controller
         openedFileAlerts.model = model
+        printDesk.window = controller
+        printDesk.model = model
+        printDesk.tell = { [openedFileAlerts] in await openedFileAlerts.inform($0, $1) }
         controller.showsForLease = opensWindow
         if opensWindow || attentionAsked {
             controller.show(activating: attentionAsked && NSApp.isActive)
@@ -683,6 +694,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         windowController.appsOnly = controller
         appsOnly = controller
         openedFileAlerts.appsOnly = controller
+        printDesk.appsOnly = controller
     }
 
     // osmatesd's setSeamless, or with nil its state: a machine whose display has yet to show has none.
@@ -965,6 +977,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         failure?.close()
         failure = nil
         openedFileAlerts.close()
+        printDesk.close()
         if quitProgress == .macOSQuit {
             quitProgress = .idle
             NSApp.reply(toApplicationShouldTerminate: true)

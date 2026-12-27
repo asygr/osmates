@@ -2324,6 +2324,14 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
         try await tunnels.close(tunnel, reset: reset) { try await answer("tunnel/close") }
     }
 
+    public func nextPrinterConnection(as tunnel: String, waiting wait: Duration) async throws -> Bool {
+        let isTaken = try await tunnels.nextPrinterConnection(as: tunnel, waiting: wait) {
+            try await answer("printer/next")
+        }
+        try loseAnswer("printer/next")
+        return isTaken
+    }
+
     private func checkConnected() throws {
         guard isConnected else { throw ServiceError.guestAgentUnavailable("The connection is closed.") }
     }

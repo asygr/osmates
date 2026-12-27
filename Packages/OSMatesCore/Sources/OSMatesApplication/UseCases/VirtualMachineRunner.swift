@@ -111,6 +111,10 @@ public actor VirtualMachineRunner {
         // waits while the screen shows update work (ADR-0172).
         public var windowsBootPoll: Duration
         public var windowsLongestBoot: Duration
+        // How often the Mac's printer looks for someone signed in to Windows, and waits after a try that failed
+        // (ADR-0293).
+        public var printerSignInPoll: Duration
+        public var printerRetry: Duration
         // The clock every wait, deadline and age of the run counts on: the suspending clock, which stands still while
         // the Mac sleeps (ADR-0109), or one a test moves.
         public var clock: any Clock<Duration>
@@ -154,6 +158,7 @@ public actor VirtualMachineRunner {
             discOpen: Duration = DiscDrive.openLimit, discGuestWait: Duration = DiscDrive.guestWait,
             trustWait: Duration = .seconds(30), windowsBootPoll: Duration = .seconds(5),
             windowsLongestBoot: Duration = FirmwareUpdate.longestBootWait,
+            printerSignInPoll: Duration = .seconds(5), printerRetry: Duration = .seconds(30),
             clock: any Clock<Duration> = SuspendingClock()
         ) {
             self.guestAgentWait = guestAgentWait
@@ -218,6 +223,8 @@ public actor VirtualMachineRunner {
             self.discGuestWait = discGuestWait
             self.windowsBootPoll = windowsBootPoll
             self.windowsLongestBoot = windowsLongestBoot
+            self.printerSignInPoll = printerSignInPoll
+            self.printerRetry = printerRetry
             self.clock = clock
         }
     }
@@ -251,6 +258,9 @@ public actor VirtualMachineRunner {
     // Nil in a worker without windows, which opens no file on the other side (ADR-0283).
     let openedFilesHost: OpenedFiles.Host?
     var openedFiles: OpenedFiles?
+    // Nil in a worker without windows, which has no print panel (ADR-0293).
+    let makePrinting: GuestPrintingFactory?
+    var printer = RunnerPrinter()
     // The agents of the app's build, read when the worker starts, or why there are none.
     private let guestAgents: Result<[GuestAgentPackage], ServiceError>
     // The Mac's pasteboard and files, which only a worker with a window has (ADR-0045).
@@ -556,6 +566,7 @@ public actor VirtualMachineRunner {
         showWindow: @escaping @Sendable () async -> Void = {},
         seamless: SeamlessWindows? = nil,
         openedFiles: OpenedFiles.Host? = nil,
+        printing: GuestPrintingFactory? = nil,
         shareEvents: ShareEventReplay.Host? = nil,
         idleSleep: (any IdleSleepPrevention)? = nil,
         internetPath: (any HostInternetPath)? = nil,
@@ -607,6 +618,7 @@ public actor VirtualMachineRunner {
         showWindowForThePerson = showWindow
         self.seamless = seamless
         openedFilesHost = openedFiles
+        makePrinting = printing
         restarts = GuestRestarts(quickBoot: timing.restartQuickBoot)
         self.listening = listening
         self.socketPairs = socketPairs
@@ -887,6 +899,7 @@ public actor VirtualMachineRunner {
             unansweredNotice?.cancel()
             stopGuestCalls()
             await openedFiles?.stop()
+            await stopPrinter()
             await stopDisplayLayout()
             await stopShareEvents()
             await finishRestartReads()
@@ -2297,6 +2310,7 @@ public actor VirtualMachineRunner {
         setAgent(.ready(agent, identity))
         startTrustInstall()
         await startOpenedFiles()
+        startPrinter()
         takesRestoredDisplay = false
         agentAnswered()
         startReadinessCheck()
@@ -2784,7 +2798,7 @@ extension VirtualMachineRunner: MachineControl {
             try await applySound(change, to: current.spec)
         case .camera, .cameraDevice:
             try await applyCamera(change, to: current.spec)
-        case .keepsMacAwake, .dragAndDrop, .appLaunchers:
+        case .keepsMacAwake, .dragAndDrop, .appLaunchers, .macPrinter:
             break
         case .egress(let edit):
             _ = try await applyEgress(edit)
@@ -2806,6 +2820,7 @@ extension VirtualMachineRunner: MachineControl {
             change.apply(to: &spec)
             assignment?.spec = spec
         }
+        if case .macPrinter(let isOn) = change { await applyPrinter(isOn) }
         keepMacAwake()
     }
 

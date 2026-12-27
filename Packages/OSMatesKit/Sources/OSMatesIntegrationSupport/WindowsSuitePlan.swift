@@ -124,6 +124,9 @@ public enum WindowsSuitePlan {
         // A window title, the clipboard, output and a file with a byte order mark the guest made, read through
         // `osmates mcp` marked and bounded (ADR-0102).
         Step("guest-data", needs: [.desktop]),
+        // Windows gets the Mac's printer beside its own default, a document waits for the machine's window and is
+        // cancelled in Windows, and the printer goes with the setting (ADR-0293).
+        Step("mac-printer", needs: [.desktop]),
         Step("shares", needs: [.desktop]),
         Step("shares-reads", needs: [.agent]),
         // A Mac edit reaches a watcher in Windows within a second, and keeps its time (ADR-0082).

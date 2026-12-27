@@ -57,11 +57,13 @@ public enum MachinePreset: String, Codable, Hashable, Sendable, CaseIterable {
         return requested
     }
 
-    // What would open a sandbox to the Mac: a clipboard, drag and drop, a share or an open network, whoever asks.
+    // What would open a sandbox to the Mac: a clipboard, drag and drop, a share, the printers or an open network, whoever
+    // asks.
     public func refusal(of change: MachineSettingChange, policy: EgressPolicy) -> SandboxRefusal? {
         switch change {
         case .clipboard(let sharing) where sharing != .off: .clipboard
         case .dragAndDrop(true): .dragAndDrop
+        case .macPrinter(true): .macPrinter
         case .share: .share
         case .egress(let edit) where edit.applied(to: policy).mode == .open: .openNetwork
         default: nil
@@ -92,6 +94,7 @@ public struct SandboxEgress: Hashable, Sendable {
 public enum SandboxRefusal: String, Codable, Hashable, Sendable, CaseIterable, Error, Worded {
     case clipboard
     case dragAndDrop
+    case macPrinter
     case share
     case openNetwork
 
@@ -100,6 +103,7 @@ public enum SandboxRefusal: String, Codable, Hashable, Sendable, CaseIterable, E
         switch self {
         case .clipboard: words("shares the clipboard with this Mac")
         case .dragAndDrop: words("takes files dragged to or from this Mac")
+        case .macPrinter: words("prints to this Mac’s printers")
         case .share: words("takes a shared folder of this Mac")
         case .openNetwork: words("has open network access")
         }
@@ -109,6 +113,7 @@ public enum SandboxRefusal: String, Codable, Hashable, Sendable, CaseIterable, E
         switch self {
         case .clipboard: words("\(machine) is an agent sandbox, which never shares the clipboard with this Mac.")
         case .dragAndDrop: words("\(machine) is an agent sandbox, which never takes files dragged to or from this Mac.")
+        case .macPrinter: words("\(machine) is an agent sandbox, which never prints to this Mac’s printers.")
         case .share: words("\(machine) is an agent sandbox, which never takes a shared folder of this Mac.")
         case .openNetwork: words("\(machine) is an agent sandbox, which never has open network access.")
         }

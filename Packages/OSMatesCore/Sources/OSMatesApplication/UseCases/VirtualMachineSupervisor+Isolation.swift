@@ -59,6 +59,12 @@ extension VirtualMachineSupervisor {
                 return false
             }
         }
+        if found.macPrinter == true {
+            await cut(.macPrinter, into: &outcomes) {
+                _ = try await changeInTurn(.macPrinter(false), of: id)
+                return false
+            }
+        }
         for share in found.shares {
             await cut(.shares, into: &outcomes) {
                 _ = try await changeInTurn(.unshare(name: share.name), of: id)

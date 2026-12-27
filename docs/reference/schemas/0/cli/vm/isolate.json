@@ -32,6 +32,7 @@
         "shares",
         "clipboard",
         "dragAndDrop",
+        "macPrinter",
         "usbDevices",
         "forwards",
         "network"
@@ -78,6 +79,9 @@
             "$ref": "#/$defs/PortForward"
           },
           "type": "array"
+        },
+        "macPrinter": {
+          "type": "boolean"
         },
         "network": {
           "$ref": "#/$defs/MachineReach.Network"

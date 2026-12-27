@@ -62,7 +62,7 @@ import Testing
             .changeSetting(.egress(.replace(try policy())), machine: "dev"),
             .changeSetting(.network(.shared(name: "lab")), machine: "dev"),
             .changeSetting(.processorName("Lab CPU"), machine: "dev"),
-            .changeSetting(.appLaunchers(false), machine: "win"),
+            .changeSetting(.appLaunchers(false), machine: "win"), .changeSetting(.macPrinter(true), machine: "win"),
             .setSeamless(machine: "win", on: false),
             .changeSetting(.disc(.insert(URL(filePath: "/Users/me/x.iso"), drive: 2, force: true)), machine: "dev"),
             .log(.egress, machine: "dev", limit: 10), .pause(id), .resume(id),
@@ -297,7 +297,7 @@ import Testing
                 session: session, limits: VideoLimits(maxBytes: 1 << 30)),
             .stopVideo(session: session), .apply(.unshare(name: "work")), .applyEgress(try policy(), over: 3),
             .setSeamless(on: true, opening: .files(app: "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App")), .seamlessState,
-            .seamlessEndpoint(app: nil, opened: false), .apply(.appLaunchers(true)),
+            .seamlessEndpoint(app: nil, opened: false), .apply(.appLaunchers(true)), .apply(.macPrinter(false)),
             .settleEgress, .pause, .resume, .activity, .memory, .powerOff, .suspend, .use, .requestShutDown, .stop,
             .showWindow,
             .perform(

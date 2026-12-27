@@ -135,6 +135,27 @@ extension NoticesTests {
         }
     }
 
+    // ADR-0293.
+    @Test(arguments: [
+        VirtualMachineEvent.Kind.printJobEnded(document: "Invoice", ending: .cancelled, reason: nil),
+        .state(.stopped, detail: nil), .deleted,
+    ])
+    func aWaitingDocumentIsToldUntilItEnds(_ end: VirtualMachineEvent.Kind) async throws {
+        let id = VirtualMachineID()
+        source.set([listed(id, "win")])
+        let (notices, running) = makeNotices()
+        defer { running.cancel() }
+
+        note(notices, .printJobWaits(document: "Invoice"), id, "win")
+        try await eventually(timeout: .seconds(10), every: .milliseconds(5)) {
+            seen.contains { $0.subject == .printJobWaits(machine: id, name: "win", document: "Invoice") }
+        }
+        note(notices, end, id, "win")
+        try await eventually(timeout: .seconds(10), every: .milliseconds(5)) {
+            seen.last { $0.id == .printing(id) }?.isWithdrawn == true
+        }
+    }
+
     @Test func aTemporaryMachineAtItsLimitHasNoNotice() async throws {
         let id = VirtualMachineID()
         source.set([listed(id, "scratch")])

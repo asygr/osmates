@@ -159,7 +159,8 @@ public final class NoticeModel {
     // A creation, a newer release or a roaming store's rollback while OSMates is the active app, whose library shows
     // the rollback's alert instead; a hang while its window is in front. Room, the Mac's memory, diffs, a share's
     // changed return paths, a machine left out at login, not started once made or left stopped by its watchdog, a macOS
-    // update with no save, a fork, a failed checkpoint at shutdown and a machine another Mac sent always post. osmatesd tells no ready notice of a
+    // update with no save, a fork, a failed checkpoint at shutdown, a machine another Mac sent and a document that waits
+    // for its window always post. osmatesd tells no ready notice of a
     // machine it starts once made, whose window is the news (ADR-0233, ADR-0260 point 23).
     private func isLookedAt(_ notice: Notice) -> Bool {
         switch notice.subject {
@@ -170,7 +171,7 @@ public final class NoticeModel {
         case .roomRunningLow, .pausedForRoom, .diffTaken, .notStartedAtLogin, .notStartedWhenReady, .overMemoryBudget,
             .stoppedByWatchdog, .timeLimitReached,
             .macOSUpdateNotSaved, .returnPathsChanged, .macLowOnMemory, .roamingMovedAway, .roamingCheckpointFailed,
-            .arrived:
+            .arrived, .printJobWaits:
             false
         }
     }

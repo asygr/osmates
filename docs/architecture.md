@@ -62,8 +62,8 @@ implement the ports, and executable entry points connect them. Package targets m
 | Process messages and transport | `OSMatesContracts`, `OSMatesXPC` | |
 | Engines | | `OSMatesVirtualization`, `OSMatesHypervisor` |
 | Accelerated graphics | | `OSMatesGPU`, `OSMatesScanout`, `OSMatesVirgl`, `OSMatesVirglBridge` |
-| Device support | | `OSMatesTPM`, `OSMatesFUSE`, `OSMatesAccessories`, `OSMatesSecurityKey` |
-| Networking | `OSMatesVmnet` | `OSMatesEgress`, `OSMatesCredentialProxy` |
+| Device support | | `OSMatesTPM`, `OSMatesFUSE`, `OSMatesAccessories`, `OSMatesSecurityKey`, `OSMatesPrinting` |
+| Networking | `OSMatesVmnet` | `OSMatesEgress`, `OSMatesCredentialProxy`, `OSMatesHTTP` |
 | Bundles and images | `OSMatesStorage` | `OSMatesImages` |
 | Host and guest services | `OSMatesPlatform`, `OSMatesProcess`, `OSMatesSSH` | `OSMatesGuestAgent` |
 | Agent tools and API | `OSMatesMCP`, `OSMatesClients`, `OSMatesAPI` | `OSMatesACP` |
@@ -579,6 +579,11 @@ authority's certificates and revocation list. Only `osmatesd` links it. Each mac
 placeholder's place and turns values in responses back into placeholders; the service's connection follows the
 machine's address rules ([ADR-0160](adr/0160-proxy-credentials.md)).
 
+### `OSMatesHTTP`
+
+HTTP reads HTTP/1.1 messages strictly from bytes that arrive in pieces: request and response heads, the framing of a
+body and its chunks. It depends on nothing and opens no connection. The credential proxy and `OSMatesPrinting` link it.
+
 ### `OSMatesVirtualization`
 
 Virtualization wraps Apple's VM framework in `VirtualizationEngine` and `VirtualizationMachine`. It depends on
@@ -751,6 +756,15 @@ which the worker's sheet and LocalAuthentication implement. Credentials are Secu
 Secure Enclave key agreement key in the bundle's `security-key.json`, which Storage's `FileSecurityKeyStorage` reads
 and writes. The engine's `USBSecurityKey` reaches it through the `SecurityKeyLink` port
 ([ADR-0199](adr/0199-fido-security-key-on-the-engine.md)).
+
+### `OSMatesPrinting`
+
+Printing is the Mac's printer as a Windows guest sees it: `MacPrinter` implements the `GuestPrinting` port, answering IPP
+over HTTP/1.1 on the connections it is given and keeping each document in a private file. It asks the `PrintDesk` port
+about each, which the worker implements with the Mac's print panel, and never opens the PDF. It depends on Application,
+Domain and `OSMatesHTTP`, and only the worker links it. The connections come through the guest agent as tunnels, and
+`RunnerPrinter` in Application adds the printer to Windows and takes it out
+([ADR-0293](adr/0293-print-from-windows-to-the-macs-printers.md)).
 
 ### `OSMatesTPM`
 

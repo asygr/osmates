@@ -928,6 +928,10 @@ public actor MachineLibrary {
         // The person's clones and throwaway runs keep it, so a CI runner's base can carry it; agents' never get it
         // (ADR-0109).
         clone.keepsMacAwake = creator == nil ? source.keepsMacAwake : nil
+        // So do the Mac's printers, which an agent's clone or sandbox takes out of the Windows it copied (ADR-0293).
+        if creator != nil || preset != nil, clone.macPrinter != nil {
+            clone.macPrinter = false
+        }
         // Starting at login is the person's choice for one machine (ADR-0123 point 1), and what its guest heard of
         // reverts and restarts is the source's (ADR-0131).
         clone.startsAtLogin = nil

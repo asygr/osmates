@@ -25,7 +25,8 @@ import Testing
             .sharesMounted(root: "/mnt", remounted: false), .agentLost, .memoryOverBudget(Self.overMemory),
             .memoryWithinBudget(Self.backMemory), .watchdogRestarting(count: 1),
             .watchdogLeftStopped(Explanation(problem: "p")), .watchdogRefused(Explanation(problem: "p")),
-            .idleSuspendRefused(reason: .suspend(.noPlace)),
+            .idleSuspendRefused(reason: .suspend(.noPlace)), .printJobWaits(document: "Invoice"),
+            .printJobEnded(document: "Invoice", ending: .printed, reason: nil), .printerUnavailable(reason: "x"),
         ]
         for kind in left {
             #expect(kind.audited == nil, "\(kind)")

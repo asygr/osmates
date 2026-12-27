@@ -129,8 +129,8 @@ struct WindowsSuitePlanTests {
                 "agent-update", "agent-silence", "agent-down", "stops", "diagnostics", "restarts", "power-supply",
                 "secure-boot", "display", "graphics", "display-fallback", "basic-display", "sound", "disc", "pause",
                 "activity", "host-sleep", "desktop-programs", "desktop-run", "paste",
-                "audit", "recording", "clipboard", "elements", "guest-data", "shares", "shares-reads", "share-events",
-                "share-watch", "click", "wheel",
+                "audit", "recording", "clipboard", "elements", "guest-data", "mac-printer", "shares", "shares-reads",
+                "share-events", "share-watch", "click", "wheel",
                 "keyboard-wake", "typing", "idle-keys", "throughput", "disk", "trim", "disk-fragment", "disk-snapshot",
                 "disk-clone", "disk-clone-boot", "disk-clone-delete",
                 "disk-desktop-run", "disk-snapshot-delete", "disk-compact", "restart-loop", "bitlocker",
@@ -146,7 +146,7 @@ struct WindowsSuitePlanTests {
         // The recording drives Notepad after the trail's step (ADR-0101).
         #expect(try step("recording").needs == [.desktop])
         #expect(try step("stops").needs == [.desktop])
-        #expect(try step("diagnostics").needs == [.agent] && steps.count == 82)
+        #expect(try step("diagnostics").needs == [.agent] && steps.count == 83)
         // The wheel's parts of a notch after the click (ADR-0113).
         #expect(try step("wheel").needs == [.desktop])
         #expect(steps.map(\.id).firstIndex(of: "wheel") == steps.map(\.id).firstIndex(of: "click").map { $0 + 1 })

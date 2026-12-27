@@ -17,6 +17,7 @@ extension MachineSettingsWords {
     static let reachShares = String(localized: "Shared Folders", bundle: .module)
     static let reachClipboard = String(localized: "Clipboard", bundle: .module)
     static let reachDragAndDrop = String(localized: "Drag and Drop", bundle: .module)
+    static let reachMacPrinter = String(localized: "This Mac’s Printers", bundle: .module)
     static let reachNetwork = String(localized: "Network Access", bundle: .module)
     static let reachCredentials = String(localized: "Credentials", bundle: .module)
     static let reachUSB = String(localized: "USB Devices", bundle: .module)
@@ -69,7 +70,7 @@ extension MachineSettingsWords {
         }
         return String(
             localized:
-                "Isolate turns off the shared folders, clipboard, drag and drop, USB devices and port forwards, and blocks the network or keeps its allowed destinations.",
+                "Isolate turns off the shared folders, clipboard, drag and drop, printing to this Mac’s printers, USB devices and port forwards, and blocks the network or keeps its allowed destinations.",
             bundle: .module)
     }
 }

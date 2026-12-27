@@ -354,6 +354,9 @@ enum AgentRepliesFuzz {
                 Call(name: "tunnel/send") {
                     _ = try await $0.sendTunnel(Data([1, 2, 3]), at: 0, closing: false, to: tunnel)
                 },
+                Call(name: "printer/next") {
+                    _ = try await $0.nextPrinterConnection(as: tunnel, waiting: .zero)
+                },
             ]
         case .shares:
             [

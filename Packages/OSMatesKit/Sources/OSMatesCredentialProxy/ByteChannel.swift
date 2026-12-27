@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import OSMatesHTTP
 import Synchronization
 
 // One side of an exchange: the guest's TLS connection, or the service's.

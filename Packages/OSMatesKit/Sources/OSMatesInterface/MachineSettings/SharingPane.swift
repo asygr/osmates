@@ -3,9 +3,9 @@ import OSMatesPresentation
 import SwiftUI
 import UniformTypeIdentifiers
 
-// The clipboard, drag and drop on a Windows or macOS machine, and shares on every machine (ADR-0043, ADR-0045, ADR-0082,
-// ADR-0243). The worker opens a share's folder, so macOS may ask the person about OSMatesWorker. An agent sandbox offers
-// no clipboard, drag and drop or share (ADR-0082 point 12).
+// The clipboard, drag and drop on a Windows or macOS machine, the Mac's printers on a Windows one, and shares on every
+// machine (ADR-0043, ADR-0045, ADR-0082, ADR-0243, ADR-0293). The worker opens a share's folder, so macOS may ask the
+// person about OSMatesWorker. An agent sandbox offers none of them (ADR-0082 point 12).
 struct SharingPane: View {
     @Bindable var model: MachineSettingsModel
     @Environment(ManagedPolicyModel.self) private var policy: ManagedPolicyModel?
@@ -66,6 +66,24 @@ struct SharingPane: View {
                     }
                 }
             }
+            if model.offersMacPrinter {
+                Section {
+                    Toggle(
+                        isOn: Binding(
+                            get: { model.macPrinter },
+                            set: { on in Task { await model.setMacPrinter(on) } })
+                    ) {
+                        Text(MachineSettingsItem.macPrinter.title)
+                        Text(
+                            "Adds a printer to Windows. Each document you print there opens the Mac’s print panel.",
+                            bundle: .module)
+                    }
+                    .disabled(model.isAgentSandbox || model.applying.contains(.macPrinter))
+                    .accessibilityIdentifier("settings.macPrinter")
+                    .settingsItem(.macPrinter)
+                    SettingProblem(model.error(of: .macPrinter))
+                }
+            }
             Section {
                 if model.offersShares {
                     List(selection: $model.shareSelection) {
@@ -120,7 +138,7 @@ struct SharingPane: View {
                     }
                     if model.isAgentSandbox {
                         Text(
-                            "An agent sandbox shares no folders, clipboard or dragged files with this Mac.",
+                            "An agent sandbox shares no folders, clipboard, dragged files or printers with this Mac.",
                             bundle: .module
                         )
                         .accessibilityIdentifier("settings.sharing.sandbox")

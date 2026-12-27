@@ -40,6 +40,7 @@ mod network;
 mod objc;
 mod ports;
 mod power;
+mod printer;
 #[cfg(windows)]
 mod privilege;
 mod process;

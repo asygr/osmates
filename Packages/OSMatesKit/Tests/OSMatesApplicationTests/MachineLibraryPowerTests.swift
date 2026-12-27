@@ -27,4 +27,23 @@ extension MachineLibraryTests {
             creator: "claude")
         #expect(agentsRun.keepsMacAwake == nil)
     }
+
+    // ADR-0293: off, not absent, as the Windows an agent copied has the printer.
+    @Test func clonesAndRunsKeepTheMacsPrintersButNotAgents() async throws {
+        var source = try await create(request("office"))
+        for (setting, agents) in [(nil, nil), (true, false), (false, false)] as [(Bool?, Bool?)] {
+            source.macPrinter = setting
+            try await store.update(source)
+            for isRun in [false, true] {
+                let name = "office-\(setting.map(String.init) ?? "never")-\(isRun)"
+                let persons = try await library.clone(
+                    source, files: nil, snapshot: nil, as: name, isEphemeral: isRun, owner: nil)
+                #expect(persons.macPrinter == setting)
+                let agent = try await library.clone(
+                    source, files: nil, snapshot: nil, as: name + "-agent", isEphemeral: isRun, owner: nil,
+                    creator: "claude")
+                #expect(agent.macPrinter == agents)
+            }
+        }
+    }
 }

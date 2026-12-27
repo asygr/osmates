@@ -158,7 +158,7 @@ public actor Notices: MachineEventSink, NoticeService {
             dropMemoryOver(id)
             for notice in [
                 NoticeID.ready(id), .creation(id), .hang(id), .login(id), .memory(id), .watchdog(id), .movedAway(id),
-                .arrived(id), .rollback(id), .checkpoint(id), .timeLimit(id),
+                .arrived(id), .rollback(id), .checkpoint(id), .timeLimit(id), .printing(id),
             ] {
                 withdraw(notice)
             }
@@ -200,6 +200,7 @@ public actor Notices: MachineEventSink, NoticeService {
                 refusedWatchdogs.remove(id)
                 dropMemoryOver(id)
                 withdraw(.memory(id))
+                withdraw(.printing(id))
             }
             // An installation's worker that rejoined this osmatesd.
             creations[id]?.ran = true
@@ -261,6 +262,10 @@ public actor Notices: MachineEventSink, NoticeService {
                 repeatingAfter: ["\(NoticeID.rollback(id))-\(found)-\(answered)"])
         case .roamingCheckpointFailed(let explanation):
             publish(.checkpoint(id), .roamingCheckpointFailed(machine: id, name: event.name, explanation: explanation))
+        case .printJobWaits(let document):
+            publish(.printing(id), .printJobWaits(machine: id, name: event.name, document: document))
+        case .printJobEnded:
+            withdraw(.printing(id))
         // A job that left the machine here or parked it from here sent its checkpoint, and this copy is the machine.
         case .roamEnded(.thisMac?), .roamEnded(.parked?):
             withdraw(.checkpoint(id))

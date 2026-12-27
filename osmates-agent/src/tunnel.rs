@@ -31,6 +31,22 @@ const CHUNK: usize = 64 * 1024;
 
 pub static TUNNELS: Table = Table::new();
 
+#[cfg(any(windows, test))]
+pub use sys::Waker;
+
+// Until a connection waits on the listener, the waker wakes, or `wait` has passed.
+#[cfg(any(windows, test))]
+pub fn wait_for_connection(
+    listener: &std::net::TcpListener,
+    waker: &Waker,
+    wait: Duration,
+) -> io::Result<()> {
+    if sys::poll(sys::raw_listener(listener), true, false, waker, wait)?.woken {
+        waker.drain();
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Transport {
@@ -224,15 +240,38 @@ impl Table {
         };
         let tunnel = Tunnel::new(params.id.clone(), params.transport, address, socket)
             .map_err(|error| RpcError::system("cannot set the tunnel up", &error))?;
+        self.start(reservation, tunnel);
+        Ok(Opened {
+            tunnel: params.id,
+            address: address.to_string(),
+        })
+    }
+
+    // A connection the agent took on a listener of its own, as the tunnel `id` (ADR-0293).
+    #[cfg(any(windows, test))]
+    pub fn adopt(&'static self, id: &str, stream: TcpStream) -> Result<(), RpcError> {
+        let reservation = self.reserve(id)?;
+        let address = stream
+            .peer_addr()
+            .map_err(|error| RpcError::system("cannot read the connection", &error))?
+            .ip();
+        let tunnel = Tunnel::new(id.to_string(), Transport::Tcp, address, Socket::Tcp(stream))
+            .map_err(|error| RpcError::system("cannot set the tunnel up", &error))?;
+        self.start(reservation, tunnel);
+        Ok(())
+    }
+
+    #[cfg(any(windows, test))]
+    pub fn holds(&self, id: &str) -> bool {
+        self.lock().tunnels.iter().any(|tunnel| tunnel.id == id)
+    }
+
+    fn start(&'static self, reservation: Reservation<'_>, tunnel: Arc<Tunnel>) {
         let mut slots = self.lock();
         slots.tunnels.push(Arc::clone(&tunnel));
         reservation.taken(&mut slots);
         drop(slots);
         thread::spawn(move || tunnel.pump(self));
-        Ok(Opened {
-            tunnel: params.id,
-            address: address.to_string(),
-        })
     }
 
     // What the first open of `id` answered, once it has ended; an id the agent does not hold is no tunnel.
@@ -865,7 +904,7 @@ fn whole_frames(held: &[u8], max: usize) -> usize {
     at
 }
 
-fn is_tunnel_id(id: &str) -> bool {
+pub fn is_tunnel_id(id: &str) -> bool {
     id.len() == 16
         && id
             .bytes()
@@ -950,6 +989,11 @@ mod sys {
 
     pub fn raw_udp(socket: &UdpSocket) -> Raw {
         socket.as_raw_fd()
+    }
+
+    #[cfg(test)]
+    pub fn raw_listener(listener: &std::net::TcpListener) -> Raw {
+        listener.as_raw_fd()
     }
 
     fn set<T>(socket: Raw, name: libc::c_int, value: &T) -> io::Result<()> {
@@ -1081,6 +1125,10 @@ mod sys {
 
     pub fn raw_udp(socket: &UdpSocket) -> Raw {
         socket.as_raw_socket() as SOCKET
+    }
+
+    pub fn raw_listener(listener: &std::net::TcpListener) -> Raw {
+        listener.as_raw_socket() as SOCKET
     }
 
     fn set<T>(socket: Raw, name: i32, value: &T) -> io::Result<()> {

@@ -2410,6 +2410,9 @@
         "macOS": {
           "$ref": "#/$defs/MacOSRecord"
         },
+        "macPrinter": {
+          "type": "boolean"
+        },
         "memorySize": {
           "minimum": 0,
           "type": "integer"
@@ -2802,6 +2805,9 @@
             "$ref": "#/$defs/PortForward"
           },
           "type": "array"
+        },
+        "macPrinter": {
+          "type": "boolean"
         },
         "network": {
           "$ref": "#/$defs/MachineReach.Network"

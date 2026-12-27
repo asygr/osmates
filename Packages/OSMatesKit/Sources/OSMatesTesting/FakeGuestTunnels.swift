@@ -14,6 +14,8 @@ public final class FakeGuestTunnels: Sendable {
         case sink(capacity: Int)
         // Sends its bytes and closes first, as HTTP/1.0 does.
         case sendsAndCloses(Data)
+        // Sends its bytes and closes once the host ended its answer, as a program that prints.
+        case asks(Data)
         // Resets the connection at once.
         case resets
         // The connect fails, with this reason from the guest, which the fake escapes and cuts as the client does.
@@ -61,6 +63,7 @@ public final class FakeGuestTunnels: Sendable {
         var sent: [Int] = []
         var openAnswerDelay: Duration?
         var mostSendsAndCloses = 0
+        var printing: [Data] = []
     }
 
     private let state = Mutex(State())
@@ -262,8 +265,9 @@ public final class FakeGuestTunnels: Sendable {
             }
             if closing && tunnel.taken == end {
                 tunnel.inputClosed = true
-                if tunnel.service == .echo, tunnel.end == nil {
-                    tunnel.end = .eof
+                switch tunnel.service {
+                case .echo, .asks: tunnel.end = tunnel.end ?? .eof
+                default: break
                 }
             }
             state.tunnels[id] = tunnel
@@ -318,6 +322,38 @@ public final class FakeGuestTunnels: Sendable {
                     data: data, offset: offset, taken: tunnel.taken, room: roomNow, end: end, dropped: tunnel.dropped)
             }
             if let chunk { return chunk }
+            await changes.wait(after: seen, upTo: deadline - ContinuousClock.now)
+            try Task.checkCancellation()
+        }
+    }
+
+    // A program in the guest connects to the Mac's printer and sends `request`.
+    public func print(_ request: Data) {
+        state.withLock { $0.printing.append(request) }
+        changes.changed()
+    }
+
+    // What the printer answered on every connection.
+    public var printed: Data { received(on: GuestPrinterAddress.port) }
+
+    func nextPrinterConnection(as id: String, waiting wait: Duration, answer: () async throws -> Void) async throws
+        -> Bool
+    {
+        try await answer()
+        let deadline = ContinuousClock.now + wait
+        while true {
+            let seen = changes.version
+            let isTaken = state.withLock { state in
+                if state.tunnels[id] != nil { return true }
+                guard !state.printing.isEmpty else { return false }
+                let request = state.printing.removeFirst()
+                state.tunnels[id] = Tunnel(
+                    transport: .tcp, port: GuestPrinterAddress.port, service: .asks(request),
+                    address: .ipv4(IPv4Address(0x7F00_0001)), held: request)
+                return true
+            }
+            if isTaken { return true }
+            guard ContinuousClock.now < deadline else { return false }
             await changes.wait(after: seen, upTo: deadline - ContinuousClock.now)
             try Task.checkCancellation()
         }

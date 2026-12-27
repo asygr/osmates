@@ -10,11 +10,12 @@ extension VirtualMachineCommand {
         static let configuration = CommandConfiguration(
             abstract: "Cut what a machine reaches past its disks, and say what it still reaches.",
             discussion: """
-                Turns off the machine's shared folders, clipboard, drag and drop, USB devices and port forwards, and \
-                blocks its network, or with --keep-allowlist keeps the allowed destinations it has. Each part goes \
-                at once, also while the machine runs; one that can't go now is named with why, and one that needs a \
-                restart says so. Credentials stay granted, and agents keep their permissions. Turn each part back on \
-                yourself with `osmates vm set`, `osmates vm egress` and `osmates vm usb`.
+                Turns off the machine's shared folders, clipboard, drag and drop, printing to the Mac's printers, USB \
+                devices and port forwards, and blocks its network, or with --keep-allowlist keeps the allowed \
+                destinations it has. Each part goes at once, also while the machine runs; one that can't go now is \
+                named with why, and one that needs a restart says so. Credentials stay granted, and agents keep their \
+                permissions. Turn each part back on yourself with `osmates vm set`, `osmates vm egress` and \
+                `osmates vm usb`.
 
                 Examples:
                 $ osmates vm isolate dev
@@ -64,6 +65,7 @@ extension VirtualMachineCommand {
                 case .shares: "shared folders"
                 case .clipboard: "the clipboard"
                 case .dragAndDrop: "drag and drop"
+                case .macPrinter: "the Mac's printers"
                 case .usbDevices: "USB devices"
                 case .forwards: "port forwards"
                 case .network: "the network"

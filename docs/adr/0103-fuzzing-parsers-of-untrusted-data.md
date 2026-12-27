@@ -386,3 +386,6 @@ Tools on this platform:
   `ThreatModelTests` checks the fuzz coverage alone, not the headings.
 - Point 7 is amended by [ADR-0290](0290-images-and-files-on-a-linux-clipboard.md) on 2026-12-26: `agent_clipboard_files`
   reads a Linux desktop's lists of copied files and `agent_clipboard_png` its PNG, in the agent's `selection` module.
+- Point 7 is amended by [ADR-0293](0293-print-from-windows-to-the-macs-printers.md) on 2026-12-27: `OSMatesPrintingTests` has `ipp-requests`, a guest's
+  print requests in pieces, which must read the same however they are cut and encode back to themselves, and
+  `agent-replies` gains `printer/next`.

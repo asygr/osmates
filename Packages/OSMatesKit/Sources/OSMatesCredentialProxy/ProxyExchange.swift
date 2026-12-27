@@ -1,6 +1,7 @@
 import Foundation
 import OSMatesApplication
 import OSMatesDomain
+import OSMatesHTTP
 import Synchronization
 
 // What a machine's listener serves at the moment of a request: its grants, the value of each active one only, and the

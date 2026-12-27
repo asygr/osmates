@@ -70,6 +70,17 @@ import Testing
         #expect(stays.body.contains("keeps it until you delete it"))
     }
 
+    // ADR-0293: the guest named the document.
+    @Test func aWaitingDocumentIsNamedAsTheGuestWroteIt() {
+        let id = NoticeID.printing(Self.machine)
+        #expect(id.isWithdrawable)
+        let waits = notice(
+            .printJobWaits(machine: Self.machine, name: "win11", document: "Bill\u{202e}\u{7}"), id: id)
+        #expect(waits.title == "“win11” has something to print" && waits.thread == "machine-\(Self.machine)")
+        #expect(waits.body.contains(#"Bill\u{202e}\u{7}"#), "\(waits.body)")
+        #expect(waits.actions.isEmpty && !waits.makesSound)
+    }
+
     @Test func titlesInTitleCaseWithoutEndingPunctuation() {
         let titles = [
             notice(.ready(machine: Self.machine, name: "win11", kind: .installed(.windows))).title,
