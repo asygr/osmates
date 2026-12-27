@@ -92,6 +92,8 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     // A Linux guest's hvc0, and the installer's console input that answers its prompts (ADR-0223).
     private var virtioConsole: VirtioConsole?
     private var entropy: VirtioEntropy?
+    // Takes back the memory a Linux guest no longer uses (ADR-0294).
+    private var balloon: VirtioBalloon?
     private var consolePrompts: ConsolePrompts?
     private let guestAgent: HypervisorEngine.GuestAgentEndpoint?
     // The Mac's battery, which the battery and the AC adapter follow, notified through the event selector (ADR-0050).
@@ -414,7 +416,8 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         let linuxDevices = transport == .socket
         guard
             let slots = PCISlots(
-                diskCount: diskSpecs.count, socket: linuxDevices, console: linuxDevices, entropy: linuxDevices)
+                diskCount: diskSpecs.count, socket: linuxDevices, console: linuxDevices, entropy: linuxDevices,
+                balloon: linuxDevices)
         else {
             throw HypervisorError.unsupported("more than \(PCISlots.diskLimit - (linuxDevices ? 3 : 0)) disks")
         }
@@ -530,6 +533,14 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
                 memory: ram, powerManaged: virtioPowerManaged, interruptLine: interruptLine(forSlot: slot),
                 sendMessage: sendMessage)
             entropy = device
+            functions[slot] = device
+        }
+        if let slot = slots.balloon {
+            let device = VirtioBalloon(
+                memory: ram, giveBack: { [guestRAM] in try guestRAM.giveBack(blockAt: $0) },
+                failed: { [weak self] in self?.fail($0) }, powerManaged: virtioPowerManaged,
+                interruptLine: interruptLine(forSlot: slot), sendMessage: sendMessage)
+            balloon = device
             functions[slot] = device
         }
         let pci = PCIHost(devices: functions)
@@ -691,6 +702,10 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
 
     func cpu(withAffinity mpidr: UInt64) -> VirtualCPU? {
         cpus.first { $0.mpidr & 0xFF_00FF_FFFF == mpidr }
+    }
+
+    func settledReplacements(at address: UInt64) -> UInt64? {
+        guestRAM.settledReplacements(at: address)
     }
 
     func powerOff() {
@@ -858,6 +873,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         socket?.stop()
         virtioConsole?.stop()
         entropy?.stop()
+        balloon?.stop()
         running.withLock { _ in network?.link }?.stop()
         hv_vm_destroy()
         // The daemon's commit, revert or next start reads the clock's last offset (ADR-0065), and the console's end.
@@ -1094,9 +1110,11 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         socket?.quiesce()
         virtioConsole?.quiesce()
         entropy?.quiesce()
+        balloon?.quiesce()
     }
 
     private func resumeDevices() {
+        balloon?.resume()
         entropy?.resume()
         virtioConsole?.resume()
         socket?.resume()

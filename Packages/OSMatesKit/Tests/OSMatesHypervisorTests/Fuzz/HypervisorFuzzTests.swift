@@ -11,6 +11,7 @@ enum HypervisorFuzzTargets {
         VirtioSocketFuzz.target,
         PlatformDeviceFuzz.mmio, PlatformDeviceFuzz.firmwareConfiguration, AcceleratedGPUFuzz.target,
         USBDeviceFuzz.securityKey, VirtioConsoleFuzz.target, VirtioEntropyFuzz.target,
+        VirtioBalloonFuzz.target,
     ]
     static let names = all.map(\.name)
 

@@ -33,6 +33,7 @@ public enum FuzzCorpus {
             "nvme-prp", "nvme-commands", "tpm-crb", "tpm-fifo", "virtio-pci", "virtio-net", "virtio-gpu",
             "virtio-vsock",
             "mmio", "fw-cfg", "virtio-gpu-3d", "usb-security-key", "virtio-console", "virtio-entropy",
+            "virtio-balloon",
         ],
         "FUSEFuzzTests": ["virtio-fs"],
         "TPMFuzzTests": ["tpm-commands"],

@@ -775,3 +775,6 @@ The probes also put the 10 seconds near what the Mac gives: a calm host saved 8 
 - Point 13 is amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: every machine on the
   engine, Windows and Linux, also gets a new generation at each move to a Mac through its roaming store, a forced one
   and one back to the Mac it left included.
+- Point 9 is amended by [ADR-0294](0294-idle-memory-of-a-linux-guest-goes-back.md) on 2026-12-27: the balloon of a Linux
+  guest saves its transport, and ends the report under way first. Blocks the guest gave back are left out of
+  `memory.bin` as untouched ones.

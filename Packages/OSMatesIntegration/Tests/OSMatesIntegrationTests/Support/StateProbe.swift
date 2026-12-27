@@ -50,6 +50,19 @@ enum StateProbe {
         var passed: Bool
     }
 
+    struct GiveBackReport: Decodable {
+        var returned: Int
+        var waits: Int
+        var guestRounds: [UInt64]
+        var hostRounds: Int
+        var fileReads: Int
+        var wrong: Int
+        var canariesHold: Bool
+        var pagesLeft: Int
+        var failure: String?
+        var passed: Bool
+    }
+
     // SME's registers, which a Mac without it does not have.
     static let smeRegisters = ["SMPRI_EL1", "SMCR_EL1", "TPIDR2_EL0"]
 

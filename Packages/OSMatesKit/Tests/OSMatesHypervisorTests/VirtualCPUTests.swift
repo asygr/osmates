@@ -19,6 +19,7 @@ import Testing
         func powerOff() {}
         func reset() {}
         func fail(_ reason: String) {}
+        func settledReplacements(at address: UInt64) -> UInt64? { nil }
     }
 
     // Set on the thread that answers before it signals.
@@ -202,6 +203,8 @@ import Testing
                 == .again(.scratch(isFirst: true)))
         #expect(space.takeCalls() == [.map(address: 0x4_03E1_0000, length: 16384)])
         #expect(try VirtualCPU.route(dataAbort: 0x9200_0047, at: 0x4_03E1_3C28, hostVisible: region) == .again(.mapped))
+        // An access flag fault, level 3.
+        #expect(try VirtualCPU.route(dataAbort: 0x9200_004B, at: 0x4_03E1_3C28, hostVisible: region) == .again(.mapped))
         #expect(
             try VirtualCPU.route(dataAbort: decoded, at: 0x4_04A1_21D8, hostVisible: region)
                 == .again(.scratch(isFirst: false)))

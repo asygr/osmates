@@ -22,6 +22,7 @@ final class VirtualCPU: @unchecked Sendable {
     let macOS: HostMacOS
     // The machine holds its vCPUs, and the vCPU's thread holds the machine while it runs.
     private unowned let machine: MachineContext
+    private var memoryAborts = MemoryAborts()
     private let condition = NSCondition()
     private var start: (kind: Start, generation: Int)?
     private var isOn = false
@@ -417,6 +418,7 @@ final class VirtualCPU: @unchecked Sendable {
 
     private func handle(_ exception: hv_vcpu_exit_exception_t) throws -> Outcome {
         let syndrome = exception.syndrome
+        if try waitsForMemory(syndrome: syndrome, address: exception.physical_address) { return .resume }
         switch (syndrome >> 26) & 0x3F {
         case 0x24:
             let address = exception.physical_address
@@ -450,6 +452,25 @@ final class VirtualCPU: @unchecked Sendable {
         return .resume
     }
 
+    // A data or instruction abort in RAM comes while a block is replaced (ADR-0294). Once the new one is mapped the
+    // instruction runs again as it was, so it needs no decoding.
+    private func waitsForMemory(syndrome: UInt64, address: UInt64) throws -> Bool {
+        guard Self.isMemoryAbort(syndrome), let replacements = machine.settledReplacements(at: address) else {
+            return false
+        }
+        guard memoryAborts.runsAgain(after: replacements) else {
+            throw HypervisorError.unhandledException(syndrome: syndrome, address: address)
+        }
+        return true
+    }
+
+    // EC 0x20 and 0x24, with the status of a translation, access flag or permission fault, 0b0001xx to 0b0011xx. macOS
+    // takes the last two for its own page keeping, and passes one on when the block went away meanwhile.
+    static func isMemoryAbort(_ syndrome: UInt64) -> Bool {
+        let exceptionClass = (syndrome >> 26) & 0x3F
+        return (exceptionClass == 0x20 || exceptionClass == 0x24) && (0x04...0x0F).contains(syndrome & 0x3F)
+    }
+
     // MARK: - Devices
 
     enum DataAbort: Equatable {
@@ -465,9 +486,10 @@ final class VirtualCPU: @unchecked Sendable {
         framebuffer: HostVisibleRegion? = nil
     ) throws -> DataAbort {
         let regions = [hostVisible, framebuffer].compactMap(\.self)
-        // Translation faults only (DFSC 0b0001xx): any other fault on a page the region maps would come back at once.
-        let isTranslation = syndrome & 0x3C == 0x04
-        if isTranslation {
+        // Translation and access flag faults (DFSC 0b0001xx and 0b0010xx): macOS passes the second on when the page went
+        // away while it handled one (ADR-0294). Any other fault on a page the region maps would come back at once.
+        let isUnmapped = (0x04...0x0B).contains(syndrome & 0x3F)
+        if isUnmapped {
             for region in regions {
                 if let fault = region.fault(at: address) { return .again(fault, bar: region.bar) }
             }
@@ -475,7 +497,7 @@ final class VirtualCPU: @unchecked Sendable {
         guard syndrome & (1 << 24) != 0 else {
             for region in regions {
                 guard let state = region.state(at: address) else { continue }
-                let kind = isTranslation ? "" : ", not a translation fault,"
+                let kind = isUnmapped ? "" : ", not a fault of a page that went away,"
                 Self.logger.notice(
                     "The guest's data abort at \(ProcessorIdentity.hex(address), privacy: .public) (syndrome \(ProcessorIdentity.hex(syndrome), privacy: .public))\(kind, privacy: .public) stops the machine in the GPU's \(region.name, privacy: .public): \(state, privacy: .public) (ADR-0193)"
                 )
@@ -1375,6 +1397,8 @@ protocol MachineContext: AnyObject, Sendable {
     func powerOff()
     func reset()
     func fail(_ reason: String)
+    // Waits for the block of RAM that is replaced, and gives the count of them so far; nil outside RAM.
+    func settledReplacements(at address: UInt64) -> UInt64?
     var timerWake: TimerWake? { get }
 }
 
