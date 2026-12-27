@@ -16,7 +16,9 @@ final class ProbeMachine: MachineContext, @unchecked Sendable {
     let hostVisible: HostVisibleRegion? = nil
     let framebuffer: HostVisibleRegion? = nil
     let device = ProbeDevice()
-    private let guestRAM: GuestRAM
+    let guestRAM: GuestRAM
+    // The vCPUs' aborts in RAM.
+    let waits = Atomic(0)
     let ram: GuestMemory
     let interruptController: InterruptController
     let gate = MachineGate()
@@ -80,6 +82,12 @@ final class ProbeMachine: MachineContext, @unchecked Sendable {
     func fail(_ reason: String) {
         failure.withLock { $0 = $0 ?? reason }
         stop()
+    }
+
+    func settledReplacements(at address: UInt64) -> UInt64? {
+        guard let replacements = guestRAM.settledReplacements(at: address) else { return nil }
+        waits.add(1, ordering: .relaxed)
+        return replacements
     }
 
     // The engine's snapshot hold: returns once no vCPU runs the guest, with the guest's counter standing still.

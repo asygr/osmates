@@ -201,6 +201,24 @@ extension IntegrationTests {
             #expect(report.passed && reset.status == 0, "\(reset.output)")
         }
 
+        // ADR-0294: blocks of RAM go back to the Mac while two vCPUs, two host threads and file reads use them. Each
+        // sees what it wrote or zeros, and the blocks beside them keep their bytes.
+        @Test(.timeLimit(.minutes(5)))
+        func givesBackMemoryInUse() throws {
+            _ = try #require(environment)
+            let probe = try #require(IntegrationEnvironment.stateProbe, "`make integration` builds the state probe")
+            let folder = FileManager.default.temporaryDirectory.appending(path: "osmates-give-back-\(UUID())")
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let run = try StateProbe.run(probe, "give-back", folder.path)
+            Attachment.record(run.output, named: "state-probe-give-back.json")
+            let report = try JSONDecoder().decode(StateProbe.GiveBackReport.self, from: Data(run.output.utf8))
+            #expect(report.failure == nil, "\(report.failure ?? "")")
+            #expect(report.returned > 0 && report.waits > 0, "no vCPU met a block on its way: \(run.output)")
+            #expect(report.guestRounds.allSatisfy { $0 > 0 } && report.hostRounds > 0 && report.fileReads > 0)
+            #expect(report.wrong == 0 && report.canariesHold && report.pagesLeft == 0, "\(run.output)")
+            #expect(report.passed && run.status == 0, "\(run.output)")
+        }
+
         // Commands typed on the USB keyboard write a file on the NVMe disk; the display shows the shell.
         @Test(.timeLimit(.minutes(10)))
         func writesToAnNVMeDiskFromTheUSBKeyboard() async throws {
@@ -2054,6 +2072,110 @@ extension IntegrationTests {
                     memory[offset] = value
                 say(f"OSMATES-FOOTPRINT FILLED {count}")
                 time.sleep(10)
+            PROBE
+            """#
+
+        // ADR-0294: what a Linux guest frees leaves the worker's footprint while it runs, the guest uses it again, and a
+        // suspend and a resume keep the device and the guest's data.
+        @Test(.timeLimit(.minutes(15)))
+        func givesBackWhatLinuxFrees() async throws {
+            let environment = try #require(environment)
+            let work = environment.workDirectory.appending(
+                path: "uefi-idle-memory-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+            defer { remove([work]) }
+            let (spec, files) = try await environment.startEngineLinux(
+                named: "uefi-idle-memory", running: Self.idleMemoryProbe, network: nil, cpuCount: 4,
+                memorySize: 4 << 30, files: work,
+                suspension: work.appending(path: "suspended", directoryHint: .isDirectory))
+            defer { remove(files) }
+            defer { environment.stop(spec) }
+            defer {
+                if (try? environment.status(of: spec)?.state) == .suspended {
+                    _ = try? environment.run(environment.cli, "vm", "stop", spec.id.description, "--discard")
+                }
+            }
+            func console() -> String { Self.text(of: environment.console(of: spec)) }
+            func count(of mark: String) -> Int {
+                console().components(separatedBy: "OSMATES-IDLE \(mark)\n").count - 1
+            }
+            func waitFor(_ mark: String, _ times: Int, _ timeout: Duration) async throws {
+                let appeared = try await environment.eventually(timeout: timeout) { count(of: mark) >= times }
+                try #require(appeared, "no \(mark) \(times): \(console().suffix(3000))")
+            }
+            func footprint() throws -> Double {
+                let worker = try #require(try environment.status(of: spec)?.workerProcessIdentifier, "the worker")
+                return Double(try HostMemorySqueeze.physicalFootprint(of: worker)) / Double(1 << 30)
+            }
+            // The guest holds 2 GiB for 20 s, then frees them for 40 s, over and over.
+            func round(_ number: Int) async throws -> (full: Double, freed: Double) {
+                try await waitFor("FULL", number, .seconds(300))
+                let full = try footprint()
+                try await waitFor("FREED", number, .seconds(60))
+                var freed = full
+                _ = try await environment.eventually(timeout: .seconds(30), every: .seconds(1)) {
+                    freed = try footprint()
+                    return freed <= full - 1.75
+                }
+                let reading = String(format: "Round %d: %.2f GiB full, %.2f GiB once freed", number, full, freed)
+                print(reading)
+                Attachment.record(reading, named: "\(spec.name)-round-\(number).txt")
+                return (full, freed)
+            }
+
+            let first = try await round(1)
+            #expect(console().contains("OSMATES-IDLE DRIVER virtio_balloon\n"), "\(console().suffix(3000))")
+            #expect(first.freed <= first.full - 1.75, "not given back: \(first)")
+            let second = try await round(2)
+            #expect(second.full >= first.freed + 1.75, "the guest's memory came back: \(second)")
+            #expect(second.freed <= second.full - 1.75, "not given back: \(second)")
+
+            let suspended = try environment.run(environment.cli, "vm", "suspend", spec.id.description)
+            try #require(try environment.status(of: spec)?.state == .suspended, "\(suspended)")
+            let before = count(of: "FULL")
+            var resuming = spec
+            resuming.savedState = .suspension
+            let specFile = work.appending(path: "spec.json")
+            try JSONEncoder().encode(resuming).write(to: specFile)
+            try environment.run(environment.cli, "vm", "start", specFile.path)
+            let resumed = try await round(before + 1)
+            #expect(resumed.freed <= resumed.full - 1.75, "not given back after a resume: \(resumed)")
+            #expect(!console().contains("OSMATES-IDLE WRONG"), "\(console().suffix(3000))")
+        }
+
+        // Keeps 64 MiB of its own bytes throughout, and says WRONG if one changes.
+        static let idleMemoryProbe = #"""
+            systemctl is-system-running --wait > /dev/null 2>&1
+            sync
+            echo 3 > /proc/sys/vm/drop_caches
+            for device in /sys/bus/virtio/drivers/virtio_balloon/virtio*; do
+              [ -e "$device" ] && echo "OSMATES-IDLE DRIVER virtio_balloon" > /dev/ttyAMA0
+            done
+            exec python3 -u - <<'PROBE'
+            import hashlib, mmap, os, time
+
+            def say(line):
+                with open("/dev/ttyAMA0", "w") as console:
+                    console.write("OSMATES-IDLE " + line + "\n")
+
+            kept = bytearray(os.urandom(64 << 20))
+            digest = hashlib.sha256(kept).digest()
+            size = 2 << 30
+            while True:
+                memory = mmap.mmap(-1, size)
+                for offset in range(0, size, 4096):
+                    memory[offset] = 1 + offset // 4096 % 255
+                for offset in range(0, size, 4096):
+                    if memory[offset] != 1 + offset // 4096 % 255:
+                        say("WRONG")
+                        break
+                say("FULL")
+                time.sleep(20)
+                memory.close()
+                say("FREED")
+                if hashlib.sha256(kept).digest() != digest:
+                    say("WRONG")
+                time.sleep(40)
             PROBE
             """#
 

@@ -19,6 +19,7 @@ import Testing
         func powerOff() {}
         func reset() {}
         func fail(_ reason: String) {}
+        func settledReplacements(at address: UInt64) -> UInt64? { nil }
     }
 
     // Set on the thread that answers before it signals.

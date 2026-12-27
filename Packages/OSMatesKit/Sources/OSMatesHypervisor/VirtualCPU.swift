@@ -22,6 +22,7 @@ final class VirtualCPU: @unchecked Sendable {
     let macOS: HostMacOS
     // The machine holds its vCPUs, and the vCPU's thread holds the machine while it runs.
     private unowned let machine: MachineContext
+    private var memoryAborts = MemoryAborts()
     private let condition = NSCondition()
     private var start: (kind: Start, generation: Int)?
     private var isOn = false
@@ -417,6 +418,7 @@ final class VirtualCPU: @unchecked Sendable {
 
     private func handle(_ exception: hv_vcpu_exit_exception_t) throws -> Outcome {
         let syndrome = exception.syndrome
+        if try waitsForMemory(syndrome: syndrome, address: exception.physical_address) { return .resume }
         switch (syndrome >> 26) & 0x3F {
         case 0x24:
             let address = exception.physical_address
@@ -448,6 +450,25 @@ final class VirtualCPU: @unchecked Sendable {
             throw HypervisorError.unhandledException(syndrome: syndrome, address: try get(.pc))
         }
         return .resume
+    }
+
+    // A data or instruction abort in RAM comes while a block is replaced (ADR-0294). Once the new one is mapped the
+    // instruction runs again as it was, so it needs no decoding.
+    private func waitsForMemory(syndrome: UInt64, address: UInt64) throws -> Bool {
+        guard Self.isMemoryAbort(syndrome), let replacements = machine.settledReplacements(at: address) else {
+            return false
+        }
+        guard memoryAborts.runsAgain(after: replacements) else {
+            throw HypervisorError.unhandledException(syndrome: syndrome, address: address)
+        }
+        return true
+    }
+
+    // EC 0x20 and 0x24, with the status of a translation, access flag or permission fault, 0b0001xx to 0b0011xx. macOS
+    // takes the last two for its own page keeping, and passes one on when the block went away meanwhile.
+    static func isMemoryAbort(_ syndrome: UInt64) -> Bool {
+        let exceptionClass = (syndrome >> 26) & 0x3F
+        return (exceptionClass == 0x20 || exceptionClass == 0x24) && (0x04...0x0F).contains(syndrome & 0x3F)
     }
 
     // MARK: - Devices
@@ -1375,6 +1396,8 @@ protocol MachineContext: AnyObject, Sendable {
     func powerOff()
     func reset()
     func fail(_ reason: String)
+    // Waits for the block of RAM that is replaced, and gives the count of them so far; nil outside RAM.
+    func settledReplacements(at address: UInt64) -> UInt64?
     var timerWake: TimerWake? { get }
 }
 
