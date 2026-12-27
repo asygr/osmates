@@ -246,8 +246,7 @@ final class MacPrintDesk: PrintDesk {
     private func copy(_ document: GuestPrintDocument, to place: URL) async throws {
         let file = document.file
         try await Task.detached {
-            let path = place.path(percentEncoded: false)
-            let sink = try HostFiles().createFileFromGuest(path)
+            let sink = try HostFiles().createFileFromGuest(HostFiles.withoutLinks(to: place))
             let source = try FileHandle(forReadingFrom: file)
             defer { try? source.close() }
             do {
