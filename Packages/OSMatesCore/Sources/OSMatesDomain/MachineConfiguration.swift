@@ -610,6 +610,15 @@ extension GuestOperatingSystem {
         self != .freeBSD && self != .android
     }
 
+    // TCP ports the network never reaches, whatever the policy: Android's adbd on 5555 gives anyone who connects a shell
+    // (ADR-0296).
+    public var closedPorts: Set<UInt16> {
+        switch self {
+        case .linux, .macOS, .windows, .freeBSD: []
+        case .android: [5555]
+        }
+    }
+
     public static let noGuestAgentReason = noGuestAgentReason(in: .english)
 
     static func noGuestAgentReason(in words: Wording) -> String {
