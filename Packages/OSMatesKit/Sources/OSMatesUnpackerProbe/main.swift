@@ -3,9 +3,9 @@ import Foundation
 import OSMatesImages
 
 // osmatesd's `--unpack-image` for ImageUnpackerTests, which name the diskutil it runs first (ADR-0090), its
-// `--read-windows-media` for WindowsMediaReaderTests (ADR-0115), and its `--import-machine` for ImportChildTests
-// (ADR-0117). `--list-descriptors` prints the descriptors it holds and the first bytes of those from 3 on, for
-// ImageChildTests.
+// `--read-windows-media` for WindowsMediaReaderTests (ADR-0115), its `--read-android-image` for
+// AndroidImageReaderTests, and its `--import-machine` for ImportChildTests (ADR-0117). `--list-descriptors` prints the
+// descriptors it holds and the first bytes of those from 3 on, for ImageChildTests.
 var arguments = Array(CommandLine.arguments.dropFirst())
 var diskutil = URL(filePath: "/usr/sbin/diskutil")
 if arguments.count >= 2, arguments[0] == "--diskutil" {
@@ -14,6 +14,9 @@ if arguments.count >= 2, arguments[0] == "--diskutil" {
 }
 if arguments == [WindowsMediaReader.argument] {
     exit(WindowsMediaReader.answer())
+}
+if arguments.first == AndroidImageReader.argument {
+    exit(AndroidImageReader.answer(Array(arguments.dropFirst())))
 }
 if arguments.first == MachineImportReader.argument {
     exit(MachineImportReader.answer(Array(arguments.dropFirst()), diskutil: diskutil))
@@ -48,7 +51,8 @@ guard arguments.first == ImageUnpacker.argument else {
     FileHandle.standardError.write(
         Data(
             ("usage: OSMatesUnpackerProbe [--diskutil <path>] --unpack-image ... | --read-windows-media | "
-                + "--import-machine ... | --list-descriptors | --hold-read-lock <file> <offset>\n").utf8))
+                + "--read-android-image ... | --import-machine ... | --list-descriptors | "
+                + "--hold-read-lock <file> <offset>\n").utf8))
     exit(EX_USAGE)
 }
 exit(ImageUnpacker.answer(Array(arguments.dropFirst()), diskutil: diskutil))

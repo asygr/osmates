@@ -124,6 +124,7 @@ side:
 | `osmatesd` | the person | hardened runtime, Enhanced Security's runtime protections, `com.apple.security.virtualization`; no App Sandbox | signatures and checksum lists of downloads, the agent's workspace stream, a macOS disk's GPT, a Linux disk's tables and ESP at a cold start, a guest's SSH host keys, the line each of its readers prints, a recorded program's output, which it writes as a cast, a recording's index, whose casts and videos it ends when an `osmatesd` before it left the recording open, programs' requests a worker relays from its guest ([ADR-0131](adr/0131-guest-initiated-snapshots-reverts-and-restarts.md)), the marks of changed chunks a roaming machine's worker leaves in its bundle ([ADR-0260](adr/0260-one-machine-on-several-macs.md) point 18), HTTP/1.1 requests from granted guests and the answers and WebSocket frames of the services they reach through its credential proxy ([ADR-0160](adr/0160-proxy-credentials.md)), GitHub's REST API answers for runner pools, bounded and never followed through a redirect ([ADR-0184](adr/0184-ci-jobs-in-throwaway-clones.md)), and in the official app the account service's answers, its entitlements, a sign-in's callback address and activation files ([ADR-0212](adr/0212-account-sign-in-and-entitlements.md)) | requests and jobs in flight and their handles ([ADR-0031](adr/0031-long-operations-run-as-jobs.md) point 9); machines go on and their workers rejoin ([ADR-0010](adr/0010-workers-rejoin-a-restarted-daemon.md)); downloads resume | the person's account |
 | `osmatesd --unpack-image` | the person | as `osmatesd`; no sandbox ([ADR-0090](adr/0090-linux-machines-from-arm-disk-images.md)) | a downloaded or handed disk image: qcow2, tar, xz, raw, ASIF through `diskutil`, and its EFI boot files | one creation | the person's account |
 | `osmatesd --read-windows-media` | the person | as `osmatesd`; no sandbox; only its standard input and pipes, through posix_spawn with `POSIX_SPAWN_CLOEXEC_DEFAULT` ([ADR-0115](adr/0115-windows-installation-media-and-regional-settings.md)) | a handed Windows ISO: its UDF volume, `install.wim` or `install.esd` and their XML image list | one inspection or creation | the person's account |
+| `osmatesd --read-android-image` | the person | as `osmatesd`; no sandbox; only its standard input and pipes, through posix_spawn with `POSIX_SPAWN_CLOEXEC_DEFAULT`, and the folder it writes the images into | a handed Android image zip: its records, its verified boot data and its sparse images | one inspection or creation | the person's account |
 | `osmatesd --import-machine` | the person | as `osmatesd`; no sandbox; only the handed descriptors from 3 on and its pipes, through posix_spawn with `POSIX_SPAWN_CLOEXEC_DEFAULT` ([ADR-0117](adr/0117-imported-windows-machines-keep-system-uuid.md)), and `diskutil` for an ASIF disk, on a copy in the staging bundle ([ADR-0147](adr/0147-importing-machines-and-exporting-disks.md)) | another app's Windows, Linux or macOS machine folder: VMDK descriptors, extents and grains, expanding images and their DiskDescriptor.xml, qcow2, RAW, ASIF, a VMX file, config.plist, a macOS machine's hardware model, machine identifier and auxiliary storage, and the disks' EFI boot files and GPTs | one import | the person's account |
 | `osmatesd --latest-restore-image` | the person | as `osmatesd` | Apple's restore image catalog, read by Virtualization.framework ([ADR-0068](adr/0068-restore-image-lookup-process.md)) | one lookup | the person's account |
 | `osmatesd --login`, the login job | the person | as `osmatesd` | no guest bytes: its own session record and the library's `config.json` files, which `osmatesd` wrote ([ADR-0123](adr/0123-machine-start-at-login.md)) | that login's start of the machines set to start at login | the person's account |
@@ -600,14 +601,21 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   disc; `OSMatesDomain/GuestUserData.swift`; a Windows
   ISO's UDF volume and WIM image list, `OSMatesDomain/UDFVolume.swift` and `WindowsImageFile.swift`, in
   `osmatesd --read-windows-media`; `diskutil` and `hdiutil` for ASIF images and the ISO's copy, which the answer disc
-  takes Setup's files from. The ISO then reaches the guest as a disc.
-- Process: the unpacker; the Windows ISO's reader; `osmates` or `osmates mcp` for user-data.
+  takes Setup's files from. The ISO then reaches the guest as a disc. An Android image's zip,
+  `OSMatesImages/ZIPReader.swift`, `AndroidBootData.swift` and `AndroidSparseReader.swift`, in
+  `osmatesd --read-android-image`.
+- Process: the unpacker; the Windows ISO's reader; the Android image's reader; `osmates` or `osmates mcp` for user-data.
 - A crash costs one creation, or one inspection or command.
 - Code execution runs as the person, in the unpacker, the reader, `osmates` or `osmates mcp`.
 - Controls: as above, and the person's checksum for a URL. The ISO's reader takes the descriptor, reads with `pread`,
   bounds every size and count, refuses a list with a DTD, keeps only edition IDs and language tags of letters, digits
   and hyphens, and prints one line, which `osmatesd` decodes with the same checks; no text from the ISO reaches a
   surface ([ADR-0115](adr/0115-windows-installation-media-and-regional-settings.md)).
+  The Android image's reader takes the descriptor the same way. It names no file after the zip's own names, refuses
+  entries that overlap or disagree with the directory, and stops at the sizes it was given. It takes only images whose
+  verified boot data is signed with AOSP's public test key, with verification on, and whose hashes match. That key is
+  public: this shows the parts are whole and belong together, not who made them. The hashtrees inside `super` are
+  checked by the guest on each read, not here.
   Another app's machine is read in `osmatesd --import-machine`, which holds only the descriptors the client opened
   without following a link, at most 1,024, bounds every field, takes a number only as ASCII digits without a sign,
   refuses a DiskDescriptor.xml other than UTF-8 or with a DOCTYPE, and prints one line, whose names `osmatesd` keeps
@@ -1137,9 +1145,9 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   ([ADR-0126](adr/0126-optional-crash-reports-and-usage-statistics.md)), and the last report to a team and its key
   in `TeamReport` ([ADR-0239](adr/0239-macs-report-to-their-team.md)). XPC to `osmatesd` takes only OSMates' signed programs.
   The login job's service takes `osmatesd`'s own signature, which its children `--unpack-image`,
-  `--read-windows-media`, `--import-machine`, `--latest-restore-image` and `--login` also hold, and one request without
-  input, `startAtLogin`, that only that service may send; each of them already runs as the person and could run the
-  command line, so the service gives them nothing new
+  `--read-windows-media`, `--read-android-image`, `--import-machine`, `--latest-restore-image` and `--login` also
+  hold, and one request without input, `startAtLogin`, that only that service may send; each of them already runs as
+  the person and could run the command line, so the service gives them nothing new
   ([ADR-0123](adr/0123-machine-start-at-login.md) point 6). Remote's service,
   `com.osmates.OSMates.Daemon.remote`, takes only `com.osmates.OSMates.Remote`: the helper's own requests, the agent
   sessions it opens with a token's digest, which `osmatesd` checks, and its drain through the bootstrap's
@@ -1431,6 +1439,8 @@ output, events, the trail or a log; a line of output that holds it is left out
 | An expanding image's header and block table, and the DiskDescriptor.xml that chains them | `OSMatesImages/ExpandingImage.swift`, `DiskDescriptorXML.swift` | the person, another app's machine | `osmatesd --import-machine` | one import | `expanding-disk` |
 | A qcow2 image: header, L1 and L2 tables, compressed clusters, snapshot table | `OSMatesImages/QCOW2Reader.swift`, through `ImageUnpacker` | downloads, handed images | `osmatesd --unpack-image` | one creation | `qcow2` |
 | A tar's headers and GNU sparse maps | `OSMatesImages/TarReader.swift`, through `ImageUnpacker` | downloads, handed images | `osmatesd --unpack-image` | one creation | `tar` |
+| An Android image zip's end records, directory, local headers, ZIP64 fields and deflated data | `OSMatesImages/ZIPReader.swift`, Compression's deflate | the person, a handed file | `osmatesd --read-android-image` | one inspection or creation | `zip` |
+| An Android image's verified boot data: footers, headers, descriptors and signatures; and its sparse images | `OSMatesImages/AndroidBootData.swift`, `AndroidSparseReader.swift`, Security's check of the signature, and `AndroidImageReading`'s decoder in `osmatesd` | the person, a handed file | `osmatesd --read-android-image` | one inspection or creation | `android-image` |
 | The unpacker's reading of an xz stream, within ByteSource's limits | `OSMatesImages/ByteSource.swift`, `ImageUnpacker.swift` | downloads, handed images | `osmatesd --unpack-image` | one creation | `xz` |
 | Vendors' OpenPGP signatures, detached and cleartext, against the pinned keys | `OSMatesImages/OpenPGP.swift` | downloads | `osmatesd` | the download | `openpgp` |
 | An OCI registry's manifest and a template image's config: descriptors, annotations, paths, sizes, ranges and the template's settings ([ADR-0186](adr/0186-templates-through-oci-registries.md)) | `OSMatesDomain/MachineImage.swift` (`MachineImageLayout`), `OCIManifest.swift` | an OCI registry | `osmatesd` | the pull | `machine-image` |

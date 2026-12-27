@@ -203,7 +203,7 @@ request from being mistaken for a new login ([ADR-0123](adr/0123-machine-start-a
 ### Daemon child processes
 
 The daemon also starts one-shot children of its own executable for restore-image lookup, disk-image unpacking, Windows
-media inspection and machine import. Each serves one operation and returns its result through pipes or inherited
+media inspection, Android image inspection and machine import. Each serves one operation and returns its result through pipes or inherited
 descriptors. These separate lifetimes contain a stuck framework operation or parser failure, but they do not create a
 sandbox: the children still run as the person. The reason for each boundary is in
 [ADR-0068](adr/0068-restore-image-lookup-process.md), [ADR-0090](adr/0090-linux-machines-from-arm-disk-images.md),

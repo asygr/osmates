@@ -55,6 +55,7 @@ public enum FuzzCorpus {
         "CredentialProxyFuzzTests": ["credential-http-messages", "credential-websocket-frames"],
         "ImagesFuzzTests": [
             "vmdk", "expanding-disk", "machine-bundle", "qcow2", "tar", "xz", "openpgp", "authenticode",
+            "zip", "android-image",
         ],
         "PrintingFuzzTests": ["ipp-requests"],
         "PresentationFuzzTests": ["app-links"],

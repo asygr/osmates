@@ -35,6 +35,11 @@ if CommandLine.arguments.dropFirst() == [WindowsMediaReader.argument] {
     exit(WindowsMediaReader.answer())
 }
 
+// One Android image zip read from standard input, checked and perhaps unpacked into a folder.
+if CommandLine.arguments.dropFirst().first == AndroidImageReader.argument {
+    exit(AndroidImageReader.answer(Array(CommandLine.arguments.dropFirst(2))))
+}
+
 // Another app's machine, from the descriptors from 3 on and its manifest on standard input (ADR-0117).
 if CommandLine.arguments.dropFirst().first == MachineImportReader.argument {
     exit(MachineImportReader.answer(Array(CommandLine.arguments.dropFirst(2))))
