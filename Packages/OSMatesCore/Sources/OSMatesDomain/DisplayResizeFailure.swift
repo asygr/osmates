@@ -54,6 +54,7 @@ public enum DisplayResizeFailure: Codable, Hashable, Sendable, Worded {
         case .linux?: "Linux"
         case .macOS?: "macOS"
         case .freeBSD?: "FreeBSD"
+        case .android?: "Android"
         case .windows?, nil: "Windows"
         }
     }

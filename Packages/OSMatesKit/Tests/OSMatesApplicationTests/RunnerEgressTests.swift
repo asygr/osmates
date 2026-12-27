@@ -57,6 +57,16 @@ import Testing
         await run.value
     }
 
+    @Test(arguments: [(GuestOperatingSystem.android, Set<UInt16>([5555])), (.linux, Set())])
+    func closesTheSystemsPortsBeforeTheMachineStarts(system: GuestOperatingSystem, ports: Set<UInt16>) async throws {
+        var spec = Self.spec()
+        spec.guestSystem = system
+        let (_, machine, run, _) = try await running(spec)
+        #expect(filter.closedPorts == ports)
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
     @Test func picksTheDirectPathForAnOpenOne() async throws {
         let (runner, machine, run, _) = try await running(Self.spec())
         #expect(machine.networkPath == .direct)

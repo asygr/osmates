@@ -112,7 +112,7 @@ public struct SSHAccess: Sendable {
     public func removeKeys(commented comment: String, of user: String) async throws {
         let result =
             switch system {
-            case .linux, .macOS, .freeBSD:
+            case .linux, .macOS, .freeBSD, .android:
                 try await run(["/bin/sh", "-c", Self.unixRemoval], as: user, input: comment + "\n")
             case .windows:
                 try await run(GuestCommand.powerShell(Self.windowsRemoval), input: comment + "\n")
@@ -123,7 +123,7 @@ public struct SSHAccess: Sendable {
     // The machine's key for the account ssh logs in as, added where it is missing; returns the account's home.
     public func authorize(_ line: String, as user: String) async throws -> String {
         switch system {
-        case .linux, .macOS, .freeBSD: return try await authorizeOnUnix(line, as: user)
+        case .linux, .macOS, .freeBSD, .android: return try await authorizeOnUnix(line, as: user)
         case .windows: return try await authorizeOnWindows(line, as: user)
         }
     }
@@ -176,7 +176,7 @@ public struct SSHAccess: Sendable {
             return printed
         }
         return switch system {
-        case .linux, .freeBSD: user == "root" ? "/root" : "/home/\(user)"
+        case .linux, .freeBSD, .android: user == "root" ? "/root" : "/home/\(user)"
         case .macOS: "/Users/\(user)"
         case .windows: "/C:/Users/\(user)"
         }

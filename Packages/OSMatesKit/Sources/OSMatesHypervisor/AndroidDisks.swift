@@ -2,9 +2,10 @@ import Darwin
 import Foundation
 import OSMatesDomain
 
-// The two disks of an Android machine, each one raw image with a partition table: the image's partitions, whose
-// boot slots start alike, and the ones the host writes for this machine. The bootloader takes them by their order.
-struct AndroidDisks {
+// The three disks of an Android machine, each one raw image with a partition table, in this order: the image's
+// partitions, whose boot slots start alike and which an update replaces; the ones the host writes for this machine; and
+// the person's data. The bootloader reads the first two, and Android finds each partition by its name (ADR-0296).
+enum AndroidDisks {
     // The parts of the image, by the partition they fill.
     static let slotted = [
         "boot", "init_boot", "pvmfw", "vbmeta", "vbmeta_system", "vbmeta_system_dlkm", "vbmeta_vendor_dlkm",
@@ -13,39 +14,34 @@ struct AndroidDisks {
     // libavb reads this much of a metadata partition.
     static let metadataSize: UInt64 = 64 << 10
 
-    let images: URL
-    let configuration: AndroidBootConfiguration
-    let signer: AndroidVerifiedBoot
-
-    // Neither file may exist. The holes of the sparse images stay holes.
-    func write(system: URL, instance: URL) throws {
-        try writeSystem(to: system)
-        try writeInstance(to: instance)
-    }
-
-    private func image(_ name: String) -> URL {
-        images.appending(path: "\(name).img")
-    }
-
-    private func writeSystem(to url: URL) throws {
+    // No file of these may exist. The holes of the sparse images stay holes.
+    static func writeSystem(images: URL, to url: URL) throws {
+        func image(_ name: String) -> URL { images.appending(path: "\(name).img") }
         var partitions: [PartitionedImage.Partition] = []
-        for name in Self.slotted {
+        for name in slotted {
             let content = PartitionedImage.Content.file(image(name))
-            let minimum = name.hasPrefix("vbmeta") ? Self.metadataSize : 0
+            let minimum = name.hasPrefix("vbmeta") ? metadataSize : 0
             for slot in ["_a", "_b"] {
                 partitions.append(.init(name: name + slot, content: content, minimumSize: minimum))
             }
         }
         partitions += [
-            .init(name: "metadata", content: .blank, minimumSize: 64 << 20),
             .init(name: "misc", content: .blank, minimumSize: 1 << 20),
             .init(name: "super", content: .file(image("super"))),
-            .init(name: "userdata", content: .file(image("userdata"))),
         ]
         try PartitionedImage(partitions: partitions.sorted { $0.name < $1.name }).write(to: url)
     }
 
-    private func writeInstance(to url: URL) throws {
+    // Blank: the image's fstab lets Android format both at its first start.
+    static func writeData(size: UInt64, to url: URL) throws {
+        try PartitionedImage(partitions: [
+            .init(name: "metadata", content: .blank, minimumSize: 64 << 20),
+            .init(name: "userdata", content: .blank, minimumSize: size),
+        ]).write(to: url)
+    }
+
+    static func writeInstance(configuration: AndroidBootConfiguration, signer: AndroidVerifiedBoot, to url: URL) throws
+    {
         func salt() -> Data { Data((0..<32).map { _ in UInt8.random(in: .min ... .max) }) }
         let metadata = try signer.chain([
             .init(partition: "uboot_env", rollbackIndexLocation: 1),
@@ -55,7 +51,7 @@ struct AndroidDisks {
         let bootconfig = try signer.partition(configuration.bootconfig(), name: "bootconfig", salt: salt())
         try PartitionedImage(partitions: [
             .init(name: "uboot_env", content: .data(environment)),
-            .init(name: "vbmeta", content: .data(metadata), minimumSize: Self.metadataSize),
+            .init(name: "vbmeta", content: .data(metadata), minimumSize: metadataSize),
             .init(name: "frp", content: .blank, minimumSize: 1 << 20),
             .init(name: "bootconfig", content: .data(bootconfig)),
         ]).write(to: url)
@@ -241,11 +237,6 @@ struct ImageOutput {
     let descriptor: Int32
     let path: String
     private static let piece = 64 << 10
-
-    init(descriptor: Int32, path: String) {
-        self.descriptor = descriptor
-        self.path = path
-    }
 
     private static func isZero(_ bytes: UnsafeRawBufferPointer) -> Bool {
         guard let base = bytes.baseAddress, bytes[0] == 0 else { return bytes.isEmpty }

@@ -277,7 +277,7 @@ extension MachineLibrary {
         let system = template.system
         let identity: ImportRecord.Identity =
             switch system {
-            case .linux, .freeBSD: network.macAddress == survey.macAddress ? .kept : .new
+            case .linux, .freeBSD, .android: network.macAddress == survey.macAddress ? .kept : .new
             case .windows, .macOS: request.importIdentity == .new ? .new : .kept
             }
         let otherDisks = request.importOtherDisks != false ? survey.otherDisks : []

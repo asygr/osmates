@@ -2660,6 +2660,9 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         guard machine.operatingSystem != .freeBSD else {
             throw ServiceError.invalidInput("FreeBSD machines from the library have no password to sign in with.")
         }
+        guard machine.operatingSystem != .android else {
+            throw ServiceError.invalidInput("Android machines have no password to sign in with.")
+        }
         guard let password = try await library.password(of: machine) else {
             throw ServiceError.noPassword(machine: machine.name)
         }

@@ -364,7 +364,7 @@ public actor MachineLibrary {
     }
 
     public func setPassword(_ password: String, of machine: MachineConfiguration) throws {
-        guard machine.operatingSystem != .linux, machine.operatingSystem != .freeBSD else {
+        guard ![.linux, .freeBSD, .android].contains(machine.operatingSystem) else {
             throw ServiceError.invalidSpecification(
                 .machine(.keepsNoPassword(machine.operatingSystem)))
         }
@@ -497,7 +497,7 @@ public actor MachineLibrary {
         switch clone.operatingSystem {
         case .linux: seed(for: clone, userData: nil).map(MachineSeed.cloudInit)
         case .freeBSD: freeBSDSeed(for: clone).map(MachineSeed.nuageinit)
-        case .macOS, .windows: nil
+        case .macOS, .windows, .android: nil
         }
     }
 

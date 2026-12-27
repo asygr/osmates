@@ -37,7 +37,7 @@ struct MachineTemplateTests {
         #expect(!MachineTemplate.isImport("linux"))
         #expect(
             GuestOperatingSystem.allCases.allSatisfy {
-                MachineTemplate.imported(for: $0)?.system == ($0 == .freeBSD ? nil : $0)
+                MachineTemplate.imported(for: $0)?.system == ([.freeBSD, .android].contains($0) ? nil : $0)
             })
         #expect(MachineTemplate.windowsImport.takesPassword && !MachineTemplate.windowsImport.needsPassword)
         #expect(MachineTemplate.linuxImage.minimums.diskSize == MachineConfiguration.minimumDiskSize)

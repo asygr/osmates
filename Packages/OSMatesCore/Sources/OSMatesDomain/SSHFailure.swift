@@ -62,7 +62,7 @@ public indirect enum SSHFailure: Codable, Hashable, Sendable, Worded {
                 """)
         case .noHostKeys(let machine, .linux):
             words("\(machine) has no SSH host keys. Install openssh-server in the guest with its package manager.")
-        case .noHostKeys(let machine, .macOS):
+        case .noHostKeys(let machine, .macOS), .noHostKeys(let machine, .android):
             words("\(machine) has no SSH host keys, and ssh-keygen -A made none.")
         case .noHostKeys(let machine, .freeBSD):
             words("\(machine) has no SSH host keys. Start sshd in the guest: service sshd onestart.")

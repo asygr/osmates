@@ -174,6 +174,7 @@ public enum WelcomeWords {
         case .windows: String(localized: "Windows 11", bundle: .module)
         case .macOS: String(localized: "macOS", bundle: .module)
         case .freeBSD: String(localized: "FreeBSD", bundle: .module)
+        case .android: String(localized: "Android", bundle: .module)
         }
     }
 

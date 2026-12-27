@@ -11708,6 +11708,17 @@
         }
       }
     },
+    "Android" : {
+      "comment" : "A system's name: stays as it is",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android"
+          }
+        }
+      }
+    },
     "Another Mac" : {
       "localizations" : {
         "vi" : {

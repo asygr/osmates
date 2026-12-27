@@ -10,30 +10,42 @@ import Synchronization
 final class AndroidRun: Sendable {
     // Two on adbd's ports: the image's own over vsock.
     static let bridgePorts: [UInt32] = [5555, 6520]
-    static let display = DisplaySpec(width: 720, height: 1280)
+    static let id = VirtualMachineID(UUID(uuidString: "0A7D2C1E-6F0B-4B7A-9D43-5B1B5E1A0D17") ?? UUID())
 
     private let folder: MachineFolder
     private let logs: URL
     private let machine: HypervisorMachine
     private let uart: LogFile
+    private let network: ProbeNetwork?
     private let started = ContinuousClock.now
     private let bridgePort = Mutex<UInt32?>(nil)
 
-    init(folder: MachineFolder, logs: URL) throws {
+    init(folder: MachineFolder, logs: URL, options: ProbeOptions) async throws {
         self.folder = folder
         self.logs = logs
         try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
         let boot = FirmwareBoot(code: folder.firmware, variables: folder.variables, processor: .standard)
-        // As a Linux guest: PSCI, the device tree, the virtio socket, entropy and balloon devices.
         let spec = VirtualMachineSpec(
-            id: VirtualMachineID(UUID(uuidString: "0A7D2C1E-6F0B-4B7A-9D43-5B1B5E1A0D17") ?? UUID()),
+            id: Self.id,
             name: "android", cpuCount: MachineFolder.cpuCount, memorySize: MachineFolder.memorySize,
             boot: .firmware(boot),
             disks: [
                 DiskSpec(image: folder.system, readOnly: false), DiskSpec(image: folder.instance, readOnly: false),
+                DiskSpec(image: folder.data, readOnly: false),
             ],
-            display: Self.display, serialConsoleLog: logs.appending(path: "uart.log"), guestSystem: .linux)
+            network: options.network.map {
+                .vmnet(
+                    network: NetworkSpec(name: "android-probe", mode: $0), ownership: .worker,
+                    macAddress: ProbeNetwork.macAddress)
+            },
+            display: options.display, serialConsoleLog: logs.appending(path: "uart.log"), guestSystem: .android)
         try spec.validate()
+        let ports = options.opensBridgePort ? [] : GuestOperatingSystem.android.closedPorts
+        let network: ProbeNetwork? =
+            if let mode = options.network {
+                try await ProbeNetwork(mode: mode, machine: Self.id, closing: ports)
+            } else { nil }
+        self.network = network
         let started = started
         uart = try LogFile(logs.appending(path: "uart.log"), since: started)
         let kernel = try LogFile(logs.appending(path: "kernel.log"), since: started) { line, elapsed in
@@ -49,7 +61,9 @@ final class AndroidRun: Sendable {
         }
         machine = try HypervisorMachine(
             spec: spec, boot: boot, powerSource: HypervisorEngine.PowerSource(battery: { nil }, onChange: { _ in }),
-            diskImages: FolderCopier(), serialPortID: DeviceIdentifiers.serialPort, consoleLogs: uart,
+            diskImages: FolderCopier(),
+            network: network.map { network in .init(link: network.link, rebind: { _ in network.link }) },
+            serialPortID: DeviceIdentifiers.serialPort, consoleLogs: uart,
             engineRevision: "android-probe", macOS: HostMacOS(ProcessInfo.processInfo.operatingSystemVersion),
             android: board)
     }
@@ -84,6 +98,7 @@ final class AndroidRun: Sendable {
             }
         }
         reader.cancel()
+        network?.stop()
         folder.printSizes()
         unlink(commands.path)
         exit(0)
@@ -109,6 +124,16 @@ final class AndroidRun: Sendable {
                     .click(
                         at: DisplayPoint(x: numbers[0], y: numbers[1]), button: .left, count: 1, modifiers: [])
                 ], shown: nil)
+        case "swipe":
+            let numbers = rest.split(separator: " ").compactMap { Int($0) }
+            guard numbers.count == 4 else { throw ProbeError.usage("swipe <x> <y> <x> <y>") }
+            let path = (0...10).map { step in
+                DisplayPoint(
+                    x: numbers[0] + (numbers[2] - numbers[0]) * step / 10,
+                    y: numbers[1] + (numbers[3] - numbers[1]) * step / 10)
+            }
+            try await machine.perform([.drag(path: path, button: .left, modifiers: [])], shown: nil)
+        case "type": try await machine.perform([.type(rest)], shown: nil)
         case "shell":
             let output = try await bridge { try $0.run("shell:\(rest)") }
             print(String(decoding: output, as: UTF8.self))
@@ -125,6 +150,10 @@ final class AndroidRun: Sendable {
             let handle = try await machine.openTransport(port: port)
             try handle.close()
             say("port \(port) takes connections")
+        case "forward":
+            // What a port forward to the guest does: a connection in the guest to its own port.
+            let answer = try await bridge { try $0.exchange("tcp:\(rest)", Bridge.greeting) }
+            say("port \(rest) answered \(answer.count) bytes: \(String(decoding: answer.prefix(120), as: UTF8.self))")
         case "hold": try await machine.pause()
         case "go": try await machine.resume()
         case "stats": printStatistics()
@@ -162,6 +191,13 @@ final class AndroidRun: Sendable {
 
     private func printStatistics() {
         say("the UART's open line: \(uart.partialLine)")
+        var times = rusage()
+        if getrusage(RUSAGE_SELF, &times) == 0 {
+            let seconds = [times.ru_utime, times.ru_stime].reduce(0) {
+                $0 + Double($1.tv_sec) + Double($1.tv_usec) / 1e6
+            }
+            say("CPU time \(String(format: "%.2f", seconds)) s")
+        }
         var usage = rusage_info_current()
         let result = withUnsafeMutablePointer(to: &usage) { pointer in
             pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
@@ -173,6 +209,7 @@ final class AndroidRun: Sendable {
                 "footprint \(usage.ri_phys_footprint >> 20) MiB, highest \(usage.ri_lifetime_max_phys_footprint >> 20) MiB"
             )
         }
+        if let network { say(network.status) }
         folder.printSizes()
     }
 }

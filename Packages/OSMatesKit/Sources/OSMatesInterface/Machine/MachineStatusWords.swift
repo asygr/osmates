@@ -95,7 +95,7 @@ extension MachineStatus.Phase {
             switch system {
             case .windows: String(localized: "Installing Windows", bundle: .module)
             case .macOS: String(localized: "Installing macOS", bundle: .module)
-            case .linux, .freeBSD, nil: String(localized: "Installing", bundle: .module)
+            case .linux, .freeBSD, .android, nil: String(localized: "Installing", bundle: .module)
             }
         case .installingDesktop: String(localized: "Installing the Desktop", bundle: .module)
         case .installingLinux(let installer): String(localized: "Installing \(installer.title)", bundle: .module)

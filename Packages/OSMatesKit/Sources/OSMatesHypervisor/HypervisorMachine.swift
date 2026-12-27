@@ -81,6 +81,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     // After `start`, `network` changes only under `running`'s lock.
     private var network: Network?
     private var networkDevice: VirtioNet?
+    private var spareNetworkDevices: [VirtioNet] = []
     // The shares' file server, from creation on, and its device (ADR-0043).
     private let fileServer: HypervisorEngine.FileServer?
     private var fileSystem: VirtioFileSystem?
@@ -169,7 +170,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         diskChangeFiles: (any DiskChangeFiles)? = nil, android: AndroidBoard? = nil
     ) throws {
         self.spec = spec
-        self.android = android
+        self.android = android ?? (spec.guestSystem == .android ? AndroidBoard() : nil)
         self.tpmSeal = tpmSeal
         handedChanges = changes
         self.diskChangeFiles = diskChangeFiles
@@ -372,10 +373,50 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         let supply = PowerSupply(battery: battery) { events.raise($0) }
         genericEvents = events
         self.supply = supply
-        let sendMessage: @Sendable (UInt64, UInt32) -> Void = { address, data in
-            hv_gic_send_msi(address, data)
+        let functions = try makeFunctions(
+            graphics: graphics, screenRate: screenRate,
+            setLine: { line, level in hv_gic_set_spi(firstSPI + line, level) },
+            sendMessage: { address, data in hv_gic_send_msi(address, data) })
+        let pci = PCIHost(devices: functions)
+
+        // Written where vCPU 0 enters the firmware, by `start` and each reset, never by a restore.
+        deviceTree = MachineDescription(
+            cpuCount: spec.cpuCount, memorySize: spec.memorySize, interruptController: interruptController,
+            tpm: tpm?.kind, highPCIMemory: graphics?.highWindow, el2: el2
+        ).deviceTree().encoded()
+
+        cpus = (0..<spec.cpuCount).map {
+            VirtualCPU(index: $0, processorID: processor.midr, machine: self, hasEL2: hasEL2, macOS: macOS)
         }
-        let legacyLines = PCILegacyLines { line, level in hv_gic_set_spi(firstSPI + line, level) }
+        running.withLock { $0 = true }
+        try await startThreads()
+        // Nothing below throws: the vCPUs wait for vCPU 0 to power on.
+        let configuration = FirmwareConfiguration(
+            base: MemoryMap.firmwareConfiguration, memory: ram, items: BootManagerWait.items,
+            files: [ramfb?.file].compactMap(\.self) + tables.files() + (generationCounter?.files ?? [])
+                + SMBIOSTables(spec: spec, processor: processor, caches: caches).files() + BootManagerWait.files)
+        let trustedPlatform: [any MMIODevice] = tpm.map { [$0, PhysicalPresence()] } ?? []
+        let highWindow: [any MMIODevice] =
+            graphics?.highWindow.map { [PCIMemoryWindow(host: pci, base: $0.lowerBound, size: UInt64($0.count))] } ?? []
+        bus = MMIOBus(
+            devices: [
+                code, variables, uart, realTimeClock, configuration, pci, PCIMemoryWindow(host: pci),
+                events, supply,
+            ] + trustedPlatform + highWindow)
+        let optional: [(any Resettable)?] = [ramfb, tpm, generationCounter, androidServices]
+        resettable = [code, variables, uart, configuration, pci, events] + optional.compactMap(\.self)
+        if !restoring {
+            followTheBattery()
+        }
+        isBuilt = true
+    }
+
+    // Everything on the PCI bus, by slot; calls nothing of Hypervisor.framework.
+    func makeFunctions(
+        graphics: EngineGraphics?, screenRate: Int?, setLine: @escaping @Sendable (UInt32, Bool) -> Void,
+        sendMessage: @escaping @Sendable (UInt64, UInt32) -> Void
+    ) throws -> [Int: any PCIFunction & StatefulDevice] {
+        let legacyLines = PCILegacyLines(drive: setLine)
         func interruptLine(forSlot slot: Int, below: Bool = false) -> @Sendable (Bool) -> Void {
             legacyLines.line(forSlot: slot, below: below)
         }
@@ -383,6 +424,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         let usbBelowRootPort = spec.guestSystem != .windows
         let virtioPowerManaged = spec.guestSystem != .windows
         let takesTouch = takesTouch
+        let spareNetworkCards = android?.spareNetworkCards ?? []
         let ports = try XHCIController.ports(
             fixed: takesTouch ? [serialPort] : [input.keyboard, input.tablet, serialPort], discs: drives,
             trailing: takesTouch ? [] : [USBAudioDevice(sound: sound), input.mouse])
@@ -425,9 +467,10 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         guard
             let slots = PCISlots(
                 diskCount: diskSpecs.count, socket: linuxDevices, console: linuxDevices, entropy: linuxDevices,
-                balloon: linuxDevices, inputs: takesTouch ? displays.count + 1 : 0, sound: takesTouch)
+                balloon: linuxDevices, inputs: takesTouch ? displays.count + 1 : 0, sound: takesTouch,
+                spareNetworks: spareNetworkCards.count)
         else {
-            let taken = (linuxDevices ? 3 : 0) + (takesTouch ? displays.count + 2 : 0)
+            let taken = (linuxDevices ? 3 : 0) + (takesTouch ? displays.count + 2 : 0) + spareNetworkCards.count
             throw HypervisorError.unsupported("more than \(PCISlots.diskLimit - taken) disks")
         }
         var functions: [Int: any PCIFunction & StatefulDevice] = [
@@ -514,6 +557,14 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             self.gpu = gpu
             functions[slot] = gpu
         }
+        for (index, address) in spareNetworkCards.enumerated() {
+            let slot = slots.spareNetwork(index)
+            let device = VirtioNet(
+                memory: ram, macAddress: address, link: .unlinked(maximumFrameSize: 1514), isLinkUp: false,
+                powerManaged: virtioPowerManaged, interruptLine: interruptLine(forSlot: slot), sendMessage: sendMessage)
+            spareNetworkDevices.append(device)
+            functions[slot] = device
+        }
         if let attachment = spec.network, let link = network?.link {
             let device = VirtioNet(
                 memory: ram, macAddress: attachment.macAddress, link: link, powerManaged: virtioPowerManaged,
@@ -539,7 +590,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             let prompts = spec.consoleInput.map { words in
                 ConsolePrompts(words, type: { [weak self] reply in self?.virtioConsole?.receive(reply) })
             }
-            let first: VirtioConsole.Output = { bytes in
+            let first: VirtioConsole.Output = { [console] bytes in
                 console?.append(bytes, from: .virtio)
                 prompts?.read(bytes)
             }
@@ -589,38 +640,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             balloon = device
             functions[slot] = device
         }
-        let pci = PCIHost(devices: functions)
-
-        // Written where vCPU 0 enters the firmware, by `start` and each reset, never by a restore.
-        deviceTree = MachineDescription(
-            cpuCount: spec.cpuCount, memorySize: spec.memorySize, interruptController: interruptController,
-            tpm: tpm?.kind, highPCIMemory: graphics?.highWindow, el2: el2
-        ).deviceTree().encoded()
-
-        cpus = (0..<spec.cpuCount).map {
-            VirtualCPU(index: $0, processorID: processor.midr, machine: self, hasEL2: hasEL2, macOS: macOS)
-        }
-        running.withLock { $0 = true }
-        try await startThreads()
-        // Nothing below throws: the vCPUs wait for vCPU 0 to power on.
-        let configuration = FirmwareConfiguration(
-            base: MemoryMap.firmwareConfiguration, memory: ram, items: BootManagerWait.items,
-            files: [ramfb?.file].compactMap(\.self) + tables.files() + (generationCounter?.files ?? [])
-                + SMBIOSTables(spec: spec, processor: processor, caches: caches).files() + BootManagerWait.files)
-        let trustedPlatform: [any MMIODevice] = tpm.map { [$0, PhysicalPresence()] } ?? []
-        let highWindow: [any MMIODevice] =
-            graphics?.highWindow.map { [PCIMemoryWindow(host: pci, base: $0.lowerBound, size: UInt64($0.count))] } ?? []
-        bus = MMIOBus(
-            devices: [
-                code, variables, uart, realTimeClock, configuration, pci, PCIMemoryWindow(host: pci),
-                events, supply,
-            ] + trustedPlatform + highWindow)
-        let optional: [(any Resettable)?] = [ramfb, tpm, generationCounter, androidServices]
-        resettable = [code, variables, uart, configuration, pci, events] + optional.compactMap(\.self)
-        if !restoring {
-            followTheBattery()
-        }
-        isBuilt = true
+        return functions
     }
 
     private func consolePorts(of board: AndroidBoard) -> [VirtioConsole.Output] {
@@ -927,6 +947,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         camera.stop()
         securityKey?.stop()
         networkDevice?.stop()
+        for device in spareNetworkDevices { device.stop() }
         fileSystem?.stop()
         socket?.stop()
         androidServices?.stop()
@@ -1165,6 +1186,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         genericEvents?.quiesce()
         usb?.quiesce()
         networkDevice?.quiesce()
+        for device in spareNetworkDevices { device.quiesce() }
         gpu?.quiesce()
         fileSystem?.quiesce()
         socket?.quiesce()
@@ -1185,6 +1207,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         fileSystem?.resume()
         gpu?.resume()
         networkDevice?.resume()
+        for device in spareNetworkDevices { device.resume() }
         usb?.resume()
         genericEvents?.resume()
     }

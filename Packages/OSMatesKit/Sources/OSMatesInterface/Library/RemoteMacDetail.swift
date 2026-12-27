@@ -128,7 +128,7 @@ public enum RemoteMacWords {
         switch system {
         case .macOS: "desktopcomputer"
         case .windows: "pc"
-        case .linux, .freeBSD: "terminal"
+        case .linux, .freeBSD, .android: "terminal"
         case nil: "questionmark.square.dashed"
         }
     }

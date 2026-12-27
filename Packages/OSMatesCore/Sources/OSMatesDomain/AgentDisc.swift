@@ -31,7 +31,7 @@ public enum AgentDisc {
         case .linux: words("Its guest agent is not installed. As root in the guest: \(linuxInstallCommand)")
         case .macOS:
             words("Its guest agent is not installed: sign in to macOS, open My Shared Files and run OSMates Agent.pkg.")
-        case .freeBSD: GuestOperatingSystem.noGuestAgentReason(in: words)
+        case .freeBSD, .android: GuestOperatingSystem.noGuestAgentReason(in: words)
         }
     }
 

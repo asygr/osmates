@@ -171,6 +171,8 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
         var awaitingRoute: [AwaitingRoute] = []
         var lookingUp: [HostAddress: UInt64] = [:]
         var stopped = false
+        // The guest's TCP ports the network never reaches.
+        var closedPorts: Set<UInt16> = []
         var port = WeakPort()
         // Where TLS flows to granted hosts go, and how each is admitted there (ADR-0160).
         var credentials: CredentialRoutes?
@@ -186,6 +188,10 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
             return endRefusedFlows(&state, now: now)
         }
         send(resets)
+    }
+
+    public func close(ports: Set<UInt16>) {
+        state.withLock { $0.closedPorts = ports }
     }
 
     public func status() -> EgressFilterStatus {
@@ -1133,6 +1139,11 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
             return nil
         }
         guard let ip = parsed.ip else { return frame.count }
+        // A segment whose ports lie past its first fragment does not parse, so none gets here unseen.
+        if case .tcp(let tcp) = ip.transport, state.closedPorts.contains(tcp.destinationPort) {
+            refuse(&state, reason: .noRule, parsed: parsed)
+            return nil
+        }
         if parsed.destination.isGroup || guardian.staysOnLink(bytes, parsed, ip, fromGuest: false) {
             return frame.count
         }

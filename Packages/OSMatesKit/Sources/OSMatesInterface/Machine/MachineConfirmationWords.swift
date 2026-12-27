@@ -187,7 +187,7 @@ extension ConfirmationWords {
             switch entry.system {
             case .windows: String(localized: "Stop installing Windows on “\(entry.name)”?", bundle: .module)
             case .macOS: String(localized: "Stop installing macOS on “\(entry.name)”?", bundle: .module)
-            case .linux, .freeBSD, nil: String(localized: "Stop setting up “\(entry.name)”?", bundle: .module)
+            case .linux, .freeBSD, .android, nil: String(localized: "Stop setting up “\(entry.name)”?", bundle: .module)
             }
         return ConfirmationWords(
             title: title, message: String(localized: "The machine is deleted.", bundle: .module),

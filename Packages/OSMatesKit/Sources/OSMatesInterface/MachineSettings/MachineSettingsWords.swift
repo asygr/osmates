@@ -205,6 +205,8 @@ public enum MachineSettingsWords {
                     with the container “diskutil info /” names.
                     """,
                 bundle: .module)
+        // Nothing grows its disk: its layout is fixed when it is made.
+        case .android: ""
         case .freeBSD:
             String(
                 localized: """

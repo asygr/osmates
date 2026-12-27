@@ -93,7 +93,7 @@ public struct CIRunnerPool: Codable, Hashable, Sendable {
     public func runnerFolder(for system: GuestOperatingSystem, user: String) -> String {
         if let runnerFolder { return runnerFolder }
         return switch system {
-        case .linux, .freeBSD: "/home/\(user)/actions-runner"
+        case .linux, .freeBSD, .android: "/home/\(user)/actions-runner"
         case .macOS: "/Users/\(user)/actions-runner"
         case .windows: #"C:\actions-runner"#
         }
@@ -104,7 +104,7 @@ public struct CIRunnerPool: Codable, Hashable, Sendable {
     public func runnerCommand(for system: GuestOperatingSystem, user: String) -> [String] {
         let folder = runnerFolder(for: system, user: user)
         return switch system {
-        case .linux, .macOS, .freeBSD: [folder.hasSuffix("/") ? "\(folder)run.sh" : "\(folder)/run.sh"]
+        case .linux, .macOS, .freeBSD, .android: [folder.hasSuffix("/") ? "\(folder)run.sh" : "\(folder)/run.sh"]
         case .windows: ["cmd.exe", "/c", folder.hasSuffix(#"\"#) ? #"\#(folder)run.cmd"# : #"\#(folder)\run.cmd"#]
         }
     }

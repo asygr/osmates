@@ -247,7 +247,8 @@ public struct Notice: Codable, Hashable, Sendable, Identifiable {
         switch subject {
         case .ready(_, _, .installed(.windows)): words("Windows finished installing.")
         case .ready(_, _, .installed(.macOS)): words("macOS finished installing.")
-        case .ready(_, _, .installed(.linux)), .ready(_, _, .installed(.freeBSD)), .ready(_, _, .downloaded):
+        case .ready(_, _, .installed(.linux)), .ready(_, _, .installed(.freeBSD)), .ready(_, _, .installed(.android)),
+            .ready(_, _, .downloaded):
             words("Its disk image finished downloading.")
         case .ready(_, _, .imported): words("Its disk finished converting.")
         case .creationStopped(_, _, let explanation), .notStartedAtLogin(_, _, let explanation),

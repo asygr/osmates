@@ -11,6 +11,8 @@ struct AndroidBootConfiguration {
         var density: Int
         // A shell on hvc1, for a trial's log.
         var hasSerialShell = false
+        // androidboot values besides the usual ones, for a trial.
+        var trial: [String: String] = [:]
     }
 
     enum Failure: Error, Equatable {
@@ -26,7 +28,7 @@ struct AndroidBootConfiguration {
     let settings: Settings
 
     // The guest's own software in place of hardware the host has none for: Google's development KeyMint and Gatekeeper,
-    // SwiftShader, the emulated camera and no audio device.
+    // SwiftShader and the emulated camera.
     var values: [(key: String, value: String)] {
         let apex = "androidboot.vendor.apex."
         var values = [
@@ -37,18 +39,13 @@ struct AndroidBootConfiguration {
             ("androidboot.setupwizard_mode", "DISABLED"),
             ("androidboot.enable_bootanimation", "1"),
             ("androidboot.enable_confirmationui", "0"),
-            ("androidboot.audio.tinyalsa.ignore_output", "true"),
-            ("androidboot.audio.tinyalsa.simulate_input", "true"),
             ("androidboot.fstab_suffix", "cf.f2fs.hctr2"),
             ("androidboot.hw_timeout_multiplier", "3"),
             ("androidboot.hypervisor.vm.supported", "0"),
             ("androidboot.hypervisor.protected_vm.supported", "0"),
-            // Services that stop without one: the lights service listens on its port, and system_server waits for it.
-            ("androidboot.openthread_node_id", "1"),
+            // The lights service listens on its port, and system_server waits for it.
             ("androidboot.vsock_lights_cid", "\(VirtioSocket.guestCID)"),
             ("androidboot.vsock_lights_port", "6900"),
-            ("androidboot.wifi_mac_prefix", "5554"),
-            ("androidboot.wifi_impl", "virt_wifi"),
             ("androidboot.cuttlefish_service_bluetooth_checker", "false"),
             ("androidboot.hardware.gralloc", "minigbm"),
             ("androidboot.hardware.hwcomposer", "ranchu"),
@@ -67,6 +64,9 @@ struct AndroidBootConfiguration {
             (apex + "com.android.hardware.keymint", "com.android.hardware.keymint.rust_nonsecure"),
             (apex + "com.android.hardware.gatekeeper", "com.android.hardware.gatekeeper.nonsecure"),
             (apex + "com.android.hardware.secure_element", "com.android.hardware.secure_element"),
+            // Without a modem or a Thread radio on the host, each of these restarts for ever and its clients wait.
+            (apex + "com.google.cf.rild", "none"),
+            (apex + "com.android.hardware.threadnetwork", "none"),
             (apex + "com.android.hardware.strongbox", "none"),
             (apex + "com.android.hardware.weaver", "none"),
             (apex + "com.google.emulated.camera.provider.hal", "com.google.emulated.camera.provider.hal"),
@@ -76,7 +76,7 @@ struct AndroidBootConfiguration {
         } else {
             values.append(("androidboot.serialconsole", "0"))
         }
-        return values
+        return values + settings.trial.sorted { $0.key < $1.key }.map { ("androidboot.\($0.key)", $0.value) }
     }
 
     // Lines of key=value; a value that would end its line or the list's is refused.

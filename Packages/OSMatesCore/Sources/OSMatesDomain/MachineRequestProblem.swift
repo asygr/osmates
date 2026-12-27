@@ -751,7 +751,7 @@ extension MachineRequest {
         switch template.system {
         case .windows:
             return []
-        case .freeBSD:
+        case .freeBSD, .android:
             return [MachineRequestProblem(.language, .localeNotForSystem)]
         case .linux:
             guard template.takesLocale else { return [MachineRequestProblem(.language, .localeNotForSystem)] }

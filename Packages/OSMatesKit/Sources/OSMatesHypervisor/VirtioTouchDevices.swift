@@ -6,6 +6,7 @@ extension GuestOperatingSystem {
     var takesVirtioInputAndSound: Bool {
         switch self {
         case .linux, .macOS, .windows, .freeBSD: false
+        case .android: true
         }
     }
 }

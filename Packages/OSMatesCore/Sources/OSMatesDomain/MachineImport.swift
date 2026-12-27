@@ -358,7 +358,8 @@ public struct ImportSurvey: Codable, Hashable, Sendable {
             MachineName.problem(of: suggestedName) == nil, bootFits, boot.map({ $0.system == system }) ?? true,
             (boot == nil) == (disk.virtualSize == nil), (0...Self.maximumSnapshots).contains(savedStates),
             cpuCount.map({ (1...1024).contains($0) }) ?? true, memorySize.map({ $0 <= 64 << 40 }) ?? true,
-            system != .freeBSD, systemUUID.map(\.isUsableSystemUUID) ?? true, systemUUID == nil || system == .windows,
+            system != .freeBSD, system != .android, systemUUID.map(\.isUsableSystemUUID) ?? true,
+            systemUUID == nil || system == .windows,
             macAddress == nil || system == .linux, macAddress?.isMulticast != true,
             (platformDigest != nil) == (system == .macOS), platformDigest.map(Self.isDigest) ?? true,
             leftBehind.count <= 16
@@ -412,6 +413,7 @@ public struct ImportSurvey: Codable, Hashable, Sendable {
         case .linux: words("Linux for Arm")
         case .macOS: "macOS"
         case .freeBSD: words("FreeBSD for Arm")
+        case .android: "Android"
         }
     }
 
@@ -428,7 +430,7 @@ public struct ImportSurvey: Codable, Hashable, Sendable {
             return settingsEncrypted
                 ? words("Its settings file is partly encrypted: its system UUID and resources are not read.")
                 : words("Its settings do not give its system UUID: paste the one Prepare for OSMates printed.")
-        case .linux, .freeBSD:
+        case .linux, .freeBSD, .android:
             guard let macAddress else {
                 return words(
                     """
@@ -495,7 +497,7 @@ public struct ImportSurvey: Codable, Hashable, Sendable {
                 words("As root in the guest, run: \(AgentDisc.linuxInstallCommand)"),
                 words("Shut Linux down, do not start the machine in its app again, then import it."),
             ]
-        case .macOS, .freeBSD:
+        case .macOS, .freeBSD, .android:
             []
         }
     }
@@ -538,7 +540,7 @@ public struct ImportSurvey: Codable, Hashable, Sendable {
             (disk.controller?.needsPreparation == true ? [.controller] : []) + (bitLocker ? [.bitLocker] : [])
         case .linux:
             disk.controller.flatMap { $0.needsInitramfsNote ? [.initramfs($0)] : nil } ?? []
-        case .macOS, .freeBSD:
+        case .macOS, .freeBSD, .android:
             []
         }
     }
@@ -659,8 +661,8 @@ public struct ImportRecord: Codable, Hashable, Sendable {
         switch (system, identity) {
         case (.windows, .kept): "Windows sees the same PC"
         case (.windows, .new): "Windows sees a new PC"
-        case (.linux, .kept), (.freeBSD, .kept): "it keeps its MAC address"
-        case (.linux, .new), (.freeBSD, .new): "it has a new MAC address"
+        case (.linux, .kept), (.freeBSD, .kept), (.android, .kept): "it keeps its MAC address"
+        case (.linux, .new), (.freeBSD, .new), (.android, .new): "it has a new MAC address"
         case (.macOS, .kept): "it keeps its machine identifier"
         case (.macOS, .new): "it has a new machine identifier"
         }

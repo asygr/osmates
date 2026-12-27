@@ -62,7 +62,7 @@ public struct CreatorSystem: Identifiable, Hashable, Sendable {
         case .linux: .linux
         case .windows: .windows
         case .macOS: .macOS
-        case .freeBSD: .other
+        case .freeBSD, .android: .other
         }
     }
 }
