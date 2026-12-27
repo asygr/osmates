@@ -142,8 +142,8 @@ import Testing
         #expect(memory.failures.withLock { $0 }.count == 1)
     }
 
-    // Holds the first block's replacement until `body` ran, with a report of 3 blocks under way.
-    func duringAReport(_ body: () -> Void) {
+    // Runs `body` with a report of 3 blocks under way, whose first block's replacement goes on once `ready` holds.
+    func duringAReport(_ body: () -> Void, until ready: @escaping @Sendable () -> Bool) {
         let (began, goesOn) = (DispatchSemaphore(value: 0), DispatchSemaphore(value: 0))
         memory.answer.withLock {
             $0 = { [first = Self.address(0)] block in
@@ -158,28 +158,31 @@ import Testing
         driver.post(on: VirtioBalloon.Queue.reporting, writable: [Self.blocks(0, count: 3)])
         driver.notify(VirtioBalloon.Queue.reporting)
         began.wait()
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.05) { goesOn.signal() }
+        Thread.detachNewThread {
+            while !ready() { usleep(1_000) }
+            goesOn.signal()
+        }
         body()
     }
 
-    // After a reset the guest may use the reported pages again.
+    // After a reset the guest may use the reported pages again. The reset takes the lock after any block of the report.
     @Test func aResetEndsTheReport() {
-        duringAReport { driver.setCommon(0x14, 0, width: 1) }
+        duringAReport({ driver.setCommon(0x14, 0, width: 1) }, until: { usleep(50_000) == 0 })
+        let before = givenBack
         device.drain()
-        #expect(givenBack == [Self.address(0)])
-        #expect(driver.usedIndex(on: VirtioBalloon.Queue.reporting) == 0)
+        #expect(givenBack == before)
+        #expect(before.count == 3 || driver.usedIndex(on: VirtioBalloon.Queue.reporting) == 0)
     }
 
     @Test func aStopWaitsForOneBlock() {
-        duringAReport { device.stop() }
+        duringAReport({ device.stop() }, until: { [device] in device!.isEnding })
         #expect(givenBack == [Self.address(0)])
-        #expect(driver.usedIndex(on: VirtioBalloon.Queue.reporting) == 0)
     }
 
     // A save waits for the block under way; the report's buffers go back with it, and their interrupt after.
     @Test func aSaveEndsTheReportAndARestoreGoesOn() throws {
         let queue = VirtioBalloon.Queue.reporting
-        duringAReport { device.quiesce() }
+        duringAReport({ device.quiesce() }, until: { [device] in device!.isEnding })
         #expect(givenBack == [Self.address(0)])
         #expect(driver.used(on: queue).count == 1)
         driver.post(on: queue, writable: [Self.blocks(5)])

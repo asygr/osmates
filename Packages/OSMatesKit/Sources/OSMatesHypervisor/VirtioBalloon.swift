@@ -7,7 +7,7 @@ import Synchronization
 // guest (ADR-0170). The driver keeps the pages of a report aside until the device returns their buffers.
 // A doorbell only schedules the work, which runs on a queue of the device's own.
 final class VirtioBalloon: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
-    // `scheduled` guards itself; `returned` and `isRefusalLogged` belong to `work`.
+    // `scheduled` and `ending` guard themselves; `returned` and `isRefusalLogged` belong to `work`.
 
     // VIRTIO_BALLOON_F_REPORTING.
     static let reporting: UInt64 = 1 << 5
@@ -30,6 +30,8 @@ final class VirtioBalloon: VirtioPCIFunction, StatefulDevice, @unchecked Sendabl
     private let failed: @Sendable (String) -> Void
     private let work = DispatchQueue(label: "com.osmates.hypervisor.virtio-balloon", qos: .utility)
     private let scheduled = Mutex(false)
+    // A stop or a save waits. `deviceLock` is not fair: without this it could wait for the whole report.
+    private let ending = Mutex(false)
     private var returned = 0
     private var isRefusalLogged = false
 
@@ -56,12 +58,17 @@ final class VirtioBalloon: VirtioPCIFunction, StatefulDevice, @unchecked Sendabl
     }
 
     override func stop() {
+        ending.withLock { $0 = true }
         super.stop()
         work.sync {
             guard returned > 0 else { return }
             Self.logger.notice("The guest gave back \(self.returned >> 20) MiB over the run (ADR-0294)")
             returned = 0
         }
+    }
+
+    var isEnding: Bool {
+        ending.withLock { $0 }
     }
 
     // Waits for the passes scheduled so far.
@@ -107,7 +114,7 @@ final class VirtioBalloon: VirtioPCIFunction, StatefulDevice, @unchecked Sendabl
             for buffers in taken.buffers {
                 if buffers.reports {
                     for block in buffers.chains.lazy.flatMap(\.writable).lazy.flatMap(Self.blocks) {
-                        guard giveBack(block, since: taken.resets) else { break }
+                        guard !isEnding, giveBack(block, since: taken.resets) else { break }
                     }
                 }
                 let completed = unlessReset(since: taken.resets) { () -> Bool in
@@ -161,11 +168,13 @@ final class VirtioBalloon: VirtioPCIFunction, StatefulDevice, @unchecked Sendabl
 
     // The report under way ends; the next one waits for `resume`.
     func quiesce() {
+        ending.withLock { $0 = true }
         quiesceTransport()
         drain()
     }
 
     func resume() {
+        ending.withLock { $0 = false }
         resumeTransport()
         schedule()
     }
