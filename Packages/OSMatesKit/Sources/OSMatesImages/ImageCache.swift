@@ -140,7 +140,7 @@ public actor ImageCache: ImageProvider {
                 if let caller = fetch.join(progress) {
                     return try await fetch.wait(caller)
                 }
-                // Every caller left it; it ends before a new fetch writes the same files.
+                // It ends before a new fetch writes the same files.
                 await fetch.ended()
                 if fetches[entry] === fetch {
                     fetches[entry] = nil
@@ -534,7 +534,7 @@ public actor ImageCache: ImageProvider {
         let entry = entry(digest)
         if let fetch = fetches[entry] {
             // Another creation still waits on the fetch that writes it.
-            guard fetch.isAbandoned else { return }
+            guard fetch.isEnding else { return }
             await fetch.ended()
         }
         let partial = urlPartial(digest)

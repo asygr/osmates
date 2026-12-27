@@ -17,15 +17,18 @@ final class SharedFetch: Sendable {
         var outcome: Result<Void, any Error>?
         var isAbandoned = false
         var task: Task<Void, Never>?
+
+        var isEnding: Bool { isAbandoned || outcome != nil }
     }
 
     private let state = Mutex(State())
 
-    // Nil once every caller has left: the fetch is ending, and a new caller needs a fetch of its own.
+    // Nil once the fetch is ending: a new caller needs a fetch of its own, not the outcome of one that ended before
+    // it came.
     func join(_ progress: @escaping ImageProgress) -> UUID? {
         let id = UUID()
         let (joined, last) = state.withLock { state -> (Bool, CreationStep?) in
-            guard !state.isAbandoned else { return (false, nil) }
+            guard !state.isEnding else { return (false, nil) }
             state.callers[id] = Caller(progress: progress)
             return (true, state.last)
         }
@@ -71,9 +74,9 @@ final class SharedFetch: Sendable {
         }
     }
 
-    // Every caller left it, and it is ending.
-    var isAbandoned: Bool {
-        state.withLock { $0.isAbandoned }
+    // Every caller left it, or its work is done.
+    var isEnding: Bool {
+        state.withLock { $0.isEnding }
     }
 
     func ended() async {
