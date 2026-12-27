@@ -7,17 +7,79 @@ import Testing
 
 @testable import OSMatesHypervisor
 
-// What a whole machine puts on its buses, by system.
+// What a whole machine puts on its buses, by system. The digests of the four desktop systems are those of 0.10.0: a
+// guest keeps its drivers by them, and a saved state its devices.
 @Suite(.timeLimit(.minutes(1))) struct MachineDevicesTests {
+    @Test(arguments: [GuestOperatingSystem.linux, .macOS, .windows, .freeBSD])
+    func aDesktopSystemKeepsItsDevices(system: GuestOperatingSystem) throws {
+        let devices = try devices(of: system)
+        #expect(devices == Self.desktop[system])
+    }
+
     @Test func androidTakesVirtioDevices() throws {
         let names = try devices(of: .android).compactMap { $0.split(separator: "#").first }
         #expect(
             names == [
-                "1 PCIRootPort ", "2 VirtioBlock ", "3 VirtioBlock ", "4 VirtioGPU ", "7 VirtioSocket ",
-                "8 VirtioConsole ", "9 VirtioEntropy ", "10 VirtioTouchscreen ", "11 VirtioKeyboard ",
-                "12 VirtioSound ", "13 VirtioBalloon ", "usb 1 USBSerialPort ",
+                "1 PCIRootPort ", "2 VirtioBlock ", "3 VirtioBlock ", "4 VirtioGPU ", "5 VirtioNet ",
+                "6 VirtioNet ", "9 VirtioSocket ", "10 VirtioConsole ", "11 VirtioEntropy ", "12 VirtioTouchscreen ",
+                "13 VirtioKeyboard ", "14 VirtioSound ", "15 VirtioBalloon ", "usb 1 USBSerialPort ",
             ])
     }
+
+    private static let desktop: [GuestOperatingSystem: [String]] = [
+        .linux: [
+            "1 PCIRootPort #1084cc7a",
+            "2 NVMeController #83d50d37",
+            "3 NVMeController #83d50d37",
+            "4 VirtioGPU #18353af1",
+            "7 VirtioSocket #dbf04454",
+            "8 VirtioConsole #2dd8b6ec",
+            "9 VirtioEntropy #acf949c1",
+            "10 VirtioBalloon #0032c328",
+            "usb 1 USBHIDDevice #138a251e",
+            "usb 2 USBHIDDevice #32757f09",
+            "usb 3 USBSerialPort #f04e436f",
+            "usb 9 USBAudioDevice #dabfe413",
+            "usb 10 USBHIDDevice #7984fb1e",
+        ],
+        .macOS: [
+            "1 PCIRootPort #1084cc7a",
+            "2 NVMeController #83d50d37",
+            "3 NVMeController #83d50d37",
+            "4 VirtioGPU #f7b5b133",
+            "7 VirtioSocket #dbf04454",
+            "8 VirtioConsole #2dd8b6ec",
+            "9 VirtioEntropy #acf949c1",
+            "10 VirtioBalloon #0032c328",
+            "usb 1 USBHIDDevice #138a251e",
+            "usb 2 USBHIDDevice #32757f09",
+            "usb 3 USBSerialPort #f04e436f",
+            "usb 9 USBAudioDevice #dabfe413",
+            "usb 10 USBHIDDevice #7984fb1e",
+        ],
+        .windows: [
+            "1 XHCIController #75387848",
+            "2 NVMeController #83d50d37",
+            "3 NVMeController #83d50d37",
+            "4 VirtioGPU #dc930733",
+            "usb 1 USBHIDDevice #138a251e",
+            "usb 2 USBHIDDevice #32757f09",
+            "usb 3 USBSerialPort #f04e436f",
+            "usb 9 USBAudioDevice #dabfe413",
+            "usb 10 USBHIDDevice #7984fb1e",
+        ],
+        .freeBSD: [
+            "1 PCIRootPort #1084cc7a",
+            "2 NVMeController #83d50d37",
+            "3 NVMeController #83d50d37",
+            "4 VirtioGPU #f7b5b133",
+            "usb 1 USBHIDDevice #138a251e",
+            "usb 2 USBHIDDevice #32757f09",
+            "usb 3 USBSerialPort #f04e436f",
+            "usb 9 USBAudioDevice #dabfe413",
+            "usb 10 USBHIDDevice #7984fb1e",
+        ],
+    ]
 
     private func devices(of system: GuestOperatingSystem) throws -> [String] {
         let folder = FileManager.default.temporaryDirectory.appending(path: "devices-\(UUID())")

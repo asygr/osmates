@@ -790,6 +790,25 @@ import Testing
         #expect(network.state.withLock { $0.reads } == reads, "the previous link is not read")
     }
 
+    @Test func aSpareCardStaysDownOverASave() async throws {
+        let make = { [driver, network] () throws -> VirtioNet in
+            VirtioNet(
+                memory: driver.memory, macAddress: try #require(Self.mac), link: network.link, isLinkUp: false,
+                linkDownTime: .milliseconds(1), interruptLine: { _ in }, sendMessage: { _, _ in })
+        }
+        let spare = try make()
+        spare.quiesce()
+        let restored = try make()
+        try restored.restore(spare.capture())
+        restored.resume()
+        // Longer than a link that returns stays down.
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(restored.readDeviceSpecific(at: 6, width: 2) == 0)
+        #expect(!network.isListened)
+        restored.stop()
+        spare.stop()
+    }
+
     // vmnet tells the link of frames on its own queue, at no QoS the guest's work has: the pass that reads them still
     // runs at the vCPUs' (ADR-0070).
     @Test func receivesAtUserInitiatedQoS() {

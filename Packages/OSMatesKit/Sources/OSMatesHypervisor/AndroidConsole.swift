@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesDomain
 import Synchronization
 
 // The virtio console ports an Android image for virtual machines opens by number, /dev/hvc0 on. Each exists whatever the
@@ -142,7 +143,7 @@ final class AndroidOemLock: Sendable {
 
 // The sensors of a phone standing upright and still, as Cuttlefish's host side has them (sensors_hal_proxy.cpp and
 // sensors_simulator.cpp). The guest's sensor service asks which there are on one port before it starts, and
-// system_server waits for it; from then on the ones that report without a change do so every second on the other.
+// system_server waits for it; from then on they report every second on the other.
 final class AndroidSensors: Sendable {
     private enum Sensor: Int, CaseIterable {
         case acceleration = 0
@@ -154,15 +155,18 @@ final class AndroidSensors: Sendable {
         case pressure = 7
         case humidity = 8
 
-        // In the units of Android's sensor types. Nil for one that would report only a change, which none has.
-        var reading: String? {
+        // In the units of Android's sensor types. Without a distance the lock screen takes every touch for one in a
+        // pocket.
+        var reading: String {
             switch self {
             case .acceleration: "acceleration:0:9.80665:0"
             case .gyroscope: "gyroscope:0:0:0"
             case .magnetic: "magnetic:0:5.9:-48.4"
             case .light: "light:1000"
             case .pressure: "pressure:1013.25"
-            case .temperature, .proximity, .humidity: nil
+            case .temperature: "temperature:25"
+            case .proximity: "proximity:1"
+            case .humidity: "humidity:40"
             }
         }
     }
@@ -200,7 +204,7 @@ final class AndroidSensors: Sendable {
     func start() {
         timer.withLock { [queue, interval, report] timer in
             guard timer == nil else { return }
-            let reports = Sensor.allCases.compactMap(\.reading).reduce(into: Data()) { reports, reading in
+            let reports = Sensor.allCases.map(\.reading).reduce(into: Data()) { reports, reading in
                 reports.append(Self.message(reading).answer)
             }
             let source = DispatchSource.makeTimerSource(queue: queue)
@@ -277,4 +281,7 @@ struct AndroidBoard: Sendable {
     // The bytes the guest writes on a port; one without is dropped.
     var outputs: [AndroidConsole: VirtioConsole.Output] = [:]
     var lock = AndroidOemLock.Settings()
+    // Cards whose link is down, before the machine's own. The image renames its first card for a modem, and gives the
+    // second to no app: its connectivity overlay calls that network restricted.
+    var spareNetworkCards = ["02:4f:53:4d:00:01", "02:4f:53:4d:00:02"].compactMap { MACAddress($0) }
 }

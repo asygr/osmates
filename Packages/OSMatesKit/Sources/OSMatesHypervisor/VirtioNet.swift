@@ -49,7 +49,7 @@ final class VirtioNet: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
     private let macAddress: MACAddress
     private let linkDownTime: DispatchTimeInterval
     private var link: HypervisorEngine.NetworkLink
-    private var isLinkUp = true
+    private var isLinkUp: Bool
     private var linkChanges = 0
     private var guestOffloads: UInt64 = 0
     private var receiveBuffers: [Virtqueue.Chain] = []
@@ -93,14 +93,15 @@ final class VirtioNet: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
         var startsFrame: Bool
     }
 
-    // `linkDownTime` is how long the link stays down when it moves to another network.
+    // `linkDownTime` is how long the link stays down when it moves to another network. One that starts down stays down.
     init(
         memory: GuestMemory, macAddress: MACAddress, link: HypervisorEngine.NetworkLink,
-        linkDownTime: DispatchTimeInterval = .seconds(2), powerManaged: Bool = false,
+        isLinkUp: Bool = true, linkDownTime: DispatchTimeInterval = .seconds(2), powerManaged: Bool = false,
         interruptLine: @escaping @Sendable (Bool) -> Void, sendMessage: @escaping @Sendable (UInt64, UInt32) -> Void
     ) {
         self.macAddress = macAddress
         self.link = link
+        self.isLinkUp = isLinkUp
         self.linkDownTime = linkDownTime
         super.init(
             memory: memory, deviceType: 1, classCode: 0x02_0000, features: Self.features,
@@ -240,7 +241,7 @@ final class VirtioNet: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
                 throw DeviceState.invalid(name, "holds a receive buffer its ring does not describe")
             }
             guestOffloads = saved.guestOffloads
-            linkReturns = true
+            linkReturns = isLinkUp
         }
     }
 

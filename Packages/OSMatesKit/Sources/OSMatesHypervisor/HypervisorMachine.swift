@@ -81,6 +81,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     // After `start`, `network` changes only under `running`'s lock.
     private var network: Network?
     private var networkDevice: VirtioNet?
+    private var spareNetworkDevices: [VirtioNet] = []
     // The shares' file server, from creation on, and its device (ADR-0043).
     private let fileServer: HypervisorEngine.FileServer?
     private var fileSystem: VirtioFileSystem?
@@ -423,6 +424,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         let usbBelowRootPort = spec.guestSystem != .windows
         let virtioPowerManaged = spec.guestSystem != .windows
         let takesTouch = takesTouch
+        let spareNetworkCards = android?.spareNetworkCards ?? []
         let ports = try XHCIController.ports(
             fixed: takesTouch ? [serialPort] : [input.keyboard, input.tablet, serialPort], discs: drives,
             trailing: takesTouch ? [] : [USBAudioDevice(sound: sound), input.mouse])
@@ -465,9 +467,10 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         guard
             let slots = PCISlots(
                 diskCount: diskSpecs.count, socket: linuxDevices, console: linuxDevices, entropy: linuxDevices,
-                balloon: linuxDevices, inputs: takesTouch ? displays.count + 1 : 0, sound: takesTouch)
+                balloon: linuxDevices, inputs: takesTouch ? displays.count + 1 : 0, sound: takesTouch,
+                spareNetworks: spareNetworkCards.count)
         else {
-            let taken = (linuxDevices ? 3 : 0) + (takesTouch ? displays.count + 2 : 0)
+            let taken = (linuxDevices ? 3 : 0) + (takesTouch ? displays.count + 2 : 0) + spareNetworkCards.count
             throw HypervisorError.unsupported("more than \(PCISlots.diskLimit - taken) disks")
         }
         var functions: [Int: any PCIFunction & StatefulDevice] = [
@@ -553,6 +556,14 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             }
             self.gpu = gpu
             functions[slot] = gpu
+        }
+        for (index, address) in spareNetworkCards.enumerated() {
+            let slot = slots.spareNetwork(index)
+            let device = VirtioNet(
+                memory: ram, macAddress: address, link: .unlinked(maximumFrameSize: 1514), isLinkUp: false,
+                powerManaged: virtioPowerManaged, interruptLine: interruptLine(forSlot: slot), sendMessage: sendMessage)
+            spareNetworkDevices.append(device)
+            functions[slot] = device
         }
         if let attachment = spec.network, let link = network?.link {
             let device = VirtioNet(
@@ -936,6 +947,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         camera.stop()
         securityKey?.stop()
         networkDevice?.stop()
+        for device in spareNetworkDevices { device.stop() }
         fileSystem?.stop()
         socket?.stop()
         androidServices?.stop()
@@ -1174,6 +1186,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         genericEvents?.quiesce()
         usb?.quiesce()
         networkDevice?.quiesce()
+        for device in spareNetworkDevices { device.quiesce() }
         gpu?.quiesce()
         fileSystem?.quiesce()
         socket?.quiesce()
@@ -1194,6 +1207,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         fileSystem?.resume()
         gpu?.resume()
         networkDevice?.resume()
+        for device in spareNetworkDevices { device.resume() }
         usb?.resume()
         genericEvents?.resume()
     }
