@@ -42,6 +42,7 @@ OSMates changes another project's code only in a fork in the `osmates` GitHub or
 | --- | --- | --- | --- |
 | [DXMT](dxmt/README.md) | <https://github.com/osmates/dxmt> | `osmates` | `main` of <https://github.com/3Shain/dxmt> |
 | [Mesa](mesa/README.md) | <https://github.com/osmates/mesa> | `osmates` | `main` of <https://gitlab.freedesktop.org/mesa/mesa> |
+| [U-Boot](u-boot/README.md) | <https://github.com/osmates/u-boot> | `osmates` | `u-boot-mainline` of <https://android.googlesource.com/platform/external/u-boot> |
 | [virglrenderer](virglrenderer/README.md) | <https://github.com/osmates/virglrenderer> | `osmates` | `main` of <https://gitlab.freedesktop.org/virgl/virglrenderer> |
 
 ## Licenses and notices
@@ -62,6 +63,10 @@ The app carries these Windows guest components unchanged:
 - The Microsoft-signed Windows 3D driver package [viogpu3d](viogpu3d/README.md), its release's zip, under BSD
   2-Clause, BSD 3-Clause, MIT and Apache 2.0, with Mesa's notices, which OSMates installs on a Windows machine's
   accelerated GPU.
+
+The app also carries U-Boot, the firmware an Android machine starts from, under GPLv2 as a file of its own,
+`AndroidFirmware/u-boot.bin`, with its license beside it. OSMates builds it from its fork and links it into nothing.
+Each release puts the source it was built from, `u-boot-<commit>-source.tar.gz`, beside the disk image.
 
 The app updates itself with [Sparkle](https://github.com/sparkle-project/Sparkle).
 Sparkle uses MIT and the other licenses in its `LICENSE`, including bsdiff's BSD license.
@@ -112,8 +117,9 @@ Unicode CLDR's `windowsZones` maps your Mac's time zone to Windows' under Unicod
 | `checkedWith` | the `rust` and `llvm-mingw` releases its facts were last checked with |
 
 A script that downloads what the app links or carries reads the pin from the manifest, as `scripts/build/build-libtpms.sh`
-reads OpenSSL's and libtpms', `scripts/build/build-guest-agent.sh` WinFsp's installer and
-`scripts/build/build-pipewire-helper.sh` glibc's and PipeWire's packages. `ComponentManifestTests` fails
+reads OpenSSL's and libtpms', `scripts/build/build-guest-agent.sh` WinFsp's installer,
+`scripts/build/build-pipewire-helper.sh` glibc's and PipeWire's packages and `scripts/build/build-u-boot.sh` U-Boot's
+source. `ComponentManifestTests` fails
 when a folder has no manifest, a notice or a listed file is missing or changed, a binary target, an xcframework or
 program the Xcode project embeds or a `Package.resolved` pin has no component and isn't in the test's list of packages
 that no program links, `build-libtpms.sh`, `build-virgl.sh` or
@@ -148,8 +154,9 @@ Two copyleft licenses pass only for what OSMates keeps apart from its own code:
   `RenderServer.app` in the worker's `Contents/Helpers`; a replacement then needs that bundle and the worker signed
   again, as the render server's library validation takes only libraries signed with the bundle's team.
   `ComponentManifestTests` checks that every LGPL component is loaded alone and built from its fork's commit.
-- `GPL-3.0-only` is allowed only for a component OSMates carries unlinked and unmodified, whose source each release
-  puts beside its disk image: WinFsp's installer. `ComponentManifestTests` checks that every GPL component names its
+- `GPL-3.0-only` and `GPL-2.0-only` are allowed only for a component OSMates carries as a file apart, linked into
+  nothing, whose source each release puts beside its disk image: WinFsp's installer, unmodified, and U-Boot, built from
+  its fork's commit. `ComponentManifestTests` checks that every GPL component names its
   `sourceArchive`. WinFsp's own exception for free and open source software doesn't cover an app with a proprietary
   part, so the official app doesn't rely on it.
 

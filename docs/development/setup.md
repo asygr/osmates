@@ -13,7 +13,9 @@ compiles its version resource with llvm-mingw's `windres` and takes the product 
 ([ADR-0089](../adr/0089-windows-agent-versioning-and-signing.md)). It also downloads WinFsp's 2 MB installer into
 `.build/winfsp` and checks its SHA-256 against `ThirdParty/winfsp/component.json`, and six Debian packages, about
 8 MB, into `.build/linux-sysroot.download`, against which llvm-mingw's clang builds the PipeWire helper the Linux agent
-carries; `make lint` builds it too ([ADR-0246](../adr/0246-wayland-screens-through-the-screencast-portal.md)). Formatting uses
+carries; `make lint` builds it too ([ADR-0246](../adr/0246-wayland-screens-through-the-screencast-portal.md)). The
+firmware of Android machines, U-Boot, is built with llvm-mingw's clang from its fork's source, 25 MB, and with GNU make
+4.4.1, 2 MB, which the build makes for itself in `.build/u-boot`. Formatting uses
 `xcrun swift-format` from the Xcode toolchain and `cargo fmt`. Package dependencies are resolved by Xcode and
 SwiftPM, and the agent's by Cargo from `osmates-agent/Cargo.lock`; rustup installs the Rust toolchain that
 `osmates-agent/rust-toolchain.toml` pins on first use.

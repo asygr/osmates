@@ -1,0 +1,46 @@
+{
+  "name": "U-Boot",
+  "supplier": "Organization: TablePro",
+  "version": "e10208cbb47c433185bf0765ce226f21a387a3fa",
+  "homepage": "https://www.u-boot.org",
+  "source": {
+    "url": "https://github.com/osmates/u-boot/archive/e10208cbb47c433185bf0765ce226f21a387a3fa.tar.gz",
+    "sha256": "783f6e45cbe28c220201bd334e8f4fdeadaf9e082afcfed1cf4f92126fb4ad59"
+  },
+  "sourceArchive": {
+    "name": "u-boot-e10208cbb47c-source.tar.gz",
+    "url": "https://github.com/osmates/u-boot/archive/e10208cbb47c433185bf0765ce226f21a387a3fa.tar.gz",
+    "sha256": "783f6e45cbe28c220201bd334e8f4fdeadaf9e082afcfed1cf4f92126fb4ad59",
+    "commit": "e10208cbb47c433185bf0765ce226f21a387a3fa"
+  },
+  "fork": {
+    "repository": "https://github.com/osmates/u-boot",
+    "branch": "osmates",
+    "upstream": {
+      "supplier": "Organization: The Android Open Source Project",
+      "repository": "https://android.googlesource.com/platform/external/u-boot",
+      "branch": "u-boot-mainline",
+      "commit": "9d63f7b17f6915f6fccf9f7941df675449466b27",
+      "purl": "pkg:generic/aosp-u-boot"
+    }
+  },
+  "files": {
+    "COPYING": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+    "bsd-2-clause.txt": "3139f288c2e4cbe4a8c0e8c13c82661f3c798d446e1fbbc27a48a69aa7b4ec0d",
+    "bsd-3-clause.txt": "e27a3e87706b3aa5ff2e50eaafe2e6ed5397fbf2d7679eaf444a6d000518a3a6",
+    "mit.txt": "bd53240dd357ae51323b0522fa033d79e1d947178bc4811f8a02101d30855946"
+  },
+  "purl": "pkg:github/osmates/u-boot",
+  "license": "GPL-2.0-only AND BSD-2-Clause AND BSD-3-Clause AND MIT",
+  "licenseComments": "U-Boot as a whole is GPL-2.0-or-later, but this build compiles files under GPL-2.0-only, among them cmd/fs.c, fs/fs.c and the PCI host controller's driver, so the binary is under GPL-2.0-only, COPYING. Android's boot command and boot flow are BSD-2-Clause, bsd-2-clause.txt; two SHA-2 files and the sparse image writer are BSD-3-Clause, bsd-3-clause.txt; libavb is MIT, mit.txt. The four texts are the source's own under Licenses, unchanged. Files offered under a choice, Mbed TLS' and libfdt's, are taken under the GPL, and the LGPL-2.1 and eCos-2.0 ones allow it. It is a file of its own that runs in the guest and that nothing of OSMates links; its source, GitHub's archive of this commit of OSMates' fork, is beside each release.",
+  "copyright": "Copyright (c) 2000-2025 Wolfgang Denk, DENX Software Engineering, and the other holders its sources name; Copyright (C) 2016-2026 The Android Open Source Project; Copyright (C) 2005, 2007 Olivier Gay; Copyright (c) 2009, Google Inc.; Copyright (c) 2009-2014, The Linux Foundation; Copyright The Mbed TLS Contributors",
+  "notices": [
+    "COPYING",
+    "bsd-2-clause.txt",
+    "bsd-3-clause.txt",
+    "mit.txt"
+  ],
+  "usage": [
+    "inOSMates"
+  ]
+}

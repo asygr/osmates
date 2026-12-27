@@ -203,7 +203,10 @@ import Testing
         #expect(document.relationships.filter { $0.relatedSpdxElement == upstream.spdxID }.count == 1)
         #expect(
             Set(document.packages.filter { $0.originator != nil }.map(\.spdxID))
-                == ["SPDXRef-Component-dxmt", "SPDXRef-Component-mesa", "SPDXRef-Component-virglrenderer"])
+                == [
+                    "SPDXRef-Component-dxmt", "SPDXRef-Component-mesa", "SPDXRef-Component-u-boot",
+                    "SPDXRef-Component-virglrenderer",
+                ])
         let listed = Acknowledgments(document: document, folder: FileManager.default.temporaryDirectory).components
         #expect(listed.contains { $0.id == package.spdxID } && !listed.contains { $0.id == upstream.spdxID })
     }

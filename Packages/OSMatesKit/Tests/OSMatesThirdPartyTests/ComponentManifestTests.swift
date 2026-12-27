@@ -136,7 +136,7 @@ import Testing
     @Test func aForkIsBuiltFromTheArchiveOfItsCommit() throws {
         let forks = try Self.manifests().filter { $0.fork != nil }
 
-        #expect(forks.map(\.id) == ["dxmt", "mesa", "virglrenderer"])
+        #expect(forks.map(\.id) == ["dxmt", "mesa", "u-boot", "virglrenderer"])
         for manifest in forks {
             let fork = try #require(manifest.fork)
             guard case .fixed(let commit) = manifest.version else {
@@ -170,6 +170,12 @@ import Testing
         #expect(
             mesa.upstream.repository.absoluteString == "https://gitlab.freedesktop.org/mesa/mesa"
                 && mesa.upstream.branch == "main")
+        let uBoot = try #require(try Self.manifest("u-boot").fork)
+        #expect(uBoot.repository.absoluteString == "https://github.com/osmates/u-boot")
+        #expect(uBoot.branch == "osmates")
+        #expect(
+            uBoot.upstream.repository.absoluteString == "https://android.googlesource.com/platform/external/u-boot"
+                && uBoot.upstream.branch == "u-boot-mainline")
     }
 
     // A change to another project's code is a commit in its fork, so no folder carries patches (ADR-0183).
@@ -380,17 +386,31 @@ import Testing
         #expect(winFsp.sourceArchive?.name == "winfsp-2.2-source.tar.gz")
     }
 
-    // GPLv3 asks for the source of what OSMates hands on under it, which each release puts beside its disk image, but
+    // The GPL asks for the source of what OSMates hands on under it, which each release puts beside its disk image, but
     // Mesa's Bison parser, which its exception lets ship under any terms.
     @Test func everyGPLComponentHasItsSourceBesideTheRelease() throws {
         let copyleft = try Self.manifests().filter {
             let terms = $0.license.description.replacing("GPL-3.0-or-later WITH Bison-exception-2.2", with: "")
             return terms.contains("GPL") && !terms.contains("LGPL")
         }
-        #expect(copyleft.map(\.id) == ["winfsp"])
+        #expect(copyleft.map(\.id) == ["u-boot", "winfsp"])
         for manifest in copyleft {
             #expect(manifest.sourceArchive?.commit.count == 40, "\(manifest.id)")
         }
+    }
+
+    // The archive a release hands on is the one U-Boot was built from, and only GNU make's pin is the script's own.
+    @Test func buildUBootTakesItsPinFromTheManifest() throws {
+        let script = try Self.text("scripts/build/build-u-boot.sh")
+        let uBoot = try Self.manifest("u-boot")
+        let archive = try #require(uBoot.sourceArchive)
+
+        #expect(script.contains("manifest version") && script.contains("manifest source.sha256"))
+        #expect(!script.contains(archive.commit))
+        #expect(script.matches(of: /[0-9a-f]{64}/).count == 1, "GNU make's digest alone")
+        #expect(uBoot.version == .fixed(archive.commit) && uBoot.source?.url == archive.url)
+        #expect(uBoot.source?.sha256 == archive.sha256)
+        #expect(uBoot.usage == [.inOSMates])
     }
 
     // An LGPL component is a library apart that OSMates loads, built from its fork's commit, whose archive the source

@@ -872,6 +872,7 @@
 				0C0000000000000000000023 /* Resources */,
 				0C0000000000000000000027 /* Embed Frameworks */,
 				0C0000000000000000000026 /* Build Guest Agent */,
+				0C00000000000000000000A6 /* Build U-Boot */,
 				0C0000000000000000000028 /* Write Acknowledgments */,
 				0C0000000000000000000024 /* Embed Helpers */,
 				0C0000000000000000000025 /* Embed LaunchAgents */,
@@ -1534,6 +1535,27 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "\"$SRCROOT/scripts/build/build-guest-agent.sh\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\n";
+		};
+		0C00000000000000000000A6 /* Build U-Boot */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build U-Boot";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/AndroidFirmware/u-boot.bin",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/AndroidFirmware/u-boot-COPYING.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/scripts/build/build-u-boot.sh\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/AndroidFirmware\"\n";
 		};
 		0C0000000000000000000028 /* Write Acknowledgments */ = {
 			isa = PBXShellScriptBuildPhase;

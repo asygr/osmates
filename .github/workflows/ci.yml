@@ -622,6 +622,16 @@ jobs:
           path: .build/linux-sysroot.download
           key: linux-sysroot-${{ hashFiles('ThirdParty/glibc/component.json', 'ThirdParty/pipewire/component.json', 'scripts/build/build-pipewire-helper.sh') }}
 
+      # Android machines' firmware, which the app's build makes unless the cache has it.
+      - name: Cache U-Boot
+        timeout-minutes: 10
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .build/u-boot/u-boot.bin
+            .build/u-boot/inputs
+          key: u-boot-${{ hashFiles('ThirdParty/u-boot/component.json', 'scripts/build/build-u-boot.sh', 'scripts/build/fetch-llvm-mingw.sh') }}
+
       - name: Restore the frameworks
         timeout-minutes: 15
         uses: ./.github/actions/frameworks
