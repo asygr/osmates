@@ -1,7 +1,8 @@
 import Foundation
 
 // An official release of macOS a new machine installs in place of the newest, from the restore image Apple hosts. Apple
-// lists the address of its newest alone, so OSMates ships those of the current and the previous macOS (ADR-0292).
+// lists the address of its newest alone, so OSMates ships those of the current and the previous macOS, and the last one
+// of each of the two before (ADR-0292).
 public struct MacOSRelease: Hashable, Sendable {
     public var version: MacOSVersion
     public var build: String
@@ -49,6 +50,12 @@ public struct MacOSRelease: Hashable, Sendable {
         apple(
             MacOSVersion(26, 0, 1), "25A362", "2025FallFCS/fullrestores/093-50898/60AE7E97-3E60-441B-9B34-E603C694C5C1"),
         apple(MacOSVersion(26, 0), "25A354", "2025FallFCS/fullrestores/093-37622/CE01FAB2-7F26-48EE-AEE4-5E57A7F6D8BB"),
+        apple(
+            MacOSVersion(15, 6, 1), "24G90", "2025SummerFCS/fullrestores/093-10809/CFD6DD38-DAF0-40DA-854F-31AAD1294C6F"
+        ),
+        apple(
+            MacOSVersion(14, 6, 1), "23G93", "2024SummerFCS/fullrestores/062-52859/932E0A8F-6644-4759-82DA-F8FA8DEA806A"
+        ),
     ]
 
     private static func apple(_ version: MacOSVersion, _ build: String, _ folder: String) -> MacOSRelease {

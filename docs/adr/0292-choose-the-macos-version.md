@@ -22,9 +22,10 @@ addresses of older ones:
 ## Decision
 
 1. **The list ships with the app.** `MacOSRelease.catalog` holds the version, build and Apple's own https address of
-   the official releases of the current macOS and the previous one, the policy of
-   [ADR-0221](0221-current-and-previous-macos.md). It holds no beta. When a new macOS becomes the current one, the
-   oldest of the two leaves the list. An IPSW file installs any other version, as before.
+   the official releases of the current macOS and the previous one, and the last one of each of the two before. A person
+   tests on a major version there, and every release of four years would bury the pop-up. It holds no beta. When a new
+   macOS becomes the current one, the oldest leaves the list, and the third keeps its last release alone. An IPSW file
+   installs any other version, as before.
 2. **The newest stays the default**, and still comes from Virtualization.framework, so a list that is behind never
    holds it back.
 3. **What is offered.** A release this Mac installs (macOS 27 needs macOS 26.6), and none newer than Apple's newest for
@@ -37,7 +38,7 @@ addresses of older ones:
    after the list drops the release.
 6. **A release older than macOS 27** takes no account or regional settings from OSMates. Setup Assistant asks, and the
    person installs the guest agent, as for an IPSW of it ([ADR-0080](0080-macos-creation-installs-guest-agent.md)). The
-   agent and its capture tool are built for macOS 26.0, and CI starts both on macOS 26.
+   agent and its capture tool are built for macOS 14.0, the oldest in the list, and CI starts both on macOS 15 and 26.
 7. **One cache.** A release has the entry of its build, so the newest and the same release chosen share a download. The
    partial file of a release in the list stays when another one downloads.
 8. **Surfaces.** A Version pop-up in New Machine, `--macos-version` of `osmates vm create`, whose values the shells
@@ -57,8 +58,10 @@ addresses of older ones:
   reads only its own list.
 - Apple publishes no checksum for them. As for the newest image, trust is TLS to Apple's server, then Virtualization
   and Apple's signing at the installation.
-- Apple can stop signing a release. Its installation then fails after a download of 18 to 27 GB. The same goes for
-  what only Virtualization knows of the Mac's own software.
+- Apple can stop signing a release. Its installation then fails after a download of 14 to 27 GB. The same goes for
+  what only Virtualization knows of the Mac's own software. A public list calls every release before 27.3 unsigned for
+  virtual Macs. On 2026-12-27 macOS 14.6.1 still installed on macOS 27 up to 52%, well past the request for the
+  signature, where the probe ended for lack of disk space. No release was installed to its end.
 
 ## Alternatives
 
@@ -66,4 +69,4 @@ addresses of older ones:
 - A list OSMates hosts: it would age less, but adds a service and an input to trust.
 - `softwareupdate --list-full-installers`: installer apps, which Virtualization doesn't install from.
 - The digest Apple's server sends in a header of its own: undocumented.
-- Every macOS back to 12: outside what ADR-0221 supports.
+- Every macOS back to 12: nobody asked for 12 and 13, and each adds a macOS the agent has to run on.

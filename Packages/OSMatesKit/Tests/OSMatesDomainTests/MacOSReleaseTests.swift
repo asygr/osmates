@@ -35,12 +35,18 @@ struct MacOSReleaseTests {
             #expect(
                 release.url.lastPathComponent == "UniversalMac_\(release.version)_\(release.build)_Restore.ipsw")
         }
-        #expect(Set(catalog.map(\.version.major)).count == 2, "the current macOS and the previous one (ADR-0221)")
+        #expect(Set(catalog.map(\.version.major)).count == 4, "the current macOS and the three before (ADR-0292)")
+    }
+
+    @Test func theTwoOldestHaveTheirLastReleaseAlone() {
+        let byMajor = Dictionary(grouping: MacOSRelease.catalog, by: \.version.major)
+        let sizes = byMajor.sorted { $0.key > $1.key }.map(\.value.count)
+        #expect(sizes.prefix(2).allSatisfy { $0 > 1 } && Array(sizes.suffix(2)) == [1, 1])
     }
 
     @Test func offersWhatTheMacInstallsUpToApplesNewest() {
         let onFloor = MacOSRelease.offered(on: .floor, newest: nil)
-        #expect(!onFloor.isEmpty && onFloor.allSatisfy { $0.version.major == 26 })
+        #expect(!onFloor.isEmpty && onFloor.allSatisfy { $0.version.major <= 26 })
         let macOS27 = HostMacOS(MacOSVersion(27))
         #expect(MacOSRelease.offered(on: macOS27, newest: nil) == MacOSRelease.catalog)
         let limited = MacOSRelease.offered(on: macOS27, newest: newest("27.0.1"))
@@ -48,7 +54,7 @@ struct MacOSReleaseTests {
     }
 
     @Test func anOlderReleaseAsksNoPasswordAndTakesNoLocale() {
-        #expect(problems(MacOSVersion(26, 6, 2)).isEmpty)
+        #expect(problems(MacOSVersion(26, 6, 2)).isEmpty && problems(MacOSVersion(14, 6, 1)).isEmpty)
         #expect(problems(MacOSVersion(27, 0, 1)) == [.passwordRequired])
         #expect(
             problems(MacOSVersion(26, 6, 2)) { $0.locale = LocaleChoices(region: "GB") }.contains(.localeNeedsSetUp))

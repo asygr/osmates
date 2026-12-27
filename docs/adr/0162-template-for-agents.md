@@ -142,3 +142,7 @@ date: 2026-11-09
   download.
 - Amended by [ADR-0235](0235-machine-names-and-host-names.md) on 2026-12-05: the template for agents is named
   `agent-linux` as its name and host name, numbered past both forms of every name in use.
+- Point 7 was measured again on 2026-12-27, with OSMates 0.9.1 on macOS 27, and stands. Five runs of `osmates run --
+  true` took 4.75 to 5.52 s from command to exit, the clone and its deletion in it. A suspended clone of the same
+  template took 1.93 to 2.30 s until its agent answered, and `true` 0.97 to 1.10 s more. A resume would save about 2 s
+  of 5, for clones that share an identity and so run one at a time.

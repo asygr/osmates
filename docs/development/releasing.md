@@ -57,7 +57,7 @@ in the project: change them in its manifest, run `swift package update` there, t
 New Machine offers the releases in `MacOSRelease.catalog` ([ADR-0292](../adr/0292-choose-the-macos-version.md)). Before
 a release, run `python3 -I scripts/check/macos-releases.py`. It checks each address against Apple's file, without
 downloading it, and names Apple's newest release when the list lacks it, with the line to add. When a new macOS becomes
-the current one, remove the oldest of the two versions.
+the current one, remove the oldest of the four versions and keep the last release alone of the third.
 
 ## Make a release
 

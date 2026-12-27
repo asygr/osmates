@@ -5,7 +5,7 @@ import PackageDescription
 // (ADR-0174). CaptureCore holds the wire, the grid and the capture's rules, which the tests drive without a display.
 let package = Package(
     name: "OSMatesCapture",
-    platforms: [.macOS("26.0")],
+    platforms: [.macOS("14.0")],
     products: [
         .executable(name: "osmates-capture", targets: ["osmates-capture"])
     ],
