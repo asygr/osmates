@@ -301,3 +301,4 @@ and 0137 to 0140 were never used.
 | 0292 | [A new macOS machine installs a release the person chooses, from a list OSMates ships](0292-choose-the-macos-version.md) | accepted |
 | 0293 | [A Windows machine prints to the Mac's printers, and the person answers each document's print panel](0293-print-from-windows-to-the-macs-printers.md) | accepted |
 | 0294 | [Memory a Linux guest no longer uses goes back to the Mac while it runs](0294-idle-memory-of-a-linux-guest-goes-back.md) | accepted |
+| 0295 | [Touchscreens, a keyboard and sound over virtio, for machines that take no USB ones](0295-touch-keyboard-and-sound-over-virtio.md) | accepted |

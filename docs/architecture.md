@@ -610,7 +610,9 @@ while its setting is on, and `MachineCamera` feeds it the Mac's camera by `Camer
 worker supplies `HypervisorNestedVirtualization` as its `NestedVirtualizationSupport`
 ([ADR-0205](adr/0205-nested-virtualization-at-el2.md)) and `MetalLinearTextures` as its `LinearTextureSupport`. A Linux
 guest reports its free memory to `VirtioBalloon`, and `GuestRAM` gives it back to the Mac by replacing 2 MiB blocks in
-place, which the vCPUs' aborts wait for ([ADR-0294](adr/0294-idle-memory-of-a-linux-guest-goes-back.md)). The
+place, which the vCPUs' aborts wait for ([ADR-0294](adr/0294-idle-memory-of-a-linux-guest-goes-back.md)).
+`VirtioTouchscreen`, `VirtioKeyboard` and `VirtioSound` are for systems that take no USB input or sound, and
+`TouchInput` turns the Mac's pointer into fingers ([ADR-0295](adr/0295-touch-keyboard-and-sound-over-virtio.md)). The
 worker supplies networking, file service, host sound, the Mac's cameras, display connections, the GPU's renderer and the
 Mac's USB devices, keeping those adapters out of the engine's dependency graph. Device registers and guest memory are
 untrusted parser inputs, not ordinary application values ([ADR-0018](adr/0018-hypervisor-engine.md),
