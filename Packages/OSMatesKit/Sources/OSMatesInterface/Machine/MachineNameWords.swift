@@ -80,6 +80,7 @@ public enum MachineNameWords {
                 localized:
                     "The machine’s name in ssh. macOS keeps its own computer name, which you change in its System Settings > General > Sharing.",
                 bundle: .module)
+        case .android: String(localized: "The host name is the machine’s name on the network.", bundle: .module)
         case .freeBSD:
             String(localized: "The machine’s name in ssh. FreeBSD keeps its own host name.", bundle: .module)
         }

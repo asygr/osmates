@@ -21,7 +21,7 @@ public struct Acknowledgments: Sendable {
             case .linkedIntoAgent(.linux): 3
             case .linkedIntoAgent(.macOS): 4
             case .linkedIntoAgent(.windows): 5
-            case .linkedIntoAgent(.freeBSD): 6
+            case .linkedIntoAgent(.freeBSD), .linkedIntoAgent(.android): 6
             case .onAnswerDisc: 7
             case .downloadedOnFirstUse: 8
             }

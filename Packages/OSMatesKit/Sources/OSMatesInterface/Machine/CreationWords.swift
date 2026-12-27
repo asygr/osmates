@@ -98,7 +98,7 @@ public enum CreationWords {
             switch system {
             case .windows: String(localized: "Installing Windows", bundle: .module)
             case .macOS: String(localized: "Installing macOS", bundle: .module)
-            case .linux, .freeBSD, nil: String(localized: "Installing the system", bundle: .module)
+            case .linux, .freeBSD, .android, nil: String(localized: "Installing the system", bundle: .module)
             }
         case .installingDesktop: String(localized: "Installing the desktop", bundle: .module)
         case .installingLinux(let installer): String(localized: "Installing \(installer.title)", bundle: .module)

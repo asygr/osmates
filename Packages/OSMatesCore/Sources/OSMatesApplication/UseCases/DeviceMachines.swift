@@ -251,7 +251,8 @@ public struct DeviceMachines: Sendable {
     }
 
     private func systems() async throws -> [ServedSystem] {
-        let catalog = try await templates().map { template -> ServedSystem in
+        let catalog = try await templates().compactMap { template -> ServedSystem? in
+            guard let system = ServedSummary.System(template.system) else { return nil }
             let limits = ResourceLimits(of: template, host: host)
             let file: ServedProblem? =
                 template.needsInstallationFile || template.needsDisc
@@ -259,7 +260,7 @@ public struct DeviceMachines: Sendable {
                     .creationNeedsMac, "\(template.title) needs its installation file, which you choose at the Mac.")
                 : nil
             return ServedSystem(
-                id: template.id, title: template.title, system: ServedSummary.System(template.system),
+                id: template.id, title: template.title, system: system,
                 kind: template.isDesktop ? .desktop : .system, problem: file,
                 password: template.needsPassword ? .required : template.takesPassword ? .optional : .notAsked,
                 takesUserName: template.takesPassword || template.takesUserData,
@@ -271,10 +272,12 @@ public struct DeviceMachines: Sendable {
                     usual: template.defaults.diskSize))
         }
         let own = try await service.library(includingSpace: false).machines.compactMap { machine -> ServedSystem? in
-            guard let configuration = machine.configuration, configuration.isTemplate else { return nil }
+            guard let configuration = machine.configuration, configuration.isTemplate,
+                let system = ServedSummary.System(configuration.operatingSystem)
+            else { return nil }
             return ServedSystem(
                 id: machine.id.description, title: configuration.name,
-                system: ServedSummary.System(configuration.operatingSystem), kind: .template, machine: machine.id)
+                system: system, kind: .template, machine: machine.id)
         }
         return catalog + own
     }

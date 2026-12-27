@@ -637,6 +637,8 @@ extension VirtualMachineSupervisor {
         case .freeBSD:
             // The creation boots nothing: nuageinit sets the guest up at its first start (ADR-0207).
             return try await library.finishFreeBSDCreation(creation, progress: progress)
+        case .android:
+            throw ServiceError.invalidInput("OSMates cannot create Android machines.")
         }
     }
 
@@ -1122,6 +1124,7 @@ extension VirtualMachineSupervisor {
         case .windows?: .windows
         case .linux?: .desktop
         case .freeBSD?: .freeBSD
+        case .android?: nil
         case .macOS?, nil: .macOS
         }
     }

@@ -110,7 +110,8 @@ public enum CreatorWords {
                     "The host name is the machine’s name in ssh, and Windows takes it as its computer name, \(hostName.uppercased()).",
                 bundle: .module)
         case .windows, .macOS: String(localized: "The host name is the machine’s name in ssh.", bundle: .module)
-        case .freeBSD: String(localized: "The host name is the machine’s name on the network.", bundle: .module)
+        case .freeBSD, .android:
+            String(localized: "The host name is the machine’s name on the network.", bundle: .module)
         case .linux, nil:
             String(localized: "The host name is the machine’s name on the network and in ssh.", bundle: .module)
         }
@@ -278,7 +279,7 @@ public enum CreatorWords {
                 localized:
                     "The desktop signs in by itself at each start. The password unlocks its screen and answers admin prompts, and OSMates doesn’t keep it.",
                 bundle: .module)
-        case .linux, .freeBSD:
+        case .linux, .freeBSD, .android:
             String(
                 localized:
                     "The password signs in at the console and answers admin prompts, and OSMates doesn’t keep it.",

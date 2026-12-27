@@ -19,7 +19,7 @@ public enum MachineCapability: String, Codable, Hashable, Sendable, CaseIterable
 extension VirtualMachineEngineKind {
     public static func standard(for system: GuestOperatingSystem) -> VirtualMachineEngineKind {
         switch system {
-        case .windows, .freeBSD: .hypervisor
+        case .windows, .freeBSD, .android: .hypervisor
         case .linux, .macOS: .virtualization
         }
     }
@@ -29,7 +29,7 @@ extension VirtualMachineEngineKind {
         switch system {
         case .linux: [.virtualization, .hypervisor]
         case .macOS: [.virtualization]
-        case .windows, .freeBSD: [.hypervisor]
+        case .windows, .freeBSD, .android: [.hypervisor]
         }
     }
 
@@ -39,7 +39,7 @@ extension VirtualMachineEngineKind {
         case (.virtualization, .linux):
             [.memorySnapshots, .rosetta, .secureBoot, .acceleratedGraphics, .nestedVirtualization]
         case (.virtualization, .macOS): [.sound, .memorySnapshots]
-        case (.virtualization, .windows), (.virtualization, .freeBSD): []
+        case (.virtualization, .windows), (.virtualization, .freeBSD), (.virtualization, .android): []
         case (.hypervisor, .windows):
             [
                 .battery, .fiveMouseButtons, .sound, .memorySnapshots, .secureBoot, .acceleratedGraphics, .camera,
@@ -52,6 +52,7 @@ extension VirtualMachineEngineKind {
             ]
         case (.hypervisor, .macOS): [.battery, .fiveMouseButtons, .sound, .memorySnapshots]
         // acpi_cmbat(4), hms(4) and snd_uaudio(4) take the battery, the mouse and the sound device (ADR-0207).
+        case (.hypervisor, .android): [.sound, .memorySnapshots]
         case (.hypervisor, .freeBSD): [.battery, .fiveMouseButtons, .sound, .memorySnapshots]
         }
     }

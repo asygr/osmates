@@ -65,12 +65,14 @@ public struct TeamMacReport: Codable, Hashable, Sendable {
     public enum System: String, Codable, Hashable, Sendable, CaseIterable {
         case macos, linux, windows, freebsd
 
-        public init(_ system: GuestOperatingSystem) {
+        // Nil for Android, which the service has no word for.
+        public init?(_ system: GuestOperatingSystem) {
             switch system {
             case .macOS: self = .macos
             case .linux: self = .linux
             case .windows: self = .windows
             case .freeBSD: self = .freebsd
+            case .android: return nil
             }
         }
     }

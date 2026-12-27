@@ -320,7 +320,7 @@ struct FoundMachine: Sendable {
         let configuration = listed.configuration
         return ServedSummary(
             id: id, name: name, state: state, stateDetail: stateDetail, stateProblem: stateProblem,
-            system: configuration.map { ServedSummary.System($0.operatingSystem) },
+            system: configuration.flatMap { ServedSummary.System($0.operatingSystem) },
             systemTitle: configuration?.source.flatMap { MachineTemplate.named($0.image)?.title },
             cpuCount: configuration?.cpuCount, memorySize: configuration?.memorySize,
             diskSize: configuration?.diskSize, isTemplate: configuration?.isTemplate == true,

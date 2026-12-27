@@ -393,7 +393,7 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
 
     private func bootSpec(in bundle: MachineBundle) -> VirtualMachineSpec {
         switch operatingSystem {
-        case .linux where engine == .hypervisor, .freeBSD:
+        case .linux where engine == .hypervisor, .freeBSD, .android:
             // No TPM, and a clock that counts UTC from each start, as Linux and FreeBSD keep it (ADR-0187, ADR-0207).
             VirtualMachineSpec(
                 id: id,
@@ -589,6 +589,7 @@ public enum GuestOperatingSystem: String, Codable, Hashable, Sendable, CaseItera
     case macOS
     case windows
     case freeBSD
+    case android
 }
 
 extension GuestOperatingSystem {
@@ -599,13 +600,14 @@ extension GuestOperatingSystem {
         case .macOS: "macOS"
         case .windows: "Windows"
         case .freeBSD: "FreeBSD"
+        case .android: "Android"
         }
     }
 
     // FreeBSD has no virtio socket driver and no build of OSMates' guest agent: its machine is reached by ssh, its
-    // screen and its input (ADR-0207).
+    // screen and its input (ADR-0207). Android's image takes no other program: adbd is its way in (ADR-0296).
     public var hasGuestAgent: Bool {
-        self != .freeBSD
+        self != .freeBSD && self != .android
     }
 
     public static let noGuestAgentReason = noGuestAgentReason(in: .english)

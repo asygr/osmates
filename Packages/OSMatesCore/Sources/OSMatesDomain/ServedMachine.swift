@@ -10,12 +10,14 @@ public struct ServedSummary: Codable, Hashable, Sendable {
     public enum System: String, Codable, Hashable, Sendable, CaseIterable {
         case linux, macOS, windows, freeBSD
 
-        public init(_ system: GuestOperatingSystem) {
+        // Nil for Android, which the API has no word for.
+        public init?(_ system: GuestOperatingSystem) {
             switch system {
             case .linux: self = .linux
             case .macOS: self = .macOS
             case .windows: self = .windows
             case .freeBSD: self = .freeBSD
+            case .android: return nil
             }
         }
     }

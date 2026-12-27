@@ -33,7 +33,7 @@ class VirtioPCIFunction: PCIFunction, @unchecked Sendable {
 
     let memory: GuestMemory
     let deviceLock = NSLock()
-    private let offeredFeatures: UInt64
+    let offeredFeatures: UInt64
     private var deviceFeatureSelect: UInt32 = 0
     private var driverFeatureSelect: UInt32 = 0
     private(set) var negotiatedFeatures: UInt64 = 0
@@ -41,7 +41,7 @@ class VirtioPCIFunction: PCIFunction, @unchecked Sendable {
     private var configurationVector = VirtioPCIFunction.noVector
     private var configurationGeneration: UInt8 = 0
     private var queueSelect: UInt16 = 0
-    private let queueSizes: [UInt16]
+    let queueSizes: [UInt16]
     // The BAR whose start holds the structures; the driver finds them through the capabilities.
     let structuresBAR: Int
     var queues: [Virtqueue]

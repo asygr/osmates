@@ -217,7 +217,7 @@ struct WelcomeDesktopForm: View {
                 Text(verbatim: WelcomeWords.system)
             }
             switch desktop.template.system {
-            case .linux, .freeBSD:
+            case .linux, .freeBSD, .android:
                 linuxRow
             case .windows:
                 isoRow

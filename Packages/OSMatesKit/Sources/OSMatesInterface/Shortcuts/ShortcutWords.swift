@@ -152,7 +152,8 @@ public enum ShortcutSystem: String, CaseIterable, Sendable {
             case .macOS: .macOS
             case .windows: .windows
             case .freeBSD: .freeBSD
-            case nil: .unknown
+            // App Intents' picker has no Android.
+            case .android, nil: .unknown
             }
     }
 

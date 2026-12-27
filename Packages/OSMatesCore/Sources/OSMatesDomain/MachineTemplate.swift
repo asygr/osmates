@@ -108,7 +108,7 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
         switch system {
         case .windows, .macOS: true
         case .linux: [.cloudImage, .diskImage].contains(source) && !becomesTemplate
-        case .freeBSD: false
+        case .freeBSD, .android: false
         }
     }
 
@@ -124,7 +124,7 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
         switch system {
         case .windows: source != .otherApp
         case .linux: takesPassword && isDesktop
-        case .macOS, .freeBSD: false
+        case .macOS, .freeBSD, .android: false
         }
     }
 
@@ -154,7 +154,7 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
         return switch system {
         case .windows, .macOS: true
         case .linux: takesUserData || installer?.takesLocale == true
-        case .freeBSD: false
+        case .freeBSD, .android: false
         }
     }
 
@@ -214,6 +214,7 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
         case .windows: return id == WindowsInstallation.catalogID ? "Windows 11" : "Windows"
         case .macOS: return "macOS"
         case .freeBSD: return "FreeBSD"
+        case .android: return "Android"
         case .linux: break
         }
         let families: [(prefix: String, name: String)] = [
@@ -494,13 +495,13 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
         id == importID || imports.contains { $0.id == id }
     }
 
-    // Nil for FreeBSD, which no survey finds.
+    // Nil for FreeBSD and Android, which no survey finds.
     public static func imported(for system: GuestOperatingSystem) -> MachineTemplate? {
         switch system {
         case .windows: windowsImport
         case .linux: linuxImport
         case .macOS: macOSImport
-        case .freeBSD: nil
+        case .freeBSD, .android: nil
         }
     }
 

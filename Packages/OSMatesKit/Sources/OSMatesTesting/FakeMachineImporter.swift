@@ -145,7 +145,7 @@ extension ImportSurvey {
                 WindowsBoot(
                     machine: 0xAA64, partition: 1, firstLBA: 2048, sectors: 204_800, partitionGUID: guid,
                     hasRemovableLoader: true, bitLockerPartitions: [3]))
-        case .linux, .freeBSD:
+        case .linux, .freeBSD, .android:
             .linux(
                 LinuxBoot(
                     partition: 1, firstLBA: 2048, sectors: 262_144, partitionGUID: guid,
