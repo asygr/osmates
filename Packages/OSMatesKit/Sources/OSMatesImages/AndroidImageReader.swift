@@ -5,7 +5,7 @@ import OSMatesDomain
 
 // A handed Android image zip read through its descriptor, with pread only, in a child of osmatesd's: the archive, the
 // signatures and hashes of its verified boot data, and its sparse images. A fault there fails one inspection or
-// creation. The hashtrees inside `super` are the guest's to check, on each read.
+// creation. The hashtrees inside `super` are the guest's to check, on each read (ADR-0298).
 public struct AndroidImageReader: Sendable {
     public static let argument = "--read-android-image"
 

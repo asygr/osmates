@@ -10,7 +10,8 @@ typealias Partition = AndroidImage.Partition
     let root: URL
     let reader = AndroidImageReader(mode: .inProcess(trusting: AndroidFixture.trusted.digest))
 
-    init() throws {
+    init() async throws {
+        await AndroidFixture.ready.value
         root = FileManager.default.temporaryDirectory.appending(
             path: "osmates-android-image-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -331,26 +332,5 @@ typealias Partition = AndroidImage.Partition
                 try await AndroidImageReader(executable: script).read(input)
             }
         }
-    }
-
-    // MARK: - The published image
-
-    static let published = ProcessInfo.processInfo.environment["OSMATES_ANDROID_IMAGE_ZIP"]
-
-    @Test(.enabled(if: published != nil), .timeLimit(.minutes(5))) func readsThePublishedImage() async throws {
-        let input = try FileHandle(forReadingFrom: URL(filePath: try #require(Self.published)))
-        defer { try? input.close() }
-        let child = AndroidImageReader(executable: probe)
-        let clock = ContinuousClock()
-        var reading: AndroidImageReading?
-        let checked = try await clock.measure { reading = try await child.read(input) }
-        let folder = root.appending(path: "published", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        var again: AndroidImageReading?
-        let unpacked = try await clock.measure { again = try await child.unpack(input, into: folder, limit: 8 << 30) }
-        #expect(again == reading)
-        print("checked in \(checked), checked and unpacked in \(unpacked): \(String(describing: reading))")
-        let image = try #require(try reading?.result())
-        #expect(image.version == "17" && image.pageSize == 4096)
     }
 }

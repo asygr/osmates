@@ -248,7 +248,8 @@ let package = Package(
         .testTarget(
             name: "OSMatesImagesTests",
             dependencies: [
-                core, "OSMatesImages", "OSMatesExpectations", "OSMatesTesting", "OSMatesUnpackerProbe",
+                core, "OSMatesImages", "OSMatesHypervisor", "OSMatesExpectations", "OSMatesTesting",
+                "OSMatesUnpackerProbe",
                 .product(name: "SwiftASN1", package: "swift-asn1"),
             ],
             resources: [.copy("Fixtures")]),

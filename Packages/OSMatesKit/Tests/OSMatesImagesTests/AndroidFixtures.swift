@@ -24,7 +24,17 @@ struct AndroidFixture {
     // The images of an unchanged fixture, made and signed once.
     static let whole = AndroidFixture().images()
     static let trusted = AndroidSigner()
-    static let other = AndroidSigner()
+    // The same key laid out with another precomputed number, which makes it another to the reader.
+    static let other = trusted.laidOutAnew()
+    // An RSA key takes seconds to make: suites wait for it here, off the threads every other test runs on.
+    static let ready = Task {
+        await withCheckedContinuation { made in
+            DispatchQueue.global().async {
+                _ = whole
+                made.resume()
+            }
+        }
+    }
 
     func fingerprint(product: String? = nil) -> String {
         "generic/\(product ?? self.product)/vsoc_arm64_only:\(version)/CP4A.261205.010/\(build):\(type)/test-keys"
@@ -139,6 +149,15 @@ struct AndroidFixture {
 struct AndroidSigner: @unchecked Sendable {
     private let key: SecKey
     let publicKey: Data
+
+    private init(key: SecKey, publicKey: Data) {
+        self.key = key
+        self.publicKey = publicKey
+    }
+
+    func laidOutAnew() -> AndroidSigner {
+        AndroidSigner(key: key, publicKey: publicKey.dropLast() + Data([1]))
+    }
 
     var digest: String { Data(SHA256.hash(data: publicKey)).hexText }
 
