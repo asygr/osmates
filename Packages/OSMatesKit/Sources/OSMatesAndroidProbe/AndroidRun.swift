@@ -154,6 +154,10 @@ final class AndroidRun: Sendable {
             // What a port forward to the guest does: a connection in the guest to its own port.
             let answer = try await bridge { try $0.exchange("tcp:\(rest)", Bridge.greeting) }
             say("port \(rest) answered \(answer.count) bytes: \(String(decoding: answer.prefix(120), as: UTF8.self))")
+        case "bridge":
+            let machine = machine
+            try BridgeSocket.listen(at: rest) { try await machine.openTransport(port: Self.bridgePorts[0]) }
+            say("\(rest) leads to adbd")
         case "hold": try await machine.pause()
         case "go": try await machine.resume()
         case "stats": printStatistics()
