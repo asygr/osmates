@@ -132,8 +132,9 @@ extension VirtualMachineCommand {
             help: ArgumentHelp(
                 "macOS: an official release to install instead of the newest, such as 26.6.2.",
                 discussion: """
-                    Every release of macOS 26 and 27 that Apple has a restore image of. This Mac may need a software \
-                    update for a newer one. One older than macOS 27 runs Setup Assistant in the machine's window.
+                    Every release of macOS 26 and 27 that Apple has a restore image of, and the last one of macOS 15 \
+                    and 14. This Mac may need a software update for a newer one. One older than macOS 27 runs Setup \
+                    Assistant in the machine's window.
                     """,
                 valueName: "version"))
         var macosVersion: MacOSVersionArgument?
