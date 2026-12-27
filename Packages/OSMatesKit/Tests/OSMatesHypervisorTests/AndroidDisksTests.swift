@@ -106,6 +106,34 @@ import Testing
         #expect(Data(bytes.suffix(33 * 512).prefix(32 * 512)) == table.entries)
     }
 
+    @Test func keepsThePersonsDataOnADiskOfItsOwn() throws {
+        for (index, name) in (AndroidDisks.slotted + ["super"]).enumerated() {
+            try Data(repeating: UInt8(index + 1), count: 4096).write(to: folder.appending(path: "\(name).img"))
+        }
+        let key = try #require(Self.key)
+        let configuration = AndroidBootConfiguration(
+            settings: .init(serialNumber: "ONE", memorySize: 4 << 30, density: 320))
+        let disks = ["system", "instance", "data"].map { folder.appending(path: "\($0).disk") }
+        try AndroidDisks.writeSystem(images: folder, to: disks[0])
+        try AndroidDisks.writeInstance(
+            configuration: configuration, signer: AndroidVerifiedBoot(pem: key.pem, publicKey: key.publicKey),
+            to: disks[1])
+        try AndroidDisks.writeData(size: 96 << 20, to: disks[2])
+        let tables = try disks.map { try table(of: $0) }
+        let names = tables.map { table, _ in table.partitions.map { name($0, in: table) } }
+        #expect(
+            names[0] == [
+                "boot_a", "boot_b", "init_boot_a", "init_boot_b", "misc", "pvmfw_a", "pvmfw_b", "super", "vbmeta_a",
+                "vbmeta_b", "vbmeta_system_a", "vbmeta_system_b", "vbmeta_system_dlkm_a", "vbmeta_system_dlkm_b",
+                "vbmeta_vendor_dlkm_a", "vbmeta_vendor_dlkm_b", "vendor_boot_a", "vendor_boot_b",
+            ])
+        #expect(names[1] == ["uboot_env", "vbmeta", "frp", "bootconfig"])
+        #expect(names[2] == ["metadata", "userdata"])
+        #expect(tables[2].0.partitions.map(\.blocks) == [64 << 11, 96 << 11])
+        let allocated = try disks[2].resourceValues(forKeys: [.fileAllocatedSizeKey]).fileAllocatedSize
+        #expect((allocated ?? .max) < 32 << 20, "Android formats what is blank")
+    }
+
     @Test func keepsAFileThatIsThere() throws {
         let disk = folder.appending(path: "disk.img")
         try Data([1]).write(to: disk)
@@ -290,6 +318,7 @@ import Testing
         }
         let first = Array("acceleration:0:9.80665:0\n".utf8)
         #expect(reports.value.starts(with: AML.bytes(UInt32(2) | 1 << 31) + AML.bytes(UInt32(first.count)) + first))
+        #expect(reports.value.contains(Data("proximity:1\n".utf8)), "or the lock screen takes no touch")
         sensors.stop()
         #expect(!sensors.isReporting)
     }

@@ -216,7 +216,7 @@ let package = Package(
         // Boots an Android image for virtual machines on the engine, outside the app. As the state probe, it builds in
         // Debug and is signed ad hoc.
         .executableTarget(
-            name: "OSMatesAndroidProbe", dependencies: ["OSMatesHypervisor", core],
+            name: "OSMatesAndroidProbe", dependencies: ["OSMatesEgress", "OSMatesHypervisor", core],
             exclude: ["OSMatesAndroidProbe.entitlements"]),
         // osmatesd's unpacker child, which ImageUnpackerTests run as its parent does (ADR-0090).
         .executableTarget(name: "OSMatesUnpackerProbe", dependencies: ["OSMatesImages"]),

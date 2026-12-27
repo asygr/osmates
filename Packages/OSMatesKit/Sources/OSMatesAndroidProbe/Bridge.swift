@@ -43,7 +43,7 @@ final class Bridge {
         self.handle = handle
         var limit = timeval(tv_sec: 120, tv_usec: 0)
         setsockopt(handle.fileDescriptor, SOL_SOCKET, SO_RCVTIMEO, &limit, socklen_t(MemoryLayout<timeval>.size))
-        try send(.connect, Self.version, Self.largestPayload, Data("host::features=cmd".utf8))
+        try handle.write(contentsOf: Self.greeting)
         let answer = try receive()
         switch answer.command {
         case .connect: banner = String(decoding: answer.payload, as: UTF8.self)
@@ -84,11 +84,36 @@ final class Bridge {
         }
     }
 
-    private func send(_ command: Command, _ first: UInt32, _ second: UInt32, _ payload: Data = Data()) throws {
+    // What a service answers first to `request`.
+    func exchange(_ service: String, _ request: Data) throws -> Data {
+        let stream = nextStream
+        nextStream += 1
+        try send(.open, stream, 0, Data(service.utf8) + [0])
+        guard case let opened = try receive(), opened.command == .okay else {
+            throw ProbeError.bridge("adbd refused \(service)")
+        }
+        try send(.write, stream, opened.first, request)
+        while true {
+            let message = try receive()
+            switch message.command {
+            case .okay: continue
+            case .write: return message.payload
+            default: throw ProbeError.bridge("\(service) ended without an answer")
+            }
+        }
+    }
+
+    // How a client of adbd starts.
+    static let greeting = packet(.connect, version, largestPayload, Data("host::features=cmd".utf8))
+
+    private static func packet(_ command: Command, _ first: UInt32, _ second: UInt32, _ payload: Data) -> Data {
         let sum = payload.reduce(UInt32(0)) { $0 &+ UInt32($1) }
         let words = [command.rawValue, first, second, UInt32(payload.count), sum, ~command.rawValue]
-        try handle.write(contentsOf: Data(words.flatMap { word in withUnsafeBytes(of: word.littleEndian, Array.init) }))
-        if !payload.isEmpty { try handle.write(contentsOf: payload) }
+        return Data(words.flatMap { word in withUnsafeBytes(of: word.littleEndian, Array.init) }) + payload
+    }
+
+    private func send(_ command: Command, _ first: UInt32, _ second: UInt32, _ payload: Data = Data()) throws {
+        try handle.write(contentsOf: Self.packet(command, first, second, payload))
     }
 
     private func receive() throws -> Message {
