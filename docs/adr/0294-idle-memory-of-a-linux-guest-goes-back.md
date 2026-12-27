@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-27
 ---
 
@@ -39,7 +39,9 @@ date: 2026-12-27
 3. **A vCPU waits and runs again.** A data or instruction abort in RAM takes the lock a replacement holds, and the
    vCPU enters the guest again with its PC unchanged. Translation, access flag and permission faults count: macOS
    passes on the fault it was handling when the block went away. After 100 aborts in a row without a replacement
-   between them the machine stops with the exception, as for any fault the engine can't handle.
+   between them the machine stops with the exception, as for any fault the engine can't handle. In the GPU's memory
+   an access flag fault now runs again as a translation fault does
+   ([ADR-0193](0193-accelerated-gpu-on-the-engine.md)).
 4. **A virtio balloon that only listens.** PCI `1af4:1045`, class `ff0000`, with free page reporting as its one feature
    and five queues of 128. Every queue after deflateq reports, so 2 and 4 both work. `num_pages` is 0 for good, and what
    a driver puts in inflateq comes back with nothing done: OSMates takes no memory from a guest

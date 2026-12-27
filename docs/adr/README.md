@@ -299,4 +299,4 @@ and 0137 to 0140 were never used.
 | 0290 | [A Linux guest's clipboard carries images and files, through a helper that owns it](0290-images-and-files-on-a-linux-clipboard.md) | accepted |
 | 0291 | [The right Command key can be the Windows key beside Mac Style's shortcuts](0291-the-right-command-key-as-the-windows-key.md) | accepted |
 | 0292 | [A new macOS machine installs a release the person chooses, from a list OSMates ships](0292-choose-the-macos-version.md) | accepted |
-| 0294 | [Memory a Linux guest no longer uses goes back to the Mac while it runs](0294-idle-memory-of-a-linux-guest-goes-back.md) | proposed |
+| 0294 | [Memory a Linux guest no longer uses goes back to the Mac while it runs](0294-idle-memory-of-a-linux-guest-goes-back.md) | accepted |

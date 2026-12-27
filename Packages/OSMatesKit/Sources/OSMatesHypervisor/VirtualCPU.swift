@@ -486,9 +486,10 @@ final class VirtualCPU: @unchecked Sendable {
         framebuffer: HostVisibleRegion? = nil
     ) throws -> DataAbort {
         let regions = [hostVisible, framebuffer].compactMap(\.self)
-        // Translation faults only (DFSC 0b0001xx): any other fault on a page the region maps would come back at once.
-        let isTranslation = syndrome & 0x3C == 0x04
-        if isTranslation {
+        // Translation and access flag faults (DFSC 0b0001xx and 0b0010xx): macOS passes the second on when the page went
+        // away while it handled one (ADR-0294). Any other fault on a page the region maps would come back at once.
+        let isUnmapped = (0x04...0x0B).contains(syndrome & 0x3F)
+        if isUnmapped {
             for region in regions {
                 if let fault = region.fault(at: address) { return .again(fault, bar: region.bar) }
             }
@@ -496,7 +497,7 @@ final class VirtualCPU: @unchecked Sendable {
         guard syndrome & (1 << 24) != 0 else {
             for region in regions {
                 guard let state = region.state(at: address) else { continue }
-                let kind = isTranslation ? "" : ", not a translation fault,"
+                let kind = isUnmapped ? "" : ", not a fault of a page that went away,"
                 Self.logger.notice(
                     "The guest's data abort at \(ProcessorIdentity.hex(address), privacy: .public) (syndrome \(ProcessorIdentity.hex(syndrome), privacy: .public))\(kind, privacy: .public) stops the machine in the GPU's \(region.name, privacy: .public): \(state, privacy: .public) (ADR-0193)"
                 )
