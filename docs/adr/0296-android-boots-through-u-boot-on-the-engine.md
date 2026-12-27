@@ -1,0 +1,72 @@
+---
+status: accepted
+date: 2026-12-28
+---
+
+# ADR-0296: Android boots through its own U-Boot on the engine, with Cuttlefish's devices
+
+## Context
+
+- The Android Open Source Project publishes Cuttlefish images for arm64, a phone made to run in a virtual machine. Its
+  drivers are virtio's, and its host side is open source.
+- The image starts as a phone does. The bootloader reads slot and recovery messages from `misc`, checks the partitions
+  against `vbmeta`, joins the kernel of `boot` with the ramdisks of `init_boot` and `vendor_boot`, and passes
+  `androidboot.*` properties in bootconfig.
+- The image has partitions for a phone's flash but no disk. Cuttlefish's host makes the disks, the `bootconfig`
+  partition and the bootloader's environment.
+- Services in the image wait for the host at fixed ports of a virtio console. A port with nobody behind it is
+  enough for most. The OEM lock and the sensors need an answer, or the system server never starts.
+
+## Decision
+
+1. **Google's U-Boot is the firmware.** `bootloader.qemu` of the same build, in the engine's code flash, is what
+   Cuttlefish starts with by default. It does verified boot, slots, recovery and bootconfig, so the engine has no
+   Android loader of its own and no file of the image changes.
+2. **Three disks**, sparse GPT files on virtio block devices (VIRTIO 1.3, 5.2), as Cuttlefish's are. `system` holds the
+   image's partitions and `misc`, and an update replaces it. `instance` holds what the host writes for one machine: the
+   bootloader's environment, the `bootconfig` partition with its own signed `vbmeta`, and `frp`. `data` holds
+   `metadata` and `userdata`, blank at first, which Android formats at its first start.
+3. **One console with 20 ports**, in Cuttlefish's order, with `VIRTIO_CONSOLE_F_MULTIPORT` (5.3). A port nobody reads
+   drops its bytes. The console serves its queues from FEATURES_OK on when it has several ports, since U-Boot's driver
+   uses the control queues before DRIVER_OK.
+4. **The host answers two services**, in the framing of Cuttlefish's `transport/channel.h`: the OEM lock, which starts
+   locked and is saved with the machine's memory, and the sensors of a phone at rest, as in its `sensors_simulator`.
+   All eight report every second. Cuttlefish leaves out proximity, and without it the lock screen takes every touch for
+   one in a pocket.
+5. **Keys and pictures stay in the guest.** KeyMint and Gatekeeper are the image's own software versions, and
+   SwiftShader draws. They are for development, not a hardware-backed key store. The modem's and the Thread radio's
+   services are off by `androidboot.vendor.apex`, since their host sides are missing and they restart for ever.
+6. **`GuestOperatingSystem.android`** runs on the engine alone and has no guest agent. It gets the virtio socket,
+   console, entropy and balloon devices of a Linux guest, and the touchscreens, keyboard and sound of
+   [ADR-0295](0295-touch-keyboard-and-sound-over-virtio.md).
+7. **The network card is the guest's third.** The image renames `eth0` for a modem, and its connectivity overlay marks
+   the network of `eth1` as restricted, so no app may use it. Two cards whose links are down come first. Android then
+   takes `eth2` as Ethernet by itself, and there is no Wi-Fi network to join.
+8. **adbd is not on the network.** The image's adbd takes TCP 5555 and asks for no key, so the worker's filter drops
+   every segment to that port, over IPv4 and IPv6, whatever the machine's network access is. OSMates reaches adbd over
+   the virtio socket.
+9. **Nothing offers it yet.** No template, command or window makes an Android machine. `OSMatesAndroidProbe`, a
+   development tool, makes the disks and runs the machine. The remote API and the reports have no word for Android, so
+   they name no system for it or leave the machine out.
+
+## Consequences
+
+- The published image boots to its home screen unchanged, with verified boot green and SELinux enforcing, and it
+  suspends and restores.
+- There is no shared clipboard. Android's own monitor for emulators runs with `androidboot.qemu=1`, but the image's
+  SELinux policy denies it a virtio socket, and it tries again ten times a second.
+- Bluetooth has no controller. Its app stops and starts every 25 seconds until Bluetooth is turned off in Android.
+- The scanout keeps its size when Android turns the screen. The guest names the rotation on its kernel console.
+- An OEM lock change lasts across a suspend, but not across a power off.
+- U-Boot is under GPL-2.0. A release that ships the binary has to offer its source; one that downloads it does not
+  hand it out.
+- Messages that explain a missing guest agent still name FreeBSD. They need their own words before a person can have an
+  Android machine.
+
+## Alternatives
+
+- The Generic Bootloader on EDK2. It needs Android's own UEFI protocols, which the engine's EDK2 lacks, and the image
+  has no such file.
+- Loading the kernel directly. It skips verified boot, slots and recovery, and the engine would have to follow every
+  change of Android's boot image format.
+- NVMe, as other machines have. Cuttlefish gives the image virtio block devices, so nothing tests it with NVMe.

@@ -502,7 +502,9 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   packet sent to it from outside that set. `host` is the Mac at its other addresses, which ranges never reach; the
   relay never connects to the Mac or over `lo0`; in allowlist and blocked, broadcast and multicast by either destination
   carry only the link's own messages
-  ([ADR-0153](adr/0153-guest-isolation-from-host-loopback.md)).
+  ([ADR-0153](adr/0153-guest-isolation-from-host-loopback.md)). TCP to
+  port 5555 of an Android machine is dropped in every mode, from the Mac and other machines too, since the image's adbd
+  gives anyone a shell ([ADR-0296](adr/0296-android-boots-through-u-boot-on-the-engine.md)).
 - Credential flows ([ADR-0160](adr/0160-proxy-credentials.md)): while a machine has grants, the filter diverts a SYN to
   an address its own DNS answered for a granted host and port, refuses UDP there with ICMP port unreachable so that
   HTTP/3 can't pass the proxy, and the worker's relay reads the guest's ClientHello, at most 16 KiB. A hello to a
@@ -1543,6 +1545,10 @@ These input surfaces have no fuzz target. The list includes features not yet imp
 
 - **Installer ISOs**: autoinstall, kickstart and preseed data.
 - **Remote API formats**: pairing links in `OSMatesRemoteProtocol`, which no program of the Mac reads.
+- **Android machines** ([ADR-0296](adr/0296-android-boots-through-u-boot-on-the-engine.md)), which nothing in the app
+  makes yet: virtio-blk requests (`VirtioBlock.swift`), the control messages of a console with several ports
+  (`VirtioConsole.swift`), the OEM lock's and the sensors' requests (`AndroidConsole.swift`), and a downloaded image's
+  sparse files (`AndroidDisks.swift`). Each needs a target before the app offers Android.
 
 ## Residual risks
 
