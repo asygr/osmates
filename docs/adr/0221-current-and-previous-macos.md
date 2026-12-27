@@ -55,7 +55,7 @@ date: 2026-12-03
    packages and the private package (`platforms: [.macOS("26.4")]`), the xcframeworks `build-virgl.sh` and
    `build-libtpms.sh` make, and `scripts/test/metal-probe`. `LSMinimumSystemVersion` comes from the target, so
    LaunchServices refuses the app on 26.0 to 26.3 with Apple's message. The macOS guest agent and its capture tool are
-   built for 26.0, as a guest can have any macOS 26 ([ADR-0292](0292-choose-the-macos-version.md)). macOS 26 also runs
+   built for 14.0, the oldest guest New Machine offers ([ADR-0292](0292-choose-the-macos-version.md)). macOS 26 also runs
    on Intel Macs, and at a 26.4 target Xcode's standard architectures add `x86_64`: `EXCLUDED_ARCHS = x86_64` in the
    xcconfig keeps the project's targets on Apple silicon, and `make`, the release's archive and `sbom.sh` pass
    `EXCLUDED_ARCHS="x86_64 arm64e.x1"`, as a setting on `xcodebuild`'s command line replaces the xcconfig's and is the
@@ -179,5 +179,6 @@ date: 2026-12-03
   the host-side tests on GitHub's `macos-26` runner, macOS 26.7.2, for every pull request and push to `main`, and opens
   the Debug app there to its library window. Disk images through `diskutil` and `hdiutil`, ISO, UDF and WIM files, the
   import readers, seed images and the private mount folder are checked on macOS 26 itself, not only by testers.
-- [ADR-0292](0292-choose-the-macos-version.md) on 2026-12-27 offers the releases of the current macOS
-  and the previous one for a new machine.
+- [ADR-0292](0292-choose-the-macos-version.md) on 2026-12-27 offers the releases of the current macOS and the previous
+  one, and the last one of each of the two before, for a new machine. The policy of point 2 is the Mac's: a guest can be
+  older than the Mac OSMates runs on.

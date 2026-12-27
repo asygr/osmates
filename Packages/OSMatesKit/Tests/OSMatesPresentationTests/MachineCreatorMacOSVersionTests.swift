@@ -34,7 +34,7 @@ extension MachineCreatorModelTests {
         let model = try await makeModel(host: .fakeOnTheFloor)
         await model.load()
         try choose("macos", in: model)
-        #expect(model.macOSReleases.allSatisfy { $0.version.major == 26 })
+        #expect(model.macOSReleases.allSatisfy { $0.version.major < 27 })
         try await eventually { model.isEstimateCurrent }
         #expect(!model.canCreate && !model.macOS27NeedsMacOS)
         model.macOSVersion = MacOSVersion(26, 4)
