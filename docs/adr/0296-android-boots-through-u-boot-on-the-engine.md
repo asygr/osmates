@@ -19,9 +19,8 @@ date: 2026-12-28
 
 ## Decision
 
-1. **Google's U-Boot is the firmware.** `bootloader.qemu` of the same build, in the engine's code flash, is what
-   Cuttlefish starts with by default. It does verified boot, slots, recovery and bootconfig, so the engine has no
-   Android loader of its own and no file of the image changes.
+1. **U-Boot is the firmware**, in the engine's code flash, as Cuttlefish starts by default. It does verified boot, slots,
+   recovery and bootconfig, so the engine has no Android loader of its own and no file of the image changes.
 2. **Three disks**, sparse GPT files on virtio block devices (VIRTIO 1.3, 5.2), as Cuttlefish's are. `system` holds the
    image's partitions and `misc`, and an update replaces it. `instance` holds what the host writes for one machine: the
    bootloader's environment, the `bootconfig` partition with its own signed `vbmeta`, and `frp`. `data` holds
@@ -58,8 +57,7 @@ date: 2026-12-28
 - Bluetooth has no controller. Its app stops and starts every 25 seconds until Bluetooth is turned off in Android.
 - The scanout keeps its size when Android turns the screen. The guest names the rotation on its kernel console.
 - An OEM lock change lasts across a suspend, but not across a power off.
-- U-Boot is under GPL-2.0. A release that ships the binary has to offer its source; one that downloads it does not
-  hand it out.
+- U-Boot is under GPL-2.0, so a release that carries it has to offer its source.
 - Messages that explain a missing guest agent still name FreeBSD. They need their own words before a person can have an
   Android machine.
 
