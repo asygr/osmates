@@ -66,7 +66,7 @@ enum VirtioConsoleFuzz {
                     fatalError("virtio-console: another device's state")
                 }
                 // A buffer whose descriptors the guest changed after the device took it is refused (ADR-0103 point 9).
-                saved.receiveHeads.removeAll { head in
+                saved.ports[0].receiveHeads.removeAll { head in
                     device.deviceLock.withLock {
                         (try? device.queues[VirtioConsole.Queue.receive].heldChain(
                             from: head, in: driving.driver.memory)) == nil

@@ -205,7 +205,7 @@ import Testing
         // Each reading of the clock moves it on by `took`, so a sync takes that long by it.
         let took = Mutex(Duration.zero)
         let group = SynchronizationGroup(
-            storage: storage, label: "test.sync", name: "TEST",
+            storage: storage, label: "test.sync", name: "NVMe TEST",
             now: {
                 clock.withLock { now in
                     defer { now += took.withLock { $0 } }

@@ -49,7 +49,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     private var resettable: [any Resettable] = []
     private var deviceTree = Data()
     let gate = MachineGate()
-    private var disks: [NVMeController] = []
+    private var disks: [any MachineDisk] = []
     private var tpm: (any TPMDevice)?
     private var realTimeClock: PL031?
     private let guestRAM: GuestRAM
@@ -91,6 +91,9 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     private var socket: VirtioSocket?
     // A Linux guest's hvc0, and the installer's console input that answers its prompts (ADR-0223).
     private var virtioConsole: VirtioConsole?
+    // An Android machine's devices in place of a PC's.
+    private let android: AndroidBoard?
+    private var androidServices: AndroidServices?
     private var entropy: VirtioEntropy?
     // Takes back the memory a Linux guest no longer uses (ADR-0294).
     private var balloon: VirtioBalloon?
@@ -160,9 +163,10 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         nestedVirtualization: (any NestedVirtualizationSupport)? = nil,
         linearTextures: (any LinearTextureSupport)? = nil, fastestScreenRate: HypervisorEngine.ScreenRate? = nil,
         macOS: HostMacOS = .everyFeature, tpmSeal: TPMSeal? = nil, changes: DiskChangeTracking? = nil,
-        diskChangeFiles: (any DiskChangeFiles)? = nil
+        diskChangeFiles: (any DiskChangeFiles)? = nil, android: AndroidBoard? = nil
     ) throws {
         self.spec = spec
+        self.android = android
         self.tpmSeal = tpmSeal
         handedChanges = changes
         self.diskChangeFiles = diskChangeFiles
@@ -434,13 +438,25 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
                 if !disk.readOnly, let mark = tracker?.marking(disk.image) {
                     TrackedBlockStorage(file, mark: mark)
                 } else { file }
-            let controller = NVMeController(
-                memory: ram, storage: storage,
-                serial: "OSMATES\(index + 1)", namespaceUUID: identity.namespaceUUID(ofDisk: index),
-                subsystemUUID: identity.subsystemUUID(ofDisk: index),
-                interruptLine: interruptLine(forSlot: slots.disk(index)), sendMessage: sendMessage,
-                stalled: { [weak self] path in self?.holdForStorage(path, reason: .volumeFull(path: path)) },
-                recovered: { [weak self] in self?.releaseStorage(disk.image.path) })
+            let serial = "OSMATES\(index + 1)"
+            let stalled: @Sendable (String) -> Void = { [weak self] path in
+                self?.holdForStorage(path, reason: .volumeFull(path: path))
+            }
+            let recovered: @Sendable () -> Void = { [weak self] in self?.releaseStorage(disk.image.path) }
+            let controller: any MachineDisk =
+                if android == nil {
+                    NVMeController(
+                        memory: ram, storage: storage, serial: serial,
+                        namespaceUUID: identity.namespaceUUID(ofDisk: index),
+                        subsystemUUID: identity.subsystemUUID(ofDisk: index),
+                        interruptLine: interruptLine(forSlot: slots.disk(index)), sendMessage: sendMessage,
+                        stalled: stalled, recovered: recovered)
+                } else {
+                    VirtioBlock(
+                        memory: ram, storage: storage, serial: serial, queueCount: spec.cpuCount,
+                        powerManaged: virtioPowerManaged, interruptLine: interruptLine(forSlot: slots.disk(index)),
+                        sendMessage: sendMessage, stalled: stalled, recovered: recovered)
+                }
             disks.append(controller)
             functions[slots.disk(index)] = controller
         }
@@ -518,12 +534,13 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             let prompts = spec.consoleInput.map { words in
                 ConsolePrompts(words, type: { [weak self] reply in self?.virtioConsole?.receive(reply) })
             }
+            let first: VirtioConsole.Output = { bytes in
+                console?.append(bytes, from: .virtio)
+                prompts?.read(bytes)
+            }
             let device = VirtioConsole(
-                memory: ram, powerManaged: virtioPowerManaged,
-                output: { bytes in
-                    console?.append(bytes, from: .virtio)
-                    prompts?.read(bytes)
-                }, interruptLine: interruptLine(forSlot: slot), sendMessage: sendMessage)
+                memory: ram, powerManaged: virtioPowerManaged, ports: android.map(consolePorts(of:)) ?? [first],
+                interruptLine: interruptLine(forSlot: slot), sendMessage: sendMessage)
             consolePrompts = prompts
             virtioConsole = device
             functions[slot] = device
@@ -569,12 +586,22 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
                 code, variables, uart, realTimeClock, configuration, pci, PCIMemoryWindow(host: pci),
                 events, supply,
             ] + trustedPlatform + highWindow)
-        let optional: [(any Resettable)?] = [ramfb, tpm, generationCounter]
+        let optional: [(any Resettable)?] = [ramfb, tpm, generationCounter, androidServices]
         resettable = [code, variables, uart, configuration, pci, events] + optional.compactMap(\.self)
         if !restoring {
             followTheBattery()
         }
         isBuilt = true
+    }
+
+    private func consolePorts(of board: AndroidBoard) -> [VirtioConsole.Output] {
+        let services = AndroidServices(
+            lock: board.lock,
+            reply: { [weak self] port, bytes in self?.virtioConsole?.receive(bytes, onPort: port.rawValue) },
+            report: { [weak self] port, bytes in self?.virtioConsole?.offer(bytes, onPort: port.rawValue) })
+        androidServices = services
+        let ignored: VirtioConsole.Output = { _ in }
+        return AndroidConsole.allCases.map { services.output(of: $0) ?? board.outputs[$0] ?? ignored }
     }
 
     // Without them the guest is told of no cache, as before ADR-0076.
@@ -871,6 +898,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         networkDevice?.stop()
         fileSystem?.stop()
         socket?.stop()
+        androidServices?.stop()
         virtioConsole?.stop()
         entropy?.stop()
         balloon?.stop()
@@ -1095,6 +1123,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             try display.restore(state)
         }
         let notifies = try saved.generation.map { try generationCounter?.restore($0) ?? false } ?? false
+        if let state = saved.android { androidServices?.restore(state) }
         input.releaseAfterRestore()
         followTheBattery()
         return notifies
@@ -1584,7 +1613,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
 
     // A command the guest sent before the hold may still be saving the TPM's state; then each disk's commands end and
     // are synced.
-    private func settle(_ quiesced: [NVMeController]) throws {
+    private func settle(_ quiesced: [any MachineDisk]) throws {
         while tpm?.isExecuting == true {
             if let stall = gate.read({ holds, _ in holds.stalls.first }) {
                 throw HypervisorError.snapshotFailed(stall.reason.cause)
@@ -1610,7 +1639,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         let saved = try processors.save(host: try ProcessorIdentity.host(midr: cpus[0].midr, features: [:]))
         let machine = MachineState.Machine(
             shape: try shape(), devices: try bus.devices.map { try $0.capture() }, displays: displays.map(\.saved),
-            generation: generationCounter?.saved)
+            generation: generationCounter?.saved, android: androidServices?.saved)
         let state = MachineState(
             engineRevision: engineRevision, savedAt: .now, hostBuild: MachineState.currentHostBuild,
             processor: saved.processor,
@@ -1754,7 +1783,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     // A guest whose driver has not taken the device, or with nothing listening, is refused at once instead.
     static let socketAnswer = Duration.seconds(5)
 
-    private func openTransport(port: UInt32) async throws -> FileHandle {
+    func openTransport(port: UInt32) async throws -> FileHandle {
         switch transport {
         case .serialPort:
             return try serialPort.open()

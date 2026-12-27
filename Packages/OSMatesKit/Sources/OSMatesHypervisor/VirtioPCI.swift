@@ -148,8 +148,13 @@ class VirtioPCIFunction: PCIFunction, @unchecked Sendable {
     // The device starts over, with `deviceLock` held.
     func resetDeviceSpecific() {}
 
+    // Whether the queues are used from FEATURES_OK on, for a driver that sets DRIVER_OK only after its first requests,
+    // against 3.1.1.
+    var servesBeforeDriverOK: Bool { false }
+    private var isDriverUp: Bool { status & (servesBeforeDriverOK ? Self.featuresOK : Self.driverOK) != 0 }
+
     // Whether work may use the queues: the driver set DRIVER_OK, and the machine is not torn down.
-    var isDriverReady: Bool { status & Self.driverOK != 0 && !isStopped }
+    var isDriverReady: Bool { isDriverUp && !isStopped }
 
     // The vector a configuration change goes to, when the driver turned MSI-X on and gave it one; with `deviceLock`
     // held.
@@ -358,7 +363,7 @@ class VirtioPCIFunction: PCIFunction, @unchecked Sendable {
             case Region.notify..<Region.notify + Region.size:
                 // The queue's index, at its notification address (4.1.5.2).
                 let queue = Int((offset - Region.notify) / UInt64(Self.notifyMultiplier))
-                guard status & Self.driverOK != 0, queues.indices.contains(queue), queues[queue].enabled else {
+                guard isDriverUp, queues.indices.contains(queue), queues[queue].enabled else {
                     return
                 }
                 process(queue: queue)

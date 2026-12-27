@@ -26,6 +26,7 @@ indirect enum DeviceState: Codable, Equatable, Sendable {
     case rootPort(PCIRootPort.SavedState)
     case xhci(XHCIController.SavedState)
     case nvme(NVMeController.SavedState)
+    case block(VirtioBlock.SavedState)
     case gpu(VirtioGPU.SavedState)
     case acceleratedGPU(AcceleratedVirtioGPU.SavedState)
     case network(VirtioNet.SavedState)
@@ -58,6 +59,7 @@ indirect enum DeviceState: Codable, Equatable, Sendable {
         case .rootPort: "the PCI Express root port"
         case .xhci: "the USB controller"
         case .nvme: "an NVMe controller"
+        case .block: "a virtio disk"
         case .gpu: "the virtio GPU"
         case .acceleratedGPU: "the virtio GPU with 3D acceleration"
         case .network: "the virtio network device"
