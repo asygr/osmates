@@ -1998,7 +1998,8 @@ extension VirtualMachineSupervisorTests {
         let supervisor = makeSupervisor()
         let machine = try await libraryMachine(supervisor)
 
-        await #expect(throws: ServiceError.unknownMachine(machine.id)) { try await supervisor.pause(machine.id) }
+        await #expect(throws: ServiceError.machineNotRunning("dev")) { try await supervisor.pause(machine.id) }
+        await #expect(throws: ServiceError.machineNotRunning("dev")) { try await supervisor.resume(machine.id) }
         #expect(control.pauseCalls.isEmpty)
     }
 

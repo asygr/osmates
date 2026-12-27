@@ -794,10 +794,8 @@ public actor VirtualMachineSupervisor {
         do {
             return try runningMachine(id, allowingPaused: allowingPaused)
         } catch ServiceError.unknownMachine(let unknown) {
-            if let machine = await library.machine(id: unknown), let refusal = await suspendedRefusal(of: machine) {
-                throw refusal
-            }
-            throw ServiceError.unknownMachine(unknown)
+            guard let machine = await library.machine(id: unknown) else { throw ServiceError.unknownMachine(unknown) }
+            throw await suspendedRefusal(of: machine) ?? .machineNotRunning(machine.name)
         }
     }
 
@@ -1568,7 +1566,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
 
     public func resume(_ id: VirtualMachineID) async throws {
         guard records[id]?.status.state == .paused else {
-            _ = try runningMachine(id)
+            _ = try await startedMachine(id)
             throw ServiceError.notPaused(name(of: id))
         }
         try await startedMachine(id, allowingPaused: true).resume()
