@@ -192,6 +192,11 @@ public struct VirtualMachineEvent: Codable, Hashable, Sendable, Identifiable {
         // stop or an agent session's end; a share osmatesd could not read for them (ADR-0168).
         case returnPathsChanged(ReturnPathReport)
         case returnPathsUnwatched(share: String, reason: String)
+        // A document the guest printed waits for the machine's window to show the print panel; it ended, and how; Windows
+        // could not get or lose the Mac's printer (ADR-0293).
+        case printJobWaits(document: String)
+        case printJobEnded(document: String, ending: PrintJobEnding, reason: String?)
+        case printerUnavailable(reason: String)
     }
 
     public var sequence: UInt64
@@ -233,6 +238,10 @@ extension VirtualMachineEvent.Kind: CustomStringConvertible, HostTextConvertible
             "the guest's system volume did not grow: \(guest: reason.description)"
                 + (retries ? "; it tries again at the next start" : "")
         case .clockChanged(let clock): "the guest's clock was \(clock)"
+        case .printJobWaits(let document): "\"\(guest: document)\" waits for the machine's window to be printed"
+        case .printJobEnded(let document, let ending, let reason):
+            "\"\(guest: document)\" \(host: ending.spoken)" + (reason.map { ": \(host: $0)" } ?? "")
+        case .printerUnavailable(let reason): "the Mac's printer could not be set up in Windows: \(guest: reason)"
         case .forwardRefused(let forward, let reason):
             "a connection to Mac port \(host: Self.spoken(forward)) was refused: \(guest: reason)"
         case .sharesMounted(let root, let remounted):
@@ -311,7 +320,7 @@ extension VirtualMachineEvent.Kind: CustomStringConvertible, HostTextConvertible
             .notStartedWhenReady,
             .watchdogLeftStopped, .watchdogRefused, .windowsDriversInstalled, .windowsDriversNotInstalled,
             .rosettaNotRegistered, .screenNotKeptOn, .screenKeptOn(account: .some), .returnPathsChanged,
-            .roamingCheckpointFailed, .idleSuspendRefused:
+            .roamingCheckpointFailed, .idleSuspendRefused, .printJobWaits, .printJobEnded, .printerUnavailable:
             text.description
         case .idleSuspended(let minutes):
             "suspended, as nothing used it for \(minutes) minutes; an agent's next call to it resumes it"
@@ -824,7 +833,7 @@ extension VirtualMachineEvent.Kind {
             .memoryWithinBudget,
             .discInserted, .discEjected, .discUnavailable, .screenKeptOn, .screenNotKeptOn, .watchdogRestarting,
             .watchdogLeftStopped, .watchdogRefused, .idleSuspendRefused, .macOSUpdateNotSaved, .macOSMemoryShort,
-            .returnPathsChanged:
+            .returnPathsChanged, .printJobWaits, .printJobEnded, .printerUnavailable:
             nil
         }
     }
@@ -879,6 +888,7 @@ extension VirtualMachineEvent.Kind: EncodedCases {
         case credential
         case macOSChanged, macOSUpdateNotSaved, macOSMemoryShort
         case returnPathsChanged, returnPathsUnwatched
+        case printJobWaits, printJobEnded, printerUnavailable
     }
 
     public var encodedCase: EncodedCase {
@@ -992,6 +1002,9 @@ extension VirtualMachineEvent.Kind: EncodedCases {
         case .macOSMemoryShort: .macOSMemoryShort
         case .returnPathsChanged: .returnPathsChanged
         case .returnPathsUnwatched: .returnPathsUnwatched
+        case .printJobWaits: .printJobWaits
+        case .printJobEnded: .printJobEnded
+        case .printerUnavailable: .printerUnavailable
         }
     }
 }
@@ -1143,6 +1156,12 @@ extension VirtualMachineEvent.Kind {
         case .returnPathsChanged: self = .returnPathsChanged(try coded.value("report"))
         case .returnPathsUnwatched:
             self = .returnPathsUnwatched(share: try coded.value("share"), reason: try coded.value("reason"))
+        case .printJobWaits: self = .printJobWaits(document: try coded.value("document"))
+        case .printJobEnded:
+            self = .printJobEnded(
+                document: try coded.value("document"), ending: try coded.value("ending"),
+                reason: try coded.optional("reason"))
+        case .printerUnavailable: self = .printerUnavailable(reason: try coded.value("reason"))
         }
     }
 
@@ -1453,6 +1472,17 @@ extension VirtualMachineEvent.Kind {
         case .returnPathsUnwatched(let share, let reason):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(share, "share")
+            try values.encode(reason, "reason")
+        case .printJobWaits(let document):
+            var values = CaseEncoder.values(encodedCase, to: encoder)
+            try values.encode(document, "document")
+        case .printJobEnded(let document, let ending, let reason):
+            var values = CaseEncoder.values(encodedCase, to: encoder)
+            try values.encode(document, "document")
+            try values.encode(ending, "ending")
+            try values.encodeIfPresent(reason, "reason")
+        case .printerUnavailable(let reason):
+            var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(reason, "reason")
         }
     }

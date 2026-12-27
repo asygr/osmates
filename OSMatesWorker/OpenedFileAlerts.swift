@@ -123,7 +123,7 @@ final class OpenedFileAlerts {
         await inform(title, reason.description(in: .app))
     }
 
-    private func inform(_ message: String, _ information: String) async {
+    func inform(_ message: String, _ information: String) async {
         await inTurn { [self] in
             let alert = NSAlert()
             alert.messageText = message

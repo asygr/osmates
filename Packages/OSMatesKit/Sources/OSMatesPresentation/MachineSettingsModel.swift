@@ -12,7 +12,7 @@ public final class MachineSettingsModel {
     public enum Field: Hashable, Sendable {
         case name, hostName
         case processors, memory, processorName, display, network, clipboard, dragAndDrop, policy, recording, mute,
-            microphone, isolate, appLaunchers
+            microphone, isolate, appLaunchers, macPrinter
         case keepsMacAwake, startsAtLogin, suspendsAfterIdle, timeLimit, watchdog, rosetta, acceleratedGraphics,
             displayCount, secureBoot, egress
         case securityKey
@@ -902,6 +902,19 @@ public final class MachineSettingsModel {
 
     public func setAppLaunchers(_ on: Bool) async {
         await enqueue(.setting(.appLaunchers(on)), field: .appLaunchers)
+    }
+
+    // Off until the person turns it on (ADR-0293).
+    public var offersMacPrinter: Bool {
+        configuration?.takesMacPrinter == true
+    }
+
+    public var macPrinter: Bool {
+        configuration?.macPrinter == true
+    }
+
+    public func setMacPrinter(_ on: Bool) async {
+        await enqueue(.setting(.macPrinter(on)), field: .macPrinter)
     }
 
     // MARK: - What it reaches (ADR-0243)

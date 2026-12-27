@@ -64,6 +64,7 @@ import Testing
         machine.roaming = MachineRoaming(
             store: "home", roamingID: String(repeating: "ab", count: 16), mac: String(repeating: "cd", count: 16))
         machine.appLaunchers = false
+        machine.macPrinter = true
         machine.tags = ["work"]
         machine.suspendsAfterIdle = 30
         machine.idleSuspension = date

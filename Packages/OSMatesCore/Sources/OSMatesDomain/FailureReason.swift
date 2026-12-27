@@ -11,6 +11,7 @@ public indirect enum FailureReason: Codable, Hashable, Sendable {
     case noClipboard(ClipboardAbsence)
     case dragAndDrop(DragAndDropError)
     case appLaunchers(AppLaunchersError)
+    case macPrinter(MacPrinterError)
     case share(SharedFolderError)
     case servedShare(ShareProblem)
     case shortcuts(ShortcutProfileError)
@@ -84,6 +85,7 @@ extension FailureReason {
         case let error as ClipboardError: self = .clipboard(error)
         case let error as DragAndDropError: self = .dragAndDrop(error)
         case let error as AppLaunchersError: self = .appLaunchers(error)
+        case let error as MacPrinterError: self = .macPrinter(error)
         case let error as SharedFolderError: self = .share(error)
         case let error as ShareProblem: self = .servedShare(error)
         case let error as ShortcutProfileError: self = .shortcuts(error)
@@ -126,6 +128,7 @@ extension FailureReason {
         case .noClipboard(let reason): reason
         case .dragAndDrop(let reason): reason
         case .appLaunchers(let reason): reason
+        case .macPrinter(let reason): reason
         case .share(let reason): reason
         case .servedShare(let reason): reason
         case .shortcuts(let reason): reason

@@ -137,6 +137,23 @@ extension VirtualMachineSupervisorTests {
         #expect(plain.dragAndDrop == nil, "a plain clone keeps its source's")
     }
 
+    // ADR-0293: the person's clone keeps the Mac's printers; an agent's takes them out of the Windows it copied, and a
+    // sandbox never gets them.
+    @Test func onlyThePersonsCloneKeepsTheMacsPrinters() async throws {
+        let supervisor = makeSupervisor()
+        _ = try await windowsMachine(supervisor)
+        _ = try await supervisor.change(.macPrinter(true), of: "win")
+
+        let copy = try await supervisor.clone(CloneRequest(source: "win", name: "win-copy", tpm: .copy))
+        #expect(copy.macPrinter == true)
+        let sandbox = try await sandbox(of: "win", in: supervisor)
+        #expect(sandbox.macPrinter == false)
+        await #expect(throws: ServiceError.agentSandbox(machine: sandbox.name, refused: .macPrinter)) {
+            _ = try await supervisor.change(.macPrinter(true), of: sandbox.name)
+        }
+        #expect(try #require(await store.configurations[sandbox.id]).macPrinter == false)
+    }
+
     @Test func aSandboxTakesRulesAndBlocked() async throws {
         let supervisor = makeSupervisor()
         _ = try await libraryMachine(supervisor)

@@ -25,6 +25,8 @@ let package = Package(
         .library(name: "OSMatesFUSE", targets: ["OSMatesFUSE"]),
         // AccessoryAccess, the USB devices the person gives OSMates, which only the worker follows (ADR-0191).
         .library(name: "OSMatesAccessories", targets: ["OSMatesAccessories"]),
+        // The IPP printer a Windows guest prints to, which only the worker links (ADR-0293).
+        .library(name: "OSMatesPrinting", targets: ["OSMatesPrinting"]),
         // A machine's FIDO2 security key, CTAPHID and CTAP 2.1, which only the worker links (ADR-0199).
         .library(name: "OSMatesSecurityKey", targets: ["OSMatesSecurityKey"]),
         // virglrenderer on ANGLE's OpenGL ES on Metal, the renderer of accelerated Linux guests.
@@ -77,12 +79,15 @@ let package = Package(
     ],
     targets: [
         .target(name: "OSMatesEgress", dependencies: [core]),
+        // The strict HTTP/1.1 reader of what a guest sends, for the credential proxy and the printer.
+        .target(name: "OSMatesHTTP", dependencies: [core]),
+        .target(name: "OSMatesPrinting", dependencies: [core, "OSMatesHTTP"]),
         // TLS through Network and Security; swift-certificates and swift-asn1 build the authority's certificates and
         // revocation list, which Security does not (ADR-0160 point 6).
         .target(
             name: "OSMatesCredentialProxy",
             dependencies: [
-                core,
+                core, "OSMatesHTTP",
                 .product(name: "X509", package: "swift-certificates"),
                 .product(name: "SwiftASN1", package: "swift-asn1"),
             ]),
@@ -270,7 +275,7 @@ let package = Package(
         .testTarget(
             name: "OSMatesCredentialProxyTests",
             dependencies: [
-                core, "OSMatesCredentialProxy", "OSMatesTesting",
+                core, "OSMatesCredentialProxy", "OSMatesHTTP", "OSMatesTesting",
                 .product(name: "X509", package: "swift-certificates"),
                 .product(name: "SwiftASN1", package: "swift-asn1"),
             ]),
@@ -281,6 +286,9 @@ let package = Package(
         .testTarget(
             name: "OSMatesSecurityKeyTests",
             dependencies: [core, "OSMatesSecurityKey", "OSMatesExpectations", "OSMatesTesting"]),
+        .testTarget(
+            name: "OSMatesPrintingTests",
+            dependencies: [core, "OSMatesPrinting", "OSMatesExpectations", "OSMatesHTTP", "OSMatesTesting"]),
         .testTarget(name: "OSMatesVisionTests", dependencies: [core, "OSMatesTesting"]),
         .testTarget(name: "OSMatesLanguageModelTests", dependencies: [core, "OSMatesLanguageModel", "OSMatesTesting"]),
         .testTarget(

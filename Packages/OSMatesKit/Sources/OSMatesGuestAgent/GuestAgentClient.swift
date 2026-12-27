@@ -1157,6 +1157,14 @@ public final class GuestAgentClient: GuestAgent {
             "tunnel/close", TunnelCloseParams(tunnel: tunnel, reset: reset), timeout: Self.tunnelCallDeadline)
     }
 
+    public func nextPrinterConnection(as tunnel: String, waiting wait: Duration) async throws -> Bool {
+        let wait = min(max(wait, .zero), GuestTunnelLimits.maximumWait)
+        let reply: PrinterNextReply = try await channel.call(
+            "printer/next", PrinterNextParams(tunnel: tunnel, waitMs: Self.milliseconds(wait)),
+            timeout: wait + GuestRequest.waitMargin * 2)
+        return reply.accepted
+    }
+
     private static func milliseconds(_ duration: Duration) -> Int64 {
         let (seconds, attoseconds) = duration.components
         return max(0, seconds * 1000 + attoseconds / 1_000_000_000_000_000)
@@ -1263,6 +1271,15 @@ private struct TunnelRead: Decodable {
 private struct TunnelCloseParams: Encodable {
     let tunnel: String
     let reset: Bool
+}
+
+private struct PrinterNextParams: Encodable {
+    let tunnel: String
+    let waitMs: Int64
+}
+
+private struct PrinterNextReply: Decodable {
+    let accepted: Bool
 }
 
 private struct MountParams: Encodable {

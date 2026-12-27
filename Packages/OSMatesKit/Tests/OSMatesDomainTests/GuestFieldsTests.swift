@@ -105,6 +105,8 @@ import Testing
                             share: "repo", folder: "/r", path: words, kind: .changed, groups: [.hooks], now: words,
                             before: words)
                     ])),
+            .printJobWaits(document: words), .printJobEnded(document: words, ending: .failed, reason: nil),
+            .printerUnavailable(reason: words),
         ]
         let encoded = try kinds.map {
             try Self.json(VirtualMachineEvent(sequence: 1, machine: VirtualMachineID(), name: "vm", kind: $0))

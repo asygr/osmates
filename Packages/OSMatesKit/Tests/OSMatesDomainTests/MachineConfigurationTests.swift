@@ -535,6 +535,12 @@ extension MachineConfigurationTests {
 
         machine.keepsMacAwake = true
         #expect(try MachineConfiguration.decode(try machine.encoded()).keepsMacAwake == true)
+
+        #expect(object["macPrinter"] == nil, "a build before it reads the file as it was")
+        machine.macPrinter = true
+        let read = try MachineConfiguration.decode(try machine.encoded())
+        #expect(read.macPrinter == true)
+        #expect(read.spec(in: MachineBundle(library: URL(filePath: "/M"), id: machine.id)).macPrinter == true)
     }
 
     // ADR-0123 point 1: off by default, and nothing writes it until it is set.

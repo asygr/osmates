@@ -1,7 +1,7 @@
 import Foundation
 import OSMatesDomain
 
-// A response's head as the proxy read it from the service (RFC 9112 4).
+// A response's head as the credential proxy read it from the service (RFC 9112 4).
 public struct ProxyResponseHead: Hashable, Sendable {
     public var version: String
     public var status: Int
@@ -29,7 +29,7 @@ public enum BodyFraming: Hashable, Sendable {
     case close
 }
 
-// Why the proxy refuses what it read: the status it answers the guest with, or, for the service's answers, 502.
+// Why a message is refused: the status the guest gets, or, for an answer of the proxy's service, 502.
 public struct HTTPRefusal: Error, Hashable, Sendable, CustomStringConvertible {
     public enum Kind: Hashable, Sendable {
         case malformed
@@ -62,7 +62,7 @@ public struct HTTPRefusal: Error, Hashable, Sendable, CustomStringConvertible {
 
 // Strict reading of HTTP/1.1 heads and bodies (RFC 9112): every line ends in CRLF, a bare CR or LF, a NUL, obs-fold,
 // whitespace before a colon, a repeated or malformed length, a transfer coding other than chunked, and a length beside
-// a coding are refused, so that the proxy and the service never read a message two ways.
+// a coding are refused, so that no two readers see two messages in one.
 public enum HTTPMessageReader {
     public static let maximumHead = 64 * 1024
     public static let maximumFields = 100
@@ -149,7 +149,7 @@ public enum HTTPMessageReader {
     {
         // The start of HTTP/2's connection preface (RFC 9113 3.4).
         if line.elementsEqual("PRI * HTTP/2.0".utf8) {
-            throw HTTPRefusal(.http2Preface, "HTTP/2 is not served on a granted host.")
+            throw HTTPRefusal(.http2Preface, "HTTP/2 is not served here.")
         }
         let parts = line.split(separator: space, omittingEmptySubsequences: false)
         guard parts.count == 3, !parts[0].isEmpty, parts[0].allSatisfy(isTokenCharacter), !parts[1].isEmpty,
@@ -166,7 +166,7 @@ public enum HTTPMessageReader {
         if digits.count == 8, version.hasPrefix("HTTP/"), digits[6] == UInt8(ascii: "."),
             [digits[5], digits[7]].allSatisfy({ (0x30...0x39).contains($0) })
         {
-            throw HTTPRefusal(.versionNotSupported, "\(version) is not served on a granted host.")
+            throw HTTPRefusal(.versionNotSupported, "\(version) is not served here.")
         }
         throw HTTPRefusal(.malformed, "The version is not HTTP/1.1.")
     }
@@ -293,7 +293,7 @@ public enum HTTPMessageReader {
     }
 
     // 1*DIGIT, at most 18 of them.
-    static func contentLength(_ value: [UInt8]) -> UInt64? {
+    package static func contentLength(_ value: [UInt8]) -> UInt64? {
         guard !value.isEmpty, value.count <= 18, value.allSatisfy({ (0x30...0x39).contains($0) }) else { return nil }
         return UInt64(String(decoding: value, as: UTF8.self))
     }

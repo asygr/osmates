@@ -329,6 +329,9 @@ extension VirtualMachineToolbox {
             if machine.takesAppLaunchers {
                 lines.append(HostText(host: describe(appLaunchers: machine.appLaunchers != false)))
             }
+            if machine.takesMacPrinter {
+                lines.append(HostText(host: describe(macPrinter: machine.macPrinter == true)))
+            }
             if machine.startsAtLogin == true {
                 lines.append(HostText(host: describe(startsAtLogin: true)))
             }
@@ -506,6 +509,9 @@ extension VirtualMachineToolbox {
             if let dragAndDrop = reach.dragAndDrop {
                 lines.append("- Drag and drop: \(dragAndDrop ? "on" : "off")")
             }
+            if let macPrinter = reach.macPrinter {
+                lines.append("- The Mac's printers: \(macPrinter ? "on, through the Mac's print panel" : "off")")
+            }
             lines.append("- Network: \(describe(reaching: reach.network))")
             lines.append("- Credentials: " + listed(reach.credentials))
             lines.append("- USB devices: " + listed(reach.usbDevices.map(\.displayName)))
@@ -601,6 +607,13 @@ extension VirtualMachineToolbox {
         appLaunchers
             ? "Adds its apps to the Applications folder, where each opens in Mac windows of its own."
             : "Doesn't add its apps to the Applications folder."
+    }
+
+    // `vm info`, `vm_info` and `vm set` say it for a Windows machine; only the person turns it on (ADR-0293).
+    public static func describe(macPrinter: Bool) -> String {
+        macPrinter
+            ? "Prints to the Mac's printers: each document waits for the person in the Mac's print panel."
+            : "Doesn't print to the Mac's printers."
     }
 
     // `vm info` and `vm_info` say it only when it is on; `vm set` says either (ADR-0123).

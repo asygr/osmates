@@ -9,7 +9,7 @@ extension VirtualMachineSupervisorTests {
     func reachingWindows(egress: EgressPolicy = EgressPolicy(mode: .allowlist, rules: [try! EgressRule("pypi.org")]))
         async throws -> MachineConfiguration
     {
-        let machine = MachineConfiguration(
+        var machine = MachineConfiguration(
             name: "win", operatingSystem: .windows, cpuCount: 4, memorySize: 8 << 30, diskSize: 64 << 30,
             network: .nat(macAddress: MACAddress.randomLocallyAdministered()),
             display: DisplaySpec(width: 1280, height: 800), account: GuestAccount(user: "ana"), clipboard: .both,
@@ -19,6 +19,7 @@ extension VirtualMachineSupervisorTests {
             ],
             forwards: [PortForward(hostPort: 8080, guestPort: 80)], egress: egress,
             usbDevices: [USBDeviceKey(vendorID: 0x046d, productID: 0xc52b, name: "Receiver")])
+        machine.macPrinter = true
         try await store.update(machine)
         return machine
     }
@@ -30,7 +31,7 @@ extension VirtualMachineSupervisorTests {
         let reach = try #require(try await supervisor.info(of: "win").reach)
 
         #expect(reach.shares == [.init(name: "src", readOnly: false), .init(name: "docs", readOnly: true)])
-        #expect(reach.clipboard == .both && reach.dragAndDrop == true)
+        #expect(reach.clipboard == .both && reach.dragAndDrop == true && reach.macPrinter == true)
         #expect(reach.network == .init(mode: .allowlist, rules: 1))
         #expect(reach.usbDevices.map(\.hexID) == ["046d:c52b"])
         #expect(reach.forwards.map(\.hostPort) == [8080])
@@ -48,6 +49,7 @@ extension VirtualMachineSupervisorTests {
         #expect(report.reach.reachesNothing)
         let machine = try await library.machine(named: "win")
         #expect(machine.shares.isEmpty && machine.clipboard == .off && machine.dragAndDrop == false)
+        #expect(machine.macPrinter == false)
         #expect(machine.forwards == nil && machine.usbDevices?.isEmpty != false)
         #expect(machine.egressPolicy == EgressPolicy(mode: .blocked, rules: [try EgressRule("pypi.org")]))
 

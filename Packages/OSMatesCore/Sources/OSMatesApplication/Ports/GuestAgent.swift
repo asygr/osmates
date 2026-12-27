@@ -97,6 +97,11 @@ public protocol GuestAgent: Sendable {
     // A tunnel the agent no longer holds is closed already.
     func closeTunnel(_ tunnel: String, reset: Bool) async throws
 
+    // Whether a program in a Windows guest connected to the Mac's printer within `wait`, at most 10 seconds; the
+    // connection is then `tunnel`, an ID the caller made. Asked again with the ID, it answers for the same connection.
+    // The agent listens only while it is asked (ADR-0293).
+    func nextPrinterConnection(as tunnel: String, waiting wait: Duration) async throws -> Bool
+
     // Mounts the share device where the guest sees the shares, again when `generation` differs from the one it
     // mounted with or `force` says so (ADR-0082). A mount something in the guest uses takes a new generation without
     // `force` when it lists `names`, the served shares'. Windows answers with its drive and changes nothing.
@@ -235,6 +240,10 @@ extension GuestAgent {
 
     public func changeHome(_ change: HomeFileChange) async throws -> String? {
         throw Self.noDesktop
+    }
+
+    public func nextPrinterConnection(as tunnel: String, waiting wait: Duration) async throws -> Bool {
+        throw ServiceError.guestFeatureUnavailable("only a Windows guest prints to the Mac's printers")
     }
 
     private static var noDesktop: ServiceError {

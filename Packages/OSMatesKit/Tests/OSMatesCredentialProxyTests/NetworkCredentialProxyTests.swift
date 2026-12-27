@@ -2,6 +2,7 @@ import Foundation
 import Network
 import OSMatesApplication
 import OSMatesDomain
+import OSMatesHTTP
 import Security
 import Synchronization
 import Testing

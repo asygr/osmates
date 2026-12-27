@@ -1,5 +1,6 @@
 import Foundation
 import OSMatesDomain
+import OSMatesHTTP
 
 // Heads and bodies as the proxy writes them on (RFC 9112): the connection's own fields dropped (RFC 9110 7.6.1), the
 // framing the proxy's own, requests in origin form with identity encoding asked, and response bodies chunked.

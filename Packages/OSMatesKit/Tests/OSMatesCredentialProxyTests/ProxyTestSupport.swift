@@ -1,6 +1,7 @@
 import Foundation
 import OSMatesApplication
 import OSMatesDomain
+import OSMatesHTTP
 import Synchronization
 
 @testable import OSMatesCredentialProxy

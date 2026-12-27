@@ -319,6 +319,8 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   of at most 64 characters, else the connection closes. The names are only shown, and no port on the Mac opens for what
   it lists: a forward to one is a person's, or an agent's request a person answers
   ([ADR-0285](adr/0285-listening-ports-of-a-guest.md)).
+  A `printer/next` answer is one boolean; the tunnel it speaks of is the one the host named
+  ([ADR-0293](adr/0293-print-from-windows-to-the-macs-printers.md)).
   A `trust/set` answer is one of the states its request can have, else the connection closes; it is the guest's claim
   of its trust in the credential authority, which `vm info`, `vm_info` and Machine Settings > Agents report as such,
   and a refusal's reason is the guest's words, escaped in the app ([ADR-0160](adr/0160-proxy-credentials.md)).
@@ -455,6 +457,25 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   A Windows firmware update leaves BitLocker's key in the clear on `disk.img` from the suspension to the resume, minutes,
   longer only if osmatesd or the Mac stops in between, until Windows' next start uses the count
   ([ADR-0172](adr/0172-firmware-updates-between-bitlocker-suspend-and-resume.md)).
+
+### What a Windows guest prints
+
+- What crosses: HTTP/1.1 and IPP requests from any program in the guest, with a PDF, over the agent's tunnels
+  ([ADR-0293](adr/0293-print-from-windows-to-the-macs-printers.md)), while the person's setting is on.
+- Entry points: `OSMatesPrinting/PrintExchange.swift`, `OSMatesHTTP/HTTPMessageReader.swift`,
+  `OSMatesPrinting/IPPMessage.swift`, `PrintOptions.swift`.
+- Process: the worker for the requests. OSMates never parses the PDF: once the person prints it, the Mac's print system
+  or the printer does, and Preview when they open it there.
+- A crash costs the machine.
+- Code execution runs as the person, in the worker.
+- Host memory and disk: 8 connections; 64 KiB, 2,000 items and 4 levels of attributes; a document of 512 MiB, 20 jobs
+  and 1 GiB waiting, on a disk that keeps 2 GiB free; 50 ended jobs remembered.
+- Controls: nothing prints before the person answers the print panel, which names the machine and the document, its
+  name escaped; requests are refused unless they are `POST` of `application/ipp` with the printer's own address as
+  `Host`; no compression; a document's file is the worker's own, mode 0600, named by a number; copies saved or opened in
+  Preview are quarantined; an agent can't turn it on, and its clones have it off.
+- Left: a program in the guest can put up one panel after another until the person turns the setting off. A flaw in the
+  Mac's print system or in a printer is reached by a PDF the person agreed to print.
 
 ### Network to the worker
 
@@ -1276,6 +1297,8 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   waits past the limit gets SERVFAIL. The agent writes only its own drop-in under `/run/systemd/resolved.conf.d`, made
   of the loopback address and the host's checked search domains, and runs `systemctl` from the system's folders
   ([ADR-0015](adr/0015-linux-machines-from-cloud-images.md), amended).
+- The Mac's printer: while the host asks, the Windows agent accepts TCP connections on 127.79.83.53:631 from any program
+  in the guest and carries them unread, 8 at most ([ADR-0293](adr/0293-print-from-windows-to-the-macs-printers.md)).
 - Left: a standard user on Windows can hold the 8 pipe instances without writing, each for 5 seconds, which refuses
   administrators' calls as a full queue while it lasts; an agent allowed `exec_admin` can have a program in the guest
   revert or restart the machine once it lets go of the lease, which the save before a guest's revert undoes.
@@ -1370,7 +1393,8 @@ output, events, the trail or a log; a line of output that holds it is left out
 | A TLS ClientHello's SNI, over one or more segments | `OSMatesEgress/TLSHold.swift` | the guest | worker, the filter's port | the machine | `egress-tls-hello` |
 | HTTP request heads on port 80, their Host and pipelined requests | `OSMatesEgress/HTTPRequestStream.swift`, `Divert.swift` | the guest | worker, the filter's queue | the machine | `egress-http-requests` |
 | A ClientHello on a flow to a granted host's address, buffered across segments up to 16 KiB, and the route it names ([ADR-0160](adr/0160-proxy-credentials.md)) | `OSMatesEgress/CredentialRelay.swift`, `TLSHold.swift` | the guest | worker, the divert's queue | the machine | `egress-credential-hello` |
-| The credential proxy's HTTP/1.1: request heads, chunked bodies and trailers from the guest, response heads, bodies and trailers from the service ([ADR-0160](adr/0160-proxy-credentials.md)) | `OSMatesCredentialProxy/HTTPMessageReader.swift`, `ProxyExchange.swift` | the guest, the granted service | `osmatesd`, a connection's task | that connection's requests | `credential-http-messages` |
+| The credential proxy's HTTP/1.1: request heads, chunked bodies and trailers from the guest, response heads, bodies and trailers from the service ([ADR-0160](adr/0160-proxy-credentials.md)) | `OSMatesHTTP/HTTPMessageReader.swift`, `OSMatesCredentialProxy/ProxyExchange.swift` | the guest, the granted service | `osmatesd`, a connection's task | that connection's requests | `credential-http-messages` |
+| A guest's print requests: IPP attributes, their collections and options ([ADR-0293](adr/0293-print-from-windows-to-the-macs-printers.md)) | `OSMatesPrinting/IPPMessage.swift`, `PrintOptions.swift` | the guest | worker, a connection's task | the machine | `ipp-requests` |
 | A granted service's WebSocket frames, scanned per message ([ADR-0160](adr/0160-proxy-credentials.md)) | `OSMatesCredentialProxy/WebSocketRelay.swift` | the granted service | `osmatesd`, a connection's task | that connection | `credential-websocket-frames` |
 | virtio-gpu control and cursor requests, resources and their backing; the cursor's hot spot, kept on the scanout, places the Mac's pointer once at Capture Pointer's end | `OSMatesHypervisor/VirtioGPU.swift`, `OSMatesGPU/GPURequest.swift` | the guest | worker, virtio-gpu's queue | the machine | `virtio-gpu` |
 | The accelerated virtio-gpu of a Linux machine on Virtualization.framework: control and cursor requests, backing entries, resources and blobs, contexts and their capability sets, Venus contexts only for a driver that took blob alignment and at most 32, transfers, fences on the device's timeline and on each context's rings, and the blobs mapped into the host-visible region, whole 16 KiB pages inside it that overlap none and stay under the mapped-bytes limit, with a cache mode Linux knows whatever the render server said; the renderer lets a blob's memory go only once the region no longer shows it; a scanout of a blob in a layout that lies inside the blob, of 4096 pixels a side at most, copied from guest memory or from the renderer's shared memory object mapped read-only; the command streams go on to virglrenderer, whose own limits bound the sub-contexts, objects and shader text they make and each shader's length, or to the render server | `OSMatesGPU/GPURequest.swift`, `VirglDevice.swift`, `OSMatesVirgl/VirglRenderer.swift`, `OSMatesVirtualization/GPUTransport.swift` | the guest | worker, the GPU's device queue and renderer thread | the machine | `virtio-gpu-virgl` |
@@ -1394,7 +1418,7 @@ output, events, the trail or a log; a line of output that holds it is left out
 | A DNS connection's frames: queries over UDP or TCP of 12 to 4,096 bytes under tags no waiting query has, at most 128 waiting; the queries themselves then go through `DNSMessage` as the filter's DNS over TCP does ([ADR-0015](adr/0015-linux-machines-from-cloud-images.md), amended) | `OSMatesGuestAgent/GuestDNSConnection.swift` (`GuestDNSFrames`) | the guest agent | worker | the machine | `dns-queries` |
 | An input connection's lights: whole 8-byte events, each a light Linux numbers turned on or off, and `SYN_REPORT` after a change ([ADR-0175](adr/0175-accelerated-linux-input-through-the-agent.md)) | `OSMatesGuestAgent/GuestInputConnection.swift` (`GuestInputLights`) | the guest agent | worker | the machine | `input-lights` |
 | The guest agent's display layout: a report names only connected ports, each once and display 0 among them, and at most 8 other outputs, at sizes and places within ±65,535, before the pointer maps by it, and the last good report stays otherwise ([ADR-0226](adr/0226-displays-extend-one-desktop.md)) | `OSMatesDomain/DesktopLayout.swift`, `OSMatesApplication/UseCases/DisplayLayoutWatch.swift` | the guest agent | worker | the machine | `display-layout` |
-| The agent's hello and replies: guest info, files, the folders and files of an account's home, processes, clipboard text and BGRA images, accessibility trees, tunnels, shares, disks, network checks, listening ports, USB controllers, sessions, drags, keyboard layouts, Rosetta's registration, a macOS guest's locale, a Windows desktop's windows, Start menu apps, their file types and icons for the apps-only view | `OSMatesGuestAgent/GuestAgentChannel.swift`, `GuestAgentClient.swift`, `GuestAgentClient+HomeFiles.swift`, `ClipboardPixels.swift`; a checked tree's projections and comparison in `OSMatesDomain/AccessibilityRead.swift`, without recursion; the window list's, app list's and icon's checks in `OSMatesDomain/GuestWindowList.swift` | the guest's agent | worker | the machine | `agent-replies` |
+| The agent's hello and replies: guest info, files, the folders and files of an account's home, processes, clipboard text and BGRA images, accessibility trees, tunnels, the printer's connections, shares, disks, network checks, listening ports, USB controllers, sessions, drags, keyboard layouts, Rosetta's registration, a macOS guest's locale, a Windows desktop's windows, Start menu apps, their file types and icons for the apps-only view | `OSMatesGuestAgent/GuestAgentChannel.swift`, `GuestAgentClient.swift`, `GuestAgentClient+HomeFiles.swift`, `ClipboardPixels.swift`; a checked tree's projections and comparison in `OSMatesDomain/AccessibilityRead.swift`, without recursion; the window list's, app list's and icon's checks in `OSMatesDomain/GuestWindowList.swift` | the guest's agent | worker | the machine | `agent-replies` |
 | A launcher's request and an app window host's messages: window states, pointer and key events, pastes, actions, releases, opened files | `OSMatesSeamlessWire/WireCoding.swift` through `JSONDecoder` into fixed `Codable` types, sizes checked before decoding; `OSMatesLaunchers` for the request | a launcher whose code directory hash `osmatesd` recorded | `osmatesd`, worker | the request; the machine | none: the senders are launchers `osmatesd` wrote and pinned by hash, and the decoder is Foundation's over OSMates' own types, which the person's command line already reaches |
 | The workspace stream and the patch made of it | `OSMatesDomain/WorkspaceStream.swift`, `GitPatch.swift` | the guest's agent | `osmatesd` | requests in flight | `workspace-stream` |
 | A guest's SSH host keys | `OSMatesDomain/SSH.swift`, through `SSHAccess.readHostKeys` | the guest | `osmatesd` | requests in flight | `ssh-host-key` |

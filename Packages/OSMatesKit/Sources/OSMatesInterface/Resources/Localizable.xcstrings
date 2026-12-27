@@ -2715,6 +2715,16 @@
         }
       }
     },
+    "%@ is an agent sandbox, which never prints to this Mac’s printers." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” là sandbox cho agent, không bao giờ in bằng máy in của máy Mac này."
+          }
+        }
+      }
+    },
     "%@ is an agent sandbox, which never shares the clipboard with this Mac." : {
       "localizations" : {
         "vi" : {
@@ -10857,6 +10867,16 @@
         }
       }
     },
+    "Adds a printer to Windows. Each document you print there opens the Mac’s print panel." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm một máy in vào Windows. Mỗi tài liệu bạn in ở đó sẽ mở bảng in của máy Mac."
+          }
+        }
+      }
+    },
     "Adds two lines to the end of %@, after copying it to %@. Turn this off to remove exactly those lines." : {
       "localizations" : {
         "en" : {
@@ -11598,12 +11618,12 @@
         }
       }
     },
-    "An agent sandbox shares no folders, clipboard or dragged files with this Mac." : {
+    "An agent sandbox shares no folders, clipboard, dragged files or printers with this Mac." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sandbox cho agent không chia sẻ thư mục, bảng nhớ tạm hay tệp được kéo với máy Mac này."
+            "value" : "Sandbox cho agent không chia sẻ thư mục, bảng nhớ tạm, tệp được kéo hay máy in với máy Mac này."
           }
         }
       }
@@ -21572,12 +21592,12 @@
         }
       }
     },
-    "Isolate turns off the shared folders, clipboard, drag and drop, USB devices and port forwards, and blocks the network or keeps its allowed destinations." : {
+    "Isolate turns off the shared folders, clipboard, drag and drop, printing to this Mac’s printers, USB devices and port forwards, and blocks the network or keeps its allowed destinations." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cô lập sẽ tắt thư mục được chia sẻ, bảng nhớ tạm, kéo và thả, thiết bị USB và chuyển tiếp cổng, đồng thời chặn mạng hoặc giữ lại các đích được phép."
+            "value" : "Cô lập sẽ tắt thư mục được chia sẻ, bảng nhớ tạm, kéo và thả, in bằng máy in của máy Mac này, thiết bị USB và chuyển tiếp cổng, đồng thời chặn mạng hoặc giữ lại các đích được phép."
           }
         }
       }
@@ -23421,22 +23441,22 @@
         }
       }
     },
-    "Its shared folders, clipboard, drag and drop, USB devices and port forwards turn off, and its network is blocked. Credentials stay granted. You turn each part back on in the machine’s settings." : {
+    "Its shared folders, clipboard, drag and drop, printing to this Mac’s printers, USB devices and port forwards turn off, and its network is blocked. Credentials stay granted. You turn each part back on in the machine’s settings." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Thư mục được chia sẻ, bảng nhớ tạm, kéo và thả, thiết bị USB và chuyển tiếp cổng của máy ảo sẽ tắt và mạng bị chặn. Thông tin đăng nhập vẫn được cấp. Bạn tự bật lại từng phần trong cài đặt của máy ảo."
+            "value" : "Thư mục được chia sẻ, bảng nhớ tạm, kéo và thả, in bằng máy in của máy Mac này, thiết bị USB và chuyển tiếp cổng của máy ảo sẽ tắt và mạng bị chặn. Thông tin đăng nhập vẫn được cấp. Bạn tự bật lại từng phần trong cài đặt của máy ảo."
           }
         }
       }
     },
-    "Its shared folders, clipboard, drag and drop, USB devices and port forwards turn off. Isolate also blocks its network, and Keep Allowed Destinations leaves its network as it is. Credentials stay granted. You turn each part back on in the machine’s settings." : {
+    "Its shared folders, clipboard, drag and drop, printing to this Mac’s printers, USB devices and port forwards turn off. Isolate also blocks its network, and Keep Allowed Destinations leaves its network as it is. Credentials stay granted. You turn each part back on in the machine’s settings." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Thư mục được chia sẻ, bảng nhớ tạm, kéo và thả, thiết bị USB và chuyển tiếp cổng của máy ảo sẽ tắt. Cô lập cũng chặn mạng, còn Giữ các đích được phép để mạng như hiện tại. Thông tin đăng nhập vẫn được cấp. Bạn tự bật lại từng phần trong cài đặt của máy ảo."
+            "value" : "Thư mục được chia sẻ, bảng nhớ tạm, kéo và thả, in bằng máy in của máy Mac này, thiết bị USB và chuyển tiếp cổng của máy ảo sẽ tắt. Cô lập cũng chặn mạng, còn Giữ các đích được phép để mạng như hiện tại. Thông tin đăng nhập vẫn được cấp. Bạn tự bật lại từng phần trong cài đặt của máy ảo."
           }
         }
       }
@@ -30273,6 +30293,16 @@
         }
       }
     },
+    "Only Windows machines with a display print to this Mac’s printers." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ máy ảo Windows có màn hình mới in được bằng máy in của máy Mac này."
+          }
+        }
+      }
+    },
     "Only Windows, Linux and macOS guests share their clipboard with the Mac." : {
       "localizations" : {
         "vi" : {
@@ -31842,6 +31872,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Print Screen"
+          }
+        }
+      }
+    },
+    "Print to This Mac’s Printers" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In bằng máy in của máy Mac này"
+          }
+        }
+      }
+    },
+    "printer" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "máy in"
+          }
+        }
+      }
+    },
+    "printing" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in ấn"
+          }
+        }
+      }
+    },
+    "Printing to this Mac’s printers stayed on: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In bằng máy in của máy Mac này vẫn bật: %@"
+          }
+        }
+      }
+    },
+    "prints to this Mac’s printers" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in bằng máy in của máy Mac này"
           }
         }
       }
@@ -45566,6 +45646,16 @@
         }
       }
     },
+    "This Mac’s Printers" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy in của máy Mac này"
+          }
+        }
+      }
+    },
     "This Mac’s region format." : {
       "localizations" : {
         "vi" : {
@@ -58581,6 +58671,16 @@
         }
       }
     },
+    "“%@” has something to print" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” có tài liệu cần in"
+          }
+        }
+      }
+    },
     "“%@” is a %@ network that runs now." : {
       "localizations" : {
         "en" : {
@@ -59297,6 +59397,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@” vẫn ghi nhận máy ảo ở trên máy Mac này, nên các máy Mac khác của kho lưu trữ chỉ có thể buộc chuyển máy ảo về. Hãy cất máy ảo vào kho trước để nhường cho các máy đó, hoặc ngừng dùng máy ảo trên nhiều máy Mac để lấy ra khỏi kho."
+          }
+        }
+      }
+    },
+    "“%@” waits for you. Open the machine’s window to print or cancel it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” đang chờ bạn. Hãy mở cửa sổ của máy ảo để in hoặc hủy."
           }
         }
       }

@@ -37,6 +37,9 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
     public var dragAndDrop: Bool?
     // A Windows machine's apps get launchers in Applications; absent is on, only off is written (ADR-0249 point 15).
     public var appLaunchers: Bool?
+    // A Windows machine prints to the Mac's printers. Absent is a machine that never did; off, once it did, has osmatesd
+    // take the printer out of Windows, a restored one too (ADR-0293).
+    public var macPrinter: Bool?
     // Folders of the Mac the guest sees (ADR-0043, ADR-0082).
     public var shares: [SharedFolder]
     // How Command reaches a Windows or Linux guest from its window; unset is Mac Style (ADR-0054).
@@ -183,6 +186,7 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
         clipboard: ClipboardSharing = .off,
         dragAndDrop: Bool? = nil,
         appLaunchers: Bool? = nil,
+        macPrinter: Bool? = nil,
         shares: [SharedFolder] = [],
         shortcuts: ShortcutProfile? = nil,
         rightCommand: RightCommandKey? = nil,
@@ -250,6 +254,7 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
         self.clipboard = clipboard
         self.dragAndDrop = dragAndDrop
         self.appLaunchers = appLaunchers
+        self.macPrinter = macPrinter
         self.shares = shares
         self.shortcuts = shortcuts
         self.rightCommand = rightCommand
@@ -329,6 +334,7 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
         spec.clipboard = clipboard
         spec.dragAndDrop = dragAndDrop
         spec.appLaunchers = appLaunchers
+        spec.macPrinter = macPrinter
         spec.shares = shares
         spec.shortcuts = shortcuts
         spec.rightCommand = rightCommand

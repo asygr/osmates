@@ -223,3 +223,5 @@ On the Mac:
   machine in place of scope `network`, and each added port still asks.
 - Amended by [ADR-0285](0285-listening-ports-of-a-guest.md): a request's additions go before its removals (point 8), the app's Network pane
   adds, changes and removes forwards, and a listing gives the guest's listening ports too (point 9).
+- [ADR-0293](0293-print-from-windows-to-the-macs-printers.md) adds `printer/next` on 2026-12-27: a connection from a program in a Windows guest
+  becomes a tunnel, with the same reads, sends, close and bounds.

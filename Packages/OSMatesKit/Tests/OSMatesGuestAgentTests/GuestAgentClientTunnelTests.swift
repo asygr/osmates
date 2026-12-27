@@ -49,6 +49,18 @@ import Testing
         #expect(!client.isConnected)
     }
 
+    // ADR-0293.
+    @Test func asksForThePrintersNextConnection() async throws {
+        for isTaken in [false, true] {
+            let client = try await client(result: ["accepted": isTaken])
+            #expect(try await client.nextPrinterConnection(as: Self.id, waiting: .zero) == isTaken)
+        }
+        let wrong = try await client(result: ["accepted": "yes"])
+        await #expect(throws: ServiceError.self) {
+            _ = try await wrong.nextPrinterConnection(as: Self.id, waiting: .zero)
+        }
+    }
+
     @Test(arguments: [["taken": 120, "room": 0], ["taken": 104, "room": (1 << 20) + 1], ["taken": 104]])
     func refusesASendAnswerOutsideTheRequest(_ answer: [String: Int]) async throws {
         let client = try await client(result: answer)

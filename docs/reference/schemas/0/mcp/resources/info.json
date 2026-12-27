@@ -1991,6 +1991,9 @@
           },
           "type": "array"
         },
+        "macPrinter": {
+          "type": "boolean"
+        },
         "network": {
           "$ref": "#/$defs/MachineReach.Network"
         },
@@ -4365,6 +4368,9 @@
         },
         "macOS": {
           "$ref": "#/$defs/MacOSRecord"
+        },
+        "macPrinter": {
+          "type": "boolean"
         },
         "memorySize": {
           "minimum": 0,

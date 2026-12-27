@@ -151,8 +151,9 @@ extension VirtualMachineCommand {
                 once the disk has grown.
 
                 A machine from a spec file changes only while it runs. Then only its clipboard, drag and drop, \
-                shortcuts, shares, forwards and --keep-awake change, and on the OSMates engine its mute, microphone \
-                and camera. A clone made with --preset agent-sandbox takes no clipboard, drag and drop or share.
+                shortcuts, shares, forwards, --mac-printer and --keep-awake change, and on the OSMates engine its \
+                mute, microphone and camera. A clone made with --preset agent-sandbox takes no clipboard, drag and \
+                drop, share or Mac printer.
 
                 Each setting in the app: https://osmates.com/docs/settings
 
@@ -208,6 +209,17 @@ extension VirtualMachineCommand {
                     windows of its own. --no-app-launchers removes them, and the apps show in the machine's window.
                     """))
         var appLaunchers: Bool?
+
+        @Flag(
+            inversion: .prefixedNo,
+            help: ArgumentHelp(
+                "Let a Windows machine print to this Mac's printers.",
+                discussion: """
+                    Off until you turn it on. OSMates adds a printer to Windows once someone is signed in there, and \
+                    each document it prints shows the Mac's print panel, where you choose the printer or cancel. \
+                    --no-mac-printer removes the printer from Windows.
+                    """))
+        var macPrinter: Bool?
 
         @Option(
             help: ArgumentHelp(
@@ -537,8 +549,8 @@ extension VirtualMachineCommand {
 
         func validate() throws {
             guard
-                clipboard != nil || dragAndDrop != nil || appLaunchers != nil || shortcuts != nil
-                    || rightCommand != nil || !sharing.share.isEmpty
+                clipboard != nil || dragAndDrop != nil || appLaunchers != nil || macPrinter != nil
+                    || shortcuts != nil || rightCommand != nil || !sharing.share.isEmpty
                     || !unshare.isEmpty
                     || cpus != nil
                     || memory != nil || network != nil || processorName != nil || !forward.isEmpty
@@ -567,6 +579,7 @@ extension VirtualMachineCommand {
                     clipboard.map { MachineSettingChange.clipboard($0.sharing) },
                     dragAndDrop.map { MachineSettingChange.dragAndDrop($0) },
                     appLaunchers.map { MachineSettingChange.appLaunchers($0) },
+                    macPrinter.map { MachineSettingChange.macPrinter($0) },
                     shortcuts.map { MachineSettingChange.shortcuts($0.profile) },
                     rightCommand.map { MachineSettingChange.rightCommand($0.key) },
                     cpus.map { MachineSettingChange.cpuCount($0) },
@@ -647,6 +660,10 @@ extension VirtualMachineCommand {
             if appLaunchers != nil {
                 let on = info.configuration.map { $0.appLaunchers != false } ?? (appLaunchers == true)
                 lines.append(VirtualMachineToolbox.describe(appLaunchers: on))
+            }
+            if macPrinter != nil {
+                let on = info.configuration.map { $0.macPrinter == true } ?? (macPrinter == true)
+                lines.append(VirtualMachineToolbox.describe(macPrinter: on))
             }
             if let shortcuts {
                 lines.append("Shortcuts: \(VirtualMachineToolbox.describe(shortcuts.profile)).")

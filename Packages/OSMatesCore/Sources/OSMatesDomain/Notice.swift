@@ -39,6 +39,8 @@ public struct NoticeID: RawRepresentable, Codable, Hashable, Sendable, CustomStr
     public static let hostMemory = NoticeID(rawValue: "host-memory")
     // A newer release of OSMates; a newer one still takes its place (ADR-0240).
     public static let update = NoticeID(rawValue: "update")
+    // The document at the head of the machine's waiting ones (ADR-0293).
+    public static func printing(_ machine: VirtualMachineID) -> NoticeID { NoticeID(rawValue: "printing-\(machine)") }
     // Event sequences start again with each osmatesd, and a diff's notification outlives it.
     public static func diff(_ sequence: UInt64, startedAt: Date) -> NoticeID {
         NoticeID(rawValue: "diff-\(Int64(startedAt.timeIntervalSince1970 * 1000))-\(sequence)")
@@ -58,7 +60,7 @@ public struct NoticeID: RawRepresentable, Codable, Hashable, Sendable, CustomStr
         self == .room || self == .hostMemory || self == .update
             || [
                 "ready-", "creation-", "hang-", "login-", "memory-", "watchdog-", "macos-save-", "moved-away-",
-                "rollback-", "checkpoint-", "arrived-", "time-limit-",
+                "rollback-", "checkpoint-", "arrived-", "time-limit-", "printing-",
             ].contains {
                 rawValue.hasPrefix($0)
             }
@@ -114,6 +116,8 @@ public enum NoticeSubject: Codable, Hashable, Sendable {
     case roamingCheckpointFailed(machine: VirtualMachineID, name: String, explanation: Explanation)
     // Another Mac that a person here let send machines moved this one to this Mac.
     case arrived(machine: VirtualMachineID, name: String, from: String)
+    // A document the machine printed waits for its window, whose print panel asks about it (ADR-0293).
+    case printJobWaits(machine: VirtualMachineID, name: String, document: String)
 }
 
 public struct Notice: Codable, Hashable, Sendable, Identifiable {
@@ -178,7 +182,7 @@ public struct Notice: Codable, Hashable, Sendable, Identifiable {
             .macOSUpdateNotSaved(let machine, _, _, _),
             .returnPathsChanged(let machine, _, _, _), .roamingMovedAway(let machine, _, _),
             .roamingRollback(let machine, _, _, _, _, _), .roamingCheckpointFailed(let machine, _, _),
-            .arrived(let machine, _, _), .timeLimitReached(let machine, _, _, _):
+            .arrived(let machine, _, _), .timeLimitReached(let machine, _, _, _), .printJobWaits(let machine, _, _):
             machine
         case .roomRunningLow, .pausedForRoom, .macLowOnMemory, .updateAvailable:
             nil
@@ -232,6 +236,7 @@ public struct Notice: Codable, Hashable, Sendable, Identifiable {
         case .roamingRollback(_, let name, _, _, _, _): words("“\(name)”’s store went back to an older checkpoint")
         case .roamingCheckpointFailed(_, let name, _): words("“\(name)” could not take a checkpoint")
         case .arrived(_, let name, _): words("“\(name)” is on this Mac now")
+        case .printJobWaits(_, let name, _): words("“\(name)” has something to print")
         }
     }
 
@@ -297,6 +302,8 @@ public struct Notice: Codable, Hashable, Sendable, Identifiable {
                 \(String(held)). This Mac refused it and keeps checkpoint \(String(held)) as the newest.
                 """)
         case .arrived(_, _, let mac): words("“\(mac)” moved it here.")
+        case .printJobWaits(_, _, let document):
+            words("“\(GuestText.escaped(document))” waits for you. Open the machine’s window to print or cancel it.")
         }
     }
 

@@ -25,6 +25,7 @@ public struct MachineDetails: Codable, Hashable, Sendable, Identifiable, Configu
     public var clipboard: ClipboardSharing
     public var dragAndDrop: Bool?
     public var appLaunchers: Bool?
+    public var macPrinter: Bool?
     public var shares: [SharedFolder]
     public var shortcuts: ShortcutProfile?
     public var rightCommand: RightCommandKey?
@@ -94,6 +95,7 @@ public struct MachineDetails: Codable, Hashable, Sendable, Identifiable, Configu
         clipboard = configuration.clipboard
         dragAndDrop = configuration.dragAndDrop
         appLaunchers = configuration.appLaunchers
+        macPrinter = configuration.macPrinter
         shares = configuration.shares
         shortcuts = configuration.shortcuts
         rightCommand = configuration.rightCommand
@@ -173,6 +175,7 @@ public protocol ConfiguredMachine {
     var templateSince: Date? { get }
     var macOS: MacOSRecord? { get }
     var appLaunchers: Bool? { get }
+    var macPrinter: Bool? { get }
 }
 
 extension ConfiguredMachine {
@@ -293,6 +296,10 @@ extension ConfiguredMachine {
 
     public var hasAppLaunchers: Bool {
         takesAppLaunchers && appLaunchers != false
+    }
+
+    public var takesMacPrinter: Bool {
+        WindowsPrinter.takes(system: operatingSystem, hasDisplay: display != nil)
     }
 
     public var egressPolicy: EgressPolicy {

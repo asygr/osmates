@@ -67,14 +67,16 @@ import Testing
         let share = SharedFolder(name: "work", folder: URL(filePath: "/Users/me/work"))
         let refused: [(MachineSettingChange, SandboxRefusal)] = [
             (.clipboard(.both), .clipboard), (.clipboard(.toGuest), .clipboard), (.clipboard(.toMac), .clipboard),
-            (.dragAndDrop(true), .dragAndDrop), (.share(share), .share), (.egress(.mode(.open)), .openNetwork),
+            (.dragAndDrop(true), .dragAndDrop), (.macPrinter(true), .macPrinter), (.share(share), .share),
+            (.egress(.mode(.open)), .openNetwork),
             (.egress(.replace(EgressPolicy(mode: .open))), .openNetwork),
         ]
         for (change, refusal) in refused {
             #expect(preset.refusal(of: change, policy: policy) == refusal, "\(change)")
         }
         let allowed: [MachineSettingChange] = [
-            .clipboard(.off), .dragAndDrop(false), .unshare(name: "work"), .shortcuts(.pc), .rightCommand(.windows),
+            .clipboard(.off), .dragAndDrop(false), .macPrinter(false), .unshare(name: "work"), .shortcuts(.pc),
+            .rightCommand(.windows),
             .egress(.mode(.blocked)),
             .egress(.allow(try Self.rules(["tcp host:22"]))), .egress(.remove(Self.global)),
             .egress(.replace(.blocked)), .recording(.video), .mute(false), .keepsMacAwake(true),

@@ -122,7 +122,7 @@ extension VirtualMachineToolboxTests {
             MachineReach(network: .init(mode: .allowlist, rules: 3)),
             MachineReach(
                 shares: [.init(name: "src", readOnly: false), .init(name: "docs", readOnly: true)], clipboard: .both,
-                dragAndDrop: true, network: .init(mode: .open, rules: 0), credentials: ["github"],
+                dragAndDrop: true, macPrinter: true, network: .init(mode: .open, rules: 0), credentials: ["github"],
                 usbDevices: [USBDeviceKey(vendorID: 0x046d, productID: 0xc52b, name: "Receiver")],
                 forwards: [PortForward(hostPort: 8080, guestPort: 80)],
                 agents: [.init(client: "claude-code", viewOnly: true)]),
@@ -136,7 +136,7 @@ extension VirtualMachineToolboxTests {
                 #expect(lines.first == "What dev reaches past its disks:")
                 let rows =
                     5 + (reach.clipboard == nil ? 0 : 1) + (reach.dragAndDrop == nil ? 0 : 1)
-                    + (reach.agents == nil ? 0 : 1)
+                    + (reach.macPrinter == nil ? 0 : 1) + (reach.agents == nil ? 0 : 1)
                 #expect(lines.count == 1 + rows, "\(lines)")
             }
         }

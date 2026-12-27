@@ -28,6 +28,8 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
     case dragAndDrop(Bool)
     // A Windows machine on the engine: its apps' launchers in Applications (ADR-0249 point 15).
     case appLaunchers(Bool)
+    // The Mac's printers in a Windows machine, each document through the Mac's print panel (ADR-0293).
+    case macPrinter(Bool)
     // Adds a share, or replaces the one of its name (ADR-0043).
     case share(SharedFolder)
     case unshare(name: String)
@@ -93,8 +95,9 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         switch self {
         case .rename(_, let hostName):
             hostName == nil ? .anyTime : .whileStopped
-        case .clipboard, .dragAndDrop, .appLaunchers, .share, .unshare, .shareReadOnly, .shortcuts, .rightCommand,
-            .forward, .unforward, .mute, .microphone, .camera, .cameraDevice, .keepsMacAwake, .egress, .disc:
+        case .clipboard, .dragAndDrop, .appLaunchers, .macPrinter, .share, .unshare, .shareReadOnly, .shortcuts,
+            .rightCommand, .forward, .unforward, .mute, .microphone, .camera, .cameraDevice, .keepsMacAwake, .egress,
+            .disc:
             .live
         case .cpuCount, .memorySize, .network, .processorName, .rosetta, .acceleratedGraphics, .displayCount,
             .highDynamicRange, .secureBoot, .securityKey, .nestedVirtualization:
@@ -137,6 +140,10 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
             }
         case .appLaunchers(let on):
             guard !on || AppLaunchers.takes(spec) else { throw AppLaunchersError.notOnThisMachine }
+        case .macPrinter(let on):
+            guard !on || WindowsPrinter.takes(system: spec.guestSystem, hasDisplay: spec.display != nil) else {
+                throw MacPrinterError.notOnThisMachine
+            }
         case .share:
             guard spec.guestSystem?.hasGuestAgent != false else { throw NoGuestAgentError.shares }
             try SharedFolder.validate(applied(to: spec.shares ?? []))
@@ -242,6 +249,8 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .clipboard(let sharing): configuration.clipboard = sharing
         case .dragAndDrop(let on): configuration.dragAndDrop = on ? nil : false
         case .appLaunchers(let on): configuration.appLaunchers = on ? nil : false
+        case .macPrinter(let on):
+            configuration.macPrinter = Self.recorded(macPrinter: on, over: configuration.macPrinter)
         case .share, .unshare, .shareReadOnly: configuration.shares = applied(to: configuration.shares)
         case .shortcuts(let profile): configuration.shortcuts = profile
         case .rightCommand(let key): configuration.rightCommand = Self.recorded(key)
@@ -315,6 +324,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .clipboard(let sharing): spec.clipboard = sharing
         case .dragAndDrop(let on): spec.dragAndDrop = on ? nil : false
         case .appLaunchers(let on): spec.appLaunchers = on ? nil : false
+        case .macPrinter(let on): spec.macPrinter = Self.recorded(macPrinter: on, over: spec.macPrinter)
         case .share, .unshare, .shareReadOnly: spec.shares = applied(to: spec.shares ?? [])
         case .shortcuts(let profile): spec.shortcuts = profile
         case .rightCommand(let key): spec.rightCommand = Self.recorded(key)
@@ -390,6 +400,10 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         key == .shortcuts ? nil : key
     }
 
+    private static func recorded(macPrinter isOn: Bool, over recorded: Bool?) -> Bool? {
+        isOn || recorded != nil ? isOn : nil
+    }
+
     // config.json and the spec carry no empty list.
     private static func recorded(_ forwards: [PortForward]) -> [PortForward]? {
         forwards.isEmpty ? nil : forwards
@@ -440,6 +454,7 @@ extension MachineSettingChange: CustomStringConvertible {
         case .clipboard(let sharing): "clipboard \(sharing.rawValue)"
         case .dragAndDrop(let on): "drag and drop \(on ? "on" : "off")"
         case .appLaunchers(let on): "apps in Applications \(on ? "on" : "off")"
+        case .macPrinter(let on): "the Mac's printers \(on ? "on" : "off")"
         case .share(let share):
             "share \(share.name) at \(share.folder.path(percentEncoded: false))" + (share.readOnly ? ", read-only" : "")
                 + (share.events ? "" : ", without events")
@@ -607,6 +622,7 @@ public protocol ConfigurableMachine: ConfiguredMachine {
     var clipboard: ClipboardSharing { get set }
     var dragAndDrop: Bool? { get set }
     var appLaunchers: Bool? { get set }
+    var macPrinter: Bool? { get set }
     var shares: [SharedFolder] { get set }
     var shortcuts: ShortcutProfile? { get set }
     var rightCommand: RightCommandKey? { get set }
@@ -663,6 +679,14 @@ public enum AppLaunchers {
 
     public static func takes(_ spec: VirtualMachineSpec) -> Bool {
         takes(system: spec.guestSystem, engine: spec.boot.engine, hasDisplay: spec.display != nil)
+    }
+}
+
+public enum MacPrinterError: Error, Codable, Hashable, Sendable, Worded {
+    case notOnThisMachine
+
+    public func description(in words: Wording) -> String {
+        words("Only Windows machines with a display print to this Mac’s printers.")
     }
 }
 

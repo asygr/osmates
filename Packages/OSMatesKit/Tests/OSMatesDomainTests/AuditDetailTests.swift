@@ -341,6 +341,7 @@ import Testing
     @Test func recordsKeepsMacAwake() {
         #expect(AuditDetail.settingChange(.keepsMacAwake(true)) == ["keepsMacAwake": true])
         #expect(AuditDetail.settingChange(.keepsMacAwake(false)) == ["keepsMacAwake": false])
+        #expect(AuditDetail.settingChange(.macPrinter(true)) == ["macPrinter": true])
     }
 
     @Test func recordsAcceleration() {

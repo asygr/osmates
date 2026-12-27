@@ -14,7 +14,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
     case keepMacAwake, startAtLogin, suspendWhenIdle, timeLimit, watchdog
     case connection, networkAccess, packageRegistries, gitHub, modelAPIs, allowedDestinations, identity, portForwards
     case listeningPorts
-    case clipboard, dragAndDrop, sharedFolders
+    case clipboard, dragAndDrop, macPrinter, sharedFolders
     case camera, macCamera, securityKey
     case usbDevices
     case snapshotsBeforeReverting, snapshotSchedule, snapshotsIncludeMemory, snapshotsKeep
@@ -42,7 +42,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
         case .connection, .networkAccess, .packageRegistries, .gitHub, .modelAPIs, .allowedDestinations, .identity,
             .portForwards, .listeningPorts:
             .network
-        case .clipboard, .dragAndDrop, .sharedFolders: .sharing
+        case .clipboard, .dragAndDrop, .macPrinter, .sharedFolders: .sharing
         case .camera, .macCamera, .securityKey: .devices
         case .usbDevices: .usb
         case .snapshotsBeforeReverting, .snapshotSchedule, .snapshotsIncludeMemory, .snapshotsKeep: .snapshots
@@ -99,6 +99,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
         case .listeningPorts: LocalizedStringResource("Open Ports in the Machine", bundle: Self.bundle)
         case .clipboard: LocalizedStringResource("Clipboard", bundle: Self.bundle)
         case .dragAndDrop: LocalizedStringResource("Drag and Drop", bundle: Self.bundle)
+        case .macPrinter: LocalizedStringResource("Print to This Mac’s Printers", bundle: Self.bundle)
         case .sharedFolders: LocalizedStringResource("Shared Folders", bundle: Self.bundle)
         case .camera: LocalizedStringResource("Camera", bundle: Self.bundle)
         case .macCamera: LocalizedStringResource("Mac Camera", bundle: Self.bundle)
@@ -348,6 +349,11 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
                 LocalizedStringResource("files", bundle: Self.bundle),
                 LocalizedStringResource("Finder", bundle: Self.bundle),
             ]
+        case .macPrinter:
+            [
+                LocalizedStringResource("printer", bundle: Self.bundle),
+                LocalizedStringResource("printing", bundle: Self.bundle),
+            ]
         case .sharedFolders:
             [
                 LocalizedStringResource("shares", bundle: Self.bundle),
@@ -464,6 +470,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
         case .packageRegistries, .gitHub, .modelAPIs, .allowedDestinations: model.egress.policy.mode == .allowlist
         case .clipboard: model.offersClipboard && model.configuration != nil
         case .dragAndDrop: model.offersDragAndDrop
+        case .macPrinter: model.offersMacPrinter
         case .reach: model.reach != nil
         case .roaming: model.configuration.map(RoamingSection.isShown) ?? false
         case .camera, .macCamera: model.hasCamera

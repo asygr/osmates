@@ -18,6 +18,9 @@ struct ReachSection: View {
             if let dragAndDrop = reach.dragAndDrop {
                 row(MachineSettingsWords.reachDragAndDrop, MachineSettingsWords.onOff(dragAndDrop))
             }
+            if let macPrinter = reach.macPrinter {
+                row(MachineSettingsWords.reachMacPrinter, MachineSettingsWords.onOff(macPrinter))
+            }
             row(MachineSettingsWords.reachNetwork, MachineSettingsWords.network(reach.network))
             row(MachineSettingsWords.reachCredentials, MachineSettingsWords.listed(reach.credentials))
             row(MachineSettingsWords.reachUSB, MachineSettingsWords.listed(reach.usbDevices.map(\.displayName)))

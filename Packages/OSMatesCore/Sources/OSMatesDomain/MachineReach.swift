@@ -38,6 +38,8 @@ public struct MachineReach: Codable, Hashable, Sendable {
     public var clipboard: ClipboardSharing?
     // Nil on a guest that takes no file dragged across its window.
     public var dragAndDrop: Bool?
+    // Nil on a machine that can't print to the Mac's printers (ADR-0293).
+    public var macPrinter: Bool?
     public var network: Network
     public var credentials: [String]
     public var usbDevices: [USBDeviceKey]
@@ -47,12 +49,14 @@ public struct MachineReach: Codable, Hashable, Sendable {
 
     public init(
         shares: [Share] = [], clipboard: ClipboardSharing? = nil, dragAndDrop: Bool? = nil,
-        network: Network = Network(mode: .open, rules: 0), credentials: [String] = [], usbDevices: [USBDeviceKey] = [],
+        macPrinter: Bool? = nil, network: Network = Network(mode: .open, rules: 0), credentials: [String] = [],
+        usbDevices: [USBDeviceKey] = [],
         forwards: [PortForward] = [], agents: [Agent]? = []
     ) {
         self.shares = shares
         self.clipboard = clipboard
         self.dragAndDrop = dragAndDrop
+        self.macPrinter = macPrinter
         self.network = network
         self.credentials = credentials
         self.usbDevices = usbDevices
@@ -69,14 +73,15 @@ public struct MachineReach: Codable, Hashable, Sendable {
             shares: machine.shares.map { Share(name: $0.name, readOnly: $0.readOnly) },
             clipboard: ClipboardSharing.sharesWithTheMac(system) ? machine.clipboard : nil,
             dragAndDrop: DragAndDrop.takesFiles(system) ? machine.dragAndDrop != false : nil,
+            macPrinter: machine.takesMacPrinter ? machine.macPrinter == true : nil,
             network: Network(mode: policy.mode, rules: policy.mode == .allowlist ? policy.rules.count : 0),
             credentials: credentials, usbDevices: usbDevices ?? [], forwards: machine.forwards ?? [], agents: agents)
     }
 
     // Nothing crosses the machine's boundary but what its network access lets out: what an isolation leaves.
     public var isIsolated: Bool {
-        shares.isEmpty && (clipboard ?? .off) == .off && dragAndDrop != true && usbDevices.isEmpty
-            && forwards.isEmpty && network.mode != .open
+        shares.isEmpty && (clipboard ?? .off) == .off && dragAndDrop != true && macPrinter != true
+            && usbDevices.isEmpty && forwards.isEmpty && network.mode != .open
     }
 
     // And its network blocked, with no credential granted.
@@ -87,7 +92,7 @@ public struct MachineReach: Codable, Hashable, Sendable {
 
 // What `osmates vm isolate` and the Machine menu's Isolate… cut, each part apart (ADR-0243).
 public enum IsolationPart: String, Codable, Hashable, Sendable, CaseIterable {
-    case shares, clipboard, dragAndDrop, usbDevices, forwards, network
+    case shares, clipboard, dragAndDrop, macPrinter, usbDevices, forwards, network
 }
 
 // How an isolation leaves the network: blocked, or the allowlist the machine has kept as it is.
@@ -165,6 +170,7 @@ public struct IsolationLeftOn: Error, Codable, Hashable, Sendable, Worded {
             case .shares: words("Shared folders stayed on: \(reason)")
             case .clipboard: words("The clipboard stayed on: \(reason)")
             case .dragAndDrop: words("Drag and drop stayed on: \(reason)")
+            case .macPrinter: words("Printing to this Mac’s printers stayed on: \(reason)")
             case .usbDevices: words("USB devices stayed on: \(reason)")
             case .forwards: words("Port forwards stayed on: \(reason)")
             case .network: words("The network stayed on: \(reason)")

@@ -78,3 +78,8 @@ date: 2026-12-08
 - Revoking credentials and agents' grants as well: a blocked network keeps credentials from being used, and grants say
   which clients may act on the machine, not what the guest reaches.
 - Drag and drop under the clipboard's setting: the organization's keys already tell the two apart.
+
+## Amendments
+
+- [ADR-0293](0293-print-from-windows-to-the-macs-printers.md) on 2026-12-27: the reach has the Mac's printers, for a machine that can print to
+  them, and `isolate` turns them off.

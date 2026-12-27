@@ -2278,6 +2278,46 @@
                 "valueName": "no-app-launchers"
               },
               {
+                "abstract": "Let a Windows machine print to this Mac's printers.",
+                "discussion": "Off until you turn it on. OSMates adds a printer to Windows once someone is signed in there, and each document it prints shows the Mac's print panel, where you choose the printer or cancel. --no-mac-printer removes the printer from Windows.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "mac-printer"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "mac-printer"
+                },
+                "shouldDisplay": true,
+                "valueName": "mac-printer"
+              },
+              {
+                "abstract": "Let a Windows machine print to this Mac's printers.",
+                "discussion": "Off until you turn it on. OSMates adds a printer to Windows once someone is signed in there, and each document it prints shows the Mac's print panel, where you choose the printer or cancel. --no-mac-printer removes the printer from Windows.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "no-mac-printer"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "no-mac-printer"
+                },
+                "shouldDisplay": true,
+                "valueName": "no-mac-printer"
+              },
+              {
                 "abstract": "How Command reaches a Windows or Linux guest: mac or pc.",
                 "allValues": [
                   "mac",
@@ -3207,7 +3247,7 @@
               }
             ],
             "commandName": "set",
-            "discussion": "Most settings change at once, also while the machine runs. --cpus, --memory, --processor-name, --network, --rosetta, --3d, --secure-boot, --security-key, --hdr and --nested-virtualization change only while it's shut down, and so does --displays, except on a Linux machine, which plugs its displays in at once.\n\n--disk grows the disk of a shut-down machine as a job that Control-C cancels. The other options apply once the disk has grown.\n\nA machine from a spec file changes only while it runs. Then only its clipboard, drag and drop, shortcuts, shares, forwards and --keep-awake change, and on the OSMates engine its mute, microphone and camera. A clone made with --preset agent-sandbox takes no clipboard, drag and drop or share.\n\nEach setting in the app: https://osmates.com/docs/settings\n\nExamples:\n$ osmates vm set dev --cpus 8 --memory 16G\n$ osmates vm set dev --share code=$HOME/src --forward 8080:80\n$ osmates vm set dev --clipboard off",
+            "discussion": "Most settings change at once, also while the machine runs. --cpus, --memory, --processor-name, --network, --rosetta, --3d, --secure-boot, --security-key, --hdr and --nested-virtualization change only while it's shut down, and so does --displays, except on a Linux machine, which plugs its displays in at once.\n\n--disk grows the disk of a shut-down machine as a job that Control-C cancels. The other options apply once the disk has grown.\n\nA machine from a spec file changes only while it runs. Then only its clipboard, drag and drop, shortcuts, shares, forwards, --mac-printer and --keep-awake change, and on the OSMates engine its mute, microphone and camera. A clone made with --preset agent-sandbox takes no clipboard, drag and drop, share or Mac printer.\n\nEach setting in the app: https://osmates.com/docs/settings\n\nExamples:\n$ osmates vm set dev --cpus 8 --memory 16G\n$ osmates vm set dev --share code=$HOME/src --forward 8080:80\n$ osmates vm set dev --clipboard off",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",
@@ -4412,7 +4452,7 @@
               }
             ],
             "commandName": "isolate",
-            "discussion": "Turns off the machine's shared folders, clipboard, drag and drop, USB devices and port forwards, and blocks its network, or with --keep-allowlist keeps the allowed destinations it has. Each part goes at once, also while the machine runs; one that can't go now is named with why, and one that needs a restart says so. Credentials stay granted, and agents keep their permissions. Turn each part back on yourself with `osmates vm set`, `osmates vm egress` and `osmates vm usb`.\n\nExamples:\n$ osmates vm isolate dev\n$ osmates vm isolate dev --keep-allowlist",
+            "discussion": "Turns off the machine's shared folders, clipboard, drag and drop, printing to the Mac's printers, USB devices and port forwards, and blocks its network, or with --keep-allowlist keeps the allowed destinations it has. Each part goes at once, also while the machine runs; one that can't go now is named with why, and one that needs a restart says so. Credentials stay granted, and agents keep their permissions. Turn each part back on yourself with `osmates vm set`, `osmates vm egress` and `osmates vm usb`.\n\nExamples:\n$ osmates vm isolate dev\n$ osmates vm isolate dev --keep-allowlist",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",

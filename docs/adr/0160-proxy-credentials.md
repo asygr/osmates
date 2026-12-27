@@ -298,3 +298,5 @@ grants doesn't become open.
   field.
 - Point 2 is amended by [ADR-0184](0184-ci-jobs-in-throwaway-clones.md) on 2026-11-12: osmatesd's CI runner pools
   read a credential's value too, and send it only to the GitHub API host one of its uses names, in that use's header.
+- [ADR-0293](0293-print-from-windows-to-the-macs-printers.md) on 2026-12-27: the HTTP/1.1 reader is `OSMatesHTTP`'s, which the Mac's printer reads
+  its requests with too.
