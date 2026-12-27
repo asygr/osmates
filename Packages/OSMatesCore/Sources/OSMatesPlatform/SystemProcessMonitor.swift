@@ -11,6 +11,10 @@ public final class SystemProcessMonitor: ProcessMonitor {
     private let sources = Mutex<[UUID: any DispatchSourceProcess]>([:])
     private let queue = DispatchQueue(label: "com.osmates.OSMates.owners")
 
+    // A process source gets no event for a process that is exiting as the source is registered, though the process
+    // still counts as running then: 3 of 100 on macOS 27.
+    static let laterLooks: [DispatchTimeInterval] = [.seconds(1), .seconds(5), .seconds(30)]
+
     public init() {}
 
     public func owner(_ processIdentifier: Int32) -> MachineOwner? {
@@ -33,18 +37,22 @@ public final class SystemProcessMonitor: ProcessMonitor {
         let key = UUID()
         let source = DispatchSource.makeProcessSource(
             identifier: owner.processIdentifier, eventMask: .exit, queue: queue)
-        // Whichever of the handler and the check below takes the source calls `exited`.
-        source.setEventHandler { [weak self] in
+        // Whichever of the handler and the looks below takes the source calls `exited`.
+        let end = { @Sendable [weak self] in
             guard let taken = self?.sources.withLock({ $0.removeValue(forKey: key) }) else { return }
             taken.cancel()
             exited()
         }
+        let look = { @Sendable [weak self] in
+            if let self, self.owner(owner.processIdentifier) != owner { end() }
+        }
+        source.setEventHandler(handler: end)
         sources.withLock { $0[key] = source }
         source.activate()
         // The process may have exited, or another may have its identifier, before the source was watching.
-        if self.owner(owner.processIdentifier) != owner, let taken = sources.withLock({ $0.removeValue(forKey: key) }) {
-            taken.cancel()
-            exited()
+        look()
+        for delay in Self.laterLooks {
+            queue.asyncAfter(deadline: .now() + delay, execute: look)
         }
     }
 
