@@ -603,7 +603,9 @@ on the engine's PCI transport, whose blobs reach the guest through a BAR in a 64
 while its setting is on, and `MachineCamera` feeds it the Mac's camera by `CameraPolicy`
 ([ADR-0198](adr/0198-usb-camera-on-the-engine.md)). A machine with nested virtualization runs its vCPUs at EL2, and the
 worker supplies `HypervisorNestedVirtualization` as its `NestedVirtualizationSupport`
-([ADR-0205](adr/0205-nested-virtualization-at-el2.md)) and `MetalLinearTextures` as its `LinearTextureSupport`. The
+([ADR-0205](adr/0205-nested-virtualization-at-el2.md)) and `MetalLinearTextures` as its `LinearTextureSupport`. A Linux
+guest reports its free memory to `VirtioBalloon`, and `GuestRAM` gives it back to the Mac by replacing 2 MiB blocks in
+place, which the vCPUs' aborts wait for ([ADR-0294](adr/0294-idle-memory-of-a-linux-guest-goes-back.md)). The
 worker supplies networking, file service, host sound, the Mac's cameras, display connections, the GPU's renderer and the
 Mac's USB devices, keeping those adapters out of the engine's dependency graph. Device registers and guest memory are
 untrusted parser inputs, not ordinary application values ([ADR-0018](adr/0018-hypervisor-engine.md),

@@ -2107,7 +2107,8 @@ extension IntegrationTests {
                 let worker = try #require(try environment.status(of: spec)?.workerProcessIdentifier, "the worker")
                 return Double(try HostMemorySqueeze.physicalFootprint(of: worker)) / Double(1 << 30)
             }
-            // The guest holds 2 GiB for 20 s, then frees them for 40 s, over and over.
+            // The guest holds 2 GiB for 20 s, then frees them for 40 s, over and over. Debian 13 gave back 1.25 to 1.8 GiB
+            // of them: what is free in pieces under 2 MiB stays.
             func round(_ number: Int) async throws -> (full: Double, freed: Double) {
                 try await waitFor("FULL", number, .seconds(300))
                 let full = try footprint()
@@ -2115,7 +2116,7 @@ extension IntegrationTests {
                 var freed = full
                 _ = try await environment.eventually(timeout: .seconds(30), every: .seconds(1)) {
                     freed = try footprint()
-                    return freed <= full - 1.75
+                    return freed <= full - 1
                 }
                 let reading = String(format: "Round %d: %.2f GiB full, %.2f GiB once freed", number, full, freed)
                 print(reading)
@@ -2125,10 +2126,10 @@ extension IntegrationTests {
 
             let first = try await round(1)
             #expect(console().contains("OSMATES-IDLE DRIVER virtio_balloon\n"), "\(console().suffix(3000))")
-            #expect(first.freed <= first.full - 1.75, "not given back: \(first)")
+            #expect(first.freed <= first.full - 1, "not given back: \(first)")
             let second = try await round(2)
-            #expect(second.full >= first.freed + 1.75, "the guest's memory came back: \(second)")
-            #expect(second.freed <= second.full - 1.75, "not given back: \(second)")
+            #expect(second.full >= first.freed + 1, "the guest's memory came back: \(second)")
+            #expect(second.freed <= second.full - 1, "not given back: \(second)")
 
             let suspended = try environment.run(environment.cli, "vm", "suspend", spec.id.description)
             try #require(try environment.status(of: spec)?.state == .suspended, "\(suspended)")
@@ -2139,7 +2140,7 @@ extension IntegrationTests {
             try JSONEncoder().encode(resuming).write(to: specFile)
             try environment.run(environment.cli, "vm", "start", specFile.path)
             let resumed = try await round(before + 1)
-            #expect(resumed.freed <= resumed.full - 1.75, "not given back after a resume: \(resumed)")
+            #expect(resumed.freed <= resumed.full - 1, "not given back after a resume: \(resumed)")
             #expect(!console().contains("OSMATES-IDLE WRONG"), "\(console().suffix(3000))")
         }
 

@@ -106,3 +106,6 @@ date: 2026-10-28
 - [ADR-0097](0097-guest-memory-counted-once.md): its consequence that a restored worker counts each restored page twice.
 - Decision 7 is amended on 2026-11-03 by [ADR-0149](0149-worker-memory-budget-and-notifications.md): the worker's footprint shows against its budget in
   `vm info`, `vm_info`, the `info` resource and the library.
+- Point 1 and the consequence that guest memory never shrinks are amended by
+  [ADR-0294](0294-idle-memory-of-a-linux-guest-goes-back.md) on 2026-12-27: a Linux guest's free 2 MiB blocks are
+  replaced by untouched ones at the same addresses while it runs. Each page still counts once.
