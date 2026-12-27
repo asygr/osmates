@@ -221,6 +221,21 @@ struct Virtqueue {
         return data
     }
 
+    // `count` bytes of a chain's readable part from byte `offset` on, as far as it reaches.
+    static func read(_ chain: Chain, from memory: GuestMemory, at offset: Int, count: Int) -> [UInt8] {
+        var bytes: [UInt8] = []
+        var position = 0
+        for buffer in chain.readable where bytes.count < count {
+            defer { position += buffer.length }
+            let start = offset + bytes.count - position
+            guard start < buffer.length else { continue }
+            let length = min(buffer.length - start, count - bytes.count)
+            guard let data = memory.read(buffer.address + UInt64(start), count: length) else { break }
+            bytes += data
+        }
+        return bytes
+    }
+
     // Copies the readable part of a chain into `destination`, as far as it holds; returns how much it copied.
     static func copy(_ chain: Chain, from memory: GuestMemory, into destination: UnsafeMutableRawBufferPointer) -> Int {
         var copied = 0

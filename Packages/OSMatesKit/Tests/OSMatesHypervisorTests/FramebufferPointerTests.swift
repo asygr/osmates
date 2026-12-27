@@ -238,6 +238,31 @@ import Testing
         #expect(inputs == [Self.zoom(point, -0.5, ends: false)])
     }
 
+    // A machine with touchscreens: a gesture is fingers, and they and the button's lift as the window resigns key.
+    @Test func aTouchViewSendsFingersAndLiftsThem() async throws {
+        let handed = handed
+        let touch = FramebufferView(
+            display: display, input: { input in handed.inputs.withLock { $0.append(input) } },
+            macPointer: pointer.mac, touches: true)
+        window.contentView = touch
+        let point = DisplayPoint(x: 640, y: 400)
+        #expect(!touch.holdPointer(true), "it has no relative mouse")
+
+        touch.gesture(.pinch, .began, TouchGestures.Motion(), at: point)
+        touch.gesture(.pinch, .changed, TouchGestures.Motion(spread: 1.2), at: point)
+        touch.gesture(.pinch, .mayBegin, TouchGestures.Motion(spread: 1.2), at: point)
+        let fingers = inputs.map { input in if case .pointer(.touches(let points)) = input { points.count } else { -1 }
+        }
+        #expect(fingers == [2, 2])
+
+        clearInputs()
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: window)
+        try await settle()
+        #expect(inputs == [.pointer(.touches([]))])
+        touch.gesture(.pinch, .ended, TouchGestures.Motion(), at: point)
+        #expect(inputs == [.pointer(.touches([]))], "once")
+    }
+
     @Test func aPinchEndsWhenTheWindowResignsKey() async throws {
         let point = DisplayPoint(x: 10, y: 10)
         view.pinch(magnification: 0.2, phase: .began, at: point)

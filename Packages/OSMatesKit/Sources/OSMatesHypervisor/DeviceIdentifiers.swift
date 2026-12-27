@@ -46,6 +46,8 @@ enum DeviceIdentifiers {
     static let camera = USBDeviceID(vendor: usbVendor, product: 0x0007)
     // The security key (ADR-0199).
     static let securityKey = USBDeviceID(vendor: usbVendor, product: 0x0008)
+    // The virtio touchscreen (ADR-0295); the virtio keyboard has the USB keyboard's.
+    static let touchscreen = USBDeviceID(vendor: usbVendor, product: 0x0009)
     // The guest agent finds its port by this string, part of the bootstrap (ADR-0040); the IDs may change.
     static let serialPortProduct = "OSMates Serial Port"
 

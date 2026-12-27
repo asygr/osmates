@@ -1370,6 +1370,7 @@ public final class FakeMachine: RunningMachine {
         switch pointer {
         case .mouse: order?.append("perform mouse")
         case .zoom: order?.append("perform zoom")
+        case .touches: order?.append("perform touches")
         }
         await Task.yield()
         await pass(\.inputHold)

@@ -755,8 +755,8 @@ struct PCISlots {
     static let usb = 1
     // Bus 0 has 32 device numbers: the host bridge, the USB controller, the disks, the display, the network and the
     // file system, which came last so that the others kept their numbers (ADR-0043), then a Linux guest's socket
-    // device, console and entropy device (ADR-0187, ADR-0223, ADR-0227), and its balloon where a number is left
-    // (ADR-0294).
+    // device, console and entropy device (ADR-0187, ADR-0223, ADR-0227), virtio input and sound devices (ADR-0295),
+    // and its balloon where a number is left (ADR-0294).
     static let count = 32
     static let diskLimit = 27
     let diskCount: Int
@@ -764,17 +764,24 @@ struct PCISlots {
     let hasConsole: Bool
     let hasEntropy: Bool
     let hasBalloon: Bool
+    // Virtio input devices, and the virtio sound device after them (ADR-0295).
+    let inputCount: Int
+    let hasSound: Bool
 
     // Nil for more disks than the bus has room for.
     init?(
-        diskCount: Int, socket: Bool = false, console: Bool = false, entropy: Bool = false, balloon: Bool = false
+        diskCount: Int, socket: Bool = false, console: Bool = false, entropy: Bool = false, balloon: Bool = false,
+        inputs: Int = 0, sound: Bool = false
     ) {
-        guard diskCount <= Self.diskLimit - [socket, console, entropy].filter(\.self).count else { return nil }
+        let taken = [socket, console, entropy, sound].filter(\.self).count + inputs
+        guard diskCount <= Self.diskLimit - taken else { return nil }
         self.diskCount = diskCount
         hasSocket = socket
         hasConsole = console
         hasEntropy = entropy
         hasBalloon = balloon
+        inputCount = inputs
+        hasSound = sound
     }
 
     func disk(_ index: Int) -> Int { 2 + index }
@@ -784,8 +791,11 @@ struct PCISlots {
     var socket: Int? { hasSocket ? 5 + diskCount : nil }
     var console: Int? { hasConsole ? 5 + diskCount + (hasSocket ? 1 : 0) : nil }
     var entropy: Int? { hasEntropy ? 5 + diskCount + [hasSocket, hasConsole].filter(\.self).count : nil }
+    func input(_ index: Int) -> Int { firstInput + index }
+    var sound: Int? { hasSound ? firstInput + inputCount : nil }
+    private var firstInput: Int { 5 + diskCount + [hasSocket, hasConsole, hasEntropy].filter(\.self).count }
     var balloon: Int? {
-        let slot = 5 + diskCount + [hasSocket, hasConsole, hasEntropy].filter(\.self).count
+        let slot = firstInput + inputCount + (hasSound ? 1 : 0)
         return hasBalloon && slot < Self.count ? slot : nil
     }
 }
