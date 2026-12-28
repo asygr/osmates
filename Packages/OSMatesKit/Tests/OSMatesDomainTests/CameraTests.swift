@@ -49,6 +49,22 @@ import Testing
         }
     }
 
+    // The run keeps the device it started with, or goes without, until the next start (ADR-0296).
+    @Test func anAndroidRunKeepsWhatItStartedWith() {
+        var off = Self.spec(of: Self.machine(.android))
+        #expect(off.takesCamera && !off.hasAndroidCamera)
+        MachineSettingChange.camera(true).apply(to: &off)
+        #expect(off.camera?.on == true && !off.hasAndroidCamera)
+
+        let machine = Self.machine(.android, camera: CameraSettings(on: true))
+        var on = Self.spec(of: machine)
+        #expect(on.hasAndroidCamera)
+        MachineSettingChange.camera(false).apply(to: &on)
+        #expect(on.camera?.on == false && on.hasAndroidCamera)
+
+        #expect(!Self.spec(of: Self.machine(.windows, camera: CameraSettings(on: true))).hasAndroidCamera)
+    }
+
     @Test func refusesANameNoCameraHas() {
         let spec = Self.spec(of: Self.machine(.windows))
         for name in ["", String(repeating: "a", count: 257), "a\u{7}b"] {
@@ -158,5 +174,16 @@ import Testing
         policy.cameraFailed(at: Self.start)
         policy.deviceChanged()
         #expect(policy.state(at: Self.start + .milliseconds(1500)) == .live)
+    }
+
+    // Without the device nobody is asked and nothing starts.
+    @Test func aRunWithoutTheDeviceWaitsForTheNextStart() {
+        var policy = CameraPolicy(setting: false, access: .undetermined, isInGuest: false)
+        #expect(policy.state(at: Self.start) == .off)
+        let asks = policy.set(true)
+        #expect(!asks && policy.state(at: Self.start) == .nextStart)
+        let asksAgain = policy.setAgentDrives(true, at: Self.start)
+        #expect(!asksAgain)
+        #expect(policy.state(at: Self.start) == .nextStart)
     }
 }

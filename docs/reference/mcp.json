@@ -12193,7 +12193,8 @@
               "denied",
               "live",
               "heldForAgent",
-              "unavailable"
+              "unavailable",
+              "nextStart"
             ],
             "type": "string"
           },
@@ -18432,7 +18433,8 @@
               "denied",
               "live",
               "heldForAgent",
-              "unavailable"
+              "unavailable",
+              "nextStart"
             ],
             "type": "string"
           },

@@ -16,7 +16,7 @@ final class VirtioMedia: VirtioPCIFunction, StatefulDevice, @unchecked Sendable 
     static let mostSessions = 16
     static let mostBuffers = 8
     // Room for the largest frame, on pages of any size the guest has.
-    static let bufferRoom = 4 << 20
+    static let bufferRoom = 1 << 20
     static let regionSize = mostBuffers * bufferRoom
     static let mostControls = 16
     // A wake for a frame that was not ready comes this much later.

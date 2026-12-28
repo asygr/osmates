@@ -204,7 +204,9 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         (self.events, self.continuation) = (events, continuation)
         drives = try Self.opticalDrives(of: spec, discs: discs, identity: identity, events: continuation)
         self.sound = MachineSound(settings: spec.sound ?? .quiet, host: sound) { continuation.yield($0) }
-        self.camera = MachineCamera(settings: spec.camera ?? .off, host: camera) { continuation.yield($0) }
+        self.camera = MachineCamera(
+            settings: spec.camera ?? .off, isInGuest: android == nil || spec.hasAndroidCamera, host: camera
+        ) { continuation.yield($0) }
         let faults = ConsoleFaults { continuation.yield(.guestKernelFault($0)) }
         self.faults = faults
         console = try spec.serialConsoleLog.map { log in
@@ -475,7 +477,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             let slots = PCISlots(
                 diskCount: diskSpecs.count, socket: linuxDevices, console: linuxDevices, entropy: linuxDevices,
                 balloon: linuxDevices, inputs: takesTouch ? displays.count + 1 : 0, sound: takesTouch,
-                media: android != nil, spareNetworks: spareNetworkCards.count)
+                media: android != nil && spec.hasAndroidCamera, spareNetworks: spareNetworkCards.count)
         else {
             let taken =
                 (linuxDevices ? 3 : 0) + (takesTouch ? displays.count + 2 : 0)
@@ -652,7 +654,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             virtioSound = device
             functions[slot] = device
         }
-        // Always there, as a phone's camera is: the setting decides whether its picture is black.
+        // For the whole run: turned off meanwhile, its picture is black.
         if let slot = slots.media {
             let device = try VirtioMedia(
                 memory: ram, source: camera, window: graphics?.highWindow ?? MemoryMap.pciMemoryWindow,

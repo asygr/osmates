@@ -330,7 +330,9 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .rightCommand(let key): spec.rightCommand = Self.recorded(key)
         case .forward, .unforward: spec.forwards = Self.recorded(applied(to: spec.forwards ?? []))
         case .mute, .microphone: spec.sound = applied(to: spec.sound)
-        case .camera, .cameraDevice: spec.camera = applied(to: spec.camera)
+        case .camera, .cameraDevice:
+            if spec.guestSystem == .android { spec.cameraDevice = spec.hasAndroidCamera }
+            spec.camera = applied(to: spec.camera)
         case .keepsMacAwake(let on): spec.keepsMacAwake = on ? true : nil
         case .egress(let edit): spec.egress = Self.recorded(edit.applied(to: spec.egress ?? .open))
         case .disc(let change):

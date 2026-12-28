@@ -17,13 +17,23 @@ import Testing
     }
 
     @Test func androidTakesVirtioDevices() throws {
-        let names = try devices(of: .android).compactMap { $0.split(separator: "#").first }
+        let without = try devices(of: .android).compactMap { $0.split(separator: "#").first }
+        let with = try devices(of: .android, camera: true).compactMap { $0.split(separator: "#").first }
+        #expect(!without.contains { $0.contains("VirtioMedia") } && without.contains("15 VirtioBalloon "))
         #expect(
-            names == [
+            with == [
                 "1 PCIRootPort ", "2 VirtioBlock ", "3 VirtioBlock ", "4 VirtioGPU ", "5 VirtioNet ",
                 "6 VirtioNet ", "9 VirtioSocket ", "10 VirtioConsole ", "11 VirtioEntropy ", "12 VirtioTouchscreen ",
                 "13 VirtioKeyboard ", "14 VirtioSound ", "15 VirtioMedia ", "16 VirtioBalloon ", "usb 1 USBSerialPort ",
             ])
+    }
+
+    // Memory saved by a run with the camera's device does not restore into one without it, nor the other way round.
+    @Test(arguments: [true, false]) func aStateNeedsTheCameraItWasSavedWith(saved: Bool) throws {
+        let state = try PCIHost(devices: functions(of: .android, camera: saved)).capture()
+        try PCIHost(devices: functions(of: .android, camera: saved)).restore(state)
+        let other = PCIHost(devices: try functions(of: .android, camera: !saved))
+        #expect(throws: (any Error).self) { try other.restore(state) }
     }
 
     // The digests above cover the offered features; blobs are an Android machine's alone (ADR-0296).
@@ -88,7 +98,9 @@ import Testing
         ],
     ]
 
-    private func functions(of system: GuestOperatingSystem) throws -> [Int: any PCIFunction & StatefulDevice] {
+    private typealias Functions = [Int: any PCIFunction & StatefulDevice]
+
+    private func functions(of system: GuestOperatingSystem, camera: Bool = false) throws -> Functions {
         let folder = FileManager.default.temporaryDirectory.appending(path: "devices-\(UUID())")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -101,7 +113,7 @@ import Testing
         let spec = VirtualMachineSpec(
             id: id, name: "machine", cpuCount: 2, memorySize: 64 << 20, boot: .firmware(boot),
             disks: images.map { DiskSpec(image: $0) }, display: DisplaySpec(width: 1280, height: 800),
-            guestSystem: system)
+            guestSystem: system, camera: CameraSettings(on: camera))
         let machine = try HypervisorMachine(
             spec: spec, boot: boot, powerSource: HypervisorEngine.PowerSource(battery: { nil }, onChange: { _ in }),
             diskImages: FakeDiskImageCopier(), serialPortID: DeviceIdentifiers.serialPort,
@@ -114,8 +126,8 @@ import Testing
         try #require(functions(of: system).values.compactMap { $0 as? VirtioGPU }.first).offeredFeatures
     }
 
-    private func devices(of system: GuestOperatingSystem) throws -> [String] {
-        let functions = try functions(of: system)
+    private func devices(of system: GuestOperatingSystem, camera: Bool = false) throws -> [String] {
+        let functions = try functions(of: system, camera: camera)
         let slots = functions.sorted { $0.key < $1.key }.map { "\($0.key) \(describe($0.value))" }
         let below = (functions[PCISlots.usb] as? PCIRootPort)?.below ?? functions[PCISlots.usb]
         let controller = try #require(below as? XHCIController)

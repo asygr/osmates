@@ -140,7 +140,7 @@ import Testing
             #expect(size.answer[8] == 1)
             sizes.append([size.answer[12], size.answer[16]])
         }
-        #expect(sizes == [[1280, 720], [1920, 1080], [640, 480], [640, 360]])
+        #expect(sizes == [[640, 480], [640, 360]])
         for size in sizes {
             let rates = (0..<3 as Range<UInt32>).compactMap { index -> UInt32? in
                 let fields: [Int: UInt32] = [0: index, 4: V4L2.motionJPEG, 8: size[0], 12: size[1]]
@@ -153,14 +153,14 @@ import Testing
 
     @Test func aFormatIsTheNearestItHas() {
         let session = open()
-        #expect(ioctl(.getFormat, session: session, [0: 1]).answer[8] == 1280)
-        let tried = ioctl(.tryFormat, session: session, [0: 1, 8: 1900, 12: 1000, 16: 0x3231_564E])
-        #expect(tried.answer[8] == 1920 && tried.answer[12] == 1080 && tried.answer[16] == V4L2.motionJPEG)
-        #expect(ioctl(.getFormat, session: session, [0: 1]).answer[8] == 1280, "trying a format sets nothing")
-        let set = ioctl(.setFormat, session: session, [0: 1, 8: 640, 12: 480])
-        #expect(set.answer[8] == 640 && set.answer[28] <= 3 * 640 * 480)
         #expect(ioctl(.getFormat, session: session, [0: 1]).answer[12] == 480)
-        #expect(ioctl(.setFormat, session: session, [0: 1, 8: .max, 12: .max]).answer[8] == 1920)
+        let tried = ioctl(.tryFormat, session: session, [0: 1, 8: 640, 12: 350, 16: 0x3231_564E])
+        #expect(tried.answer[8] == 640 && tried.answer[12] == 360 && tried.answer[16] == V4L2.motionJPEG)
+        #expect(ioctl(.getFormat, session: session, [0: 1]).answer[12] == 480, "trying a format sets nothing")
+        let set = ioctl(.setFormat, session: session, [0: 1, 8: 640, 12: 360])
+        #expect(set.answer[12] == 360 && set.answer[28] <= 3 * 640 * 360)
+        #expect(ioctl(.getFormat, session: session, [0: 1]).answer[12] == 360)
+        #expect(ioctl(.setFormat, session: session, [0: 1, 8: .max, 12: .max]).answer[12] == 480)
         #expect(ioctl(.getFormat, session: session, [0: 9]).error == LinuxError.invalid.rawValue)
         let rate = ioctl(.setParameters, session: session, [0: 1, 12: 1, 16: 10])
         #expect(rate.answer[12] == 1 && rate.answer[16] == 15)
