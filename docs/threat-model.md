@@ -1560,7 +1560,6 @@ These input surfaces have no fuzz target. The list includes features not yet imp
 
 - **Installer ISOs**: autoinstall, kickstart and preseed data.
 - **Remote API formats**: pairing links in `OSMatesRemoteProtocol`, which no program of the Mac reads.
-- **Android machines**: the rows marked missing below.
 
 ## Android's surfaces
 
@@ -1578,8 +1577,8 @@ target before the app offers Android.
 | A downloaded image's zip, boot data and sparse files | `zip`, `android-image` |
 | adb: packets and the shell's streams | `adb-messages` |
 | adb: uiautomator's XML | `ui-dump` |
-| adb: sync's file status | missing |
-| adb: adbd's banner and the text commands print | missing |
+| adb: sync's file status | `adb-answers` |
+| adb: adbd's banner and the text commands print | `adb-answers` |
 
 ## Residual risks
 
