@@ -451,7 +451,7 @@ public actor VirtualMachineRunner {
     // A shut down the window asked the guest for, which ends the notice when the time is up (ADR-0048).
     var shutDownRequest: Task<Void, Never>?
     // From a Shut Down press until its last notice ends: a stop of the guest meanwhile was asked for (ADR-0072).
-    private var isShutDownAsked = false
+    private(set) var isShutDownAsked = false
     private var shutDownPresses = 0
     // osmatesd of another build was told that the guest is asked, and the press is still to come (ADR-0271).
     var isAboutToAsk = false
@@ -1232,7 +1232,7 @@ public actor VirtualMachineRunner {
                     hasLiftedRoom = true
                     await liftRoomHold(within: grace.end(after: sleptTime) - guestNow)
                     if self.pauseReason != nil { break }
-                } else if !asked, await machine.canRequestStop {
+                } else if !asked, await machine.canRequestStop, !takesNoPowerButton || readyAgent() != nil {
                     // A pause that ends the wait for the agent's yes leaves the guest to be asked again.
                     asked = await askToShutDown(machine) != .interrupted || pauseReason == nil
                 } else {
@@ -2321,6 +2321,7 @@ public actor VirtualMachineRunner {
         startShareMount()
         startPartitionGrowth()
         startUSBControllersCheck()
+        await passShutDownRequest(to: agent)
         await forEachResizing { await $0.agentConnected() }
         await followDisplayLayout(with: agent)
         await keepClock(with: agent, timeout: timing.heartbeatTimeout)

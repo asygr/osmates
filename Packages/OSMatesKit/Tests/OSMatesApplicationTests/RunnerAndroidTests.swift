@@ -22,6 +22,37 @@ import Testing
         await run.value
     }
 
+    // Android does nothing with the power button.
+    @Test func shutDownAsksAndroidItself() async throws {
+        var spec = Fixtures.spec()
+        spec.guestSystem = .android
+        let world = RunnerWorld(spec: spec)
+        let (machine, run) = try await world.run { $0.identity = FakeGuestAgent.identity(system: .android) }
+        _ = try await world.runner.guest(.info)
+        try await world.runner.requestShutDown()
+        #expect(machine.guest.powerOffs == 1 && machine.stopRequests == 0)
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
+    @Test(arguments: [true, false]) func aShutDownDuringTheStartWaitsForAdbd(isStop: Bool) async throws {
+        var spec = Fixtures.spec()
+        spec.guestSystem = .android
+        let world = RunnerWorld(spec: spec) { $0.shutDownRequestShown = .seconds(30) }
+        let (machine, run) = try await world.run { guest in
+            guest.identity = FakeGuestAgent.identity(system: .android)
+            guest.isReachable = false
+        }
+        if isStop { await world.runner.stop() } else { try await world.runner.requestShutDown() }
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(machine.guest.powerOffs == 0 && machine.stopRequests == 0)
+        machine.guest.isReachable = true
+        try await eventually { machine.guest.powerOffs == 1 }
+        #expect(machine.stopRequests == 0)
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
     @Test func androidTakesForwardsAndTheWatchdogButNoShares() throws {
         var spec = Fixtures.spec()
         spec.guestSystem = .android

@@ -44,7 +44,8 @@ date: 2026-12-28
 10. **Shut Down runs `svc power shutdown`**, Android's own shutdown. On an Android 17 image it kept a setting written
     just before it in five tries of five. `reboot -p`, which goes straight to init, lost it in two of three. Android
     refuses the command until it has started, so before that a process in the guest waits for the start and then
-    sends it. The engine cuts the power only after the machine's grace, also when Android never finishes starting.
+    sends it. The machine's power button does nothing in Android, so a shutdown asked for before adbd answers waits
+    for adbd. The engine cuts the power only after the machine's grace, also when Android never finishes starting.
 11. **Android's buttons are keys** of the virtio keyboard: `android-back`, `android-home`, `android-recents`,
     `android-volume-up`, `android-volume-down` and `android-power` are `KEY_BACK`, `KEY_HOMEPAGE`, `KEY_APPSELECT`,
     `KEY_VOLUMEUP`, `KEY_VOLUMEDOWN` and `KEY_POWER`, which Android's generic key layout maps. They go in order with
