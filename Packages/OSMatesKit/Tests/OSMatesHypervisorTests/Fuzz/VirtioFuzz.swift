@@ -1,5 +1,6 @@
 import Foundation
 import OSMatesDomain
+import OSMatesGPU
 import OSMatesTesting
 import Synchronization
 
@@ -698,6 +699,10 @@ enum VirtioFuzz {
         return bytes
     }
 
+    // Few enough that an input reaches them; a restore of what the device saved checks them again.
+    static let graphicsLimits = GPULimits(
+        resources: 6, resourceBytes: 0, contexts: 0, backingEntries: 9, requestBytes: 0)
+
     static let graphics = FuzzTarget(
         name: "virtio-gpu", maximumSize: 4096,
         words: [0x0101, 0x0106, 0x0105, 4096, 16384, 0x8000_0000, 0xFFFF_FFFF, UInt64(VirtioGPU.resourceLimit)],
@@ -709,8 +714,8 @@ enum VirtioFuzz {
         // Four scanouts, so that every scanout id the guest names is read (ADR-0188).
         func makeDevice() -> VirtioGPU {
             VirtioGPU(
-                memory: driving.driver.memory, width: 1280, height: 800, scanouts: 4, interruptLine: sender.line,
-                sendMessage: sender.message)
+                memory: driving.driver.memory, width: 1280, height: 800, scanouts: 4, limits: graphicsLimits,
+                interruptLine: sender.line, sendMessage: sender.message)
         }
         var device = makeDevice()
         driving.driver.attach(device)
@@ -931,6 +936,53 @@ enum VirtioFuzz {
             program.integer(UInt32(2))
         }
 
-        return [FuzzSeed("desktop", desktop.program.bytes), FuzzSeed("refused", refused.program.bytes)]
+        // More backing entries than the device takes, some let go for others, then more resources than it takes.
+        var crowded = Program(specific: specific)
+        crowded.start(sizes: [64, 16])
+        func resource(_ value: UInt32) {
+            request(&crowded) { program in
+                header(&program, 0x0101)
+                program.flag(false)
+                program.integer(value)
+                program.flag(true)
+                program.choice(1, of: Request.formats.count)
+                side(&program, 64)
+                side(&program, 64)
+            }
+        }
+        func attach(_ value: UInt32) {
+            request(&crowded) { program in
+                header(&program, 0x0106)
+                program.choice(4, of: 5)
+                program.flag(false)
+                program.integer(value)
+                program.flag(true)
+                for entry in UInt16(0)..<4 {
+                    program.choice(0, of: 3)
+                    program.integer(entry * 256)
+                    program.flag(true)
+                    program.choice(1, of: 65)
+                }
+            }
+        }
+        for value in UInt32(1)...3 {
+            resource(value)
+            attach(value)
+        }
+        request(&crowded) { program in
+            header(&program, 0x0107)
+            program.flag(false)
+            program.integer(UInt32(1))
+        }
+        attach(3)
+        crowded.specific(GraphicsOperation.restore.rawValue)
+        attach(1)
+        for value in UInt32(4)...8 { resource(value) }
+        crowded.specific(GraphicsOperation.restore.rawValue)
+
+        return [
+            FuzzSeed("desktop", desktop.program.bytes), FuzzSeed("refused", refused.program.bytes),
+            FuzzSeed("crowded", crowded.program.bytes),
+        ]
     }
 }
