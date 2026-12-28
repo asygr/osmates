@@ -100,7 +100,8 @@ extension MachineLibrary {
             if let password = request.password, !password.isEmpty {
                 if template.system == .linux {
                     if template.takesPassword {
-                        try await store.writePasswordHash(LinuxPassword.crypt(password), for: creation.id)
+                        try await store.writePasswordHash(
+                            LinuxPassword.crypt(password, rounds: passwordRounds), for: creation.id)
                     }
                 } else {
                     try secrets.store(password, for: creation.id.description)

@@ -34,7 +34,7 @@ public enum LinuxPassword: Hashable, Sendable {
     // What cloud-init's documentation runs `mkpasswd --method=SHA-512` with.
     public static let rounds = 500_000
 
-    public static func crypt(_ password: String) -> String {
+    public static func crypt(_ password: String, rounds: Int = LinuxPassword.rounds) -> String {
         SHA512Crypt.hash(password, rounds: rounds)
     }
 
