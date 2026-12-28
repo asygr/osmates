@@ -11875,6 +11875,16 @@
         }
       }
     },
+    "Android doesn't read a processor's name, so an Android machine has none to set." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android không đọc tên CPU, nên máy ảo Android không có tên nào để đặt."
+          }
+        }
+      }
+    },
     "Android has no account that OSMates makes." : {
       "localizations" : {
         "vi" : {
@@ -11891,6 +11901,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Android không có tài khoản nào do OSMates tạo: bỏ trống tên người dùng, mật khẩu và khóa SSH."
+          }
+        }
+      }
+    },
+    "Android hasn’t finished starting since its update. The snapshot “%@” is from before the update." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android chưa khởi động xong kể từ khi cập nhật. Snapshot “%@” có từ trước lần cập nhật."
+          }
+        }
+      }
+    },
+    "Android hasn’t finished starting. If it stays like this, force it to stop and start it again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android chưa khởi động xong. Nếu vẫn như vậy, hãy buộc dừng rồi khởi động lại."
           }
         }
       }
