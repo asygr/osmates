@@ -28060,6 +28060,12 @@
                   "machineStopped"
                 ],
                 "type": "string"
+              },
+              {
+                "enum": [
+                  "nextStart"
+                ],
+                "type": "string"
               }
             ]
           },
