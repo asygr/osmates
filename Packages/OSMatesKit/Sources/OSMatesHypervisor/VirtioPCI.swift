@@ -36,7 +36,9 @@ class VirtioPCIFunction: PCIFunction, @unchecked Sendable {
     let offeredFeatures: UInt64
     private var deviceFeatureSelect: UInt32 = 0
     private var driverFeatureSelect: UInt32 = 0
-    private(set) var negotiatedFeatures: UInt64 = 0
+    // As the driver wrote them. One that sets DRIVER_OK without FEATURES_OK can claim any.
+    private var driverFeatures: UInt64 = 0
+    var negotiatedFeatures: UInt64 { driverFeatures & offeredFeatures }
     private var status: UInt8 = 0
     private var configurationVector = VirtioPCIFunction.noVector
     private var configurationGeneration: UInt8 = 0
@@ -245,7 +247,7 @@ class VirtioPCIFunction: PCIFunction, @unchecked Sendable {
     func capturedTransport() -> TransportState {
         TransportState(
             function: capturedFunction(), deviceFeatureSelect: deviceFeatureSelect,
-            driverFeatureSelect: driverFeatureSelect, negotiatedFeatures: negotiatedFeatures, status: status,
+            driverFeatureSelect: driverFeatureSelect, negotiatedFeatures: driverFeatures, status: status,
             configurationVector: configurationVector, configurationGeneration: configurationGeneration,
             queueSelect: queueSelect, queues: queues.map(\.saved), interruptStatus: interruptStatus,
             access: SavedAccess(bar: access.bar, offset: access.offset, length: access.length), deferred: deferred)
@@ -276,7 +278,7 @@ class VirtioPCIFunction: PCIFunction, @unchecked Sendable {
         }
         deviceFeatureSelect = saved.deviceFeatureSelect
         driverFeatureSelect = saved.driverFeatureSelect
-        negotiatedFeatures = saved.negotiatedFeatures
+        driverFeatures = saved.negotiatedFeatures
         status = saved.status
         configurationVector = saved.configurationVector
         configurationGeneration = saved.configurationGeneration
@@ -315,7 +317,7 @@ class VirtioPCIFunction: PCIFunction, @unchecked Sendable {
         deferred = Notifications()
         deviceFeatureSelect = 0
         driverFeatureSelect = 0
-        negotiatedFeatures = 0
+        driverFeatures = 0
         status = 0
         configurationVector = Self.noVector
         queueSelect = 0
@@ -389,7 +391,7 @@ class VirtioPCIFunction: PCIFunction, @unchecked Sendable {
             value = deviceFeatureSelect < 2 ? offeredFeatures >> (32 * UInt64(deviceFeatureSelect)) & 0xFFFF_FFFF : 0
         case 0x08: value = UInt64(driverFeatureSelect)
         case 0x0C:
-            value = driverFeatureSelect < 2 ? negotiatedFeatures >> (32 * UInt64(driverFeatureSelect)) & 0xFFFF_FFFF : 0
+            value = driverFeatureSelect < 2 ? driverFeatures >> (32 * UInt64(driverFeatureSelect)) & 0xFFFF_FFFF : 0
         case 0x10: value = UInt64(configurationVector)
         case 0x12: value = UInt64(queues.count)
         case 0x14: value = UInt64(status)
@@ -420,7 +422,7 @@ class VirtioPCIFunction: PCIFunction, @unchecked Sendable {
         case 0x08: driverFeatureSelect = UInt32(truncatingIfNeeded: value)
         case 0x0C where driverFeatureSelect < 2 && status & Self.featuresOK == 0:
             let shift = 32 * UInt64(driverFeatureSelect)
-            negotiatedFeatures = negotiatedFeatures & ~(0xFFFF_FFFF << shift) | (value & 0xFFFF_FFFF) << shift
+            driverFeatures = driverFeatures & ~(0xFFFF_FFFF << shift) | (value & 0xFFFF_FFFF) << shift
         case 0x10: configurationVector = mapped(UInt16(truncatingIfNeeded: value))
         case 0x14: writeStatus(UInt8(truncatingIfNeeded: value))
         case 0x16: queueSelect = UInt16(truncatingIfNeeded: value)
@@ -470,7 +472,7 @@ class VirtioPCIFunction: PCIFunction, @unchecked Sendable {
         }
         var next = value
         if next & Self.featuresOK != 0, status & Self.featuresOK == 0 {
-            let acceptable = negotiatedFeatures & ~offeredFeatures == 0 && negotiatedFeatures & Self.version1 != 0
+            let acceptable = driverFeatures & ~offeredFeatures == 0 && negotiatedFeatures & Self.version1 != 0
             if acceptable {
                 for index in queues.indices {
                     queues[index].allowsIndirect = negotiatedFeatures & Self.indirectDescriptors != 0
