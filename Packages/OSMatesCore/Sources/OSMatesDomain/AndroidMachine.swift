@@ -34,6 +34,7 @@ public enum AndroidUpdateProblem: Codable, Hashable, Sendable {
     case sameBuild(String)
     case olderVersion(String, than: String)
     case olderSecurityPatch(String, than: String)
+    case olderBuild(String, than: String)
 
     public init?(from current: AndroidImage, to image: AndroidImage) {
         if image.build == current.build {
@@ -42,9 +43,18 @@ public enum AndroidUpdateProblem: Codable, Hashable, Sendable {
             self = .olderVersion(image.version, than: current.version)
         } else if image.securityPatch < current.securityPatch {
             self = .olderSecurityPatch(image.securityPatch, than: current.securityPatch)
+        } else if image.version == current.version, image.securityPatch == current.securityPatch,
+            let number = Self.number(ofBuild: image.build), let own = Self.number(ofBuild: current.build), number < own
+        {
+            self = .olderBuild(image.build, than: current.build)
         } else {
             return nil
         }
+    }
+
+    // Google counts its builds up. A build someone made themselves has a name of another form, which orders nothing.
+    private static func number(ofBuild build: String) -> UInt64? {
+        build.utf8.allSatisfy { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) } ? UInt64(build) : nil
     }
 
     public func explanation(machine: String, in words: Wording = .english) -> Explanation {
@@ -76,6 +86,13 @@ public enum AndroidUpdateProblem: Codable, Hashable, Sendable {
             words.explanation(
                 problem: "The file's security patch is \(patch), and \(machine) has \(current).",
                 suggestion: "Choose the zip of a newer build. An older Android can't open this machine's data.",
+                actions: [.openPage(.androidBuilds)], kind: .wrongInput)
+        case .olderBuild(let build, let current):
+            words.explanation(
+                problem: "The file holds Android build \(build), and \(machine) runs the newer build \(current).",
+                suggestion: """
+                    Choose the zip of a newer build. To go back after an update, revert to the snapshot from before it.
+                    """,
                 actions: [.openPage(.androidBuilds)], kind: .wrongInput)
         }
     }

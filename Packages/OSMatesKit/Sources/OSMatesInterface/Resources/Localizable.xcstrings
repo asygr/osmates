@@ -15212,6 +15212,16 @@
         }
       }
     },
+    "Choose the zip of a newer build. To go back after an update, revert to the snapshot from before it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn tệp zip của một bản dựng mới hơn. Để quay lại sau khi cập nhật, hãy khôi phục về snapshot trước lần cập nhật đó."
+          }
+        }
+      }
+    },
     "Choose what %@ may do with your machines." : {
       "localizations" : {
         "vi" : {
@@ -41465,6 +41475,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tệp này chứa Android %@, phiên bản mà OSMates này chưa biết."
+          }
+        }
+      }
+    },
+    "The file holds Android build %@, and %@ runs the newer build %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The file holds Android build %1$@, and %2$@ runs the newer build %3$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp này chứa Android bản dựng %1$@, còn %2$@ chạy bản dựng mới hơn %3$@."
           }
         }
       }
