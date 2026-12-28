@@ -415,9 +415,10 @@ import Testing
     }
 
     @Test func keepsTheLockAndTheReportsOverASave() {
-        let services = AndroidServices(lock: .init(), reply: { _, _ in }, report: { _, _ in })
+        let screen = AndroidScreen(panel: { nil }, turned: { _ in })
+        let services = AndroidServices(lock: .init(), screen: screen, reply: { _, _ in }, report: { _, _ in })
         let saved = AndroidServices.SavedState(
-            lock: .init(allowedByDevice: true, isLocked: false), reportsSensors: true)
+            lock: .init(allowedByDevice: true, isLocked: false), reportsSensors: true, turn: .quarter)
         services.restore(saved)
         #expect(services.saved == saved)
         services.reset()

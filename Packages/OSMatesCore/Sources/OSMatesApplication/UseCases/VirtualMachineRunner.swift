@@ -399,6 +399,7 @@ public actor VirtualMachineRunner {
     // Times the clock fell behind. A clock set that an agent answers only after another leaves the clock behind.
     private var clockLapses = 0
     private var clockStep: Task<Void, Never>?
+    private var screenTurnCheck: Task<Void, Never>?
     // The offset from UTC the agent last reported for Windows' zone, logged once a change (ADR-0065).
     private var reportedZoneOffset: Int?
     // Why the machine is paused, while it is; reported again to a restarted supervisor.
@@ -894,6 +895,7 @@ public actor VirtualMachineRunner {
             setUp?.cancel()
             connectStep?.cancel()
             clockStep?.cancel()
+            screenTurnCheck?.cancel()
             readiness.task?.cancel()
             shutDownRequest?.cancel()
             unansweredNotice?.cancel()
@@ -1856,6 +1858,19 @@ public actor VirtualMachineRunner {
         }
     }
 
+    // Without an answer the screen stays as the guest last told.
+    private func startScreenTurnCheck(with agent: any GuestAgent) {
+        guard assignment?.spec.guestSystem == .android, let machine else { return }
+        screenTurnCheck?.cancel()
+        screenTurnCheck = Task {
+            do {
+                try await machine.confirmScreenTurn { try await agent.screenTurn() }
+            } catch {
+                log("Which way the screen is turned is unknown: \(error)")
+            }
+        }
+    }
+
     // True when the agent answered. Each set is read back once the agent is announced (ADR-0078).
     private func setClock(with agent: any GuestAgent) async -> Bool {
         let lapses = clockLapses
@@ -1950,7 +1965,7 @@ public actor VirtualMachineRunner {
     // starts. Once the agent answers, a size outside the rule is a fault. The scale is the one the machine changes to,
     // as a change that lowers it shows its size first; a Mac display keeps the density it shows (ADR-0048).
     private func displayShows(_ display: DisplaySpec) async {
-        guard let spec = assignment?.spec, let resizing else { return }
+        guard let spec = assignment?.spec, let resizing, resizesDisplay(spec) else { return }
         let (width, height) = (display.width, display.height)
         let target = await resizing.target
         let shown = DisplaySpec(
@@ -1985,7 +2000,7 @@ public actor VirtualMachineRunner {
     // The guest shows what its saved state showed, at the saved scale, whether its agent answers yet or not: the
     // machine's display follows it (ADR-0064).
     private func displayRestored(_ display: DisplaySpec) async {
-        guard let spec = assignment?.spec, let resizing else { return }
+        guard let spec = assignment?.spec, let resizing, resizesDisplay(spec) else { return }
         do {
             try display.validate(engine: spec.boot.engine, system: spec.guestSystem)
         } catch {
@@ -1997,6 +2012,12 @@ public actor VirtualMachineRunner {
         recordedDisplay = display
         assignment?.spec.display = display
         await record(.displayChanged(display))
+    }
+
+    // Android's keeps the size it started with: what it shows is that size turned, or the setting for its next start
+    // has another meanwhile (ADR-0296).
+    private func resizesDisplay(_ spec: VirtualMachineSpec) -> Bool {
+        spec.guestSystem?.resizesWithItsWindow != false
     }
 
     private func follow(_ event: VirtualMachineEvent.Kind) async {
@@ -2322,6 +2343,7 @@ public actor VirtualMachineRunner {
         startPartitionGrowth()
         startUSBControllersCheck()
         await passShutDownRequest(to: agent)
+        startScreenTurnCheck(with: agent)
         await forEachResizing { await $0.agentConnected() }
         await followDisplayLayout(with: agent)
         await keepClock(with: agent, timeout: timing.heartbeatTimeout)

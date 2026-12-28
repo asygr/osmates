@@ -14,6 +14,8 @@ public final class AndroidGuest: GuestAgent, GuestAgentUpdater {
     let shell: AndroidShell
     let dumps = Turnstile(1)
     let refs = Mutex(ElementRefs())
+    // The display's own size, which holds for the run; nil until asked for.
+    private let panelSize = Mutex<(width: Int, height: Int)?>(nil)
     private let deadline: GuestDeadline
     private let replyTimeout: Duration
     private let processes = Mutex<[String: AndroidProcess]>([:])
@@ -281,6 +283,23 @@ public final class AndroidGuest: GuestAgent, GuestAgentUpdater {
         try await answer(
             to: "uname -n; getprop ro.build.version.release; uname -r; date +%s.%N; ip -o addr show"
         ) { try AndroidAnswers.info($0) }
+    }
+
+    // Its console tells of changes alone, so a screen that starts turned or comes back from a suspend is asked for.
+    public func screenTurn() async throws -> ScreenTurn {
+        try await answer(
+            to: """
+                until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done
+                dumpsys window displays | grep -o -m1 'mCurrentRotation=ROTATION_[0-9]*'
+                """, within: .seconds(900)
+        ) { try AndroidAnswers.screenTurn($0) }
+    }
+
+    func panel(within timeout: Duration) async throws -> (width: Int, height: Int) {
+        if let known = panelSize.withLock(\.self) { return known }
+        let size = try await answer(to: "wm size", within: timeout) { try AndroidAnswers.panel($0) }
+        panelSize.withLock { $0 = size }
+        return size
     }
 
     public func listeningPorts() async throws -> ListeningPorts {

@@ -305,11 +305,23 @@ final class MachineDisplay: Sendable {
         }
     }
 
-    // A restored GPU's scanout, as the size it shows, once; the runner records it as it does a mode the guest sets.
-    // Which framebuffer is shown stays as restored.
-    func announceRestoredScanout() {
+    // The scanout of a restored GPU, or of a guest that turned its screen, as the size it shows, once; the runner
+    // records it as it does a mode the guest sets. Which framebuffer is shown stays.
+    func announceScanout() {
         guard let gpu = state.withLock({ $0.gpu }), let size = gpu.drawnSize ?? gpu.size else { return }
         takeSize(width: size.width, height: size.height, isDrawn: gpu.isDrawn)
+    }
+
+    // The guest turned its screen: an epoch of its own also at the same size, whose points are elsewhere (ADR-0296).
+    func turned() {
+        state.withLock { state in
+            state.epoch = state.epoch.next()
+            state.epochStarts += 1
+            state.noted = nil
+            state.lastImage = nil
+        }
+        announceScanout()
+        changed()
     }
 
     // `handler` runs once per wake, on the GPU's thread, for each new frame or cursor move after the view took the last.
@@ -395,7 +407,9 @@ final class MachineDisplay: Sendable {
             return (state.sizeChanged, isNew)
         }
         guard isNew else { return }
-        guard DisplaySpec.engineLargest.contains(width: width, height: height) else {
+        // A turned screen has the rule's sides the other way round.
+        let rule = DisplaySpec.engineLargest
+        guard rule.contains(width: width, height: height) || rule.contains(width: height, height: width) else {
             Self.logger.fault("The guest's display driver shows \(width) x \(height), outside the display rule")
             return
         }

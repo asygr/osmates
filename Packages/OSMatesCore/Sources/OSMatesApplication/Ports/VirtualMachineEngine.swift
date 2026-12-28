@@ -197,6 +197,9 @@ public protocol RunningMachine: Sendable {
     func setCamera(_ settings: CameraSettings) async throws
     // Where the guest's apps find the machine; nil turns location off. Throws on a machine without one.
     func setLocation(_ location: MachineLocation?) async throws
+    // Takes what `read` learns of the way the guest turned its screen, unless the guest tells of a turn meanwhile;
+    // nothing on a machine whose guest doesn't turn it (ADR-0296).
+    func confirmScreenTurn(_ read: @Sendable () async throws -> ScreenTurn) async throws
     // Nil on a machine without a camera.
     func cameraStatus() async -> CameraStatus?
     // A video of the display into a new file, held until told otherwise (ADR-0101 point 13). Throws without a display,
@@ -258,6 +261,8 @@ extension RunningMachine {
     public func setLocation(_ location: MachineLocation?) async throws {
         throw LocationError.notOnThisMachine
     }
+
+    public func confirmScreenTurn(_ read: @Sendable () async throws -> ScreenTurn) async throws {}
 
     public func cameraStatus() async -> CameraStatus? {
         nil

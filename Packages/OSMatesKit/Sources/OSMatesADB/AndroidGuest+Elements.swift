@@ -9,10 +9,15 @@ extension AndroidGuest {
         guard let display else { throw ServiceError.elementsWithoutAScreen }
         let started = ContinuousClock.now
         let dump = try await screen(within: request.timeout)
+        // Android's bounds are of the screen as it is turned, and so is what the display shows, a moment later.
+        let turned = try await dump.turn?.turned(panel(within: request.timeout + AccessibilityLimits.lateness))
         let (roots, scope) = try roots(of: request, in: dump, epoch: epoch)
         var tree = refs.withLock { refs in
             refs.makeRoom(for: epoch)
-            return Self.tree(dump, from: roots, scope: scope, request: request, display: display) {
+            return Self.tree(
+                dump, from: roots, scope: scope, request: request, display: display,
+                hasPlaces: turned.map { $0 == display } ?? false
+            ) {
                 refs.ref(for: $0, epoch: epoch)
             }
         }
@@ -98,7 +103,7 @@ extension AndroidGuest {
 
     static func tree(
         _ dump: UIDump, from roots: [Int], scope: AccessibilityScope, request: AccessibilityTreeRequest,
-        display: (width: Int, height: Int), ref: (Int) -> String
+        display: (width: Int, height: Int), hasPlaces: Bool, ref: (Int) -> String
     ) -> AccessibilityTree {
         var elements: [AccessibilityElement] = []
         var walked = 0
@@ -118,7 +123,9 @@ extension AndroidGuest {
                     range = rest.upperBound..<range.upperBound
                     continue
                 }
-                var element = element(node, ref: ref(node.key), depth: node.depth - base, display: display)
+                var element = element(
+                    node, ref: ref(node.key), depth: node.depth - base,
+                    box: hasPlaces ? box(of: node, on: display) : nil)
                 if element.name.isEmpty, node.holds("clickable") {
                     element.name = clean(words(under: index, in: dump), AccessibilityLimits.maximumName)
                 }
@@ -159,7 +166,7 @@ extension AndroidGuest {
     }
 
     private static func element(
-        _ node: UIDump.Node, ref: String, depth: Int, display: (width: Int, height: Int)
+        _ node: UIDump.Node, ref: String, depth: Int, box: ElementBox?
     ) -> AccessibilityElement {
         let text = node.text("text")
         let label =
@@ -181,13 +188,12 @@ extension AndroidGuest {
             ref: ref, depth: depth, role: role(of: node),
             native: clean(node.text(node.isWindow ? "type" : "class"), AccessibilityLimits.maximumNative),
             name: clean(label, AccessibilityLimits.maximumName), identifier: identifier.isEmpty ? nil : identifier,
-            value: value?.text, isValueCut: value?.isCut ?? false, box: box(of: node, on: display), states: states,
+            value: value?.text, isValueCut: value?.isCut ?? false, box: box, states: states,
             actions: actions(of: node))
     }
 
-    // Android gives the bounds of the screen as it is turned, which the display shown isn't.
     private static func box(of node: UIDump.Node, on display: (width: Int, height: Int)) -> ElementBox? {
-        guard let box = node.box, !node.isTurned else { return nil }
+        guard let box = node.box else { return nil }
         let left = max(0, box.left)
         let top = max(0, box.top)
         let width = min(display.width, box.right) - left

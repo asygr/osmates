@@ -71,6 +71,16 @@ date: 2026-12-28
     own format. The device copies what a scanout shows from the guest's pages at each flush. A blob that no scanout
     shows takes none of the Mac's memory.
 
+14. **The picture is upright when an app turns the screen.** The scanout keeps its size, with the picture on its side.
+    The image's `CuttlefishService` tells its host with a line on the kernel's console: `GceEventReporter:
+    VIRTUAL_DEVICE_SCREEN_CHANGED`, with the size, the density and the rotation. The engine takes that form alone, with
+    the scanout's own sides, and turns the picture and the points on it. So the window, the screenshots, the recordings,
+    the remote views, the elements and the clicks have one size and one set of coordinates. A turn starts a new epoch of
+    frames ([ADR-0108](0108-input-coordinates-reference-display-frames.md)). It lifts every finger first, and what is left of
+    the input fails. The line comes only with a change, so adbd is asked once Android has started and after a restore;
+    without an answer the screen stays as it was. The engine takes the guest's latest turn, at most every half second.
+    The machine's display setting stays, and the window keeps about its area.
+
 ## Consequences
 
 - The published image boots to its home screen unchanged, with verified boot green and SELinux enforcing, and it
@@ -81,8 +91,10 @@ date: 2026-12-28
   once ([ADR-0297](0297-androids-adbd-is-the-guest-channel.md)).
 - The display's size and density are in the guest's boot data, so a change waits for the next start. A phone is
   1080x2400 at 420 pixels per inch and a tablet 2560x1600 at 320. The machine's window keeps the display's shape.
-- The scanout keeps its size when Android turns the screen. The guest names the rotation on its kernel console. The
-  window has no button that turns the screen, since the picture would lie on its side; the tablet size is wide already.
+- An app that asks for landscape on a phone turns its picture in about 0.7 seconds: Android tells of it 0.5 seconds
+  after it has drawn it. Until then the picture lies on its side.
+- The window has no button that turns the screen. A phone's home screen doesn't follow one, and the tablet size is wide
+  already.
 - Turning location off stops new places, and Android keeps the last one until it restarts. A guest started without a
   place makes one up: its GNSS service reports 37.422, -122.084, in Mountain View, California (`MockLocation.cpp`). The
   setting's text may only say that the Mac's location is not shared.

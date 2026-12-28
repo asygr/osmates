@@ -84,7 +84,9 @@ enum AndroidServicesFuzz {
         var input = FuzzInput(bytes)
         let answers = Answers()
         func makeServices() -> AndroidServices {
-            AndroidServices(lock: .init(), reply: { answers.take($0, $1) }, report: { _, _ in })
+            AndroidServices(
+                lock: .init(), screen: AndroidScreen(panel: { nil }, turned: { _ in }),
+                reply: { answers.take($0, $1) }, report: { _, _ in })
         }
         var services = makeServices()
         defer { services.stop() }

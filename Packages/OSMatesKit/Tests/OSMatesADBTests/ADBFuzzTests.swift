@@ -147,12 +147,12 @@ enum ADBAnswersFuzz {
         words: [0, 2, 40, 4096, 0x0100_0001, 0x8000_0000, 0xFFFF_FFFF],
         tokens: [
             "STA2", "LST2", "STAT", "device::features=", "shell_v2", "delayed_ack", " inet ", " inet6 ", "/24", " 0A ",
-            "0100007F:1F90", "\n",
+            "0100007F:1F90", "\n", "Physical size: ", "mCurrentRotation=ROTATION_",
         ].map { Array($0.utf8) }, seeds: seeds
     ) { bytes in
         guard let kind = bytes.first else { return }
         let rest = Data(bytes.dropFirst())
-        switch kind % 7 {
+        switch kind % 9 {
         case 0:
             for (id, size) in [("STA2", 72), ("LST2", 72), ("STAT", 16)] where rest.count >= size {
                 _ = try? ADBSync.stat(from: Data(rest.prefix(size)), as: id)
@@ -175,6 +175,10 @@ enum ADBAnswersFuzz {
                 info.addresses.count <= GuestInfo.maximumAddresses
             else { fatalError("adb-answers: details past their bounds") }
         case 4: _ = try? AndroidAnswers.digest(rest)
+        case 7:
+            guard let panel = try? AndroidAnswers.panel(rest) else { return }
+            guard panel.width > 0, panel.height > 0 else { fatalError("adb-answers: a display without sides") }
+        case 8: _ = try? AndroidAnswers.screenTurn(rest)
         case 5:
             guard AndroidAnswers.listeningPorts(rest).ports.count <= ListeningPorts.maximumListeners else {
                 fatalError("adb-answers: more ports than the bound")
@@ -190,6 +194,8 @@ enum ADBAnswersFuzz {
         FuzzSeed("status", [0] + Array("STA2".utf8) + [UInt8](repeating: 1, count: 68)),
         FuzzSeed("status-1", [0] + Array("STAT".utf8) + [0xA4, 0x81, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0]),
         FuzzSeed("banner", [1, 1, 0, 0, 1, 0, 0, 16, 0] + Array("device::features=shell_v2,delayed_ack".utf8)),
+        FuzzSeed("panel", [7] + Array("Physical size: 1080x2400\n".utf8)),
+        FuzzSeed("turn", [8] + Array("mCurrentRotation=ROTATION_90\n".utf8)),
         FuzzSeed("identity", [2] + Array("17\ngeneric/a/b:17/c/1:userdebug/test-keys\naarch64\n".utf8)),
         FuzzSeed(
             "info",
@@ -230,7 +236,8 @@ enum UIDumpFuzz {
             var refs = ElementRefs()
             let roots = dump.nodes.indices.filter { dump.nodes[$0].depth == 0 }
             let tree = AndroidGuest.tree(
-                dump, from: roots, scope: .screen, request: request, display: (720, 1280)
+                dump, from: roots, scope: .screen, request: request, display: (720, 1280),
+                hasPlaces: true
             ) { refs.ref(for: $0, epoch: 1) }
             do {
                 try tree.validate(against: request)

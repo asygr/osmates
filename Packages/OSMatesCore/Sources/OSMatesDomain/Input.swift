@@ -572,6 +572,8 @@ public enum InputError: Error, Hashable, Sendable {
     case invalidKeystrokes
     // A view's input reached the machine past its 10 seconds, or after its view ended, so it went no further (ADR-0174).
     case inputExpired
+    // The guest turned its screen between two steps, whose points were read before (ADR-0296).
+    case screenTurned
     // A point on a display the machine does not show now: not connected, or not set up by the guest yet (ADR-0226).
     case displayNotShown(Int)
     // A point on a display after the first before the guest agent reported the desktop's layout (ADR-0226).
@@ -617,6 +619,8 @@ extension InputError: CustomStringConvertible {
             "Keystrokes hold only modifier keys around other keys."
         case .inputExpired:
             "The input came more than 10 seconds after it was made, or after its view ended, so it was not sent."
+        case .screenTurned:
+            "The machine's screen turned meanwhile, so the rest was not sent. Take a new screenshot first."
         case .displayNotShown(let display):
             "Display \(display) isn't shown now: it isn't connected, or the guest hasn't set it up yet."
         case .displayLayoutUnknown(let display):

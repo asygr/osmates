@@ -40,6 +40,24 @@ enum AndroidAnswers {
             time: Double(lines[3]).flatMap { (0..<4e9).contains($0) ? Date(timeIntervalSince1970: $0) : nil })
     }
 
+    // "Physical size: 1080x2400", the display as it is made, whichever way the screen is turned.
+    static func panel(_ output: Data) throws -> (width: Int, height: Int) {
+        let line = try lines(of: output, count: 1)[0]
+        let name = "Physical size: "
+        let sides = line.dropFirst(name.count).split(separator: "x", omittingEmptySubsequences: false).map { Int($0) }
+        guard line.hasPrefix(name), sides.count == 2, let width = sides[0], let height = sides[1],
+            (1...65_535).contains(width), (1...65_535).contains(height)
+        else { throw ADBProtocolError("a display's size that isn't one") }
+        return (width, height)
+    }
+
+    static func screenTurn(_ output: Data) throws -> ScreenTurn {
+        let line = try lines(of: output, count: 1)[0]
+        guard let turn = ScreenTurn.allCases.first(where: { line == "mCurrentRotation=ROTATION_\($0.rawValue)" })
+        else { throw ADBProtocolError("a rotation that isn't one") }
+        return turn
+    }
+
     static func digest(_ output: Data) throws -> GuestFileDigest {
         let words = String(decoding: output, as: UTF8.self).split { $0 == "\n" || $0 == " " }
         guard words.count >= 2, let size = UInt64(words[0]),

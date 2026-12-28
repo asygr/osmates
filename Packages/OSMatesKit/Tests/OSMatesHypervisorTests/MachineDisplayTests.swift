@@ -140,8 +140,8 @@ import Testing
         gpu.shape.withLock { $0 = (2880, 1800) }
         gpu.enabled.withLock { $0 = true }
         try display.restore(MachineDisplay.SavedState(showsGPU: false, scale: 2, ramfb: ramfb.mode))
-        display.announceRestoredScanout()
-        display.announceRestoredScanout()
+        display.announceScanout()
+        display.announceScanout()
         #expect(sizes.reported.withLock { $0 } == ["2880x1800"])
         #expect(display.size?.width == 64, "the ramfb, as saved")
     }

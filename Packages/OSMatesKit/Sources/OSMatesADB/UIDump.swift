@@ -21,7 +21,6 @@ struct UIDump: Sendable {
         var isWindow: Bool
         var attributes: [String: String]
         var box: Box?
-        var isTurned: Bool
         // What it is and where in its window, so another element in the same place isn't taken for it.
         var key: Int
 
@@ -35,6 +34,8 @@ struct UIDump: Sendable {
     }
 
     private(set) var nodes: [Node] = []
+    // Which way display 0's screen was turned; nil when its windows disagree, as over a turn.
+    let turn: ScreenTurn?
 
     init(_ xml: Data) throws(Failure) {
         guard xml.count <= Self.maximumSize else { throw Failure(words: "a screen of \(xml.count) bytes") }
@@ -50,6 +51,7 @@ struct UIDump: Sendable {
             throw Failure(words: reader.failure ?? "a screen that isn't whole XML")
         }
         nodes = reader.nodes
+        turn = reader.turns.count > 1 ? nil : reader.turns.first ?? ScreenTurn.none
     }
 
     // Preorder, so a subtree is the nodes after its root that are deeper.
@@ -69,10 +71,11 @@ struct UIDump: Sendable {
         var nodes: [Node] = []
         var failure: String?
         private var open: [Open] = [Open(key: 0)]
-        // Whether each open element is one of the nodes, and its display and rotation where it says them.
+        // Whether each open element is one of the nodes, and the display it says it is on.
         private var listed: [Bool] = []
         private var display = "0"
-        private var isTurned = false
+        // Quarters, as Android's Surface counts them.
+        var turns: Set<ScreenTurn?> = []
 
         func parser(
             _ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?,
@@ -83,13 +86,14 @@ struct UIDump: Sendable {
             else { return stop(parser, "a screen of too many elements") }
             switch name {
             case "display": display = attributes["id"] ?? "0"
-            case "hierarchy": isTurned = (attributes["rotation"] ?? "0") != "0"
+            case "hierarchy" where display == "0":
+                turns.insert(Int(attributes["rotation"] ?? "0").flatMap { ScreenTurn(quarters: $0) })
             default: break
             }
             guard name == "node" || name == "window", display == "0" else { return listed.append(false) }
             var node = Node(
                 depth: open.count - 1, isWindow: name == "window", attributes: attributes,
-                box: UIDump.box(attributes["bounds"] ?? ""), isTurned: isTurned, key: 0)
+                box: UIDump.box(attributes["bounds"] ?? ""), key: 0)
             var hasher = Hasher()
             hasher.combine(open[open.count - 1].key)
             if node.isWindow {

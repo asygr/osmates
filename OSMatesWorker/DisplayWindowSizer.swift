@@ -95,7 +95,7 @@ final class DisplayWindowSizer {
             let size = sizing.reopeningContentSize(screen: screenSize)
             resize(to: NSSize(width: size.width, height: size.height))
         } else if sizing.keepsShape {
-            let size = sizing.shaped(contentSize)
+            let size = sizing.shaped(contentSize, screen: screenSize)
             resize(to: NSSize(width: size.width, height: size.height))
         }
         if let scale = window.screen?.backingScaleFactor {
@@ -187,6 +187,9 @@ final class DisplayWindowSizer {
 
     // In or out of full screen, where a feigned screen gives its own size and scale.
     func fullScreenChanged() {
+        if follows, !window.styleMask.contains(.fullScreen) {
+            perform(sizing.leftFullScreen(content: contentSize, screen: screenSize))
+        }
         guard feignedFullScreen != nil else { return }
         backingChanged()
         contentChanged()

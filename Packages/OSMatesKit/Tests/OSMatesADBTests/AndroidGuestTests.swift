@@ -299,6 +299,20 @@ import Testing
         #expect(error?.description.contains("SET_TIME") == true)
     }
 
+    @Test(arguments: ScreenTurn.allCases) func saysWhichWayTheScreenIsTurned(_ turn: ScreenTurn) async throws {
+        let words = "mCurrentRotation=ROTATION_\(turn.rawValue)\n"
+        let (guest, _) = try await Self.connect(services: Self.answering("dumpsys window displays", words))
+        #expect(try await guest.screenTurn() == turn)
+    }
+
+    @Test func aRotationThatIsntOneClosesTheConnection() async throws {
+        for words in ["", "mCurrentRotation=ROTATION_45\n", "mCurrentRotation=ROTATION_90 \n"] {
+            let (guest, _) = try await Self.connect(services: Self.answering("dumpsys window displays", words))
+            await #expect(throws: (any Error).self) { try await guest.screenTurn() }
+            #expect(!guest.isConnected)
+        }
+    }
+
     @Test func bluetoothIsTurnedOffOnceAfterTheBoot() async throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }

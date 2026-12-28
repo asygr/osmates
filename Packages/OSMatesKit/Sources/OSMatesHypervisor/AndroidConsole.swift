@@ -232,19 +232,22 @@ final class AndroidServices: Resettable, Sendable {
     struct SavedState: Codable, Equatable, Sendable {
         var lock: AndroidOemLock.Settings
         var reportsSensors: Bool
+        var turn = ScreenTurn.none
     }
 
     private let lock: AndroidOemLock
     private let sensors: AndroidSensors
     private let location: AndroidLocationService
+    private let screen: AndroidScreen
     private let services: [AndroidConsole: AndroidService]
 
     init(
-        lock settings: AndroidOemLock.Settings, location place: MachineLocation? = nil,
+        lock settings: AndroidOemLock.Settings, location place: MachineLocation? = nil, screen: AndroidScreen,
         reply: @escaping @Sendable (AndroidConsole, Data) -> Void,
         report: @escaping @Sendable (AndroidConsole, Data) -> Void
     ) {
         lock = AndroidOemLock(settings: settings)
+        self.screen = screen
         sensors = AndroidSensors { report(.sensorsData, $0) }
         location = AndroidLocationService(place: place) { report(.location, $0) }
         services = [
@@ -258,15 +261,20 @@ final class AndroidServices: Resettable, Sendable {
     }
 
     func output(of port: AndroidConsole) -> VirtioConsole.Output? {
-        if port == .location { return { [location] bytes in location.read(bytes) } }
-        guard let service = services[port] else { return nil }
-        return { bytes in service.read(bytes) }
+        switch port {
+        case .kernel: return { [screen] in screen.read($0) }
+        case .location: return { [location] in location.read($0) }
+        default:
+            guard let service = services[port] else { return nil }
+            return { service.read($0) }
+        }
     }
 
-    // The device stays locked or unlocked; its sensor service asks again.
+    // The device stays locked or unlocked; its sensor service asks again, and its screen starts upright.
     func reset() {
         sensors.stop()
         location.reset()
+        screen.reset()
         for service in services.values {
             service.reset()
         }
@@ -276,10 +284,13 @@ final class AndroidServices: Resettable, Sendable {
         sensors.stop()
     }
 
-    var saved: SavedState { SavedState(lock: lock.settings, reportsSensors: sensors.isReporting) }
+    var saved: SavedState {
+        SavedState(lock: lock.settings, reportsSensors: sensors.isReporting, turn: screen.turn)
+    }
 
     func restore(_ saved: SavedState) {
         lock.restore(saved.lock)
+        screen.restore(saved.turn)
         if saved.reportsSensors { sensors.start() }
     }
 }
