@@ -75,6 +75,7 @@ import Testing
     @Test func isASettingOfTheEngineTable() {
         #expect(VirtualMachineEngineKind.hypervisor.takesCamera(.windows))
         #expect(VirtualMachineEngineKind.hypervisor.takesCamera(.linux))
+        #expect(VirtualMachineEngineKind.hypervisor.takesCamera(.android))
         #expect(!VirtualMachineEngineKind.virtualization.takesCamera(.linux))
         #expect(MachineCapability.camera.isSetting)
         #expect(!Self.machine(.windows).engineFacts.has.contains(.camera))

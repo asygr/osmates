@@ -39,7 +39,8 @@ final class AndroidRun: Sendable {
                     macAddress: ProbeNetwork.macAddress)
             },
             display: options.display, serialConsoleLog: logs.appending(path: "uart.log"), guestSystem: .android,
-            sound: SoundSettings(muted: true, microphone: options.hasMicrophone))
+            sound: SoundSettings(muted: true, microphone: options.hasMicrophone),
+            camera: CameraSettings(on: options.hasCamera))
         try spec.validate()
         let ports = options.opensBridgePort ? [] : GuestOperatingSystem.android.closedPorts
         let network: ProbeNetwork? =
@@ -65,7 +66,8 @@ final class AndroidRun: Sendable {
             diskImages: FolderCopier(),
             network: network.map { network in .init(link: network.link, rebind: { _ in network.link }) },
             serialPortID: DeviceIdentifiers.serialPort, sound: TestTone.host, consoleLogs: uart,
-            engineRevision: "android-probe", macOS: HostMacOS(ProcessInfo.processInfo.operatingSystemVersion),
+            engineRevision: "android-probe", camera: TestPicture.host,
+            macOS: HostMacOS(ProcessInfo.processInfo.operatingSystemVersion),
             android: board)
     }
 
@@ -164,8 +166,12 @@ final class AndroidRun: Sendable {
             let place = numbers.count == 2 ? AndroidLocation(latitude: numbers[0], longitude: numbers[1]) : nil
             guard rest == "off" || place != nil else { throw ProbeError.usage("location off | <latitude> <longitude>") }
             machine.setLocation(place)
+        case "camera": try await machine.setCamera(CameraSettings(on: rest == "on"))
         case "microphone": try await machine.setSound(SoundSettings(muted: true, microphone: rest == "on"))
-        case "media": say("sound: \(String(describing: await machine.soundStatus()))")
+        case "agent": await machine.setAgentDrives(rest == "on")
+        case "media":
+            say("sound: \(String(describing: await machine.soundStatus()))")
+            say("camera: \(String(describing: await machine.cameraStatus()))")
         case "hold": try await machine.pause()
         case "go": try await machine.resume()
         case "stats": printStatistics()

@@ -28,10 +28,10 @@ struct AndroidBootConfiguration {
     let settings: Settings
 
     // The guest's own software in place of hardware the host has none for: Google's development KeyMint and Gatekeeper,
-    // SwiftShader and the emulated camera.
+    // SwiftShader; and the camera service that takes virtio-media.
     var values: [(key: String, value: String)] {
         let apex = "androidboot.vendor.apex."
-        var values = [
+        var values: [(key: String, value: String)] = [
             ("androidboot.boot_devices", Self.bootDevices),
             ("androidboot.serialno", settings.serialNumber),
             ("androidboot.ddr_size", "\(settings.memorySize >> 20)MB"),
@@ -69,14 +69,19 @@ struct AndroidBootConfiguration {
             (apex + "com.android.hardware.threadnetwork", "none"),
             (apex + "com.android.hardware.strongbox", "none"),
             (apex + "com.android.hardware.weaver", "none"),
-            (apex + "com.google.emulated.camera.provider.hal", "com.google.emulated.camera.provider.hal"),
+            (apex + "com.google.emulated.camera.provider.hal", "com.google.emulated.camera.provider.hal.v4l2"),
         ]
         if settings.hasSerialShell {
             values += [("androidboot.serialconsole", "1"), ("androidboot.console", "hvc1")]
         } else {
             values.append(("androidboot.serialconsole", "0"))
         }
-        return values + settings.trial.sorted { $0.key < $1.key }.map { ("androidboot.\($0.key)", $0.value) }
+        // The kernel drops the whole list when a key comes twice.
+        for (key, value) in settings.trial.sorted(by: { $0.key < $1.key }) {
+            values.removeAll { $0.key == "androidboot.\(key)" }
+            values.append(("androidboot.\(key)", value))
+        }
+        return values
     }
 
     // Lines of key=value; a value that would end its line or the list's is refused.

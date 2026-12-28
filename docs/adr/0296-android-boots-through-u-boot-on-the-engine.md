@@ -50,6 +50,13 @@ date: 2026-12-28
 10. **A place that stays put, off by default.** The GNSS service writes `CMD_GET_LOCATION` on `/dev/gnss1`, and the
     host answers with one line, as AOSP's `FixLocationParser` reads it. The Mac's own location is not used: it needs
     the location entitlement and a usage text in the worker, and the person's yes.
+11. **The camera is a virtio-media device**, device ID 48, whose commands are V4L2's ioctls
+    ([the protocol](https://github.com/chromeos/virtio-media)). The image's camera service takes its cameras from that
+    device alone and passes over a USB one. It is written from the protocol's document and header, and does what that
+    service needs: one stream of Motion JPEG, at the sizes and rates of
+    [ADR-0198](0198-usb-camera-on-the-engine.md), in eight buffers behind a BAR. Its frames, the setting and the rule
+    for agents are ADR-0198's too. The device is always there, so the setting works while Android runs: off, the picture
+    is black and the Mac's camera stays closed.
 
 ## Consequences
 
@@ -64,6 +71,14 @@ date: 2026-12-28
   setting's text may only say that the Mac's location is not shared.
 - The microphone needs no value of its own in the bootconfig. The image's audio service reads the sound card unless
   `ro.boot.audio.tinyalsa.simulate_input` is set.
+- An app sees one camera, on the back. The device's one V4L2 control, `LENS_FACING`, says so, as the service leaves out
+  one that says external. An app that asks for a front camera finds none.
+- The camera's pictures are at most 640x480, a limit of the image. Its camera service reads
+  `/vendor/etc/external_camera_config.xml`, which the image doesn't have, and then takes 30 frames a second up to
+  640x480, 7.5 up to 1280x720 and 5 up to 1920x1080 (`ExternalCameraUtils.cpp`). It drops the camera's modes above
+  640x480, which run at 15 and 30.
+- The same missing file sets the sensor's orientation to 0, and the service asks the device for none. On an upright
+  phone the image's own camera app stretches the picture. Apps that reckon with the orientation draw it right.
 - An OEM lock change lasts across a suspend, but not across a power off.
 - U-Boot is under GPL-2.0, so a release that carries it has to offer its source.
 - Messages that explain a missing guest agent still name FreeBSD. They need their own words before a person can have an
@@ -75,4 +90,6 @@ date: 2026-12-28
   has no such file.
 - Loading the kernel directly. It skips verified boot, slots and recovery, and the engine would have to follow every
   change of Android's boot image format.
+- The USB camera of ADR-0198. The guest's kernel makes a video node of it, but the image's camera service only takes
+  one whose bus is `platform:virtio-media`.
 - NVMe, as other machines have. Cuttlefish gives the image virtio block devices, so nothing tests it with NVMe.

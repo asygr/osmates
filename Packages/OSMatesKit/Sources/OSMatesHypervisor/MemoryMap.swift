@@ -27,6 +27,7 @@ enum MemoryMap {
     static let tpmPhysicalPresenceSize: UInt64 = 0x400
     static let pciMemory: UInt64 = 0x1000_0000
     static let pciMemorySize: UInt64 = 0x2EFF_0000
+    static let pciMemoryWindow = pciMemory..<pciMemory + pciMemorySize
     static let pciIO: UInt64 = 0x3EFF_0000
     static let pciIOSize: UInt64 = 0x1_0000
     // 16 buses of enhanced configuration space.

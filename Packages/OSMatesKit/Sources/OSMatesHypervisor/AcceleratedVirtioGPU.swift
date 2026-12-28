@@ -272,7 +272,7 @@ final class AcceleratedVirtioGPU: VirtioPCIFunction, StatefulDevice, MachineGPU,
         window: Range<UInt64>, page: UInt64, space: HostVisibleRegion.AddressSpace = .hypervisor
     ) -> HostVisibleRegion {
         HostVisibleRegion(
-            size: barSize, window: window, page: page, bar: 0, name: "framebuffer memory", space: space)
+            size: barSize, window: window, page: page, bar: 0, name: "GPU's framebuffer memory", space: space)
     }
 
     // Withdrawn before the device's reset inside it, so the log names a conventional reset.

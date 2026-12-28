@@ -161,7 +161,7 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   `IsochronousSchedule.swift`, `USBHID.swift`, `USBSecurityKey.swift` with `OSMatesSecurityKey/CTAPHID.swift`,
   `CBOR.swift` and `SecurityKeyAuthenticator.swift`, `USBSerialPort.swift`, `USBMassStorage.swift` with
   `OpticalDrive.swift`, `USBAudio.swift` with `MachineSound.swift`, `USBVideo.swift` and `UVC.swift` with
-  `MachineCamera.swift`, `NVMe.swift` with `NVMeQueues.swift`,
+  `MachineCamera.swift`, `VirtioMedia.swift` with `V4L2.swift`, `NVMe.swift` with `NVMeQueues.swift`,
   `FirmwareConfiguration.swift` with `Ramfb.swift` and `GenerationCounter.swift`, `PL011.swift`, `PL031.swift`,
   `Flash.swift`, `GenericEventDevice.swift`, `PowerSupply.swift`, `PhysicalPresence.swift`, `TPMInterface.swift` and
   `TPMCommandResponseBuffer.swift` with `TPMInterrupt.swift` and `OSMatesTPM/TPM.swift`. A Virtualization.framework
@@ -1388,6 +1388,8 @@ output, events, the trail or a log; a line of output that holds it is left out
 | A device of the Mac's on the engine: setup packets the device answers, sends to the Mac's stack or forwards, alternate settings, bulk and interrupt transfers and their results, isochronous TDs, the Mac's isochronous transfers and frames, interfaces not ready yet | `OSMatesHypervisor/USBPassthrough.swift`, `IsochronousStream.swift`, `MachineUSBPassthrough.swift` | the guest, and the device through `OSMatesAccessories/IOUSBHostConnection.swift` | worker, vCPU, `xHCI isochronous` and the device's queue | the machine | `usb-passthrough` |
 | USB Audio Class 2 requests, alternate settings and isochronous packets | `OSMatesHypervisor/USBAudio.swift`, `MachineSound.swift`, `SoundRate.swift` | the guest | worker, vCPU and `xHCI isochronous` | the machine | `usb-audio` |
 | USB Video Class requests: probe and commit blocks of any length, the error code, every entity and selector, and bulk reads of any length ([ADR-0198](adr/0198-usb-camera-on-the-engine.md)) | `OSMatesHypervisor/USBVideo.swift`, `UVC.swift`, `MachineCamera.swift` | the guest | worker, vCPU and the camera's queue | the machine; the Mac's camera only while the person's setting, macOS's answer and no agent's lease let it | `usb-video` |
+| virtio-media: commands of any length, V4L2 structures with any fields, buffer indexes and offsets, event buffers of any size, and the sessions and buffers a restore holds ([ADR-0296](adr/0296-android-boots-through-u-boot-on-the-engine.md)) | `OSMatesHypervisor/VirtioMedia.swift`, `V4L2.swift`, `HostVisibleRegion.swift`, `MachineCamera.swift` | the guest | worker, vCPU and the camera's queue | the machine; the Mac's camera only while the person's setting, macOS's answer and no agent's lease let it | `virtio-media` |
+| Android's request for its place, in pieces of any length ([ADR-0296](adr/0296-android-boots-through-u-boot-on-the-engine.md)) | `OSMatesHypervisor/AndroidLocation.swift` | the guest | worker, vCPU and the service's queue | the machine, and the place the person gave it | `android-location` |
 | NVMe PRP lists and Dataset Management ranges | `OSMatesHypervisor/NVMe.swift` | the guest | worker, NVMe's queue and pool | the machine | `nvme-prp` |
 | NVMe registers, queues and commands | `OSMatesHypervisor/NVMe.swift`, `NVMeQueues.swift` | the guest | worker, NVMe's queue and pool | the machine | `nvme-commands` |
 | The virtio PCI transport: configuration space, BAR, common configuration, MSI-X table | `OSMatesHypervisor/VirtioPCI.swift`, `PCI.swift` | the guest | worker, vCPU | the machine | `virtio-pci` |
@@ -1547,9 +1549,8 @@ These input surfaces have no fuzz target. The list includes features not yet imp
 - **Remote API formats**: pairing links in `OSMatesRemoteProtocol`, which no program of the Mac reads.
 - **Android machines** ([ADR-0296](adr/0296-android-boots-through-u-boot-on-the-engine.md)), which nothing in the app
   makes yet: virtio-blk requests (`VirtioBlock.swift`), the control messages of a console with several ports
-  (`VirtioConsole.swift`), the OEM lock's and the sensors' requests (`AndroidConsole.swift`), the location's command
-  (`AndroidLocation.swift`), and a downloaded image's sparse files (`AndroidDisks.swift`). Each needs a target before
-  the app offers Android.
+  (`VirtioConsole.swift`), the OEM lock's and the sensors' requests (`AndroidConsole.swift`), and a downloaded
+  image's sparse files (`AndroidDisks.swift`). Each needs a target before the app offers Android.
 
 ## Residual risks
 

@@ -52,7 +52,7 @@ extension VirtualMachineEngineKind {
             ]
         case (.hypervisor, .macOS): [.battery, .fiveMouseButtons, .sound, .memorySnapshots]
         // acpi_cmbat(4), hms(4) and snd_uaudio(4) take the battery, the mouse and the sound device (ADR-0207).
-        case (.hypervisor, .android): [.sound, .memorySnapshots]
+        case (.hypervisor, .android): [.sound, .memorySnapshots, .camera]
         case (.hypervisor, .freeBSD): [.battery, .fiveMouseButtons, .sound, .memorySnapshots]
         }
     }

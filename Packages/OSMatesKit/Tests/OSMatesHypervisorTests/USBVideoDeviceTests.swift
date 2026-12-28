@@ -7,7 +7,7 @@ import Testing
 
 @Suite struct USBVideoDeviceTests {
     // What the camera's frames come from, and what the device told it.
-    final class Source: USBVideoSource, Sendable {
+    final class Source: CameraFrameSource, Sendable {
         let state = Mutex((streams: [CameraStream](), stops: 0, frame: Data?.none, reads: 0))
 
         func streamStarted(_ stream: CameraStream, reading: Bool) {

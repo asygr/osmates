@@ -34,6 +34,7 @@ public enum FuzzCorpus {
             "virtio-vsock",
             "mmio", "fw-cfg", "virtio-gpu-3d", "usb-security-key", "virtio-console", "virtio-entropy",
             "virtio-balloon", "virtio-input", "virtio-snd",
+            "virtio-media", "android-location",
         ],
         "FUSEFuzzTests": ["virtio-fs"],
         "TPMFuzzTests": ["tpm-commands"],

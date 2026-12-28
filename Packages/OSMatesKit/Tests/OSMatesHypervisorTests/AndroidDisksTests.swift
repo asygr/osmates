@@ -239,6 +239,15 @@ import Testing
         #expect(Set(keys).count == keys.count)
     }
 
+    // The kernel refuses a list with a key twice.
+    @Test func aTrialValueReplacesTheUsualOne() {
+        var settings = configuration().settings
+        settings.trial = ["hardware.egl": "other", "qemu": "1"]
+        let values = AndroidBootConfiguration(settings: settings).values
+        #expect(values.filter { $0.key == "androidboot.hardware.egl" }.map(\.value) == ["other"])
+        #expect(values.last?.key == "androidboot.qemu")
+    }
+
     @Test(arguments: ["", "a b", "a\nb=c", "a;b", "a#b"]) func refusesAValueThatEndsItsLine(serial: String) {
         #expect(throws: AndroidBootConfiguration.Failure.badValue("androidboot.serialno")) {
             _ = try configuration(serial: serial).bootconfig()
