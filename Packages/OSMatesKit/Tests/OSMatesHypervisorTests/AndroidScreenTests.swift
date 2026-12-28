@@ -99,7 +99,7 @@ import Testing
     // The touchscreen's place under each point of the upright picture is the pixel that shows there.
     @Test(arguments: ScreenTurn.allCases) func thePictureAndThePointsTurnTheSameWay(_ turn: ScreenTurn) throws {
         let panel = (width: 3, height: 5)
-        let pixels = (0..<panel.width * panel.height).flatMap { [UInt8($0), 0, 0, 0xFF] }
+        let pixels: [UInt8] = (0..<panel.width * panel.height).flatMap { [UInt8($0), 0, 0, 0xFF] }
         let image = try #require(
             CGImage(
                 width: panel.width, height: panel.height, bitsPerComponent: 8, bitsPerPixel: 32,
