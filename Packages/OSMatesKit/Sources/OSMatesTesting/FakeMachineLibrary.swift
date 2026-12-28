@@ -2117,6 +2117,9 @@ extension HostCapacity {
 }
 
 extension MachineLibrary {
+    // The scheme's least. The app's 500,000 take a debug build 0.6 s of one of the threads every test shares.
+    public static let fakePasswordRounds = 1000
+
     public static func fake(
         store: any MachineStore = FakeMachineStore(),
         images: FakeImageProvider = FakeImageProvider(),
@@ -2135,13 +2138,13 @@ extension MachineLibrary {
         deviceKeys: FakeDeviceKeyStore = FakeDeviceKeyStore(),
         log: @escaping @Sendable (String) -> Void = { _ in },
         egressFolder: URL? = nil, discClones: URL = URL(filePath: "/fake/Discs", directoryHint: .isDirectory),
-        imageCache: ImageCacheLocation? = nil
+        imageCache: ImageCacheLocation? = nil, passwordRounds: Int? = fakePasswordRounds
     ) -> MachineLibrary {
         MachineLibrary(
             store: store, images: images, restoreImages: restoreImages, secrets: secrets, hostNetwork: hostNetwork,
             bundleLock: bundleLock, settings: settings, hostLocale: hostLocale, importer: importer,
-            exporter: exporter, hostXcode: hostXcode, deviceKeys: deviceKeys, host: host,
-            defaultUser: defaultUser,
+            exporter: exporter, hostXcode: hostXcode, deviceKeys: deviceKeys, passwordRounds: passwordRounds,
+            host: host, defaultUser: defaultUser,
             sshCommand: FakeSSHKeys.command,
             personSSH: personSSH, macName: macName, hostBuild: hostBuild, appBuild: appBuild, gate: gate,
             protecting: protecting, log: log, egressFolder: egressFolder, discClones: discClones,

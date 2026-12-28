@@ -20,6 +20,8 @@ extension MachineLibraryTests {
     }
 
     @Test func aLinuxPasswordIsHashedAndKeptNowhere() async throws {
+        // The library's own number of rounds, as osmatesd's has it.
+        let library = MachineLibrary.fake(store: store, secrets: secrets, passwordRounds: nil)
         let creation = try await library.beginCreation(linuxRequest(password: "s3cret pass"), file: nil)
 
         let hash = try await storedHash(of: creation.id)
@@ -131,8 +133,8 @@ extension MachineLibraryTests {
         }
         let salt = String(answers.userPasswordHash.split(separator: "$")[2])
         #expect(
-            SHA512Crypt.hash(Self.desktopPassword, salt: salt, rounds: LinuxPassword.rounds) == answers.userPasswordHash
-        )
+            SHA512Crypt.hash(Self.desktopPassword, salt: salt, rounds: MachineLibrary.fakePasswordRounds)
+                == answers.userPasswordHash)
         #expect(await store.passwordHashes[creation.id] == answers.userPasswordHash)
         #expect(install.signIn?.password != Self.desktopPassword, "root's console password is another")
     }

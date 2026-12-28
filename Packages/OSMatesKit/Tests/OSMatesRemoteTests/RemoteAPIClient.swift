@@ -23,6 +23,7 @@ final class RemoteAPIClient: Sendable {
     private struct State {
         var data = Data()
         var received = 0
+        var isReady = false
         var hasEnded = false
         var isRefusedByTLS = false
     }
@@ -40,6 +41,7 @@ final class RemoteAPIClient: Sendable {
             using: NWParameters(tls: options, tcp: NWProtocolTCP.Options()))
         connection.stateUpdateHandler = { [weak self] state in
             switch state {
+            case .ready: self?.state.withLock { $0.isReady = true }
             case .failed(let error), .waiting(let error): self?.end(error)
             case .cancelled: self?.end(nil)
             default: break
@@ -79,6 +81,15 @@ final class RemoteAPIClient: Sendable {
     func get(_ path: String) async throws -> Answer? {
         send("GET \(path) HTTP/1.1\r\nHost: studio\r\n\r\n")
         return try await answer()
+    }
+
+    // Whether TLS came up, once it did or the connection ended.
+    func isReady() async throws -> Bool {
+        while true {
+            let (isReady, hasEnded) = state.withLock { ($0.isReady, $0.hasEnded) }
+            if isReady || hasEnded { return isReady }
+            try await Task.sleep(for: .milliseconds(5))
+        }
     }
 
     // The next answer, or nil when the connection ended without one.
