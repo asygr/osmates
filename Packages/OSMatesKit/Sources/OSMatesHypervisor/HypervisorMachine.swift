@@ -491,6 +491,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         let storages = try diskSpecs.map { try FileBlockStorage(url: $0.image, readOnly: $0.readOnly) }
         let tracker = Self.tracker(of: zip(diskSpecs, storages), changes: handedChanges, files: diskChangeFiles)
         diskChangeTracker = tracker
+        var lock = android?.lock ?? .init()
         for (index, disk) in diskSpecs.enumerated() {
             let file = storages[index]
             let storage: any BlockStorage =
@@ -500,7 +501,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             if writesAndroidSettings, isColdStart {
                 // Its settings as they are at each cold start: a clone's serial number, a new size or density.
                 if index == 1 {
-                    try AndroidDisks.configureInstance(
+                    lock.allowedByDevice = try AndroidDisks.configureInstance(
                         storage, configuration: AndroidBootConfiguration(settings: .init(spec: spec)),
                         signer: .testKey())
                 } else if index == 2 {
@@ -617,7 +618,8 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
                 prompts?.read(bytes)
             }
             let device = VirtioConsole(
-                memory: ram, powerManaged: virtioPowerManaged, ports: android.map(consolePorts(of:)) ?? [first],
+                memory: ram, powerManaged: virtioPowerManaged,
+                ports: android.map { consolePorts(of: $0, lock: lock) } ?? [first],
                 interruptLine: interruptLine(forSlot: slot), sendMessage: sendMessage)
             consolePrompts = prompts
             virtioConsole = device
@@ -674,9 +676,9 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         return functions
     }
 
-    private func consolePorts(of board: AndroidBoard) -> [VirtioConsole.Output] {
+    private func consolePorts(of board: AndroidBoard, lock: AndroidOemLock.Settings) -> [VirtioConsole.Output] {
         let services = AndroidServices(
-            lock: board.lock, location: board.location,
+            lock: lock, location: board.location,
             reply: { [weak self] port, bytes in self?.virtioConsole?.receive(bytes, onPort: port.rawValue) },
             report: { [weak self] port, bytes in self?.virtioConsole?.offer(bytes, onPort: port.rawValue) })
         androidServices = services

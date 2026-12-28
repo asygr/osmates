@@ -40,10 +40,11 @@ extension AndroidDisks {
     }
 
     // What a cold start does with the disk, blank before the first: this machine's settings as they are now. Through
-    // the storage the guest writes to, whose tracker marks what changes.
+    // the storage the guest writes to, whose tracker marks what changes. Returns the OEM unlock switch, which Android's
+    // OemLockService mirrors in that partition's last byte (PersistentDataBlockService).
     static func configureInstance(
         _ storage: any BlockStorage, configuration: AndroidBootConfiguration, signer: AndroidVerifiedBoot
-    ) throws {
+    ) throws -> Bool {
         let failed = PartitionedImage.Failure.self
         guard storage.size == MachineBundle.androidInstanceSize else {
             throw failed.cannot("write \(storage.path)", "it has another size")
@@ -67,6 +68,7 @@ extension AndroidDisks {
         guard case .done = storage.synchronize() else {
             throw failed.cannot("write \(storage.path)", "the sync failed")
         }
+        return old[resetProtection.upperBound - 1] == 1
     }
 
     // The person's disk, blank before the first start: its partitions, which Android then formats.

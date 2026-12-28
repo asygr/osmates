@@ -95,7 +95,8 @@ date: 2026-12-28
   640x360 at 30 and 15.
 - The same missing file sets the sensor's orientation to 0, and the service asks the device for none. On an upright
   phone the image's own camera app stretches the picture. Apps that reckon with the orientation draw it right.
-- An OEM lock change lasts across a suspend, but not across a power off.
+- The OEM unlock switch of Developer options lasts as on a phone: Android mirrors it in the last byte of `frp`, which a
+  cold start reads. An unlocked bootloader lasts across a suspend, but not across a power off.
 - A cold start writes the settings disk again and copies `frp` as it is, so factory reset protection and Android's
   "allow OEM unlock" switch are kept, and a clone carries them. That is what the code does; no guest has shown it yet.
 - U-Boot is under GPL-2.0, so a release that carries it has to offer its source.
