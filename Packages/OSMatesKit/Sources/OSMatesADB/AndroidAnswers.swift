@@ -100,7 +100,9 @@ enum AndroidAnswers {
 
     // The first lines a script writes, one for each command.
     private static func lines(of output: Data, count: Int) throws -> [String] {
-        let lines = String(decoding: output, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false)
+        var lines = String(decoding: output, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false)
+        // What follows the last line's end is no line.
+        if lines.last?.isEmpty == true { lines.removeLast() }
         guard lines.count >= count else { throw ADBProtocolError("an answer of \(lines.count) lines") }
         return lines.map(String.init)
     }
