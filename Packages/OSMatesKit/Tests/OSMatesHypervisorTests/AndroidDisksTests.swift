@@ -141,16 +141,18 @@ import Testing
         let disk = folder.appending(path: "instance.img")
         try Data(count: Int(MachineBundle.androidInstanceSize)).write(to: disk)
         let signer = try AndroidVerifiedBoot.testKey()
-        func configure(_ serial: String) throws -> Int {
+        func configure(_ serial: String) throws -> (written: Int, allowsUnlock: Bool) {
             let writes = Locked(0)
             let storage = TrackedBlockStorage(try FileBlockStorage(url: disk, readOnly: false)) { range in
                 writes.withLock { $0 += range.count }
             }
             defer { storage.close() }
-            try AndroidDisks.configureInstance(storage, configuration: configuration(serial: serial), signer: signer)
-            return writes.value
+            let allowsUnlock = try AndroidDisks.configureInstance(
+                storage, configuration: configuration(serial: serial), signer: signer)
+            return (writes.value, allowsUnlock)
         }
-        #expect(try configure("ONE") > 0)
+        let blank = try configure("ONE")
+        #expect(blank.written > 0 && !blank.allowsUnlock)
         let (table, first) = try table(of: disk)
         let protection = try #require(table.partitions.first { name($0, in: table) == "frp" })
         let kept = Int(protection.first) * 512
@@ -162,12 +164,29 @@ import Testing
         try file.seek(toOffset: UInt64(kept))
         try file.write(contentsOf: written)
         try file.close()
-        #expect(try configure("ONE") == 0, "the same settings change nothing")
-        #expect(try configure("TWO") > 0)
+        #expect(try configure("ONE").written == 0, "the same settings change nothing")
+        #expect(try configure("TWO").written > 0)
         let second = try Data(contentsOf: disk)
         #expect(Data(second[AndroidDisks.resetProtection]) == written)
         #expect(first.range(of: Data("serialno=ONE".utf8)) != nil && second.range(of: Data("serialno=TWO".utf8)) != nil)
         #expect(second.range(of: Data("serialno=ONE".utf8)) == nil)
+    }
+
+    @Test(arguments: [(UInt8(0), false), (1, true), (2, false)])
+    func readsTheOEMUnlockSwitchWhereAndroidKeepsIt(byte: UInt8, allows: Bool) throws {
+        let disk = folder.appending(path: "instance.img")
+        try Data(count: Int(MachineBundle.androidInstanceSize)).write(to: disk)
+        let file = try FileHandle(forUpdating: disk)
+        try file.seek(toOffset: UInt64(AndroidDisks.resetProtection.upperBound - 1))
+        try file.write(contentsOf: [byte])
+        try file.close()
+        let storage = try FileBlockStorage(url: disk, readOnly: false)
+        defer { storage.close() }
+        for _ in 0..<2 {
+            #expect(
+                try AndroidDisks.configureInstance(
+                    storage, configuration: configuration(serial: "ONE"), signer: .testKey()) == allows)
+        }
     }
 
     @Test func partitionsABlankDataDiskOnce() throws {
