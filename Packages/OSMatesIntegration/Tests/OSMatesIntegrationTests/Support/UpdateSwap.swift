@@ -229,6 +229,8 @@ struct UpdateSwap {
                 "Set-Content -Path C:\\ProgramData\\it-marker.txt -Value '\(value)' -NoNewline; Write-VolumeCache C")
         case .linux, .macOS, .freeBSD:
             _ = try copy.guestOutput(name, "sh", "-c", "echo \(value) > /var/tmp/it-marker && sync")
+        case .android:
+            _ = try copy.guestOutput(name, "sh", "-c", "echo \(value) > /data/local/tmp/it-marker && sync")
         }
     }
 
@@ -241,6 +243,8 @@ struct UpdateSwap {
                 name, "powershell.exe", "-NoProfile", "-Command", "Get-Content -Raw C:\\ProgramData\\it-marker.txt")
         case .linux, .macOS, .freeBSD:
             try copy.guestOutput(name, "cat", "/var/tmp/it-marker")
+        case .android:
+            try copy.guestOutput(name, "cat", "/data/local/tmp/it-marker")
         }
     }
 
