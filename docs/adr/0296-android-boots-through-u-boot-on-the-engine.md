@@ -44,9 +44,10 @@ date: 2026-12-28
 8. **adbd is not on the network.** The image's adbd takes TCP 5555 and asks for no key, so the worker's filter drops
    every segment to that port, over IPv4 and IPv6, whatever the machine's network access is. OSMates reaches adbd over
    the virtio socket.
-9. **Nothing offers it yet.** No template, command or window makes an Android machine. `OSMatesAndroidProbe`, a
-   development tool, makes the disks and runs the machine. The remote API and the reports have no word for Android, so
-   they name no system for it or leave the machine out.
+9. **The app doesn't offer it yet.** `osmates vm create` and MCP's `vm_create` make an Android machine
+   ([ADR-0299](0299-an-android-machine-has-three-disks-and-is-updated-from-a-zip.md)). New Machine leaves it out until
+   its window is done. The remote API and the reports have no word for Android, so they name no system for it or leave
+   the machine out.
 10. **A place that stays put, off by default.** The GNSS service writes `CMD_GET_LOCATION` on `/dev/gnss1`, and the
     host answers with one line, as AOSP's `FixLocationParser` reads it. The Mac's own location is not used: it needs
     the location entitlement and a usage text in the worker, and the person's yes.
@@ -95,10 +96,10 @@ date: 2026-12-28
   640x360 at 30 and 15.
 - The same missing file sets the sensor's orientation to 0, and the service asks the device for none. On an upright
   phone the image's own camera app stretches the picture. Apps that reckon with the orientation draw it right.
+- A cold start writes the settings disk again and copies `frp` as it is. Seen in a guest: its bytes stay the same over
+  a power off, an update and a clone, so factory reset protection is kept and a clone carries it.
 - The OEM unlock switch of Developer options lasts as on a phone: Android mirrors it in the last byte of `frp`, which a
   cold start reads. An unlocked bootloader lasts across a suspend, but not across a power off.
-- A cold start writes the settings disk again and copies `frp` as it is, so factory reset protection and Android's
-  "allow OEM unlock" switch are kept, and a clone carries them. That is what the code does; no guest has shown it yet.
 - U-Boot is under GPL-2.0, so a release that carries it has to offer its source.
 
 ## Alternatives

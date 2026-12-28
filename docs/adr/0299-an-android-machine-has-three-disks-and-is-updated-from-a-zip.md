@@ -23,9 +23,9 @@ date: 2026-12-28
    creation resumes from it without the file.
 3. **The worker writes the settings disk at every cold start**, from the machine's spec: serial number, memory and
    density. The same spec gives the same bytes, and only blocks that differ are written. A clone gets its own serial
-   number this way. `frp` on that disk is the guest's: its fixed megabyte is copied unread, and a clone carries it. The
-   worker also lays out the data disk's partitions while that disk is blank. `osmatesd` makes both files empty and
-   links no engine.
+   number this way. `frp` on that disk is the guest's: its fixed megabyte is copied as it is, and a clone carries it.
+   Only its last byte is read, for the OEM unlock switch. The worker also lays out the data disk's partitions while
+   that disk is blank. `osmatesd` makes both files empty and links no engine.
 4. **`osmates vm update-android` replaces `disk-2.img`** of a machine that is off, after a snapshot. The same build, an
    older version and an older security patch are refused, since an older Android can't read the data. The disk is
    replaced before `config.json` says so, so an interrupted update is run again.

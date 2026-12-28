@@ -6,7 +6,7 @@ import OSMatesDomain
 // The disk of an Android machine the host writes: the bootloader's environment and the boot configuration, signed, and
 // Android's own factory reset protection, which stays.
 extension AndroidDisks {
-    // Copied by its place alone: the guest writes it.
+    // The guest writes it: copied by its place, and only its last byte is read.
     static let resetProtection = 3 << 20..<4 << 20
 
     static func writeInstance(
