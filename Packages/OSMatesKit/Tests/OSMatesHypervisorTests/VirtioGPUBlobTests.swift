@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import OSMatesGPU
 import OSMatesTesting
 import Testing
 
@@ -10,6 +11,7 @@ import Testing
 @Suite(.timeLimit(.minutes(1))) struct VirtioGPUBlobTests {
     static let ok: UInt32 = 0x1100
     static let unspecified: UInt32 = 0x1200
+    static let outOfMemory: UInt32 = 0x1201
     static let invalidScanout: UInt32 = 0x1202
     static let invalidResource: UInt32 = 0x1203
     static let invalidParameter: UInt32 = 0x1205
@@ -23,19 +25,21 @@ import Testing
     let driver = VirtioDriver()
     let gpu: VirtioGPU
 
-    init() {
-        gpu = Self.device(on: driver)
+    init() { self.init(limits: .standard) }
+
+    init(limits: GPULimits) {
+        gpu = Self.device(on: driver, limits: limits)
         driver.attach(gpu)
         driver.start(
             features: VirtioPCIFunction.version1 | VirtioGPU.edidFeature | VirtioGPU.blobFeature,
             queueSizes: [16, 16])
     }
 
-    static func device(on driver: VirtioDriver, blobs: Bool = true) -> VirtioGPU {
+    static func device(on driver: VirtioDriver, blobs: Bool = true, limits: GPULimits = .standard) -> VirtioGPU {
         let sender = driver.interruptSender
         return VirtioGPU(
-            memory: driver.memory, width: 1280, height: 800, blobs: blobs, interruptLine: sender.line,
-            sendMessage: sender.message)
+            memory: driver.memory, width: 1280, height: 800, blobs: blobs, limits: limits,
+            interruptLine: sender.line, sendMessage: sender.message)
     }
 
     func send(_ request: [UInt8], to gpu: VirtioGPU? = nil) -> UInt32 {
@@ -276,6 +280,27 @@ import Testing
             VirtioGPURequests.header(0x0104) + VirtioGPURequests.words(0, 0, 1, 1, 2, 0), to: restored)
         #expect(answer == Self.ok)
         #expect(try colors(restored) == Array(repeating: Self.blue, count: 8))
+    }
+
+    @Test func countsBlobsAndResourcesAgainstTheSameLimits() {
+        var limits = GPULimits.standard
+        limits.resources = 3
+        limits.backingEntries = 4
+        let guest = Self(limits: limits)
+        let page = guest.driver.allocate(32)
+        let halves = [(page, 16), (page + 16, 16)]
+        func resource(_ id: UInt32) -> UInt32 {
+            guest.send(VirtioGPURequests.header(0x0101) + VirtioGPURequests.words(id, 2, 1, 1))
+        }
+        #expect(guest.create(1, size: 32, halves) == Self.ok)
+        #expect(resource(2) == Self.ok && guest.attach(2, [(page, 16)]) == Self.ok)
+        #expect(guest.create(3, size: 32, halves) == Self.outOfMemory, "one entry too many")
+        #expect(guest.create(3, size: 16, [(page, 16)]) == Self.ok)
+        #expect(guest.create(4, size: 16, [(page, 16)]) == Self.outOfMemory, "a resource too many")
+        #expect(resource(4) == Self.outOfMemory)
+        #expect(guest.detach(2) == Self.ok)
+        #expect(guest.attach(2, halves) == Self.outOfMemory)
+        #expect(guest.attach(2, [(page, 16)]) == Self.ok)
     }
 
     @Test func refusesASavedBlobItCannotHave() throws {

@@ -62,6 +62,9 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
     // Each scanout's EDID has a serial number, its index plus 1, which the guest agent matches outputs by (ADR-0226).
     let hasPorts: Bool
     let resourceLimit: Int
+    // How many resources, and backing entries of all of them, a guest may have. viogpudo gives a framebuffer 16,384
+    // entries, the most of any driver seen.
+    private let limits: GPULimits
     // Whose display rule and physical size the EDID follows, and whether it says HDR (ADR-0206).
     let system: GuestOperatingSystem?
     let highDynamicRange: Bool
@@ -194,7 +197,7 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
     init(
         memory: GuestMemory, width: Int, height: Int, scale: Int = 1, system: GuestOperatingSystem? = nil,
         highDynamicRange: Bool = false, scanouts: Int = 1, ports: Bool = false, connected: Int? = nil,
-        blobs: Bool = false,
+        blobs: Bool = false, limits: GPULimits = .standard,
         presented: @escaping @Sendable (_ scanout: Int, _ width: Int, _ height: Int, _ isDrawn: Bool) -> Void = {
             _, _, _, _ in
         },
@@ -207,6 +210,7 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
         scanoutCount = scanouts
         hasPorts = ports
         resourceLimit = ports ? Self.portBudget * (scanouts + 1) : Self.resourceLimit
+        self.limits = limits
         self.system = system
         self.highDynamicRange = highDynamicRange
         let preferred = DisplaySpec(width: width, height: height, scale: scale)
@@ -511,7 +515,9 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
             (1...Self.largestSide).contains(height)
         else { return Response.invalidParameter }
         let size = width * height * 4
-        guard size <= resourceLimit - heldBytes else { return Response.outOfMemory }
+        guard size <= resourceLimit - heldBytes, resources.count < limits.resources else {
+            return Response.outOfMemory
+        }
         resources[id] = Resource(format: format, width: width, height: height, pixels: Data(count: size))
         Self.logger.notice("GPU resource \(id) created, \(width) x \(height) in format \(format)")
         return Response.noData
@@ -529,17 +535,15 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
         guard GPUBlob.Memory(rawValue: blob.memory) == .guest, blob.flags & ~GPUBlob.knownFlags == 0, blob.size > 0,
             let size = Int(exactly: blob.size), let backing = backing(of: entries), backing.length >= size
         else { return Response.invalidParameter }
-        guard resources.count < GPULimits.standard.resources, hasRoom(for: entries) else {
-            return Response.outOfMemory
-        }
+        guard resources.count < limits.resources, hasRoom(for: backing) else { return Response.outOfMemory }
         resources[id] = Resource(format: 0, width: 0, height: 0, pixels: Data(), backing: backing, blob: size)
         Self.logger.notice("GPU resource \(id) created, a blob of \(size) bytes in \(entries.count) pieces")
         return Response.noData
     }
 
-    private func hasRoom(for entries: [GPUMemoryEntry]) -> Bool {
+    private func hasRoom(for backing: Backing) -> Bool {
         let used = resources.values.reduce(0) { $0 + ($1.backing?.entries.count ?? 0) }
-        return entries.count <= GPULimits.standard.backingEntries - used
+        return backing.entries.count <= limits.backingEntries - used
     }
 
     // A flip to a framebuffer of the last one's size and format copies nothing: the flush that follows does.
@@ -710,7 +714,7 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
         guard let backing = backing(of: entries), backing.length >= resources[id]?.blob ?? 0 else {
             return Response.invalidParameter
         }
-        guard !takesBlobs || hasRoom(for: entries) else { return Response.outOfMemory }
+        guard hasRoom(for: backing) else { return Response.outOfMemory }
         resources[id]?.backing = backing
         Self.logger.notice(
             "GPU resource \(id) backed by \(backing.entries.count) pieces, \(backing.length) bytes")
@@ -1005,6 +1009,9 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
         guard restored.values.reduce(pictures, { $0 + $1.pixels.count }) <= resourceLimit else {
             throw DeviceState.invalid(name, "has more than \(resourceLimit >> 20) MiB of resources")
         }
+        guard restored.count <= limits.resources,
+            restored.values.reduce(0, { $0 + ($1.backing?.entries.count ?? 0) }) <= limits.backingEntries
+        else { throw DeviceState.invalid(name, "has more resources or backing entries than a guest may have") }
         func cursor(_ cursor: SavedCursor) throws -> Cursor {
             let position = Int(Int32.min)...Int(Int32.max)
             let hotSpot = 0...Int(UInt32.max)
