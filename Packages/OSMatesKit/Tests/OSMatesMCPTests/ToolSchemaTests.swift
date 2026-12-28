@@ -186,18 +186,19 @@ enum ElementReadRules {
         #expect(Set(names).count == names.count)
     }
 
-    // Both element tools name each system's source, and leave macOS's request to the person (ADR-0081, ADR-0146).
-    @Test func theElementToolsNameAllThreeSystems() throws {
+    // Both element tools name each system's source, and leave macOS's request to the person (ADR-0081, ADR-0146, ADR-0297).
+    @Test func theElementToolsNameEachSystem() throws {
         let tools = VirtualMachineToolbox.allTools
         let read = try #require(tools.first { $0.name == "screen_elements" })
         let act = try #require(tools.first { $0.name == "element_action" })
 
         for tool in [read, act] {
-            #expect(
-                tool.description.contains(
-                    "through UI Automation in Windows, AX in macOS and AT-SPI on a Linux desktop"),
-                "\(tool.name)")
+            for source in ["UI Automation in Windows", "AX in macOS", "AT-SPI on a Linux desktop"] {
+                #expect(tool.description.contains(source), "\(tool.name): \(source)")
+            }
         }
+        #expect(read.description.contains("uiautomator in Android"))
+        #expect(act.description.contains("only invoke, toggle and focus work"))
         #expect(read.description.contains("macOS asks a person once to allow OSMates Agent"))
         #expect(read.description.contains("do not click or type into it"))
         #expect(read.description.contains("GTK 4 and some Wayland desktops lack boxes"))
