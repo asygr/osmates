@@ -20,7 +20,7 @@ extension MachineSettingsModelTests {
     @Test func androidHasNoComputersSettings() async throws {
         let model = try await model(try await phone())
         #expect(
-            model.isMobile && model.hasCamera && model.offersDragAndDrop && model.offersForwards)
+            model.isMobile && model.hasCamera && model.hasLocation && model.offersDragAndDrop && model.offersForwards)
         #expect(!model.offersRetina && !model.offersDisplayCount && model.oneDisplayReason == nil)
         #expect(!model.offersClipboard && !model.offersGuestRequests && !model.hasSecurityKey)
     }
@@ -51,5 +51,30 @@ extension MachineSettingsModelTests {
         #expect(
             try await library.machine(named: "phone").display
                 == DisplaySpec(width: 1080, height: 2400, pixelsPerInch: 360))
+    }
+
+    @Test func setsAPlaceAndTurnsItOff() async throws {
+        let model = try await model(try await phone())
+        var draft = PlaceDraft(model.location)
+        #expect(draft.location == nil)
+        (draft.latitude, draft.longitude) = ("21,0285", " 105.8542 ")
+        await model.setLocation(draft.location)
+        let place = MachineLocation.place(latitude: 21.0285, longitude: 105.8542)
+        #expect(model.location == place)
+        #expect(try await library.machine(named: "phone").guestLocation == place)
+        #expect(PlaceDraft(place).latitude == "21.0285")
+        await model.setLocation(nil)
+        #expect(try await library.machine(named: "phone").guestLocation == nil)
+        draft.latitude = "95"
+        #expect(draft.location == nil)
+    }
+
+    @Test func aCloneStartsWithoutThePlace() async throws {
+        var machine = try await phone()
+        machine.guestLocation = .place(latitude: 1, longitude: 2)
+        try await store.update(machine)
+        let clone = try await supervisor.cloneMachine(CloneRequest(source: "phone", name: "copy"))
+        #expect(try await library.machine(named: clone.name).guestLocation == nil)
+        #expect(try await library.machine(named: "phone").guestLocation != nil)
     }
 }

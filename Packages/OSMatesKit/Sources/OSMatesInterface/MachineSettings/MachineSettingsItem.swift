@@ -15,7 +15,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
     case connection, networkAccess, packageRegistries, gitHub, modelAPIs, allowedDestinations, identity, portForwards
     case listeningPorts
     case clipboard, dragAndDrop, macPrinter, sharedFolders
-    case camera, macCamera, securityKey
+    case camera, macCamera, location, securityKey
     case usbDevices
     case snapshotsBeforeReverting, snapshotSchedule, snapshotsIncludeMemory, snapshotsKeep
     case recording, guestRequests, permissions, credentials
@@ -43,7 +43,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
             .portForwards, .listeningPorts:
             .network
         case .clipboard, .dragAndDrop, .macPrinter, .sharedFolders: .sharing
-        case .camera, .macCamera, .securityKey: .devices
+        case .camera, .macCamera, .location, .securityKey: .devices
         case .usbDevices: .usb
         case .snapshotsBeforeReverting, .snapshotSchedule, .snapshotsIncludeMemory, .snapshotsKeep: .snapshots
         case .recording, .guestRequests, .permissions, .credentials: .agents
@@ -103,6 +103,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
         case .sharedFolders: LocalizedStringResource("Shared Folders", bundle: Self.bundle)
         case .camera: LocalizedStringResource("Camera", bundle: Self.bundle)
         case .macCamera: LocalizedStringResource("Mac Camera", bundle: Self.bundle)
+        case .location: LocalizedStringResource("Location", bundle: Self.bundle)
         case .securityKey: LocalizedStringResource("Security Key", bundle: Self.bundle)
         case .usbDevices: LocalizedStringResource("Devices Given to OSMates", bundle: Self.bundle)
         case .snapshotsBeforeReverting: LocalizedStringResource("Before Reverting", bundle: Self.bundle)
@@ -371,6 +372,13 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
                 LocalizedStringResource("camera", bundle: Self.bundle),
                 LocalizedStringResource("Preferred by macOS", bundle: Self.bundle),
             ]
+        case .location:
+            [
+                LocalizedStringResource("GPS", bundle: Self.bundle),
+                LocalizedStringResource("latitude", bundle: Self.bundle),
+                LocalizedStringResource("longitude", bundle: Self.bundle),
+                LocalizedStringResource("place", bundle: Self.bundle),
+            ]
         case .securityKey:
             [
                 LocalizedStringResource("FIDO2", bundle: Self.bundle),
@@ -475,6 +483,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
         case .reach: model.reach != nil
         case .roaming: model.configuration.map(RoamingSection.isShown) ?? false
         case .camera, .macCamera: model.hasCamera
+        case .location: model.hasLocation
         case .securityKey: model.hasSecurityKey
         case .guestRequests: model.offersGuestRequests && model.agents != nil
         case .credentials: model.credentials != nil && model.configuration?.isTemplate == false
@@ -540,7 +549,7 @@ extension MachineSettingsPane: SettingsIndexPane {
         switch self {
         case .display: model.configuration?.display != nil
         case .sound: model.hasSound
-        case .devices: model.hasCamera || model.hasSecurityKey
+        case .devices: model.hasCamera || model.hasLocation || model.hasSecurityKey
         case .usb: !model.isMobile
         case .general, .hardware, .storage, .power, .network, .sharing, .snapshots, .agents: true
         }

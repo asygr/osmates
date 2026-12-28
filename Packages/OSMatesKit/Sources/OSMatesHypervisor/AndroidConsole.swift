@@ -240,7 +240,7 @@ final class AndroidServices: Resettable, Sendable {
     private let services: [AndroidConsole: AndroidService]
 
     init(
-        lock settings: AndroidOemLock.Settings, location place: AndroidLocation? = nil,
+        lock settings: AndroidOemLock.Settings, location place: MachineLocation? = nil,
         reply: @escaping @Sendable (AndroidConsole, Data) -> Void,
         report: @escaping @Sendable (AndroidConsole, Data) -> Void
     ) {
@@ -253,7 +253,7 @@ final class AndroidServices: Resettable, Sendable {
         ]
     }
 
-    func set(_ place: AndroidLocation?) {
+    func set(_ place: MachineLocation?) {
         location.set(place)
     }
 
@@ -290,7 +290,6 @@ struct AndroidBoard: Sendable {
     // The bytes the guest writes on a port; one without is dropped.
     var outputs: [AndroidConsole: VirtioConsole.Output] = [:]
     var lock = AndroidOemLock.Settings()
-    var location: AndroidLocation?
     // Cards whose link is down, before the machine's own. The image renames its first card for a modem, and gives the
     // second to no app: its connectivity overlay calls that network restricted.
     var spareNetworkCards = ["02:4f:53:4d:00:01", "02:4f:53:4d:00:02"].compactMap { MACAddress($0) }

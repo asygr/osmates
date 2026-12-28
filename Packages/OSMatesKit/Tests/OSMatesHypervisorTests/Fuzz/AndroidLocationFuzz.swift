@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesDomain
 import OSMatesTesting
 import Synchronization
 
@@ -44,7 +45,7 @@ enum AndroidLocationFuzz {
         var input = FuzzInput(bytes)
         let fixes = Fixes()
         let service = AndroidLocationService(place: nil, reply: { fixes.take($0) })
-        var place: AndroidLocation?
+        var place: MachineLocation?
         // What came since the last command, and the writes that should have a fix.
         var pending: [UInt8] = []
         var expected = 0
@@ -69,7 +70,8 @@ enum AndroidLocationFuzz {
             case .place:
                 let latitude = Double(bitPattern: input.integer(UInt64.self))
                 let longitude = Double(input.integer(Int16.self)) / 100
-                place = AndroidLocation(latitude: latitude, longitude: longitude)
+                let given = MachineLocation.place(latitude: latitude, longitude: longitude)
+                place = (try? given.validate()) == nil ? nil : given
                 service.set(place)
             case .reset:
                 service.reset()

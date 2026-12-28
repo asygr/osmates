@@ -50,8 +50,10 @@ date: 2026-12-28
    is, by `osmatesd` too. A test holds the reference and the tools to it. It turns on once the machine's window is done.
    The remote API and the reports have no word for Android, so they name no system for it or leave the machine out.
 10. **A place that stays put, off by default.** The GNSS service writes `CMD_GET_LOCATION` on `/dev/gnss1`, and the
-    host answers with one line, as AOSP's `FixLocationParser` reads it. The Mac's own location is not used: it needs
-    the location entitlement and a usage text in the worker, and the person's yes.
+    host answers with one line, as AOSP's `FixLocationParser` reads it. The machine's setting holds the place, and a
+    change reaches the guest at once. Agents can't change it, their audit records don't name it, and clones, images and
+    checkpoints leave it out. The Mac's own location is not used: it needs the location entitlement and a usage text in
+    the worker, and the person's yes.
 11. **The camera is a virtio-media device**, device ID 48, whose commands are V4L2's ioctls
     ([the protocol](https://github.com/chromeos/virtio-media)). The image's camera service takes its cameras from that
     device alone and passes over a USB one. It is written from the protocol's document and header, and does what that

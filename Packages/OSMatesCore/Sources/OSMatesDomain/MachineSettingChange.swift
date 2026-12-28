@@ -57,6 +57,8 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
     case camera(Bool)
     // The Mac's camera by its unique ID or name; nil follows the one macOS prefers.
     case cameraDevice(String?)
+    // Nil is off.
+    case location(MachineLocation?)
     // An Android machine's size and density, from its next start.
     case androidDisplay(DisplaySpec)
     case keepsMacAwake(Bool)
@@ -98,8 +100,8 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .rename(_, let hostName):
             hostName == nil ? .anyTime : .whileStopped
         case .clipboard, .dragAndDrop, .appLaunchers, .macPrinter, .share, .unshare, .shareReadOnly, .shortcuts,
-            .rightCommand, .forward, .unforward, .mute, .microphone, .camera, .cameraDevice, .keepsMacAwake, .egress,
-            .disc:
+            .rightCommand, .forward, .unforward, .mute, .microphone, .camera, .cameraDevice, .location,
+            .keepsMacAwake, .egress, .disc:
             .live
         case .cpuCount, .memorySize, .network, .processorName, .rosetta, .acceleratedGraphics, .displayCount,
             .highDynamicRange, .secureBoot, .securityKey, .nestedVirtualization:
@@ -194,6 +196,9 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
             if case .cameraDevice(let device?) = self {
                 try CameraSettings.validate(device: device)
             }
+        case .location(let location):
+            guard spec.guestSystem?.takesLocation == true else { throw LocationError.notOnThisMachine }
+            try location?.validate()
         case .androidDisplay(let display):
             guard spec.guestSystem == .android, spec.display != nil else { throw DisplayError.densityNeedsMacOS }
             try display.validate(engine: spec.boot.engine, system: .android)
@@ -269,6 +274,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .recording(let setting): configuration.recording = setting == .off ? nil : setting
         case .mute, .microphone: configuration.sound = applied(to: configuration.sound)
         case .camera, .cameraDevice: configuration.camera = Self.recorded(applied(to: configuration.camera))
+        case .location(let location): configuration.guestLocation = location
         case .androidDisplay(let display): configuration.display = display
         case .keepsMacAwake(let on): configuration.keepsMacAwake = on ? true : nil
         case .startsAtLogin(let on): configuration.startsAtLogin = on ? true : nil
@@ -340,6 +346,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .camera, .cameraDevice:
             if spec.guestSystem == .android { spec.cameraDevice = spec.hasAndroidCamera }
             spec.camera = applied(to: spec.camera)
+        case .location(let location): spec.location = location
         case .keepsMacAwake(let on): spec.keepsMacAwake = on ? true : nil
         case .egress(let edit): spec.egress = Self.recorded(edit.applied(to: spec.egress ?? .open))
         case .disc(let change):
@@ -485,6 +492,8 @@ extension MachineSettingChange: CustomStringConvertible {
         case .microphone(let on): "microphone \(on ? "on" : "off")"
         case .camera(let on): "camera \(on ? "on" : "off")"
         case .cameraDevice(let device): "camera \(device.map { "“\($0)”" } ?? "macOS's preferred")"
+        // Not where: the events and the logs keep this line.
+        case .location(let location): location == nil ? "location off" : "location set"
         case .androidDisplay(let display): "display \(display.width) x \(display.height)"
         case .keepsMacAwake(let on): "keep the Mac awake \(on ? "on" : "off")"
         case .startsAtLogin(let on): "start at login \(on ? "on" : "off")"
@@ -646,6 +655,7 @@ public protocol ConfigurableMachine: ConfiguredMachine {
     var recording: RecordingSetting? { get set }
     var sound: SoundSettings? { get set }
     var camera: CameraSettings? { get set }
+    var guestLocation: MachineLocation? { get set }
     var keepsMacAwake: Bool? { get set }
     var startsAtLogin: Bool? { get set }
     var watchdog: Bool? { get set }

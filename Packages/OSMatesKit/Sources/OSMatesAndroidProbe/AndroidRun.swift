@@ -186,9 +186,10 @@ final class AndroidRun: Sendable {
             say("\(rest) leads to adbd")
         case "location":
             let numbers = rest.split(separator: " ").compactMap { Double($0) }
-            let place = numbers.count == 2 ? AndroidLocation(latitude: numbers[0], longitude: numbers[1]) : nil
+            let place = numbers.count == 2 ? MachineLocation.place(latitude: numbers[0], longitude: numbers[1]) : nil
+            try place?.validate()
             guard rest == "off" || place != nil else { throw ProbeError.usage("location off | <latitude> <longitude>") }
-            machine.setLocation(place)
+            try await machine.setLocation(place)
         case "camera": try await machine.setCamera(CameraSettings(on: rest == "on"))
         case "microphone": try await machine.setSound(SoundSettings(muted: true, microphone: rest == "on"))
         case "agent": await machine.setAgentDrives(rest == "on")

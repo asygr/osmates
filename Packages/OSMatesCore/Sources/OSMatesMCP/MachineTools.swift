@@ -102,6 +102,7 @@ extension VirtualMachineToolbox {
         info.sound = info.sound?.withoutMacDevices
         info.camera = info.camera?.withoutMacDevices
         info.configuration?.camera?.device = nil
+        info.configuration?.guestLocation = nil
         return info
     }
 

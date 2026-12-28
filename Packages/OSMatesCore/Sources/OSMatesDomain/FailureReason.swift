@@ -18,6 +18,7 @@ public indirect enum FailureReason: Codable, Hashable, Sendable {
     case tag(MachineTag.Problem)
     case sound(SoundError)
     case camera(CameraError)
+    case location(LocationError)
     case rosetta(RosettaError)
     case acceleratedGraphics(AcceleratedGraphicsError)
     case display(DisplayResizeFailure)
@@ -92,6 +93,7 @@ extension FailureReason {
         case let error as MachineTag.Problem: self = .tag(error)
         case let error as SoundError: self = .sound(error)
         case let error as CameraError: self = .camera(error)
+        case let error as LocationError: self = .location(error)
         case let error as RosettaError: self = .rosetta(error)
         case let error as AcceleratedGraphicsError: self = .acceleratedGraphics(error)
         case let error as DisplayError: self = .displaySpec(error)
@@ -135,6 +137,7 @@ extension FailureReason {
         case .tag(let reason): reason
         case .sound(let reason): reason
         case .camera(let reason): reason
+        case .location(let reason): reason
         case .rosetta(let reason): reason
         case .acceleratedGraphics(let reason): reason
         case .display(let reason): reason

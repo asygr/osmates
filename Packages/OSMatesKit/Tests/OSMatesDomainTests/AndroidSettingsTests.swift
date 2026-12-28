@@ -2,8 +2,10 @@ import Foundation
 import OSMatesDomain
 import Testing
 
-// The size and density of an Android machine (ADR-0296).
+// The size, density and place of an Android machine (ADR-0296).
 @Suite struct AndroidSettingsTests {
+    static let hanoi = MachineLocation.place(latitude: 21.0285, longitude: 105.8542)
+
     static func machine(_ system: GuestOperatingSystem = .android) -> MachineConfiguration {
         MachineConfiguration(
             name: "phone", operatingSystem: system, cpuCount: 4, memorySize: 4 << 30, diskSize: 64 << 30,
@@ -45,10 +47,37 @@ import Testing
         #expect(throws: DisplayError.self) { try change.validate(for: Self.spec(of: Self.machine(.windows))) }
     }
 
+    @Test func aPlaceAppliesAtOnceAndOnlyToAndroid() throws {
+        let change = MachineSettingChange.location(Self.hanoi)
+        #expect(change.timing == .live)
+        var machine = Self.machine()
+        try change.validate(for: Self.spec(of: machine))
+        change.apply(to: &machine)
+        #expect(machine.guestLocation == Self.hanoi && Self.spec(of: machine).location == Self.hanoi)
+        MachineSettingChange.location(nil).apply(to: &machine)
+        #expect(machine.guestLocation == nil)
+        #expect(throws: LocationError.notOnThisMachine) {
+            try change.validate(for: Self.spec(of: Self.machine(.windows)))
+        }
+    }
+
+    @Test(arguments: [(91.0, 0.0), (0, 181), (.nan, 0), (0, .infinity)])
+    func refusesAPlaceOffTheGlobe(latitude: Double, longitude: Double) {
+        let change = MachineSettingChange.location(.place(latitude: latitude, longitude: longitude))
+        #expect(throws: LocationError.invalidPlace) { try change.validate(for: Self.spec(of: Self.machine())) }
+    }
+
+    // Neither the change's line nor the audit says where.
+    @Test func saysNothingOfThePlace() throws {
+        #expect(!MachineSettingChange.location(Self.hanoi).description.contains("21"))
+        let encoded = try JSONEncoder().encode(Self.hanoi)
+        #expect(try JSONDecoder().decode(MachineLocation.self, from: encoded) == Self.hanoi)
+    }
+
     @Test func onlyAPhoneOrTabletIsMobile() {
         for system in GuestOperatingSystem.allCases {
             let android = system == .android
-            #expect(system.isMobile == android)
+            #expect(system.isMobile == android && system.takesLocation == android)
             #expect(system.takesDisplayScale == !android && system.resizesWithItsWindow == !android)
         }
     }

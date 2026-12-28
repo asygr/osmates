@@ -924,6 +924,7 @@ public actor MachineLibrary {
         clone.usbDevices = nil
         // The camera is the person's choice for one machine, so a clone has none on (ADR-0198).
         clone.camera = nil
+        clone.guestLocation = nil
         // The microphone is off on every clone, and an agent's clone is muted (ADR-0099, ADR-0144).
         if source.takesSound {
             let quiet = muted ?? (creator != nil || (source.sound ?? .quiet).muted)

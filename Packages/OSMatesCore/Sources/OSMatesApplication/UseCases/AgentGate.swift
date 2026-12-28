@@ -168,6 +168,8 @@ extension AgentGate: VirtualMachineService {
         // Nor the Mac's cameras, which the setting names too (ADR-0198).
         info.camera = info.camera?.withoutMacDevices
         info.configuration?.camera?.device = nil
+        // Nor the place the person gave an Android machine.
+        info.configuration?.guestLocation = nil
         // Nor where a bundle is on the Mac: it works through OSMates, not the bundle's files (ADR-0159).
         info.bundle = nil
         // Nor other clients' grants, which only the person reads (ADR-0077 point 11, ADR-0243).
@@ -384,6 +386,7 @@ extension AgentGate: VirtualMachineService {
         for index in listing.machines.indices {
             listing.machines[index].bundle = nil
             listing.machines[index].configuration?.camera?.device = nil
+            listing.machines[index].configuration?.guestLocation = nil
         }
         return listing
     }

@@ -260,6 +260,8 @@ extension VirtualMachineSupervisor {
             throw ServiceError.soundNotOnThisMachine(FailureReason(error))
         } catch let error as CameraError {
             throw ServiceError.settingOutOfRange(FailureReason(error))
+        } catch let error as LocationError {
+            throw ServiceError.settingOutOfRange(FailureReason(error))
         } catch let error as RosettaError {
             throw ServiceError.rosettaNotOnThisMachine(FailureReason(error))
         } catch let error as AcceleratedGraphicsError {

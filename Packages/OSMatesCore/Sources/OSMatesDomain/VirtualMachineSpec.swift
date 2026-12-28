@@ -68,6 +68,7 @@ public struct VirtualMachineSpec: Codable, Hashable, Sendable, Identifiable {
     public var sound: SoundSettings?
     // An engine machine's camera, which a spec file may leave out for off (ADR-0198).
     public var camera: CameraSettings?
+    public var location: MachineLocation?
     // Whether an Android run has its camera's device, whatever the setting became since: a cold start goes by the
     // setting, and a restore takes the saved run's, which its memory holds (ADR-0296).
     public var cameraDevice: Bool?
@@ -152,6 +153,7 @@ public struct VirtualMachineSpec: Codable, Hashable, Sendable, Identifiable {
         guestToolsDisc: URL? = nil,
         sound: SoundSettings? = nil,
         camera: CameraSettings? = nil,
+        location: MachineLocation? = nil,
         securityKey: URL? = nil,
         keepsMacAwake: Bool? = nil,
         guestKeyboards: [String]? = nil,
@@ -194,6 +196,7 @@ public struct VirtualMachineSpec: Codable, Hashable, Sendable, Identifiable {
         self.guestToolsDisc = guestToolsDisc
         self.sound = sound
         self.camera = camera
+        self.location = location
         self.securityKey = securityKey
         self.keepsMacAwake = keepsMacAwake
         self.guestKeyboards = guestKeyboards
@@ -280,6 +283,10 @@ public struct VirtualMachineSpec: Codable, Hashable, Sendable, Identifiable {
             if let device = camera.device {
                 try CameraSettings.validate(device: device)
             }
+        }
+        if let location {
+            guard guestSystem?.takesLocation == true else { throw LocationError.notOnThisMachine }
+            try location.validate()
         }
         if shortcuts != nil || rightCommand != nil {
             do {

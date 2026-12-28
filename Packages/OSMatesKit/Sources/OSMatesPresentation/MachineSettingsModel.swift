@@ -16,7 +16,7 @@ public final class MachineSettingsModel {
         case keepsMacAwake, startsAtLogin, suspendsAfterIdle, timeLimit, watchdog, rosetta, acceleratedGraphics,
             displayCount, secureBoot, egress
         case securityKey
-        case camera, cameraDevice
+        case camera, cameraDevice, location
         case nestedVirtualization
         case highDynamicRange
         case restart
@@ -1361,6 +1361,22 @@ public final class MachineSettingsModel {
     // Nil follows the camera macOS prefers.
     public func setCameraDevice(_ device: String?) async {
         await enqueue(.setting(.cameraDevice(device)), field: .cameraDevice)
+    }
+
+    // MARK: - Location (ADR-0296)
+
+    public var hasLocation: Bool {
+        configuration?.operatingSystem.takesLocation == true
+    }
+
+    public var location: MachineLocation? {
+        configuration?.guestLocation
+    }
+
+    // Nil is off.
+    public func setLocation(_ location: MachineLocation?) async {
+        guard location != self.location else { return }
+        await enqueue(.setting(.location(location)), field: .location)
     }
 
     // MARK: - Power (ADR-0109)

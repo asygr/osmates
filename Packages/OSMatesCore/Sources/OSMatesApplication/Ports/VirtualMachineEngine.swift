@@ -195,6 +195,8 @@ public protocol RunningMachine: Sendable {
     // The person's camera settings, which the guest's camera follows at once (ADR-0198). Throws on a machine without
     // one. `setAgentDrives` holds the Mac's camera from the guest too.
     func setCamera(_ settings: CameraSettings) async throws
+    // Where the guest's apps find the machine; nil turns location off. Throws on a machine without one.
+    func setLocation(_ location: MachineLocation?) async throws
     // Nil on a machine without a camera.
     func cameraStatus() async -> CameraStatus?
     // A video of the display into a new file, held until told otherwise (ADR-0101 point 13). Throws without a display,
@@ -251,6 +253,10 @@ extension RunningMachine {
     // Only OSMates' own engine has a camera (ADR-0198).
     public func setCamera(_ settings: CameraSettings) async throws {
         throw CameraError.notOnThisMachine
+    }
+
+    public func setLocation(_ location: MachineLocation?) async throws {
+        throw LocationError.notOnThisMachine
     }
 
     public func cameraStatus() async -> CameraStatus? {

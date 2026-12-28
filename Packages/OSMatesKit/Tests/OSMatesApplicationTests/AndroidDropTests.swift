@@ -73,4 +73,14 @@ extension VirtualMachineRunnerTests {
         machine.finish(with: .stopped)
         await run.value
     }
+
+    @Test(.timeLimit(.minutes(1))) func appliesThePlaceThroughTheMachine() async throws {
+        let (runner, machine, run, _) = try await phone(FakeHostFileSystem(), AppInstallTests.PackageManager())
+        let place = MachineLocation.place(latitude: 21.0285, longitude: 105.8542)
+        try await runner.apply(.location(place))
+        try await runner.apply(.location(nil))
+        #expect(machine.locations == [place, nil])
+        machine.finish(with: .stopped)
+        await run.value
+    }
 }

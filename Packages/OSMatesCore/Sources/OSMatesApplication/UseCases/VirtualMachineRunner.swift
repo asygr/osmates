@@ -2802,6 +2802,8 @@ extension VirtualMachineRunner: MachineControl {
             try await applySound(change, to: current.spec)
         case .camera, .cameraDevice:
             try await applyCamera(change, to: current.spec)
+        case .location(let location):
+            try await withRunningMachine { try await $0.setLocation(location) }
         case .keepsMacAwake, .dragAndDrop, .appLaunchers, .macPrinter:
             break
         case .egress(let edit):

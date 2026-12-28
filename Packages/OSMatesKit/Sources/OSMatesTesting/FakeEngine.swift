@@ -344,6 +344,7 @@ public final class FakeMachine: RunningMachine {
         var agentDrives: [Bool] = []
         var builtSound: FrameworkSound?
         var cameraSettings: [CameraSettings] = []
+        var locations: [MachineLocation?] = []
         // Passthrough USB devices (ADR-0191): why the run takes none, what an attach throws, what is in, in order.
         var usbRefusal: USBRefusal?
         var usbAttachFailure: (any Error)?
@@ -1500,6 +1501,15 @@ extension FakeMachine {
     public func setCamera(_ settings: CameraSettings) async throws {
         guard spec.takesCamera else { throw CameraError.notOnThisMachine }
         state.withLock { $0.cameraSettings.append(settings) }
+    }
+
+    public var locations: [MachineLocation?] {
+        state.withLock { $0.locations }
+    }
+
+    public func setLocation(_ location: MachineLocation?) async throws {
+        guard spec.guestSystem?.takesLocation == true else { throw LocationError.notOnThisMachine }
+        state.withLock { $0.locations.append(location) }
     }
 
     // The last settings, with the state an agent's lease leaves them.

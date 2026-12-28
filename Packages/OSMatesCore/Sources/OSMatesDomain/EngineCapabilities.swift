@@ -29,6 +29,8 @@ extension GuestOperatingSystem {
     public var resizesWithItsWindow: Bool { self != .android }
     // Android reads no SMBIOS, which carries the name.
     public var showsProcessorName: Bool { self != .android }
+    // An app asks Android where it is; the other systems ask their network.
+    public var takesLocation: Bool { self == .android }
 }
 
 extension VirtualMachineEngineKind {

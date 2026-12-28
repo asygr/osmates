@@ -328,6 +328,13 @@ public enum MachineSettingsWords {
         }
     }
 
+    static func location(_ location: MachineLocation) -> String {
+        switch location {
+        case .place(let latitude, let longitude):
+            "\(PlaceDraft.text(latitude)), \(PlaceDraft.text(longitude))"
+        }
+    }
+
     static func soundApplies(atNextStart: Bool) -> String {
         atNextStart
             ? String(localized: "Changes apply from the machine’s next start.", bundle: .module)

@@ -290,6 +290,7 @@ extension MachineConfiguration {
         var image = self
         image.network = network.map { .nat(macAddress: $0.macAddress) }
         image.camera = nil
+        image.guestLocation = nil
         image.securityKey = nil
         image.usbDevices = nil
         image.shares = []
@@ -336,6 +337,7 @@ extension MachineConfiguration {
         received.hostName = hostName
         received.network = network
         received.camera = camera
+        received.guestLocation = guestLocation
         received.securityKey = securityKey
         received.shares = shares
         received.credentials = credentials

@@ -43,6 +43,7 @@ public struct MachineDetails: Codable, Hashable, Sendable, Identifiable, Configu
     public var recording: RecordingSetting?
     public var sound: SoundSettings?
     public var camera: CameraSettings?
+    public var guestLocation: MachineLocation?
     public var securityKey: Bool?
     public var keepsMacAwake: Bool?
     public var startsAtLogin: Bool?
@@ -113,6 +114,7 @@ public struct MachineDetails: Codable, Hashable, Sendable, Identifiable, Configu
         recording = configuration.recording
         sound = configuration.sound
         camera = configuration.camera
+        guestLocation = configuration.guestLocation
         securityKey = configuration.securityKey
         keepsMacAwake = configuration.keepsMacAwake
         startsAtLogin = configuration.startsAtLogin
