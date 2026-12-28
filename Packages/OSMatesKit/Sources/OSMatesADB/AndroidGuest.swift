@@ -53,7 +53,7 @@ public final class AndroidGuest: GuestAgent, GuestAgentUpdater {
         """
 
     private func identity() async throws -> GuestAgentIdentity {
-        try await answer(to: "getprop ro.build.version.release; getprop ro.build.fingerprint; uname -m") {
+        try await answer(to: "getprop ro.build.version.release && getprop ro.build.fingerprint && uname -m") {
             try AndroidAnswers.identity($0)
         }
     }
@@ -279,7 +279,7 @@ public final class AndroidGuest: GuestAgent, GuestAgentUpdater {
 
     public func info() async throws -> GuestInfo {
         try await answer(
-            to: "uname -n; getprop ro.build.version.release; uname -r; date +%s.%N; ip -o addr show"
+            to: "uname -n && getprop ro.build.version.release && uname -r && date +%s.%N && ip -o addr show"
         ) { try AndroidAnswers.info($0) }
     }
 

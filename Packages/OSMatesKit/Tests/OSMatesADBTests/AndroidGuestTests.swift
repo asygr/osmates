@@ -80,6 +80,26 @@ import Testing
         #expect(!guest.isConnected)
     }
 
+    @Test func anAnswerWithoutALineIsRefused() {
+        let whole = "17\ngeneric/fake/fake:17/test/1:userdebug/test-keys\narm64\n"
+        #expect(throws: Never.self) { _ = try AndroidAnswers.identity(Data(whole.utf8)) }
+        for lines in ["", "17\narm64\n", "17\narm64"] {
+            let error = #expect(throws: ADBProtocolError.self) { _ = try AndroidAnswers.identity(Data(lines.utf8)) }
+            #expect(error?.words.contains("lines") == true, "\(lines)")
+        }
+    }
+
+    // The exit code alone would be the last command's.
+    @Test func aCommandThatFailsAmongOthersIsSaid() async throws {
+        let error = await #expect(throws: ServiceError.self) {
+            _ = try await Self.connect { name in
+                guard name.contains("uname -m") else { return nil }
+                return MacShell.service(name.replacing("getprop ro.build.fingerprint", with: "ls /no/such"))
+            }
+        }
+        #expect(error?.description.contains("/no/such") == true)
+    }
+
     // MARK: - Programs
 
     @Test func wordsReachTheProgramAsTheyAre() async throws {
