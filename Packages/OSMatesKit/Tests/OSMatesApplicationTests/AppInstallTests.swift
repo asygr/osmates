@@ -52,6 +52,7 @@ import Testing
         var machine = try await supervisor.createMachine(
             MachineRequest(name: "phone", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30))
         machine.operatingSystem = system
+        machine.display = DisplaySpec(width: 720, height: 1280)
         machine.processor = .standard
         machine.clipboard = .off
         try await store.update(machine)

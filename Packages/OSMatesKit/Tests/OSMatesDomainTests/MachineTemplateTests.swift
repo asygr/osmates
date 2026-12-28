@@ -402,7 +402,7 @@ struct MachineTemplateTests {
 
     @Test func namedFindsEveryTemplate() {
         for template in catalog {
-            #expect(MachineTemplate.named(template.id) == template)
+            #expect(MachineTemplate.named(template.id, in: catalog) == template)
         }
         #expect(MachineTemplate.named("plan9") == nil)
     }
