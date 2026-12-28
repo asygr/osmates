@@ -26,6 +26,13 @@ import Testing
             ])
     }
 
+    // The digests above cover the offered features; blobs are an Android machine's alone (ADR-0296).
+    @Test(arguments: [GuestOperatingSystem.linux, .macOS, .windows, .freeBSD, .android])
+    func onlyAndroidsPlainGPUOffersBlobs(system: GuestOperatingSystem) throws {
+        let features = try gpuFeatures(of: system)
+        #expect(features & ~0x1_3000_0000 == (system == .android ? 0b1010 : 0b0010))
+    }
+
     private static let desktop: [GuestOperatingSystem: [String]] = [
         .linux: [
             "1 PCIRootPort #1084cc7a",
@@ -81,7 +88,7 @@ import Testing
         ],
     ]
 
-    private func devices(of system: GuestOperatingSystem) throws -> [String] {
+    private func functions(of system: GuestOperatingSystem) throws -> [Int: any PCIFunction & StatefulDevice] {
         let folder = FileManager.default.temporaryDirectory.appending(path: "devices-\(UUID())")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -99,8 +106,16 @@ import Testing
             spec: spec, boot: boot, powerSource: HypervisorEngine.PowerSource(battery: { nil }, onChange: { _ in }),
             diskImages: FakeDiskImageCopier(), serialPortID: DeviceIdentifiers.serialPort,
             consoleLogs: FakeConsoleLogs(), engineRevision: nil)
-        let functions = try machine.makeFunctions(
+        return try machine.makeFunctions(
             graphics: nil, screenRate: nil, setLine: { _, _ in }, sendMessage: { _, _ in })
+    }
+
+    private func gpuFeatures(of system: GuestOperatingSystem) throws -> UInt64 {
+        try #require(functions(of: system).values.compactMap { $0 as? VirtioGPU }.first).offeredFeatures
+    }
+
+    private func devices(of system: GuestOperatingSystem) throws -> [String] {
+        let functions = try functions(of: system)
         let slots = functions.sorted { $0.key < $1.key }.map { "\($0.key) \(describe($0.value))" }
         let below = (functions[PCISlots.usb] as? PCIRootPort)?.below ?? functions[PCISlots.usb]
         let controller = try #require(below as? XHCIController)
