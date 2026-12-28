@@ -12,10 +12,12 @@ import os
 // held. The host changes a scanout's preferred size while the machine runs, with a display event (ADR-0044). Each
 // scanout is a display of its own, with its own size, resource, cursor and frames; resources are the device's
 // (ADR-0188). Where the guest draws every scanout they are ports, which a monitor connects to and leaves while the
-// machine runs (ADR-0226).
+// machine runs (ADR-0226). An Android machine's also takes blob resources in guest memory, as only SET_SCANOUT_BLOB
+// carries a framebuffer's own format (ADR-0296).
 final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
     // `scanouts`, `changes` and `resources` are guarded by `deviceLock`; `isScheduled` guards itself.
     static let edidFeature: UInt64 = 1 << 1
+    static let blobFeature = UInt64(GPUFeatures.resourceBlob.rawValue)
     // Host memory all resources may take together: 64 MiB a port and 64 MiB more, so that the largest display's mode
     // change, which makes the new framebuffer before it frees the old, fits beside the others (ADR-0226); 256 MiB for a
     // GPU without ports.
@@ -46,7 +48,7 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
         var place: (x: Int, y: Int)?
         // What GET_DISPLAY_INFO last answered since the driver started.
         var served: (width: Int, height: Int)?
-        var shown: (resource: UInt32, rectangle: Rectangle)?
+        var shown: (resource: UInt32, rectangle: Rectangle, framebuffer: Framebuffer?)?
         // Whether a flush to it showed anything but black since the driver set it up on its resource.
         var isDrawn = false
         // Counts its flushes and its cursor's moves, so that a view knows when there is something new to show, and
@@ -82,9 +84,20 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
         var height: Int
         var pixels: Data
         var backing: Backing?
+        // A blob's size. It has no format, width, height or pixels of its own.
+        var blob: Int?
         // For the log: whether a scanout showed it, and whether its next whole-frame transfer is logged.
         var wasShown = false
         var logsWholeFrame = false
+    }
+
+    // The rectangle a scanout shows of a blob: where its first byte and its rows lie in the blob, and a copy of it as
+    // of the last flush, which the display reads. After a flip the copy is the last buffer's until the next flush.
+    private struct Framebuffer {
+        var offset: Int
+        var stride: Int
+        var picture: Resource
+        var isStale = false
     }
 
     // The guest memory behind a resource, in order, with the byte of the resource each entry starts at. viogpudo gives
@@ -98,6 +111,8 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
             starts.append((starts.last ?? 0) + (entries.last?.length ?? 0))
             entries.append((address, length))
         }
+
+        var length: Int { (starts.last ?? 0) + (entries.last?.length ?? 0) }
 
         // The entry that holds byte `offset`, or nil past the end.
         func entry(holding offset: Int) -> Int? {
@@ -140,6 +155,10 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
             x >= 0 && y >= 0 && width > 0 && height > 0 && x + width <= resource.width && y + height <= resource.height
         }
 
+        func moved(from origin: Rectangle) -> Rectangle {
+            Rectangle(x: x - origin.x, y: y - origin.y, width: width, height: height)
+        }
+
         // Nil when they do not meet.
         func intersection(_ other: Rectangle) -> Rectangle? {
             let left = max(x, other.x)
@@ -178,7 +197,7 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
     init(
         memory: GuestMemory, width: Int, height: Int, scale: Int = 1, system: GuestOperatingSystem? = nil,
         highDynamicRange: Bool = false, scanouts: Int = 1, ports: Bool = false, connected: Int? = nil,
-        limits: GPULimits = .standard,
+        blobs: Bool = false, limits: GPULimits = .standard,
         presented: @escaping @Sendable (_ scanout: Int, _ width: Int, _ height: Int, _ isDrawn: Bool) -> Void = {
             _, _, _, _ in
         },
@@ -202,8 +221,9 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
         self.changed = changed
         self.cursorChanged = cursorChanged
         super.init(
-            memory: memory, deviceType: 16, classCode: Self.classCode(for: system), features: Self.edidFeature,
-            queueSizes: [256, 256], barSize: Self.barSize, powerManaged: powerManaged, interruptLine: interruptLine,
+            memory: memory, deviceType: 16, classCode: Self.classCode(for: system),
+            features: Self.edidFeature | (blobs ? Self.blobFeature : 0), queueSizes: [256, 256], barSize: Self.barSize,
+            powerManaged: powerManaged, interruptLine: interruptLine,
             sendMessage: sendMessage)
     }
 
@@ -403,10 +423,13 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
             return reply(Response.noData)
         case .setScanout(let rectangle, let scanoutID, let id):
             return reply(setScanout(Rectangle(rectangle), scanout: scanoutID, resource: id))
+        case .resourceCreateBlob(let blob, let entries) where takesBlobs:
+            return reply(create(blob, entries: entries))
+        case .setScanoutBlob(let layout) where takesBlobs:
+            return reply(setScanout(layout))
         case .resourceFlush(let rectangle, let id):
             guard resources[id] != nil else { return reply(Response.invalidResource) }
-            flush(Rectangle(rectangle), resource: id)
-            return reply(Response.noData)
+            return reply(flush(Rectangle(rectangle), resource: id) ? Response.noData : Response.unspecified)
         case .transferToHost2D(let rectangle, let offset, let id):
             return reply(transfer(Rectangle(rectangle), offset: Int(clamping: offset), resource: id))
         case .attachBacking(let id, let entries):
@@ -453,17 +476,37 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
     }
 
     // To every scanout that shows the resource and the rectangle meets, as QEMU's does (5.7.6.8).
-    private func flush(_ rectangle: Rectangle, resource id: UInt32) {
+    // False when a blob has no memory to show.
+    private func flush(_ rectangle: Rectangle, resource id: UInt32) -> Bool {
         for index in scanouts.indices {
-            guard let shown = scanouts[index].shown, shown.resource == id,
-                let area = rectangle.intersection(shown.rectangle)
+            guard scanouts[index].shown?.resource == id, let shown = scanouts[index].shown?.rectangle,
+                let area = rectangle.intersection(shown)
             else { continue }
-            newFrame(on: index)
-            if !scanouts[index].isDrawn, let resource = resources[id] {
-                scanouts[index].isDrawn = Self.showsColor(resource, in: area)
+            guard scanouts[index].shown?.framebuffer == nil || copyFramebuffer(area, onScanout: index) else {
+                return false
             }
-            presented(index, shown.rectangle.width, shown.rectangle.height, isDrawn(index))
+            newFrame(on: index)
+            if !scanouts[index].isDrawn {
+                scanouts[index].isDrawn = showsColor(area, onScanout: index)
+            }
+            presented(index, shown.width, shown.height, isDrawn(index))
         }
+        return true
+    }
+
+    // `area` lies in what the scanout shows.
+    private func showsColor(_ area: Rectangle, onScanout index: Int) -> Bool {
+        guard let shown = scanouts[index].shown else { return false }
+        if let framebuffer = shown.framebuffer {
+            return Self.showsColor(framebuffer.picture, in: area.moved(from: shown.rectangle))
+        }
+        return resources[shown.resource].map { Self.showsColor($0, in: area) } ?? false
+    }
+
+    // The memory of the resources and the scanouts' pictures of blobs together.
+    private var heldBytes: Int {
+        resources.values.reduce(0) { $0 + $1.pixels.count }
+            + scanouts.reduce(0) { $0 + ($1.shown?.framebuffer?.picture.pixels.count ?? 0) }
     }
 
     private func create(id: UInt32, format: UInt32, width: Int, height: Int) -> UInt32 {
@@ -472,11 +515,112 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
             (1...Self.largestSide).contains(height)
         else { return Response.invalidParameter }
         let size = width * height * 4
-        let used = resources.values.reduce(0) { $0 + $1.pixels.count }
-        guard size <= resourceLimit - used, resources.count < limits.resources else { return Response.outOfMemory }
+        guard size <= resourceLimit - heldBytes, resources.count < limits.resources else {
+            return Response.outOfMemory
+        }
         resources[id] = Resource(format: format, width: width, height: height, pixels: Data(count: size))
         Self.logger.notice("GPU resource \(id) created, \(width) x \(height) in format \(format)")
         return Response.noData
+    }
+
+    // MARK: - Blobs (5.7.6.8)
+
+    // The driver took the feature, which only an Android machine's GPU offers.
+    private var takesBlobs: Bool { negotiatedFeatures & Self.blobFeature != 0 }
+
+    // In guest memory alone: the device has no renderer whose memory a blob could name.
+    private func create(_ blob: GPUBlob, entries: [GPUMemoryEntry]) -> UInt32 {
+        let id = blob.resource
+        guard id != 0, resources[id] == nil else { return Response.invalidResource }
+        guard GPUBlob.Memory(rawValue: blob.memory) == .guest, blob.flags & ~GPUBlob.knownFlags == 0, blob.size > 0,
+            let size = Int(exactly: blob.size), let backing = backing(of: entries), backing.length >= size
+        else { return Response.invalidParameter }
+        guard resources.count < limits.resources, hasRoom(for: backing) else { return Response.outOfMemory }
+        resources[id] = Resource(format: 0, width: 0, height: 0, pixels: Data(), backing: backing, blob: size)
+        Self.logger.notice("GPU resource \(id) created, a blob of \(size) bytes in \(entries.count) pieces")
+        return Response.noData
+    }
+
+    private func hasRoom(for backing: Backing) -> Bool {
+        let used = resources.values.reduce(0) { $0 + ($1.backing?.entries.count ?? 0) }
+        return backing.entries.count <= limits.backingEntries - used
+    }
+
+    // A flip to a framebuffer of the last one's size and format copies nothing: the flush that follows does.
+    private func setScanout(_ layout: GPUScanoutBlob) -> UInt32 {
+        let id = layout.resource
+        let rectangle = Rectangle(layout.rectangle)
+        guard id != 0 else { return setScanout(rectangle, scanout: layout.scanout, resource: 0) }
+        guard let index = scanoutIndex(layout.scanout) else { return Response.invalidScanout }
+        guard let resource = resources[id] else { return Response.invalidResource }
+        guard let size = resource.blob, Self.bitmapInfo(layout.format, alpha: false) != nil,
+            layout.fits(in: UInt64(size))
+        else { return Response.invalidParameter }
+        guard resource.backing != nil else { return Response.unspecified }
+        let stride = Int(layout.strides[0])
+        let offset = Int(layout.offsets[0]) + rectangle.y * stride + rectangle.x * 4
+        let last = scanouts[index].shown
+        let isFlip =
+            last?.framebuffer.map {
+                $0.picture.format == layout.format && $0.picture.width == rectangle.width
+                    && $0.picture.height == rectangle.height
+            } ?? false
+        if isFlip {
+            scanouts[index].shown?.resource = id
+            scanouts[index].shown?.rectangle = rectangle
+            scanouts[index].shown?.framebuffer?.offset = offset
+            scanouts[index].shown?.framebuffer?.stride = stride
+            scanouts[index].shown?.framebuffer?.isStale = true
+        } else {
+            let bytes = rectangle.width * rectangle.height * 4
+            let freed = last?.framebuffer?.picture.pixels.count ?? 0
+            guard bytes <= resourceLimit - (heldBytes - freed) else { return Response.outOfMemory }
+            let picture = Resource(
+                format: layout.format, width: rectangle.width, height: rectangle.height, pixels: Data(count: bytes))
+            scanouts[index].shown = (id, rectangle, Framebuffer(offset: offset, stride: stride, picture: picture))
+            guard copyFramebuffer(rectangle, onScanout: index) else {
+                scanouts[index].shown = last
+                return Response.unspecified
+            }
+            scanouts[index].isDrawn = false
+        }
+        if !resource.wasShown || last?.rectangle != rectangle {
+            Self.logger.notice(
+                """
+                GPU scanout \(index) shows blob \(id) at \(rectangle.x), \(rectangle.y), \
+                \(rectangle.width) x \(rectangle.height) in format \(layout.format)
+                """)
+            resources[id]?.wasShown = true
+        }
+        newFrame(on: index)
+        presented(index, rectangle.width, rectangle.height, isDrawn(index))
+        return Response.noData
+    }
+
+    // The part of the shown blob in `area`, or all that is shown after a flip, from guest memory row by row.
+    private func copyFramebuffer(_ area: Rectangle, onScanout index: Int) -> Bool {
+        // No constant holds the framebuffer meanwhile, or each frame would copy its pixels first.
+        guard let id = scanouts[index].shown?.resource, let shown = scanouts[index].shown?.rectangle,
+            let offset = scanouts[index].shown?.framebuffer?.offset,
+            let stride = scanouts[index].shown?.framebuffer?.stride, let backing = resources[id]?.backing
+        else { return false }
+        let isWhole = scanouts[index].shown?.framebuffer?.isStale == true
+        let part =
+            isWhole
+            ? Rectangle(x: 0, y: 0, width: shown.width, height: shown.height) : area.moved(from: shown)
+        let copied =
+            scanouts[index].shown?.framebuffer?.picture.pixels.withUnsafeMutableBytes { pixels -> Bool in
+                guard let base = pixels.baseAddress else { return false }
+                return (part.y..<part.y + part.height).allSatisfy { row in
+                    gather(
+                        backing, at: offset + row * stride + part.x * 4, count: part.width * 4,
+                        into: base + (row * shown.width + part.x) * 4)
+                }
+            } ?? false
+        if copied {
+            scanouts[index].shown?.framebuffer?.isStale = false
+        }
+        return copied
     }
 
     // Resource 0 turns the scanout off.
@@ -491,7 +635,7 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
             return Response.noData
         }
         guard let resource = resources[id] else { return Response.invalidResource }
-        guard rectangle.fits(resource) else { return Response.invalidParameter }
+        guard resource.blob == nil, rectangle.fits(resource) else { return Response.invalidParameter }
         // Linux flips between its resources every frame: a flip at the same rectangle goes unlogged.
         if !resource.wasShown || scanouts[index].shown?.rectangle != rectangle {
             Self.logger.notice(
@@ -505,7 +649,7 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
         if scanouts[index].shown?.resource != id {
             scanouts[index].isDrawn = false
         }
-        scanouts[index].shown = (id, rectangle)
+        scanouts[index].shown = (id, rectangle, nil)
         newFrame(on: index)
         presented(index, rectangle.width, rectangle.height, isDrawn(index))
         return Response.noData
@@ -516,6 +660,8 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
         // Out of the table while it changes, so its pixels are not copied first.
         guard var resource = resources.removeValue(forKey: id) else { return Response.invalidResource }
         defer { resources[id] = resource }
+        // Linux sends one for each framebuffer the CPU draws; a blob has no copy of its own to fill.
+        guard resource.blob == nil else { return Response.noData }
         guard let backing = resource.backing else { return Response.unspecified }
         guard rectangle.fits(resource) else { return Response.invalidParameter }
         let stride = resource.width * 4
@@ -565,18 +711,25 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
     private func attach(id: UInt32, entries: [GPUMemoryEntry]) -> UInt32 {
         guard resources[id] != nil else { return Response.invalidResource }
         guard resources[id]?.backing == nil else { return Response.unspecified }
+        guard let backing = backing(of: entries), backing.length >= resources[id]?.blob ?? 0 else {
+            return Response.invalidParameter
+        }
+        guard hasRoom(for: backing) else { return Response.outOfMemory }
+        resources[id]?.backing = backing
+        Self.logger.notice(
+            "GPU resource \(id) backed by \(backing.entries.count) pieces, \(backing.length) bytes")
+        return Response.noData
+    }
+
+    // Nil when an entry lies outside the guest's memory.
+    private func backing(of entries: [GPUMemoryEntry]) -> Backing? {
         var backing = Backing()
         for entry in entries {
             let length = Int(entry.length)
-            guard memory.host(entry.address, count: length) != nil else { return Response.invalidParameter }
+            guard memory.host(entry.address, count: length) != nil else { return nil }
             backing.append(address: entry.address, length: length)
         }
-        let used = resources.values.reduce(0) { $0 + ($1.backing?.entries.count ?? 0) }
-        guard backing.entries.count <= limits.backingEntries - used else { return Response.outOfMemory }
-        resources[id]?.backing = backing
-        let bytes = backing.entries.reduce(0) { $0 + $1.length }
-        Self.logger.notice("GPU resource \(id) backed by \(backing.entries.count) pieces, \(bytes) bytes")
-        return Response.noData
+        return backing
     }
 
     // The cursor is a 64 by 64 resource the guest filled before (5.7.6.6); resource 0 hides it. Only UPDATE_CURSOR
@@ -594,13 +747,25 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
             scanouts[index].cursor?.y = y
             return
         }
-        let shape = resources[update.resource].map {
-            Resource(format: $0.format, width: $0.width, height: $0.height, pixels: $0.pixels)
-        }
+        let shape = resources[update.resource].flatMap(cursorPixels)
         scanouts[index].cursor = shape.flatMap(Self.cursorImage).map {
             Cursor(image: $0, shape: shape, x: x, y: y, hotX: Int(update.hotX), hotY: Int(update.hotY))
         }
         cursorChanged(index, scanouts[index].cursor.flatMap(Self.shape(of:)))
+    }
+
+    // A blob has no format; Linux's cursors are B8G8R8A8, and QEMU reads a blob's as that too.
+    private func cursorPixels(_ resource: Resource) -> Resource? {
+        guard let size = resource.blob else {
+            return Resource(
+                format: resource.format, width: resource.width, height: resource.height, pixels: resource.pixels)
+        }
+        var shape = Resource(format: 1, width: 64, height: 64, pixels: Data(count: 64 * 64 * 4))
+        guard let backing = resource.backing, size >= shape.pixels.count else { return nil }
+        let copied = shape.pixels.withUnsafeMutableBytes { pixels in
+            pixels.baseAddress.map { gather(backing, at: 0, count: pixels.count, into: $0) } ?? false
+        }
+        return copied ? shape : nil
     }
 
     private static func shape(of cursor: Cursor) -> CursorShape? {
@@ -659,6 +824,15 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
         var pixels: Data
         // In order; nil without a backing.
         var backing: [SavedBacking]?
+        // A blob's size; its format, sides and pixels are empty.
+        var blob: Int?
+    }
+
+    struct SavedFramebuffer: Codable, Equatable, Sendable {
+        var offset: Int
+        var stride: Int
+        var picture: SavedResource
+        var isStale: Bool
     }
 
     struct SavedBacking: Codable, Equatable, Sendable {
@@ -702,6 +876,8 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
         var served: SavedSize?
         var resource: UInt32?
         var rectangle: SavedRectangle?
+        // Where the resource is a blob.
+        var framebuffer: SavedFramebuffer?
         var isDrawn: Bool
         var frames: Int
         var cursor: SavedCursor?
@@ -733,7 +909,8 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
                 SavedResource(
                     id: id, format: resource.format, width: resource.width, height: resource.height,
                     pixels: resource.pixels,
-                    backing: resource.backing?.entries.map { SavedBacking(address: $0.address, length: $0.length) })
+                    backing: resource.backing?.entries.map { SavedBacking(address: $0.address, length: $0.length) },
+                    blob: resource.blob)
             }
             return .gpu(
                 SavedState(
@@ -751,6 +928,11 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
                                     x: $0.rectangle.x, y: $0.rectangle.y, width: $0.rectangle.width,
                                     height: $0.rectangle.height)
                             },
+                            framebuffer: scanout.shown?.framebuffer.map {
+                                SavedFramebuffer(
+                                    offset: $0.offset, stride: $0.stride, picture: saved(0, $0.picture),
+                                    isStale: $0.isStale)
+                            },
                             isDrawn: scanout.isDrawn, frames: scanout.frames,
                             cursor: scanout.cursor.map {
                                 SavedCursor(
@@ -762,26 +944,35 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
     }
 
     // Within the limits the commands keep: formats of 5.7.6.8, the device's budget of pixels in all, backing in
-    // memory, as many scanouts as the device has, each inside its resource, and port 0 connected.
+    // memory, as many scanouts as the device has, each inside its resource, and port 0 connected. Blobs only where the
+    // device offers them.
     func restore(_ saved: DeviceState) throws {
         guard case .gpu(let saved) = saved else { throw DeviceState.mismatch("the virtio GPU", saved) }
         let name = "the virtio GPU"
+        func backing(_ entries: [SavedBacking]) throws -> Backing {
+            var backing = Backing()
+            for entry in entries {
+                guard (0...Int(UInt32.max)).contains(entry.length),
+                    memory.host(entry.address, count: entry.length) != nil
+                else { throw DeviceState.invalid(name, "has a resource backed outside memory") }
+                backing.append(address: entry.address, length: entry.length)
+            }
+            return backing
+        }
         func resource(_ saved: SavedResource) throws -> Resource {
+            if let size = saved.blob {
+                let memory = try saved.backing.map(backing)
+                guard offeredFeatures & Self.blobFeature != 0, size > 0, memory.map({ $0.length >= size }) ?? true,
+                    saved.format == 0, saved.width == 0, saved.height == 0, saved.pixels.isEmpty
+                else { throw DeviceState.invalid(name, "has a blob this device cannot have") }
+                return Resource(format: 0, width: 0, height: 0, pixels: Data(), backing: memory, blob: size)
+            }
             guard Self.bitmapInfo(saved.format, alpha: false) != nil, (1...Self.largestSide).contains(saved.width),
                 (1...Self.largestSide).contains(saved.height), saved.pixels.count == saved.width * saved.height * 4
             else { throw DeviceState.invalid(name, "has a resource of another format or size") }
             var resource = Resource(
                 format: saved.format, width: saved.width, height: saved.height, pixels: saved.pixels)
-            if let entries = saved.backing {
-                var backing = Backing()
-                for entry in entries {
-                    guard (0...Int(UInt32.max)).contains(entry.length),
-                        memory.host(entry.address, count: entry.length) != nil
-                    else { throw DeviceState.invalid(name, "has a resource backed outside memory") }
-                    backing.append(address: entry.address, length: entry.length)
-                }
-                resource.backing = backing
-            }
+            resource.backing = try saved.backing.map(backing)
             return resource
         }
         guard saved.scanouts.count == scanoutCount else {
@@ -804,7 +995,18 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
         for entry in saved.resources {
             restored[entry.id] = try resource(entry)
         }
-        guard restored.values.reduce(0, { $0 + $1.pixels.count }) <= resourceLimit else {
+        // The rectangle's size, inside the blob, whose memory a flush reads.
+        func framebuffer(_ saved: SavedFramebuffer, of area: Rectangle, in blob: Int) throws -> Framebuffer {
+            let picture = try resource(saved.picture)
+            guard picture.blob == nil, picture.width == area.width, picture.height == area.height,
+                (0...blob).contains(saved.offset), (area.width * 4...Int(UInt32.max)).contains(saved.stride),
+                saved.offset + (area.height - 1) * saved.stride + area.width * 4 <= blob
+            else { throw DeviceState.invalid(name, "shows a framebuffer outside its blob") }
+            return Framebuffer(
+                offset: saved.offset, stride: saved.stride, picture: picture, isStale: saved.isStale)
+        }
+        let pictures = saved.scanouts.reduce(0) { $0 + ($1.framebuffer?.picture.pixels.count ?? 0) }
+        guard restored.values.reduce(pictures, { $0 + $1.pixels.count }) <= resourceLimit else {
             throw DeviceState.invalid(name, "has more than \(resourceLimit >> 20) MiB of resources")
         }
         guard restored.count <= limits.resources,
@@ -830,10 +1032,17 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
                 cursor: try saved.cursor.map(cursor))
             if let id = saved.resource, let rectangle = saved.rectangle {
                 let area = Rectangle(x: rectangle.x, y: rectangle.y, width: rectangle.width, height: rectangle.height)
-                guard let shown = restored[id], area.fits(shown) else {
-                    throw DeviceState.invalid(name, "shows a scanout outside its resource")
+                if let shown = restored[id], let blob = shown.blob, let layout = saved.framebuffer {
+                    guard (0...Int(UInt32.max)).contains(area.x), (0...Int(UInt32.max)).contains(area.y) else {
+                        throw DeviceState.invalid(name, "shows a framebuffer outside its blob")
+                    }
+                    scanout.shown = (id, area, try framebuffer(layout, of: area, in: blob))
+                } else {
+                    guard saved.framebuffer == nil, let shown = restored[id], area.fits(shown) else {
+                        throw DeviceState.invalid(name, "shows a scanout outside its resource")
+                    }
+                    scanout.shown = (id, area, nil)
                 }
-                scanout.shown = (id, area)
             }
             return scanout
         }
@@ -869,7 +1078,12 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
     func image(of index: Int, cursor: Bool = true) -> CGImage? {
         let (frame, pointer) = deviceLock.withLock { () -> (CGImage?, Cursor?) in
             guard let shown = scanouts[index].shown, let resource = resources[shown.resource] else { return (nil, nil) }
-            return (Self.image(of: resource, in: shown.rectangle, alpha: false), cursor ? scanouts[index].cursor : nil)
+            let pointer = cursor ? scanouts[index].cursor : nil
+            if let picture = shown.framebuffer?.picture {
+                let whole = Rectangle(x: 0, y: 0, width: picture.width, height: picture.height)
+                return (Self.image(of: picture, in: whole, alpha: false), pointer)
+            }
+            return (Self.image(of: resource, in: shown.rectangle, alpha: false), pointer)
         }
         guard let frame else { return nil }
         guard let pointer, let shape = pointer.image,

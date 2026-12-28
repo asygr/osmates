@@ -23,7 +23,8 @@ extension RecoveryAction {
         case .snapshotWithoutMemory: String(localized: "Take Snapshot Without Memory", bundle: .module)
         case .pushWorkspace: String(localized: "Copy the Workspace", bundle: .module)
         case .listImages: String(localized: "Show Images", bundle: .module)
-        case .openPage(.windowsArm64Download): String(localized: "Open Download Page", bundle: .module)
+        case .openPage(.windowsArm64Download), .openPage(.androidBuilds):
+            String(localized: "Open Download Page", bundle: .module)
         case .openPage(.plans): String(localized: "See Plans", bundle: .module)
         case .openLoginItems: String(localized: "Open Login Items Settings", bundle: .module)
         case .captureScreen: String(localized: "Capture the Screen", bundle: .module)

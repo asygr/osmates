@@ -50,6 +50,7 @@ import Testing
         case .process: .process(exited)
         case .run: .run(RunResult(clone: "dev-run-1", machine: VirtualMachineID(), exit: exited, copiedOut: [transfer]))
         case .transfer: .transfer(transfer)
+        case .installedApp: .installedApp(AppInstallResult(files: 2, bytes: 4096))
         case .clipboard: .clipboard(ClipboardFileCopy(paths: [HostileGuest.hostile], bytes: 12))
         case .compaction:
             .compaction(
@@ -115,7 +116,9 @@ import Testing
         }
     }
 
-    @Test(arguments: JobResult.EncodedCase.allCases)
+    static let kinds = JobResult.EncodedCase.allCases.filter { TypeSchema.offers($0.rawValue) }
+
+    @Test(arguments: kinds)
     func aSucceededJobMeetsItsBranch(_ kind: JobResult.EncodedCase) async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "job-status-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -140,6 +143,6 @@ import Testing
         let whole = try ToolOutputs.output(of: "job_status")
         #expect(
             whole.anyOf?.compactMap(\.title)
-                == [JobState.running.rawValue] + JobResult.EncodedCase.allCases.map(\.rawValue))
+                == [JobState.running.rawValue] + Self.kinds.map(\.rawValue))
     }
 }

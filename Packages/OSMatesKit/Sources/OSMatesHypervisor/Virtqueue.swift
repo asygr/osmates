@@ -221,14 +221,26 @@ struct Virtqueue {
         return data
     }
 
-    // Copies the readable part of a chain into `destination`, as far as it holds; returns how much it copied.
-    static func copy(_ chain: Chain, from memory: GuestMemory, into destination: UnsafeMutableRawBufferPointer) -> Int {
+    // `count` bytes of a chain's readable part from byte `offset` on, as far as it reaches.
+    static func read(_ chain: Chain, from memory: GuestMemory, at offset: Int, count: Int) -> [UInt8] {
+        var bytes = [UInt8](repeating: 0, count: min(count, max(0, chain.readableLength - offset)))
+        let copied = bytes.withUnsafeMutableBytes { copy(chain, from: memory, at: offset, into: $0) }
+        return Array(bytes.prefix(copied))
+    }
+
+    // Copies the readable part of a chain from byte `offset` on into `destination`, as far as it holds; returns how much
+    // it copied.
+    static func copy(
+        _ chain: Chain, from memory: GuestMemory, at offset: Int = 0, into destination: UnsafeMutableRawBufferPointer
+    ) -> Int {
+        var position = 0
         var copied = 0
         for buffer in chain.readable where copied < destination.count {
-            let count = min(buffer.length, destination.count - copied)
-            guard let source = memory.host(buffer.address, count: count), let base = destination.baseAddress else {
-                break
-            }
+            defer { position += buffer.length }
+            let start = offset + copied - position
+            guard start < buffer.length, let base = destination.baseAddress else { continue }
+            let count = min(buffer.length - start, destination.count - copied)
+            guard let source = memory.host(buffer.address + UInt64(start), count: count) else { break }
             (base + copied).copyMemory(from: source, byteCount: count)
             copied += count
         }

@@ -225,7 +225,7 @@ public enum OverviewWords {
             String(
                 localized: "FreeBSD has no OSMates guest agent: use ssh with the address in the machine’s console log.",
                 bundle: .module)
-        case .linux, nil: nil
+        case .linux, .android, nil: nil
         }
     }
 
@@ -261,7 +261,7 @@ public enum OverviewWords {
                     bundle: .module),
                 CloudInitSeed.manualInstallCommand
             )
-        case (.freeBSD, _):
+        case (.freeBSD, _), (.android, _):
             (
                 String(
                     localized:

@@ -47,13 +47,14 @@ import Testing
         }
     }
 
-    // WinFsp's installer goes beside OSMates under plain GPLv3, an aggregate, never linked (ADR-0164 point 17).
-    @Test func allowsGPLv3OnlyWhenContained() throws {
-        try policy.check(Self.document("GPL-3.0-only", .contains))
-        try policy.check(Self.document("GPL-3.0-only", .contains, from: OSMatesElement.answerDisc))
+    // WinFsp's installer under plain GPLv3 and an Android machine's U-Boot go beside OSMates, an aggregate, never linked
+    // (ADR-0164 point 17, ADR-0087 point 5).
+    @Test(arguments: ["GPL-3.0-only", "GPL-2.0-only"]) func allowsGPLOnlyWhenContained(_ license: String) throws {
+        try policy.check(Self.document(license, .contains))
+        try policy.check(Self.document(license, .contains, from: OSMatesElement.answerDisc))
         for link in [SPDXDocument.RelationshipType.staticLink, .dynamicLink] {
             #expect(throws: ThirdPartyError.self) {
-                try policy.check(Self.document("GPL-3.0-only", link))
+                try policy.check(Self.document(license, link))
             }
         }
     }

@@ -43,7 +43,7 @@ final class XHCIController: PCIFunction, StatefulDevice, @unchecked Sendable {
     private var state: State
     private let memory: GuestMemory
     // What each port has: OSMates' own devices for the machine's life, the Mac's while they are plugged in.
-    private var devices: [(any USBDevice)?]
+    private(set) var devices: [(any USBDevice)?]
     // The device each switched port takes while its setting is on.
     private let switchedDevices: [Int: any USBDevice]
     private let isochronousDevices: [any USBIsochronousDevice]

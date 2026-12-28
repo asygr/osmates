@@ -220,7 +220,7 @@ extension VirtualMachineRunner {
     // the guest runs again, a button's where the pointer was before the pause, so that a drag ends there (ADR-0046).
     // The held pointer's mouse reports in a row with the same buttons merge, and a pinch's steps in a row merge; while
     // paused only a mouse report that lets buttons go and a pinch's end go, without motion, wheel or notches
-    // (ADR-0113).
+    // (ADR-0113). A touchscreen's fingers merge while as many are down, and lift while paused.
     private func windowInput(_ input: WindowInput) {
         guard let input = pauseReason == nil ? input : whilePaused(input) else { return }
         switch (windowInputs.last, input) {
@@ -242,6 +242,8 @@ extension VirtualMachineRunner {
                         wheelY: waiting.wheelY + report.wheelY)))
         case (.pointer(.zoom(_, let waiting, false))?, .pointer(.zoom(let point, let notches, let ends))):
             windowInputs[windowInputs.count - 1] = .pointer(.zoom(at: point, notches: waiting + notches, ends: ends))
+        case (.pointer(.touches(let waiting))?, .pointer(.touches(let places))) where waiting.count == places.count:
+            windowInputs[windowInputs.count - 1] = input
         default:
             windowInputs.append(input)
         }
@@ -265,6 +267,8 @@ extension VirtualMachineRunner {
             return input
         case .pointer(.zoom(let point, _, true)):
             return .pointer(.zoom(at: point, notches: 0, ends: true))
+        case .pointer(.touches([])):
+            return input
         default:
             return nil
         }

@@ -294,6 +294,95 @@ extension MachineLibrary {
         return machine
     }
 
+    // An Android machine from the zip handed as `media`, which stays the person's file: the image cache keeps the system
+    // disk made of it, and the creation boots nothing (ADR-0298).
+    public func finishAndroidCreation(
+        _ creation: MachineCreation, media: HandedFile? = nil, progress: @escaping ImageProgress
+    ) async throws -> MachineConfiguration {
+        let template = try template(for: creation.request)
+        guard template.source == .androidImage else {
+            throw ServiceError.invalidSpecification("\(template.title) is not Android.")
+        }
+        var creation = creation
+        let name = creation.installationFile?.name ?? creation.request.installationFileName ?? creation.name
+        let known = creation.mediaStaged ? creation.imageDigest : nil
+        let limit = try await room(for: template, machineOn: creation.request.volume)
+        let system: AndroidSystemDisk
+        do {
+            system = try await androidSystem(
+                file: media, name: name, digest: known, limit: limit, creation: creation, progress: progress)
+        } catch let needed as DiskImageFileNeeded {
+            // The cache lost it, as when it was cleared: the creation needs its file again.
+            creation.mediaStaged = false
+            creation.phase = .copy
+            try await update(creation)
+            throw ServiceError.installationFileNeeded(
+                file: needed.file, creation: creation.name, kind: .androidImage)
+        }
+        if !creation.mediaStaged || creation.imageDigest != system.digest {
+            creation.imageDigest = system.digest
+            creation.mediaStaged = true
+            creation.phase = .download
+            try await update(creation)
+        }
+        progress(.finishing)
+        var machine = try newMachine(for: creation, template: template)
+        machine.source = Self.source(of: system, named: name)
+        machine.dataDisks = DataDisk.android(systemSize: system.size, image: system.image)
+        try await checkSpace(
+            template, diskSize: machine.diskSize, file: nil, digest: system.digest, volume: creation.request.volume)
+        try await gate.allowLaunch()
+        try await storing { try await store.stageAndroid(machine, systemDisk: system.url) }
+        try await storing { try await store.commitStaged(machine.id) }
+        await joinedLibrary(machine)
+        return machine
+    }
+
+    public func androidUpdate(_ file: HandedFile, progress: @escaping ImageProgress) async throws -> AndroidSystemDisk {
+        try await androidSystem(
+            file: file, name: file.name, digest: nil, limit: try await room(for: .android, machineOn: nil),
+            creation: nil, progress: progress)
+    }
+
+    // The disk before its record: an update that ends between the two is done again.
+    public func updateAndroid(of machine: MachineConfiguration, to system: AndroidSystemDisk, named name: String)
+        async throws -> MachineConfiguration
+    {
+        try await storing { try await store.replaceAndroidSystem(of: machine.id, with: system.url) }
+        guard var current = try await machines().first(where: { $0.id == machine.id }) else {
+            throw ServiceError.noSuchMachine(machine.name)
+        }
+        current.takeAndroid(Self.source(of: system, named: name))
+        try await storing { [current] in try await store.update(current) }
+        return current
+    }
+
+    static func source(of system: AndroidSystemDisk, named name: String) -> ImageSource {
+        ImageSource(
+            image: MachineTemplate.androidID, digest: system.digest.description, build: system.image.build,
+            version: system.image.version, location: name, format: .raw, virtualSize: system.size,
+            android: system.image)
+    }
+
+    func androidSystem(
+        file: HandedFile?, name: String, digest: FileDigest?, limit: UInt64, creation: MachineCreation?,
+        progress: @escaping ImageProgress
+    ) async throws -> AndroidSystemDisk {
+        try await gate.allowLaunch()
+        func read() async throws -> AndroidSystemDisk {
+            do {
+                return try await examining {
+                    try await images.androidSystem(
+                        file: file, name: name, digest: digest, limit: limit, progress: progress)
+                }
+            } catch let problem as AndroidImageProblem {
+                throw ServiceError.androidImageRefused(creation: creation?.name, problem)
+            }
+        }
+        guard let creation else { return try await read() }
+        return try await resumable(creation, file: .androidImage) { try await read() }
+    }
+
     // No seed: a live system's or the installed system's cloud-init would apply it to the person's system; the agent
     // comes from the OSMATES disc (ADR-0204).
     public func finishLinuxISOCreation(_ creation: MachineCreation) async throws -> MachineConfiguration {
@@ -851,6 +940,7 @@ extension MachineLibrary {
         case .restoreImage: .ipsw
         case .installationMedia: .iso
         case .otherApp: .machine
+        case .androidImage: .androidImage
         }
     }
 
@@ -966,6 +1056,15 @@ extension MachineLibrary {
             info.linuxLoader = try await examining { try await images.installerDisc(of: file) }.bootLoader
             return info
         }
+        if template.source == .androidImage {
+            try await gate.allowLaunch()
+            do {
+                info.android = try await examining { try await images.androidImage(of: file) }.result()
+            } catch let problem as AndroidImageProblem {
+                throw ServiceError.androidImageRefused(creation: nil, problem)
+            }
+            return info
+        }
         guard template.system == .windows else { return info }
         try await gate.allowLaunch()
         let reading = try await examining { try await images.windowsMedia(of: file) }
@@ -1028,6 +1127,12 @@ extension MachineLibrary {
         var unpacked: UInt64 = 0
         var copy: UInt64 = 0
         switch template.source {
+        case .androidImage:
+            mediaCopy = 0
+            // The parts of the zip and the disk made of them, until the parts go.
+            let isCached = if let digest { await images.isCached(digest) } else { cached }
+            unpacked = isCached ? 0 : template.unpackedSize
+            copy = isCached ? template.unpackedSize / 2 : 0
         case .diskImage:
             mediaCopy = 0
             var known = digest

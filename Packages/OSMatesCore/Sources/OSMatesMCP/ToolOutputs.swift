@@ -113,6 +113,8 @@ public enum ToolOutputs {
                 required: ["sequence", "verification"])
         case "vm_push", "vm_pull":
             root = try parts.handle(.transfer)
+        case "vm_install_app":
+            root = try parts.handle(.installedApp)
         case "vm_run":
             root = try parts.handle(.run)
         case "vm_workspace_push":
@@ -422,6 +424,7 @@ public enum ToolOutputs {
                 case .pulled: try plain(ImagePullResult.self)
                 case .roamed: try plain(RoamingMachineStatus.self)
                 case .signedIn: try plain(Verification.self)
+                case .installedApp: try plain(AppInstallResult.self)
                 }
             var object = try definition(of: result).adding("job", .string, required: alwaysAJob)
             object.title = kind.rawValue
@@ -515,7 +518,7 @@ public enum ToolOutputs {
 
         // Each its own document, as each tool's result is.
         static func everyJobResult() throws -> [JSONSchema] {
-            try JobResult.EncodedCase.allCases.map { kind in
+            try JobResult.EncodedCase.allCases.filter { TypeSchema.offers($0.rawValue) }.map { kind in
                 let parts = Parts()
                 return try parts.document(try parts.result(kind))
             }

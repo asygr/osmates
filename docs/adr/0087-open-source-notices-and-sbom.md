@@ -97,8 +97,10 @@ title in the Window menu through its scene command, which `commandsRemoved()` re
      mutexes; and `addLabel:after:`, `insertMetric:` and `updateLabel:value:` for its HUD. That is the one exception
      to [ADR-0002](0002-public-apis-only.md), for a third-party library OSMates carries and does not change for it;
      OSMates' own code calls public API alone.
-   - `GPL-3.0-only` only for what OSMates carries unlinked and unmodified (`CONTAINS`), with its source beside each
-     release: WinFsp's installer.
+   - `GPL-3.0-only` and `GPL-2.0-only` only for what OSMates carries as a file apart and links into nothing
+     (`CONTAINS`), with its source beside each release: WinFsp's installer, unmodified, and U-Boot, the firmware an
+     Android machine starts from, built from its fork's commit. U-Boot runs as the guest's first program; OSMates only
+     copies its bytes into the machine's memory.
 
    A downloaded component is not checked. Every `LicenseRef-` needs its text, which is the component's notices.
    Anything else fails the build and CI. Identifiers match in any case, as SPDX 2.3 annex D.2 says, and the document
@@ -143,7 +145,8 @@ title in the Window menu through its scene command, which `commandsRemoved()` re
     - after stapling, writes `OSMates-<version>.spdx.json` for the app inside the mounted disk image: the document
       `DESCRIBES` a package for the disk image, with its SHA-1 and SHA-256, which `CONTAINS` OSMates; the notices'
       paths are inside the image, the namespace is new and `created` is the time; WinFsp `DISTRIBUTION_ARTIFACT`
-      `winfsp-2.2-source.tar.gz`, GitHub's archive of commit `ada6de15` that the tag `v2.2` names;
+      `winfsp-2.2-source.tar.gz`, GitHub's archive of commit `ada6de15` that the tag `v2.2` names, and U-Boot the
+      archive of its fork's commit it was built from;
     - validates it with `pyspdxtools`.
 
     The release stages both beside the disk image only after `generate_appcast`, which would take a `.tar.gz` in its
@@ -266,3 +269,5 @@ title in the Window menu through its scene command, which `commandsRemoved()` re
 - Amended by [ADR-0263](0263-the-remote-apis-server.md) on 2026-12-23: a package that `Package.resolved` pins and no
   program links has no component. `ComponentManifestTests` lists each, and `make release` checks that `osmates-remoted`
   carries none.
+- Points 5 and 10 are rewritten in place on 2026-12-28: `GPL-2.0-only` is allowed for a file OSMates carries apart,
+  with its source beside each release, because Android machines start from U-Boot ([U-Boot](../../ThirdParty/u-boot/README.md)).

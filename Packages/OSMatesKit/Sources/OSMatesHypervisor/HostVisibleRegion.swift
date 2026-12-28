@@ -4,8 +4,8 @@ import OSMatesGPU
 import Synchronization
 import os
 
-// Host memory behind one of the accelerated GPU's BARs (ADR-0193): the host-visible region, shared memory region 1
-// behind BAR 2, or for a Windows guest BAR 0's framebuffer before the device's structures. Each mapping's host memory
+// Host memory behind a device's BAR (ADR-0193): the accelerated GPU's host-visible region, shared memory region 1
+// behind BAR 2, for a Windows guest its framebuffer in BAR 0, or the virtio camera's buffers. Each mapping's host memory
 // stays at the offset it was given, and reaches the guest's addresses through Hypervisor.framework only while the BAR
 // decodes whole inside the high PCI window, where nothing else is mapped: a BAR the guest moves takes the mappings with
 // it, and one that stops decoding or leaves the window shows none. Offsets, lengths and host memory are whole pages of
@@ -138,7 +138,7 @@ final class HostVisibleRegion: GPUSharedMemory, @unchecked Sendable {
 
     init(
         size: UInt64 = GPULimits.hostVisibleSize, window: Range<UInt64>, page: UInt64 = hostPage, bar: Int = 2,
-        name: String = "host-visible memory", space: AddressSpace = .hypervisor
+        name: String = "GPU's host-visible memory", space: AddressSpace = .hypervisor
     ) {
         precondition(page.nonzeroBitCount == 1 && page <= Self.hostPage && size % page == 0 && window.count >= size)
         self.size = size
@@ -241,12 +241,12 @@ final class HostVisibleRegion: GPUSharedMemory, @unchecked Sendable {
     func restore(_ saved: SavedPlace) throws {
         let withdrawal = try saved.withdrawn.map { reason in
             guard let withdrawal = Withdrawal(rawValue: reason) else {
-                throw DeviceState.invalid("the GPU's \(name)", "was withdrawn for a reason it does not know")
+                throw DeviceState.invalid("the \(name)", "was withdrawn for a reason it does not know")
             }
             return withdrawal
         }
         guard saved.address % page == 0, window.contains(saved.address), size <= window.upperBound - saved.address
-        else { throw DeviceState.invalid("the GPU's \(name)", "had its BAR outside the high PCI window") }
+        else { throw DeviceState.invalid("the \(name)", "had its BAR outside the high PCI window") }
         state.withLock { state in
             state.placement = Placement(
                 address: saved.address, decodes: false, since: .now, withdrawn: withdrawal.map { ($0, .now) })
@@ -272,7 +272,7 @@ final class HostVisibleRegion: GPUSharedMemory, @unchecked Sendable {
                             try space.unmap(old + offset, mapping.length)
                         } catch {
                             Self.logger.error(
-                                "The GPU's \(self.name, privacy: .public) at \(offset) did not leave its old place: \(String(describing: error), privacy: .public)"
+                                "The \(self.name, privacy: .public) at \(offset) did not leave its old place: \(String(describing: error), privacy: .public)"
                             )
                         }
                     }
@@ -283,7 +283,7 @@ final class HostVisibleRegion: GPUSharedMemory, @unchecked Sendable {
                             state.mappings[offset]?.shown = true
                         } catch {
                             Self.logger.error(
-                                "The GPU's \(self.name, privacy: .public) at \(offset) did not reach its new place: \(String(describing: error), privacy: .public)"
+                                "The \(self.name, privacy: .public) at \(offset) did not reach its new place: \(String(describing: error), privacy: .public)"
                             )
                         }
                     }
@@ -315,7 +315,7 @@ final class HostVisibleRegion: GPUSharedMemory, @unchecked Sendable {
                 state.refusal = (offset, String(describing: error))
                 // Debug only: the guest may repeat the access.
                 Self.logger.debug(
-                    "The GPU's \(self.name, privacy: .public) at \(offset) did not get its scratch page: \(String(describing: error), privacy: .public)"
+                    "The \(self.name, privacy: .public) at \(offset) did not get its scratch page: \(String(describing: error), privacy: .public)"
                 )
                 return nil
             }
@@ -408,7 +408,7 @@ final class HostVisibleRegion: GPUSharedMemory, @unchecked Sendable {
                 if follows, let base { try space.map(scratch, base + offset, page) }
             } catch {
                 Self.logger.error(
-                    "The GPU's scratch page at \(offset) is dropped after an error: \(String(describing: error), privacy: .public)"
+                    "The \(self.name, privacy: .public)'s scratch page at \(offset) is dropped after an error: \(String(describing: error), privacy: .public)"
                 )
                 state.scratch.remove(offset)
                 continue

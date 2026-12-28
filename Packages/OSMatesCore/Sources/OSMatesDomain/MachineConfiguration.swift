@@ -380,6 +380,9 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
 
     // The root disk, then the data disks on its bus; the engine puts each on an NVMe controller of its own.
     private func disks(in bundle: MachineBundle) -> [DiskSpec] {
+        if operatingSystem == .android {
+            return [bundle.androidSystemDisk, bundle.androidInstanceDisk, bundle.rootDisk].map { DiskSpec(image: $0) }
+        }
         let bus = operatingSystem == .linux ? diskBus : nil
         return [DiskSpec(image: bundle.rootDisk, bus: bus)]
             + (dataDisks ?? []).map { DiskSpec(image: bundle.url.appending(path: $0.file), bus: bus) }
@@ -388,12 +391,12 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
     // An imported Linux machine, or one installed by hand, has no seed: a new instance would change the person's
     // system (ADR-0147, ADR-0204).
     private func seedDisk(in bundle: MachineBundle) -> [DiskSpec] {
-        takesAgentFromDisc ? [] : [DiskSpec(image: bundle.seed, readOnly: true)]
+        takesAgentFromDisc || operatingSystem == .android ? [] : [DiskSpec(image: bundle.seed, readOnly: true)]
     }
 
     private func bootSpec(in bundle: MachineBundle) -> VirtualMachineSpec {
         switch operatingSystem {
-        case .linux where engine == .hypervisor, .freeBSD:
+        case .linux where engine == .hypervisor, .freeBSD, .android:
             // No TPM, and a clock that counts UTC from each start, as Linux and FreeBSD keep it (ADR-0187, ADR-0207).
             VirtualMachineSpec(
                 id: id,
@@ -589,9 +592,14 @@ public enum GuestOperatingSystem: String, Codable, Hashable, Sendable, CaseItera
     case macOS
     case windows
     case freeBSD
+    case android
 }
 
 extension GuestOperatingSystem {
+    // The one switch for Android machines (ADR-0296 point 9). While it is off, no list, schema, help or reference names
+    // Android, and a request that does is refused as an unknown value is.
+    public static let offersAndroid = false
+
     // As a sentence names it.
     public var spoken: String {
         switch self {
@@ -599,13 +607,28 @@ extension GuestOperatingSystem {
         case .macOS: "macOS"
         case .windows: "Windows"
         case .freeBSD: "FreeBSD"
+        case .android: "Android"
         }
     }
 
     // FreeBSD has no virtio socket driver and no build of OSMates' guest agent: its machine is reached by ssh, its
-    // screen and its input (ADR-0207).
+    // screen and its input (ADR-0207). Android's image takes no other program: adbd is its way in (ADR-0296).
     public var hasGuestAgent: Bool {
+        self != .freeBSD && self != .android
+    }
+
+    // Whether anything in the guest answers the agent's requests: OSMates' agent, or Android's adbd.
+    public var answersRequests: Bool {
         self != .freeBSD
+    }
+
+    // TCP ports the network never reaches, whatever the policy: Android's adbd on 5555 gives anyone who connects a shell
+    // (ADR-0296).
+    public var closedPorts: Set<UInt16> {
+        switch self {
+        case .linux, .macOS, .windows, .freeBSD: []
+        case .android: [5555]
+        }
     }
 
     public static let noGuestAgentReason = noGuestAgentReason(in: .english)
@@ -622,7 +645,10 @@ public enum NoGuestAgentError: String, Error, Codable, Hashable, Sendable, Worde
 
     public func description(in words: Wording) -> String {
         switch self {
-        case .shares: words("Shared folders need OSMates' guest agent, which FreeBSD machines run without.")
+        case .shares:
+            GuestOperatingSystem.offersAndroid
+                ? words("Shared folders need OSMates' guest agent, which FreeBSD and Android machines run without.")
+                : words("Shared folders need OSMates' guest agent, which FreeBSD machines run without.")
         case .forwards: words("Port forwards need OSMates' guest agent, which FreeBSD machines run without.")
         case .anything: GuestOperatingSystem.noGuestAgentReason(in: words)
         case .watchdog:
@@ -650,6 +676,8 @@ public struct ImageSource: Codable, Hashable, Sendable {
     public var macOSLocale: MacOSLocale?
     // What a Linux machine's cloud-init was given (ADR-0165).
     public var linuxLocale: LinuxLocale?
+    // What the image of an Android machine's system disk says of itself, which an update replaces (ADR-0298).
+    public var android: AndroidImage?
     // The Mac's Xcode that the template for Xcode work copied in (ADR-0179).
     public var xcode: XcodeApp?
 
@@ -657,7 +685,7 @@ public struct ImageSource: Codable, Hashable, Sendable {
         image: String, digest: String? = nil, build: String? = nil, version: String? = nil, installedOn: String? = nil,
         location: String? = nil, format: DiskImageFormat? = nil, virtualSize: UInt64? = nil,
         windows: WindowsSetup? = nil, macOSLocale: MacOSLocale? = nil, linuxLocale: LinuxLocale? = nil,
-        xcode: XcodeApp? = nil
+        android: AndroidImage? = nil, xcode: XcodeApp? = nil
     ) {
         self.image = image
         self.digest = digest
@@ -670,6 +698,7 @@ public struct ImageSource: Codable, Hashable, Sendable {
         self.windows = windows
         self.macOSLocale = macOSLocale
         self.linuxLocale = linuxLocale
+        self.android = android
         self.xcode = xcode
     }
 }

@@ -35,6 +35,11 @@ if CommandLine.arguments.dropFirst() == [WindowsMediaReader.argument] {
     exit(WindowsMediaReader.answer())
 }
 
+// One Android image zip read from standard input, checked and perhaps unpacked into a folder (ADR-0298).
+if CommandLine.arguments.dropFirst().first == AndroidImageReader.argument {
+    exit(AndroidImageReader.answer(Array(CommandLine.arguments.dropFirst(2))))
+}
+
 // Another app's machine, from the descriptors from 3 on and its manifest on standard input (ADR-0117).
 if CommandLine.arguments.dropFirst().first == MachineImportReader.argument {
     exit(MachineImportReader.answer(Array(CommandLine.arguments.dropFirst(2))))
@@ -198,7 +203,8 @@ let librarySettings = DefaultsLibrarySettings()
 // A library on another volume that comes back takes the backup setting of now (ADR-0159).
 let store = FileMachineStore(
     sshConfiguration: sshConfiguration, guestAgent: guestAgents[.linux], windowsGuestAgent: guestAgents[.windows],
-    windowsDrivers: windowsDrivers, backsUpMachines: { [librarySettings] in librarySettings.backsUpMachines })
+    windowsDrivers: windowsDrivers, androidBootloader: resources.appending(path: "AndroidFirmware/u-boot.bin"),
+    backsUpMachines: { [librarySettings] in librarySettings.backsUpMachines })
 // A handed machine folder takes up to 1,024 descriptors, which its import child inherits (ADR-0117).
 HandedFiles.raiseOpenFileLimit()
 // Each machine's egress log, by its identifier, which outlives the machine until a purge (ADR-0086).

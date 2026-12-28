@@ -94,6 +94,7 @@ public actor MachineLibrary {
         deviceKeys: any DeviceKeyStore,
         macAccountPolicy: (any MacAccountPolicy)? = nil,
         catalog: [GuestImage] = GuestImage.catalog,
+        offersAndroid: Bool = GuestOperatingSystem.offersAndroid,
         passwordRounds: Int? = nil,
         host: HostCapacity,
         defaultUser: String,
@@ -138,7 +139,7 @@ public actor MachineLibrary {
         self.hostXcode = hostXcode
         self.macAccountPolicy = macAccountPolicy
         self.catalog = catalog
-        templates = MachineTemplate.catalog(images: catalog)
+        templates = MachineTemplate.catalog(images: catalog, offersAndroid: offersAndroid)
         self.passwordRounds = passwordRounds ?? LinuxPassword.rounds
         self.host = host
         self.defaultUser = defaultUser
@@ -367,7 +368,7 @@ public actor MachineLibrary {
     }
 
     public func setPassword(_ password: String, of machine: MachineConfiguration) throws {
-        guard machine.operatingSystem != .linux, machine.operatingSystem != .freeBSD else {
+        guard ![.linux, .freeBSD, .android].contains(machine.operatingSystem) else {
             throw ServiceError.invalidSpecification(
                 .machine(.keepsNoPassword(machine.operatingSystem)))
         }
@@ -500,7 +501,7 @@ public actor MachineLibrary {
         switch clone.operatingSystem {
         case .linux: seed(for: clone, userData: nil).map(MachineSeed.cloudInit)
         case .freeBSD: freeBSDSeed(for: clone).map(MachineSeed.nuageinit)
-        case .macOS, .windows: nil
+        case .macOS, .windows, .android: nil
         }
     }
 
@@ -995,6 +996,7 @@ public actor MachineLibrary {
             if await store.snapshotHoldsFirmware(snapshot.id, of: source.id) {
                 clone.firmware = snapshot.firmware
             }
+            if let android = snapshot.android { clone.takeAndroid(android) }
             // The guest's drivers are the snapshot's (ADR-0114).
             clone.windowsDrivers = snapshot.windowsDrivers
             clone.windowsDriversUndone = nil
@@ -1442,6 +1444,9 @@ public actor MachineLibrary {
         guard let current = try await machines().first(where: { $0.id == machine.id }) else {
             throw ServiceError.noSuchMachine(machine.name)
         }
+        guard current.operatingSystem != .android else {
+            throw ServiceError.diskNotGrowable(current.name, .notOnAndroid)
+        }
         let kind: DiskGrowth.Kind
         do {
             kind = try DiskGrowth.validate(current: current.diskSize, requested: size)
@@ -1637,6 +1642,8 @@ public actor MachineLibrary {
         } catch let problem as WindowsMediaProblem {
             throw problem
         } catch let problem as RestoreImageProblem {
+            throw problem
+        } catch let problem as AndroidImageProblem {
             throw problem
         } catch let error as CancellationError {
             throw error

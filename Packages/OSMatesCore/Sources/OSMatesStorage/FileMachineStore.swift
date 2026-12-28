@@ -22,6 +22,7 @@ public struct FileMachineStore: MachineStore {
     public let windowsGuestAgent: URL?
     // The folder with a folder for each of `WindowsDriver.all` and WinFsp's, and virtio-win's license.
     public let windowsDrivers: URL?
+    public let androidBootloader: URL?
     // Where deleted machines, snapshots and disks go, in each library (ADR-0053, ADR-0159).
     public let trash: LibraryTrash
     let volume: @Sendable (URL) throws -> LibraryVolume
@@ -36,7 +37,7 @@ public struct FileMachineStore: MachineStore {
     // `volume` reads the space of the volume that holds a folder.
     public init(
         library: URL = Self.defaultLibrary, sshConfiguration: URL, guestAgent: URL? = nil,
-        windowsGuestAgent: URL? = nil, windowsDrivers: URL? = nil,
+        windowsGuestAgent: URL? = nil, windowsDrivers: URL? = nil, androidBootloader: URL? = nil,
         volume: @escaping @Sendable (URL) throws -> LibraryVolume = Self.volume(holding:),
         volumes: any HostVolumes = SystemVolumes(),
         backsUpMachines: @escaping @Sendable () -> Bool = { false },
@@ -46,6 +47,7 @@ public struct FileMachineStore: MachineStore {
         self.guestAgent = guestAgent
         self.windowsGuestAgent = windowsGuestAgent
         self.windowsDrivers = windowsDrivers
+        self.androidBootloader = androidBootloader
         self.sshConfiguration = sshConfiguration
         self.volume = volume
         self.backsUpMachines = backsUpMachines
@@ -490,7 +492,7 @@ public struct FileMachineStore: MachineStore {
         }
     }
 
-    private func prepareStaging(for configuration: MachineConfiguration) throws -> MachineBundle {
+    func prepareStaging(for configuration: MachineConfiguration) throws -> MachineBundle {
         guard !exists(bundle(for: configuration.id).url) else {
             throw StorageError.bundleExists(bundle(for: configuration.id).url.path)
         }
@@ -508,7 +510,7 @@ public struct FileMachineStore: MachineStore {
     }
 
     // A creation keeps its record and what it was handed, for Resume; a staging bundle without a record goes.
-    private func abandon(_ staging: MachineBundle, written: [URL]) {
+    func abandon(_ staging: MachineBundle, written: [URL]) {
         guard exists(staging.creationRecord) else {
             try? trash.discard(staging.url)
             return
@@ -518,7 +520,7 @@ public struct FileMachineStore: MachineStore {
 
     // Disk images and installation files go through the trash (ADR-0053); small files, the answer file's password
     // among them, go at once.
-    private func discard(_ files: [URL], of bundle: MachineBundle) {
+    func discard(_ files: [URL], of bundle: MachineBundle) {
         let large =
             [bundle.rootDisk, bundle.auxiliaryStorage, bundle.installationMedia, bundle.restoreImage]
             + Self.dataDiskNumbers.map(bundle.dataDisk)

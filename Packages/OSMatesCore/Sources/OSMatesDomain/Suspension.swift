@@ -25,11 +25,14 @@ public struct Suspension: Codable, Hashable, Sendable {
     public var networkPath: SavedNetworkPath
     // Nil only on the engine or without drives: a resume does not guess it (ADR-0152).
     public var discController: Bool?
+    // Whether an Android machine's run had its camera's device, which its resume has too whatever the setting says; nil
+    // had none (ADR-0296).
+    public var cameraDevice: Bool?
 
     public init(
         savedAt: Date, hostBuild: String?, bytes: UInt64, flushed: Bool, withoutNetwork: Bool = false,
         guestTools: Bool? = nil, rosetta: Bool? = nil, frameworkSound: FrameworkSound? = nil,
-        networkPath: SavedNetworkPath, discController: Bool? = nil
+        networkPath: SavedNetworkPath, discController: Bool? = nil, cameraDevice: Bool? = nil
     ) {
         // suspension.json keeps whole seconds.
         self.savedAt = Date(timeIntervalSince1970: savedAt.timeIntervalSince1970.rounded(.down))
@@ -42,6 +45,7 @@ public struct Suspension: Codable, Hashable, Sendable {
         self.frameworkSound = frameworkSound
         self.networkPath = networkPath
         self.discController = discController
+        self.cameraDevice = cameraDevice
     }
 
     // "saved 2026-10-26T09:12:40Z, 5.2 GB, its disks flushed"

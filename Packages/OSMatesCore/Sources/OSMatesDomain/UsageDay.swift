@@ -108,6 +108,7 @@ public struct UsageDay: Codable, Hashable, Sendable {
             case .macOS: self.init(system: .macOS, image: nil)
             case .windows: self.init(system: .windows, image: nil)
             case .freeBSD: self.init(system: .freeBSD, image: nil)
+            case .android: self.init(system: .unknown, image: nil)
             }
         }
     }

@@ -4,8 +4,10 @@ public enum KeyboardUsage {
     private static let keys = Dictionary(uniqueKeysWithValues: Key.allCases.map { (of($0), $0) })
 
     // Nil for a key no machine's keyboard has.
-    public static func key(of usage: UInt16) -> Key? {
-        UInt8(exactly: usage).flatMap { keys[$0] }
+    public static func key(of usage: UInt16, offersAndroid: Bool = GuestOperatingSystem.offersAndroid) -> Key? {
+        guard let key = UInt8(exactly: usage).flatMap({ keys[$0] }), offersAndroid || !Key.androidButtons.contains(key)
+        else { return nil }
+        return key
     }
 
     public static func of(_ key: Key) -> UInt8 {
@@ -128,6 +130,10 @@ public enum KeyboardUsage {
         case .nonConvert: 0x8B
         case .lang1: 0x90
         case .lang2: 0x91
+        // The page has no such keys: these three are reserved ones, which name them between OSMates' own programs.
+        case .androidBack: 0xA5
+        case .androidHome: 0xA6
+        case .androidRecents: 0xA7
         case .control: 0xE0
         case .shift: 0xE1
         case .option: 0xE2

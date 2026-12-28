@@ -101,6 +101,24 @@ extension VirtualMachineRunnerDisplayTests {
         #expect(waiting == expected.map(WindowInput.pointer), "a pinch's end starts the next one")
     }
 
+    // A touchscreen's fingers go as the last places of as many, and a lift between two touches stays.
+    @Test func fingersMergeButNeverLoseALift() async throws {
+        let (first, second) = (DisplayPoint(x: 1, y: 1), DisplayPoint(x: 2, y: 2))
+        let steps: [WindowPointer] = [
+            .touches([first]), .touches([first, second]), .touches([second, first]), .touches([]), .touches([]),
+            .touches([second, first]),
+        ]
+        let expected: [WindowPointer] = [
+            .touches([first]), .touches([second, first]), .touches([]), .touches([second, first]),
+        ]
+
+        let (waiting, _) = try await waitingThenSent(steps.map(WindowInput.pointer)) {
+            $0 == expected.map(WindowInput.pointer)
+        }
+
+        #expect(waiting == expected.map(WindowInput.pointer))
+    }
+
     @Test func windowActionsKeepTheirOrderWithMouseReports() async throws {
         let (runner, coordinator, run) = try await running()
         try await settled(coordinator)
@@ -141,7 +159,7 @@ extension VirtualMachineRunnerDisplayTests {
 
 extension VirtualMachineRunnerTests {
     // While paused only what lets go goes: a mouse report that lets buttons up without motion or wheel, and a pinch's
-    // end without its notches (ADR-0113).
+    // end without its notches (ADR-0113), and a touchscreen's fingers up.
     @Test func aPauseDropsMotionAndKeepsReleases() async throws {
         var spec = spec
         spec.display = DisplaySpec(width: 800, height: 600)
@@ -158,12 +176,14 @@ extension VirtualMachineRunnerTests {
         machine.windowInput(.mouse(MouseReport(buttons: [.right])))
         machine.windowInput(.zoom(at: point, notches: -1, ends: false))
         machine.windowInput(.zoom(at: point, notches: -1, ends: true))
+        machine.windowInput(.touches([point]))
+        machine.windowInput(.touches([]))
 
-        try await eventually { machine.performedWindowPointers.count == 3 }
+        try await eventually { machine.performedWindowPointers.count == 4 }
         try await Task.sleep(for: .milliseconds(50))
         let expected: [WindowPointer] = [
             .mouse(MouseReport(buttons: [.left, .right])), .mouse(MouseReport(buttons: [.right])),
-            .zoom(at: point, notches: 0, ends: true),
+            .zoom(at: point, notches: 0, ends: true), .touches([]),
         ]
         #expect(machine.performedWindowPointers == expected)
         machine.finish(with: .stopped)

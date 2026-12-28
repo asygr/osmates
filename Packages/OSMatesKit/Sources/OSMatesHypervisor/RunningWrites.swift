@@ -1,6 +1,6 @@
 import Synchronization
 
-// The host writes of an NVMe controller, which a reset may leave running, and the commands that wait for them
+// The host writes of a disk's controller, which a reset may leave running, and the commands that wait for them
 // (ADR-0052). It never calls a job: `end` and `reset` return what their callers run once they hold no lock.
 final class RunningWrites: Sendable {
     struct Token: Hashable, Sendable {

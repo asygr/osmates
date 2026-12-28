@@ -666,6 +666,7 @@ extension AgentGate: VirtualMachineService {
 
 extension AgentGate: JobService {
     public func startJob(_ request: JobRequest, media: HandedSource?) async throws -> JobStatus {
+        try request.checkOffered(android: queue.offersAndroid)
         let request = try await namingAgentTemplate(try agents(request))
         // Only what can delete a machine asks about its snapshots.
         let deletes =
@@ -707,7 +708,7 @@ extension AgentGate: JobService {
         }
         let needsMachine =
             switch request {
-            case .execute, .transfer, .clipboard, .workspacePush: true
+            case .execute, .transfer, .clipboard, .installApp, .workspacePush: true
             default: false
             }
         try await authorize(operations, needsMachine: needsMachine)
@@ -783,6 +784,8 @@ extension AgentGate: JobService {
         case .clipboard(var transfer):
             transfer.paths = try transfer.paths.map(resolved)
             return .clipboard(transfer)
+        case .installApp(let machine, let files):
+            return .installApp(machine: machine, files: try files.map(resolved))
         default:
             return request
         }

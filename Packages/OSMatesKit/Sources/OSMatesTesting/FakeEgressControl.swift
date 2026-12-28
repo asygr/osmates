@@ -7,6 +7,7 @@ import Synchronization
 public final class FakeEgressControl: EgressControl {
     private struct State {
         var policies: [EgressPolicy] = []
+        var closedPorts: Set<UInt16>?
         var last: [[EgressRecord]] = []
         var stops = 0
         var routes: [CredentialRoutes?] = []
@@ -57,6 +58,15 @@ public final class FakeEgressControl: EgressControl {
 
     public func apply(_ policy: EgressPolicy) {
         state.withLock { $0.policies.append(policy) }
+    }
+
+    // Nil until the runner said which.
+    public var closedPorts: Set<UInt16>? {
+        state.withLock { $0.closedPorts }
+    }
+
+    public func close(ports: Set<UInt16>) {
+        state.withLock { $0.closedPorts = ports }
     }
 
     public func status() -> EgressFilterStatus {

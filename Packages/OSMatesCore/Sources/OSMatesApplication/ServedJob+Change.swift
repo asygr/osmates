@@ -59,8 +59,9 @@ extension ServedJob.Kind {
         case .compactDisk: self = .compactDisk
         case .moveMachine, .sendMachine: self = .move
         case .roam: self = arrives ? .receive : .move
-        case .updateMacOS, .updateFirmware: self = .update
-        case .execute, .run, .transfer, .clipboard, .workspacePush, .workspaceDiff, .exportDisk, .moveImageCache,
+        case .updateMacOS, .updateFirmware, .updateAndroid: self = .update
+        case .execute, .run, .transfer, .clipboard, .installApp, .workspacePush, .workspaceDiff, .exportDisk,
+            .moveImageCache,
             .pushTemplate, .pullTemplate:
             return nil
         }

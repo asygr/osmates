@@ -172,7 +172,7 @@ public struct GitLabJobMachine: Hashable, Sendable {
 
     public var home: String {
         switch system {
-        case .linux, .freeBSD: "/home/\(user)"
+        case .linux, .freeBSD, .android: "/home/\(user)"
         case .macOS: "/Users/\(user)"
         case .windows: #"C:\"#
         }
@@ -180,7 +180,7 @@ public struct GitLabJobMachine: Hashable, Sendable {
 
     private func folder(_ name: String) -> String {
         switch system {
-        case .linux, .macOS, .freeBSD: "\(home)/\(name)"
+        case .linux, .macOS, .freeBSD, .android: "\(home)/\(name)"
         case .windows: #"C:\\#(name)"#
         }
     }

@@ -19,7 +19,8 @@ import Testing
     init() {
         supervisor = VirtualMachineSupervisor(
             networks: FakeNetworkProvider(), launcher: launcher,
-            library: .fake(store: store, images: images, restoreImages: restoreImages), hostNetwork: FakeHostNetwork(),
+            library: .fake(store: store, images: images, restoreImages: restoreImages, offersAndroid: true),
+            hostNetwork: FakeHostNetwork(),
             processes: FakeProcessMonitor(),
             processIdentifier: 1, version: "1",
             timing: VirtualMachineSupervisor.Timing(
@@ -32,13 +33,13 @@ import Testing
     func makeModel(
         taken: Set<String> = [], discChoice: @escaping @Sendable (URL) throws -> URL = { $0 },
         host: HostCapacity = .fake, discVolume: @escaping @Sendable (URL) -> String? = { _ in nil },
-        macAccountPolicy: (any MacAccountPolicy)? = nil
+        macAccountPolicy: (any MacAccountPolicy)? = nil, offersAndroid: Bool = false
     ) async throws -> MachineCreatorModel {
         MachineCreatorModel(
             service: service, jobs: jobs, templates: try await supervisor.templates(), host: host,
             taken: MachineNameIndex(taken: taken), defaultUser: "me", availableKeys: ["ssh-ed25519 AAAA me@mac"],
             timing: MachineCreatorModel.Timing(estimateDelay: .milliseconds(10)), macAccountPolicy: macAccountPolicy,
-            discChoice: discChoice, discVolume: discVolume)
+            discChoice: discChoice, discVolume: discVolume, offersAndroid: offersAndroid)
     }
 
     func choose(_ id: String, in model: MachineCreatorModel) throws {

@@ -755,8 +755,8 @@ struct PCISlots {
     static let usb = 1
     // Bus 0 has 32 device numbers: the host bridge, the USB controller, the disks, the display, the network and the
     // file system, which came last so that the others kept their numbers (ADR-0043), then a Linux guest's socket
-    // device, console and entropy device (ADR-0187, ADR-0223, ADR-0227), and its balloon where a number is left
-    // (ADR-0294).
+    // device, console and entropy device (ADR-0187, ADR-0223, ADR-0227), virtio input and sound devices (ADR-0295),
+    // and its balloon where a number is left (ADR-0294).
     static let count = 32
     static let diskLimit = 27
     let diskCount: Int
@@ -764,28 +764,46 @@ struct PCISlots {
     let hasConsole: Bool
     let hasEntropy: Bool
     let hasBalloon: Bool
+    // Virtio input devices, and the virtio sound device after them (ADR-0295).
+    let inputCount: Int
+    let hasSound: Bool
+    // The virtio camera, after them (ADR-0296).
+    let hasMedia: Bool
+    // Network cards before the machine's own.
+    let spareNetworkCount: Int
 
     // Nil for more disks than the bus has room for.
     init?(
-        diskCount: Int, socket: Bool = false, console: Bool = false, entropy: Bool = false, balloon: Bool = false
+        diskCount: Int, socket: Bool = false, console: Bool = false, entropy: Bool = false, balloon: Bool = false,
+        inputs: Int = 0, sound: Bool = false, media: Bool = false, spareNetworks: Int = 0
     ) {
-        guard diskCount <= Self.diskLimit - [socket, console, entropy].filter(\.self).count else { return nil }
+        let taken = [socket, console, entropy, sound, media].filter(\.self).count + inputs + spareNetworks
+        guard diskCount <= Self.diskLimit - taken else { return nil }
         self.diskCount = diskCount
         hasSocket = socket
         hasConsole = console
         hasEntropy = entropy
         hasBalloon = balloon
+        inputCount = inputs
+        hasSound = sound
+        hasMedia = media
+        spareNetworkCount = spareNetworks
     }
 
     func disk(_ index: Int) -> Int { 2 + index }
     var display: Int { 2 + diskCount }
-    var network: Int { 3 + diskCount }
-    var fileSystem: Int { 4 + diskCount }
-    var socket: Int? { hasSocket ? 5 + diskCount : nil }
-    var console: Int? { hasConsole ? 5 + diskCount + (hasSocket ? 1 : 0) : nil }
-    var entropy: Int? { hasEntropy ? 5 + diskCount + [hasSocket, hasConsole].filter(\.self).count : nil }
+    func spareNetwork(_ index: Int) -> Int { 3 + diskCount + index }
+    var network: Int { 3 + diskCount + spareNetworkCount }
+    var fileSystem: Int { network + 1 }
+    var socket: Int? { hasSocket ? network + 2 : nil }
+    var console: Int? { hasConsole ? network + 2 + (hasSocket ? 1 : 0) : nil }
+    var entropy: Int? { hasEntropy ? network + 2 + [hasSocket, hasConsole].filter(\.self).count : nil }
+    func input(_ index: Int) -> Int { firstInput + index }
+    var sound: Int? { hasSound ? firstInput + inputCount : nil }
+    var media: Int? { hasMedia ? firstInput + inputCount + (hasSound ? 1 : 0) : nil }
+    private var firstInput: Int { network + 2 + [hasSocket, hasConsole, hasEntropy].filter(\.self).count }
     var balloon: Int? {
-        let slot = 5 + diskCount + [hasSocket, hasConsole, hasEntropy].filter(\.self).count
+        let slot = firstInput + inputCount + [hasSound, hasMedia].filter(\.self).count
         return hasBalloon && slot < Self.count ? slot : nil
     }
 }

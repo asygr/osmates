@@ -327,6 +327,8 @@ public enum InstallationFileKind: String, Codable, Hashable, Sendable, CaseItera
     case iso, ipsw, diskImage
     // Another app's machine (ADR-0117).
     case machine
+    // The zip of a public Android build (ADR-0298).
+    case androidImage
 
     var article: String {
         switch self {
@@ -334,6 +336,7 @@ public enum InstallationFileKind: String, Codable, Hashable, Sendable, CaseItera
         case .ipsw: "an IPSW file"
         case .diskImage: "a disk image"
         case .machine: "a machine's folder or disk"
+        case .androidImage: "an Android image zip"
         }
     }
 }
@@ -341,6 +344,7 @@ public enum InstallationFileKind: String, Codable, Hashable, Sendable, CaseItera
 // A page OSMates sends the reader to.
 public enum OSMatesLink: String, Codable, Hashable, Sendable, CaseIterable {
     case windowsArm64Download
+    case androidBuilds
     // What each edition holds, which a refusal for the edition offers (ADR-0164).
     case plans
 
@@ -348,6 +352,9 @@ public enum OSMatesLink: String, Codable, Hashable, Sendable, CaseIterable {
         switch self {
         case .windowsArm64Download:
             URL(string: "https://www.microsoft.com/software-download/windows11arm64") ?? URL(filePath: "/")
+        case .androidBuilds:
+            URL(string: "https://ci.android.com/builds/branches/aosp-android-latest-release/grid")
+                ?? URL(filePath: "/")
         case .plans:
             URL(string: "https://osmates.com/pricing") ?? URL(filePath: "/")
         }
@@ -356,6 +363,7 @@ public enum OSMatesLink: String, Codable, Hashable, Sendable, CaseIterable {
     public var purpose: String {
         switch self {
         case .windowsArm64Download: "download Windows 11 for Arm from Microsoft"
+        case .androidBuilds: "download an Android build from the Android Open Source Project"
         case .plans: "see what OSMates Pro and Team add"
         }
     }

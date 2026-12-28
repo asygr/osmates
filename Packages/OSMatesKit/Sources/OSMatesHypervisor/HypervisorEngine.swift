@@ -292,6 +292,7 @@ public struct HypervisorEngine: VirtualMachineEngine {
     private let presentFurtherDisplays: FurtherDisplayPresenter?
     private let bindNetwork: NetworkBinder
     private let guestAgent: GuestAgentEndpoint
+    private let androidGuest: GuestAgentEndpoint?
     private let makeFileServer: @Sendable () -> FileServer
     // A Windows machine's display takes them.
     private let dropFiles: FileDropHandler
@@ -324,7 +325,8 @@ public struct HypervisorEngine: VirtualMachineEngine {
     // GPU's; without `camera`, a camera that is on gives black frames where it can and says the Mac's is unavailable;
     // without `makeSecurityKey`, a machine whose key is on does not start; without `nestedVirtualization`, no machine
     // runs its own hypervisor; without `linearTextures`, a Windows machine's 3D runs on the 2D GPU; without
-    // `fastestScreenRate`, the Mac's screens count as 60 Hz; without `diskChangeFiles`, no run marks its changed chunks.
+    // `fastestScreenRate`, the Mac's screens count as 60 Hz; without `diskChangeFiles`, no run marks its changed chunks;
+    // without `androidGuest`, no request reaches an Android guest.
     public init(
         presentDisplay: @escaping DisplayPresenter, bindNetwork: @escaping NetworkBinder,
         guestAgent: GuestAgentEndpoint, makeFileServer: @escaping @Sendable () -> FileServer,
@@ -336,8 +338,9 @@ public struct HypervisorEngine: VirtualMachineEngine {
         makeGPURenderer: GPURendererMaker? = nil, camera: CameraHost? = nil,
         makeSecurityKey: SecurityKeyMaker? = nil, nestedVirtualization: (any NestedVirtualizationSupport)? = nil,
         linearTextures: (any LinearTextureSupport)? = nil, fastestScreenRate: ScreenRate? = nil,
-        diskChangeFiles: (any DiskChangeFiles)? = nil
+        diskChangeFiles: (any DiskChangeFiles)? = nil, androidGuest: GuestAgentEndpoint? = nil
     ) {
+        self.androidGuest = androidGuest
         self.diskChangeFiles = diskChangeFiles
         self.camera = camera
         self.linearTextures = linearTextures
@@ -380,7 +383,8 @@ public struct HypervisorEngine: VirtualMachineEngine {
         }
         let machine = try HypervisorMachine(
             spec: spec, boot: boot, powerSource: powerSource, diskImages: diskImages, network: network,
-            fileServer: makeFileServer(), guestAgent: guestAgent,
+            fileServer: makeFileServer(),
+            guestAgent: spec.guestSystem == .android ? androidGuest : guestAgent,
             serialPortID: serialPortID(spec.id) ?? DeviceIdentifiers.serialPort, sound: sound, makeVideo: makeVideo,
             makeViewSource: makeViewSource, makeGPURenderer: makeGPURenderer, consoleLogs: consoleLogs,
             engineRevision: engineRevision, discs: discs.discs,
@@ -396,7 +400,7 @@ public struct HypervisorEngine: VirtualMachineEngine {
                     display: display, input: { [weak machine] in machine?.windowInput($0) },
                     wheelResolution: { [weak machine] in machine?.wheelResolution(ofMouse: $0) ?? .whole },
                     guestCursor: { [weak machine] in machine?.guestCursor() }, cursorShapes: machine.cursorShapes,
-                    dropFiles: dropFiles, dragOut: dragOut)
+                    touches: machine.takesTouch, dropFiles: dropFiles, dragOut: dragOut)
                 presentDisplay(view, spec) { [weak machine] in machine?.windowInput(.action($0.action)) }
             }
         }
@@ -426,7 +430,7 @@ extension HypervisorEngine {
             display: display, index: index, input: { [weak machine] in machine?.windowInput($0) },
             wheelResolution: { [weak machine] in machine?.wheelResolution(ofMouse: $0) ?? .whole },
             guestCursor: { [weak machine] in machine?.guestCursor(display: index) },
-            cursorShapes: machine.cursorShapes)
+            cursorShapes: machine.cursorShapes, touches: machine.takesTouch)
         return DisplayWindowSource(
             index: index, view: view, hooks: view.hooks, showsMacPointer: { view.showsMacPointer = $0 },
             takesPointer: { view.takesPointer },

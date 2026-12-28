@@ -64,8 +64,8 @@ implement the ports, and executable entry points connect them. Package targets m
 | Accelerated graphics | | `OSMatesGPU`, `OSMatesScanout`, `OSMatesVirgl`, `OSMatesVirglBridge` |
 | Device support | | `OSMatesTPM`, `OSMatesFUSE`, `OSMatesAccessories`, `OSMatesSecurityKey`, `OSMatesPrinting` |
 | Networking | `OSMatesVmnet` | `OSMatesEgress`, `OSMatesCredentialProxy`, `OSMatesHTTP` |
-| Bundles and images | `OSMatesStorage` | `OSMatesImages` |
-| Host and guest services | `OSMatesPlatform`, `OSMatesProcess`, `OSMatesSSH` | `OSMatesGuestAgent` |
+| Bundles and images | `OSMatesStorage` | `OSMatesImages`, `OSMatesAndroidDisks` |
+| Host and guest services | `OSMatesPlatform`, `OSMatesProcess`, `OSMatesSSH` | `OSMatesGuestAgent`, `OSMatesADB` |
 | Agent tools and API | `OSMatesMCP`, `OSMatesClients`, `OSMatesAPI` | `OSMatesACP` |
 | Presentation | `OSMatesVision` | `OSMatesPresentation`, `OSMatesInterface`, `OSMatesLanguageModel` |
 | App windows and launchers | | `OSMatesSeamlessWire`, `OSMatesSeamlessHost`, `OSMatesLaunchers` |
@@ -203,7 +203,7 @@ request from being mistaken for a new login ([ADR-0123](adr/0123-machine-start-a
 ### Daemon child processes
 
 The daemon also starts one-shot children of its own executable for restore-image lookup, disk-image unpacking, Windows
-media inspection and machine import. Each serves one operation and returns its result through pipes or inherited
+media inspection, Android image inspection and machine import. Each serves one operation and returns its result through pipes or inherited
 descriptors. These separate lifetimes contain a stuck framework operation or parser failure, but they do not create a
 sandbox: the children still run as the person. The reason for each boundary is in
 [ADR-0068](adr/0068-restore-image-lookup-process.md), [ADR-0090](adr/0090-linux-machines-from-arm-disk-images.md),
@@ -610,7 +610,9 @@ while its setting is on, and `MachineCamera` feeds it the Mac's camera by `Camer
 worker supplies `HypervisorNestedVirtualization` as its `NestedVirtualizationSupport`
 ([ADR-0205](adr/0205-nested-virtualization-at-el2.md)) and `MetalLinearTextures` as its `LinearTextureSupport`. A Linux
 guest reports its free memory to `VirtioBalloon`, and `GuestRAM` gives it back to the Mac by replacing 2 MiB blocks in
-place, which the vCPUs' aborts wait for ([ADR-0294](adr/0294-idle-memory-of-a-linux-guest-goes-back.md)). The
+place, which the vCPUs' aborts wait for ([ADR-0294](adr/0294-idle-memory-of-a-linux-guest-goes-back.md)).
+`VirtioTouchscreen`, `VirtioKeyboard` and `VirtioSound` are for systems that take no USB input or sound, and
+`TouchInput` turns the Mac's pointer into fingers ([ADR-0295](adr/0295-touch-keyboard-and-sound-over-virtio.md)). The
 worker supplies networking, file service, host sound, the Mac's cameras, display connections, the GPU's renderer and the
 Mac's USB devices, keeping those adapters out of the engine's dependency graph. Device registers and guest memory are
 untrusted parser inputs, not ordinary application values ([ADR-0018](adr/0018-hypervisor-engine.md),
@@ -713,6 +715,8 @@ Images provides `ImageCache`, `ImageUnpacker` and `RestoreImages` for acquiring 
 depends on Application, Domain and Process, and on swift-asn1 and swift-certificates for a Linux loader's signatures.
 Downloads, signature checks, image conversion and bounded image parsers live here, `Authenticode` among them, which
 names the db certificates a loader's signatures reach ([ADR-0167](adr/0167-secure-boot-for-signed-linux-loaders.md));
+an Android zip becomes one checked system disk
+([ADR-0298](adr/0298-an-android-image-is-checked-against-its-own-boot-data.md));
 the daemon composes the child-process boundaries. Cache entries can be shared by multiple creations, while each
 resulting machine gets its own disk. The cache asks for its folder at each use that begins while nothing else uses
 it: the folder the person chose, which Application's `ImageCacheLocation` finds again on its own volume and moves as a
@@ -724,6 +728,12 @@ over URLSession for template pushes and pulls, with Docker's token and Basic sig
 registry on this Mac ([ADR-0186](adr/0186-templates-through-oci-registries.md)). `S3Client` speaks S3 over
 URLSession for roaming stores, signed with Signature Version 4, never past a redirect, and plain HTTP only to this Mac
 ([ADR-0260](adr/0260-one-machine-on-several-macs.md)).
+
+### `OSMatesAndroidDisks`
+
+AndroidDisks writes the partition tables and images of an Android machine's disks, over Domain alone. Images makes the
+system disk with it in `osmatesd`, and Hypervisor the settings disk and the data disk's partitions in the worker
+([ADR-0299](adr/0299-an-android-machine-has-three-disks-and-is-updated-from-a-zip.md)).
 
 ### `OSMatesFUSE`
 
@@ -839,6 +849,15 @@ behind the `GuestInputChannel` port, and `GuestInputLights` reads the keyboard's
 ([ADR-0175](adr/0175-accelerated-linux-input-through-the-agent.md)). `GuestDNSConnection` opens the DNS connection
 with `dns/open` behind the `GuestDNSChannel` port, and `GuestDNSFrames` reads the agent's queries and closes it on
 anything else ([ADR-0015](adr/0015-linux-machines-from-cloud-images.md)).
+
+### `OSMatesADB`
+
+ADB is the guest channel of an Android machine: a client of the adb protocol over one connection to the image's own
+adbd, with nothing of OSMates in the guest. `ADBConnection` carries the streams within bounds, `ADBShellReader` and
+`ADBSync` read shell v2 and file status, and `UIDump` reads `uiautomator`'s XML. `AndroidGuest` puts Application's
+`GuestAgent` port on them and answers that a feature is unavailable where Android has none. It depends on Application
+and Domain, and only the worker links it, which picks it by the machine's system
+([ADR-0297](adr/0297-androids-adbd-is-the-guest-channel.md)).
 
 ### `OSMatesVision`
 

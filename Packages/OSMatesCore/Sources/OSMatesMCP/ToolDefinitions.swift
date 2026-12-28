@@ -3,8 +3,13 @@ import OSMatesDomain
 // Schemas keep to what every client takes (ADR-0036, `ToolSchemaRules`): an object at the root, one string type per
 // node, string enums only, no combinators. Bounds are documentation; the tools check them.
 extension VirtualMachineToolbox {
-    public static let allTools: [MCPTool] =
-        machineTools + snapshotTools + guestTools + screenTools + elementTools + jobTools
+    public static let allTools = tools(offersAndroid: GuestOperatingSystem.offersAndroid)
+
+    public static func tools(offersAndroid: Bool) -> [MCPTool] {
+        machineTools + [create(offersAndroid)] + libraryTools + snapshotTools + guestTools
+            + (offersAndroid ? [installApp] : []) + screenTools + [elements(offersAndroid), act(offersAndroid)]
+            + jobTools
+    }
 
     private static func object(
         _ properties: [String: JSONValue], required: [String] = [], description: String? = nil
@@ -173,19 +178,29 @@ extension VirtualMachineToolbox {
             name: "vm_usb_detach", title: "Detach a USB device", description: "Detaches a USB device and forgets it.",
             inputSchema: object(["vm": vm, "device": usbDevice, "serial": usbSerial], required: ["vm", "device"]),
             annotations: annotations(readOnly: false, destructive: true)),
-        MCPTool(
+    ]
+
+    private static func create(_ offersAndroid: Bool) -> MCPTool {
+        let windows = "windows for Windows 11 from an ISO image"
+        let last =
+            offersAndroid
+            ? "\(windows), or android from the zip of a public Android build for Cuttlefish on arm64" : "or \(windows)"
+        let media =
+            offersAndroid
+            ? "an IPSW instead of a download. android: the build's zip. " : "an IPSW file instead of a download. "
+        return MCPTool(
             name: "vm_create", title: "Create a virtual machine",
             description: """
-                Creates a virtual machine from an image: a Linux image such as debian-13, an arm64 Linux disk image by \
-                https URL with checksum or by path, macos for the newest macOS this Mac runs, another release or an \
-                IPSW file, or windows for Windows 11 from an ISO image. ubuntu-26.04-desktop (GNOME), \
-                debian-13-desktop (Xfce), omarchy (Hyprland) and fedora-44-workstation-iso (GNOME) are desktops that \
-                sign in by themselves and need a password. Other images ending in -iso install from the distribution's \
-                official ISO; linux-iso is the person's to install by hand. Resources left out take the image's \
-                defaults. The first machine from an image downloads it; macos downloads tens of GB, installs for \
-                minutes and boots once to set up its account, agent, locale and U.S. keyboard; windows installs for \
-                about 20 minutes. start starts it once made, waiting for a place. An interrupted creation, which \
-                vm_list shows, goes on with resume or goes with vm_delete.
+                Creates a virtual machine from an image: a Linux image such as debian-13, an arm64 Linux disk image \
+                by https URL with checksum or by path, macos for the newest macOS this Mac runs, another release or \
+                an IPSW file, \(last). ubuntu-26.04-desktop (GNOME), debian-13-desktop (Xfce), omarchy \
+                (Hyprland) and fedora-44-workstation-iso (GNOME) are desktops that sign in by themselves and need a \
+                password. Other images ending in -iso install from the distribution's official ISO; linux-iso is the \
+                person's to install by hand. Resources left out take the image's defaults. The first machine from an \
+                image downloads it; macos downloads tens of GB, installs for minutes and boots once to set up its \
+                account, agent, locale and U.S. keyboard; windows installs for about 20 minutes. start starts it \
+                once made, waiting for a place. An interrupted creation, which vm_list shows, goes on with resume or \
+                goes with vm_delete.
                 """,
             inputSchema: object(
                 [
@@ -207,8 +222,8 @@ extension VirtualMachineToolbox {
                             + "windows, and for macos unless macos_version, the IPSW or the Mac is older than macOS 27."
                             + " linux: hashed, never kept; required for a desktop; SSH takes keys only."),
                     "installation_media": string(
-                        "windows: the path of Microsoft's Windows 11 multi-edition ISO for Arm64. macos: an IPSW "
-                            + "file instead of a download. With resume: the file again."),
+                        "windows: the path of Microsoft's Windows 11 multi-edition ISO for Arm64. macos: "
+                            + "\(media)With resume: the file again."),
                     "macos_version": string(
                         "macos: a release instead of the newest, such as 26.6.2; a wrong one's error lists them."),
                     "edition": string(
@@ -263,7 +278,10 @@ extension VirtualMachineToolbox {
                     "time_limit_hours": timeLimit,
                     "wait_seconds": waitSeconds,
                 ], required: ["name"]),
-            annotations: annotations(readOnly: false, openWorld: true), supportsTasks: true),
+            annotations: annotations(readOnly: false, openWorld: true), supportsTasks: true)
+    }
+
+    private static let libraryTools: [MCPTool] = [
         MCPTool(
             name: "vm_import", title: "Import a machine from another app",
             description: """
@@ -853,20 +871,40 @@ extension VirtualMachineToolbox {
             annotations: annotations(readOnly: false, destructive: true, openWorld: true)),
     ]
 
+    private static let installApp = MCPTool(
+        name: "vm_install_app", title: "Install an Android app",
+        description: """
+            Installs one app in a running Android machine from its APK files on this Mac, as a job with progress. \
+            A split app needs its base and every split it uses in the same call. A version already installed is \
+            replaced and keeps its data. When Android refuses the app, the error is Android's own reason.
+            """,
+        inputSchema: object(
+            [
+                "vm": vm,
+                "host_paths": [
+                    "type": "array", "items": string("An absolute path of an APK file on this Mac."), "minItems": 1,
+                ],
+                "wait_seconds": waitSeconds,
+            ], required: ["vm", "host_paths"]),
+        annotations: annotations(readOnly: false, destructive: true), supportsTasks: true)
+
     private static let elementTimeout = integer("Seconds the guest may take; default 5.", 1...20)
 
-    private static let elementTools: [MCPTool] = [
-        MCPTool(
+    private static func elements(_ offersAndroid: Bool) -> MCPTool {
+        let sources =
+            offersAndroid
+            ? "AX in macOS, AT-SPI on a Linux desktop and uiautomator in Android"
+            : "AX in macOS and AT-SPI on a Linux desktop"
+        return MCPTool(
             name: "screen_elements", title: "List the controls on a virtual machine's screen",
             description: """
-                Lists the controls of a guest's windows, through UI Automation in Windows, AX in macOS and AT-SPI on a \
-                Linux desktop, one line per element indented by depth: its role, name, value, ref, box [x0, y0, x1, \
-                y1] in coordinate_space, states and actions. Each read gives new refs, which act with element_action \
-                until their element changes or goes or they expire; boxes go to input_actions as they are. A User \
-                Account Control prompt or a locked screen fails the call. macOS asks a person once to allow OSMates \
-                Agent, and clones of the machine keep it; until then the call fails saying so while macOS shows its \
-                request on the machine's screen, which you leave to the person: do not click or type into it. GTK 4 \
-                and some Wayland desktops lack boxes.
+                Lists the controls of a guest's windows, through UI Automation in Windows, \(sources), \
+                one line per element indented by depth: its role, name, value, ref, box [x0, y0, x1, y1] in coordinate_space, states and actions. Each read gives new refs, \
+                which act with element_action until their element changes or goes or they expire; boxes go to \
+                input_actions as they are. A User Account Control prompt or a locked screen fails the call. macOS \
+                asks a person once to allow OSMates Agent, and clones of the machine keep it; until then the call \
+                fails saying so while macOS shows its request on the machine's screen, which you leave to the \
+                person: do not click or type into it. GTK 4 and some Wayland desktops lack boxes.
                 """,
             inputSchema: object(
                 [
@@ -893,16 +931,21 @@ extension VirtualMachineToolbox {
                     "coordinate_space": coordinateSpace, "screenshot_width": screenshotWidth,
                     "timeout_seconds": elementTimeout,
                 ], required: ["vm"]),
-            annotations: annotations(readOnly: true)),
-        MCPTool(
+            annotations: annotations(readOnly: true))
+    }
+
+    private static func act(_ offersAndroid: Bool) -> MCPTool {
+        let taps = offersAndroid ? "In Android it taps the element, so only invoke, toggle and focus work. " : ""
+        return MCPTool(
             name: "element_action", title: "Act on a control of a virtual machine",
             description: """
                 Acts on an element by a ref from screen_elements, through UI Automation in Windows, AX in macOS and \
                 AT-SPI on a Linux desktop, without keys or clicks: invoke presses a button or a menu item, or else \
                 toggles, selects or expands it; toggle, expand, collapse and select use their own pattern; set_value \
                 puts value in a field, or a number in a slider; focus gives it the keyboard focus; scroll_into_view \
-                scrolls it into view. It says whether the effect was verified, and shows the element after. A ref \
-                whose element changed or went fails as stale: read the elements again.
+                scrolls it into view. \(taps)It says \
+                whether the effect was verified, and shows the element after. A ref whose element changed or went \
+                fails as stale: read the elements again.
                 """,
             inputSchema: object(
                 [
@@ -913,8 +956,8 @@ extension VirtualMachineToolbox {
                     "coordinate_space": coordinateSpace, "screenshot_width": screenshotWidth,
                     "timeout_seconds": elementTimeout,
                 ], required: ["vm", "ref", "action"]),
-            annotations: annotations(readOnly: false, destructive: true, openWorld: true)),
-    ]
+            annotations: annotations(readOnly: false, destructive: true, openWorld: true))
+    }
 
     private static let jobTools: [MCPTool] = [
         MCPTool(

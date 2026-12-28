@@ -4,7 +4,7 @@ import Synchronization
 import os
 
 // NVM Express Base 1.4, whose section numbers these are, with one namespace on a disk image (ADR-0046, ADR-0075).
-final class NVMeController: PCIFunction, StatefulDevice, @unchecked Sendable {
+final class NVMeController: PCIFunction, MachineDisk, @unchecked Sendable {
     // `registers` guards the registers, features, queue tables and flags; `progress`, what waits for room.
     struct Registers: Codable, Equatable, Sendable {
         var configuration: UInt32 = 0
@@ -202,7 +202,7 @@ final class NVMeController: PCIFunction, StatefulDevice, @unchecked Sendable {
         // Half the threads, so that reads always have some.
         writes = RunningWrites(share: Self.threads / 2)
         group = SynchronizationGroup(
-            storage: storage, label: "com.osmates.hypervisor.nvme.\(serial).sync", name: serial)
+            storage: storage, label: "com.osmates.hypervisor.nvme.\(serial).sync", name: "NVMe \(serial)")
         self.retryInterval = retryInterval
         self.stalled = stalled
         self.recovered = recovered
@@ -527,7 +527,7 @@ final class NVMeController: PCIFunction, StatefulDevice, @unchecked Sendable {
                 Zeroing(
                     range: range,
                     hole: storage.deallocationBlock.flatMap {
-                        deallocates ? Self.inward(range, $0, end: blocks * sector) : nil
+                        deallocates ? range.wholeBlocks(of: $0, end: blocks * sector) : nil
                     },
                     synchronizes: command[12] & 1 << 30 != 0 || !writeCache.load(ordering: .relaxed)))
         case 0x09:
@@ -584,14 +584,7 @@ final class NVMeController: PCIFunction, StatefulDevice, @unchecked Sendable {
                 joined.append(range)
             }
         }
-        return .success(joined.compactMap { inward($0, block, end: blocks * sector) })
-    }
-
-    // An end at the namespace's rounds up: a punch past the image's end keeps its size.
-    private static func inward(_ range: Range<UInt64>, _ block: UInt64, end: UInt64) -> Range<UInt64>? {
-        let lower = (range.lowerBound + block - 1) / block * block
-        let upper = range.upperBound == end ? (end + block - 1) / block * block : range.upperBound / block * block
-        return lower < upper ? lower..<upper : nil
+        return .success(joined.compactMap { $0.wholeBlocks(of: block, end: blocks * sector) })
     }
 
     // On the queue's pass, on an I/O thread.

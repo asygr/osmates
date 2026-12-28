@@ -208,6 +208,38 @@ struct EgressFilterTests {
         #expect(rig.send(synAck).count == 1)
     }
 
+    @Test(arguments: EgressMode.allCases) func keepsAClosedPortFromEveryoneInEveryMode(mode: EgressMode) {
+        let rig = FilterRig(
+            policy: EgressPolicy(mode: mode, rules: [try! EgressRule("0.0.0.0/0"), try! EgressRule("[::/0]")]))
+        rig.filter.close(ports: [5555])
+        rig.lease()
+        let senders: [(HostAddress, HostAddress, MAC)] = [
+            (TestFrames.gateway4, TestFrames.guest4, TestFrames.macMAC),
+            (TestFrames.peer4, TestFrames.guest4, TestFrames.peerMAC),
+            (Self.remote4, TestFrames.guest4, TestFrames.macMAC),
+            (TestFrames.gateway6, TestFrames.guest6, TestFrames.macMAC),
+            (TestFrames.address("fe80::99"), TestFrames.guest6, TestFrames.peerMAC),
+        ]
+        func frames(
+            to port: UInt16, flags: TCPFlags = [.syn], destinationMAC: MAC = TestFrames.guestMAC,
+            fragment: UInt16 = 0, extensionHeaders: Bool = false
+        ) -> [[UInt8]] {
+            senders.map { source, destination, mac in
+                TestFrames.tcp(
+                    from: source, to: destination,
+                    TestFrames.TCP(sourcePort: 50123, destinationPort: port, flags: flags), sourceMAC: mac,
+                    destinationMAC: destinationMAC, fragment: fragment, extensionHeaders: extensionHeaders)
+            }
+        }
+        #expect(rig.fromNetwork(frames(to: 5555)).isEmpty)
+        #expect(rig.fromNetwork(frames(to: 5555, flags: [.ack])).isEmpty)
+        #expect(rig.fromNetwork(frames(to: 5555, destinationMAC: .broadcast)).isEmpty)
+        #expect(rig.fromNetwork(frames(to: 5555, fragment: 0x2000)).isEmpty)
+        #expect(rig.fromNetwork(frames(to: 5555, extensionHeaders: true)).isEmpty)
+        #expect(rig.fromNetwork(frames(to: 5555).map(TestFrames.tagged)).isEmpty)
+        #expect(!rig.fromNetwork(Array(frames(to: 5556).prefix(1))).isEmpty)
+    }
+
     @Test func refusesConnectionsFromPeerMachinesWhenRestricted() {
         let rig = FilterRig(policy: Self.policy(.allowlist, "example.com"))
         rig.lease()

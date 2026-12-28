@@ -6,6 +6,8 @@ import OSMatesDomain
 public protocol EgressControl: Sendable {
     // From now on, for new flows and the ones it has: a flow the policy now refuses is reset.
     func apply(_ policy: EgressPolicy)
+    // Set before the machine is made: nothing on the network reaches the guest at these TCP ports, in every mode.
+    func close(ports: Set<UInt16>)
     func status() -> EgressFilterStatus
     // Its decisions, in batches, as they come; a filter has one stream for its life.
     var records: AsyncStream<[EgressRecord]> { get }

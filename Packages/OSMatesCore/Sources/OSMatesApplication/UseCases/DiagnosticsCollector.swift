@@ -619,6 +619,8 @@ public struct DiagnosticsCollector: Sendable {
             return sections.joined(separator: "\n")
         case .freeBSD:
             return GuestOperatingSystem.noGuestAgentReason
+        case .android:
+            return "Android machines run no guest agent of OSMates', so there is no log of one."
         }
     }
 

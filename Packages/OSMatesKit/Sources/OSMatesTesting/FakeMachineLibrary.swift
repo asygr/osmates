@@ -394,6 +394,19 @@ public actor FakeMachineStore: MachineStore {
         stagedFirmware[configuration.id] = firmware
     }
 
+    public private(set) var androidSystems: [VirtualMachineID: URL] = [:]
+
+    public func stageAndroid(_ configuration: MachineConfiguration, systemDisk: URL) async throws {
+        if let failure { throw failure }
+        staged[configuration.id] = configuration
+        androidSystems[configuration.id] = systemDisk
+    }
+
+    public func replaceAndroidSystem(of id: VirtualMachineID, with systemDisk: URL) async throws {
+        if let failure { throw failure }
+        androidSystems[id] = systemDisk
+    }
+
     public func stagedConfiguration(of id: VirtualMachineID) async throws -> MachineConfiguration {
         if let failure { throw failure }
         guard let configuration = staged[id] else { throw FakeStoreError.noCreation }
@@ -1745,6 +1758,33 @@ public actor FakeImageProvider: ImageProvider {
         return diskImageInfo
     }
 
+    public static let androidImage = AndroidImage(
+        version: "17", build: "17174557", buildID: "CP1A.261205.001", securityPatch: "2026-12-05", pageSize: 4096)
+    public private(set) var androidFailure: AndroidImageProblem?
+    public private(set) var androidImageAnswer = FakeImageProvider.androidImage
+
+    public func setAndroid(_ image: AndroidImage = FakeImageProvider.androidImage, failure: AndroidImageProblem? = nil)
+    {
+        androidImageAnswer = image
+        androidFailure = failure
+    }
+
+    public func androidImage(of file: HandedFile) async throws -> AndroidImageReading {
+        androidFailure.map(AndroidImageReading.unsuitable) ?? .image(androidImageAnswer)
+    }
+
+    public func androidSystem(
+        file: HandedFile?, name: String, digest: FileDigest?, limit: UInt64, progress: @escaping ImageProgress
+    ) async throws -> AndroidSystemDisk {
+        limits.append(limit)
+        if let androidFailure { throw androidFailure }
+        guard file != nil || digest.map(cachedDigests.contains) == true else { throw DiskImageFileNeeded(file: name) }
+        cachedDigests.insert(Self.handedDigest)
+        return AndroidSystemDisk(
+            url: URL(filePath: "/fake/Images/android/disk.img"), digest: Self.handedDigest, size: 8 << 30,
+            image: androidImageAnswer)
+    }
+
     // Reads every Windows ISO as Microsoft's 26300 one, unless told otherwise (ADR-0115).
     public private(set) var windowsMediaReads: [String] = []
     public private(set) var windowsReading = WindowsMediaReading.media(WindowsMediaSamples.microsoft26300)
@@ -2138,13 +2178,14 @@ extension MachineLibrary {
         deviceKeys: FakeDeviceKeyStore = FakeDeviceKeyStore(),
         log: @escaping @Sendable (String) -> Void = { _ in },
         egressFolder: URL? = nil, discClones: URL = URL(filePath: "/fake/Discs", directoryHint: .isDirectory),
-        imageCache: ImageCacheLocation? = nil, passwordRounds: Int? = fakePasswordRounds
+        imageCache: ImageCacheLocation? = nil, offersAndroid: Bool = GuestOperatingSystem.offersAndroid,
+        passwordRounds: Int? = fakePasswordRounds
     ) -> MachineLibrary {
         MachineLibrary(
             store: store, images: images, restoreImages: restoreImages, secrets: secrets, hostNetwork: hostNetwork,
             bundleLock: bundleLock, settings: settings, hostLocale: hostLocale, importer: importer,
-            exporter: exporter, hostXcode: hostXcode, deviceKeys: deviceKeys, passwordRounds: passwordRounds,
-            host: host, defaultUser: defaultUser,
+            exporter: exporter, hostXcode: hostXcode, deviceKeys: deviceKeys, offersAndroid: offersAndroid,
+            passwordRounds: passwordRounds, host: host, defaultUser: defaultUser,
             sshCommand: FakeSSHKeys.command,
             personSSH: personSSH, macName: macName, hostBuild: hostBuild, appBuild: appBuild, gate: gate,
             protecting: protecting, log: log, egressFolder: egressFolder, discClones: discClones,

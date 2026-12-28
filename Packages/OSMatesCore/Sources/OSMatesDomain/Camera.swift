@@ -44,6 +44,8 @@ public enum CameraState: String, Codable, Hashable, Sendable, CaseIterable {
     case heldForAgent
     // The Mac's camera did not start: the Mac has none, the chosen one is not connected, or its start failed.
     case unavailable
+    // An Android machine gets its camera only as it starts, and this run has none (ADR-0296).
+    case nextStart
 }
 
 extension CameraState {
@@ -57,6 +59,7 @@ extension CameraState {
         case .live: "live"
         case .heldForAgent: "held while an agent drives the machine"
         case .unavailable: "unavailable: the Mac's camera did not start"
+        case .nextStart: "on from the machine's next start"
         }
     }
 }
@@ -161,7 +164,9 @@ public enum CameraError: Error, Codable, Hashable, Sendable, Worded {
     public func description(in words: Wording) -> String {
         switch self {
         case .notOnThisMachine:
-            words("Only Windows and Linux machines on the OSMates engine have a camera.")
+            GuestOperatingSystem.offersAndroid
+                ? words("Only Windows, Linux and Android machines on the OSMates engine have a camera.")
+                : words("Only Windows and Linux machines on the OSMates engine have a camera.")
         case .invalidDevice:
             words(
                 """
@@ -184,12 +189,15 @@ public struct CameraPolicy: Hashable, Sendable {
     public private(set) var agentDrives: Bool
     // The Mac's camera started, as far as its last start showed.
     public private(set) var hasCamera = true
+    // Whether this run's guest has the camera's device; without it nobody is asked.
+    private let isInGuest: Bool
     private var retryAt: Duration?
     private var hasAsked = false
     private var isAsking = false
     private var lastRead: Duration?
 
-    public init(setting: Bool, access: CameraAccess, agentDrives: Bool = false) {
+    public init(setting: Bool, access: CameraAccess, agentDrives: Bool = false, isInGuest: Bool = true) {
+        self.isInGuest = isInGuest
         self.setting = setting
         self.access = access
         self.agentDrives = agentDrives
@@ -268,6 +276,7 @@ public struct CameraPolicy: Hashable, Sendable {
 
     public func state(at now: Duration) -> CameraState {
         guard setting else { return .off }
+        guard isInGuest else { return .nextStart }
         if isAsking { return .asking }
         if access == .denied { return .denied }
         if agentDrives { return .heldForAgent }
@@ -277,7 +286,7 @@ public struct CameraPolicy: Hashable, Sendable {
 
     // Once a run, only while the person has the machine and macOS has not answered.
     private mutating func ask() -> Bool {
-        guard access == .undetermined, !agentDrives, !hasAsked, hasCamera else { return false }
+        guard isInGuest, access == .undetermined, !agentDrives, !hasAsked, hasCamera else { return false }
         hasAsked = true
         isAsking = true
         return true

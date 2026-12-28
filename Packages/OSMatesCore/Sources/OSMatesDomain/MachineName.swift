@@ -115,6 +115,7 @@ public enum HostName {
         case .linux: "linux"
         case .macOS: "macos"
         case .freeBSD: "freebsd"
+        case .android: "android"
         }
     }
 

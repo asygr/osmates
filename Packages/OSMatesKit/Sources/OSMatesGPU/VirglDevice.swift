@@ -1173,7 +1173,7 @@ final class VirglDevice {
             return GPUResponse.noData
         }
         guard let resource = resources[layout.resource] else { return GPUResponse.invalidResource }
-        guard let blob = resource.blob, let order = Self.blobFormats[layout.format], Self.fits(layout, in: blob.size)
+        guard let blob = resource.blob, let order = Self.blobFormats[layout.format], layout.fits(in: blob.size)
         else {
             return GPUResponse.invalidParameter
         }
@@ -1193,22 +1193,6 @@ final class VirglDevice {
         scanouts[index] = shown
         changed([(index, .scanout(shown))])
         return GPUResponse.noData
-    }
-
-    // The shown rectangle inside the framebuffer, and the framebuffer's last shown byte inside the blob.
-    static func fits(_ layout: GPUScanoutBlob, in size: UInt64) -> Bool {
-        let rectangle = layout.rectangle
-        guard (1...GPULimits.largestCopiedSide).contains(rectangle.width),
-            (1...GPULimits.largestCopiedSide).contains(rectangle.height),
-            UInt64(rectangle.width) * UInt64(rectangle.height) <= GPULimits.largestCopiedPixels,
-            rectangle.fits(width: layout.width, height: layout.height)
-        else { return false }
-        let stride = UInt64(layout.strides[0])
-        guard stride >= UInt64(layout.width) * 4 else { return false }
-        let end =
-            UInt64(layout.offsets[0]) + (UInt64(rectangle.y) + UInt64(rectangle.height) - 1) * stride
-            + (UInt64(rectangle.x) + UInt64(rectangle.width)) * 4
-        return end <= size
     }
 
     // Host memory the renderer reads in place needs no copy, now or at a flush.

@@ -60,6 +60,7 @@ extension VirtualMachineRunner {
     // The filter takes the spec's policy before the machine is made, and its records feed the log, the window's
     // activity and the events from then on.
     func beginEgress(_ spec: VirtualMachineSpec, path: EgressPath, resume: SavedResume?) {
+        egress?.close(ports: spec.guestSystem?.closedPorts ?? [])
         egress?.apply(spec.egressPolicy)
         guard spec.network != nil else { return }
         egressState.path = path

@@ -10,6 +10,12 @@ import OSMatesXPC
 
 extension VirtualMachineCommand {
     struct Create: AsyncParsableCommand, JSONCommand {
+        private static let androidExample =
+            GuestOperatingSystem.offersAndroid
+            ? "$ osmates vm create phone --image android --android-image aosp_cf_arm64_only_phone-img-17174557.zip\n"
+            : ""
+        private static let androidOption = GuestOperatingSystem.offersAndroid ? ", --android-image" : ""
+
         static let configuration = CommandConfiguration(
             abstract: "Create a machine from an image.",
             discussion: """
@@ -33,6 +39,7 @@ extension VirtualMachineCommand {
                 $ osmates vm create web --share code=$HOME/src --forward 8080:80 --start
                 $ printf '%s\\n' "$PASSWORD" | osmates vm create win --image windows --iso Win11_Arm64.iso --password-stdin
                 $ osmates vm create old --image macos --macos-version 26.6.2
+                \(androidExample)\
                 $ printf '%s\\n' "$PASSWORD" | osmates vm create desk --image ubuntu-26.04-desktop --password-stdin
                 """
         )
@@ -156,6 +163,14 @@ extension VirtualMachineCommand {
                     copy takes the ISO's size until you eject it.
                     """))
         var iso: String?
+
+        @Option(
+            help: ArgumentHelp(
+                "Android: the zip of a public Android build for Cuttlefish on arm64.",
+                discussion: "OSMates checks it against its own verified boot data and downloads nothing. "
+                    + "The builds are at \(OSMatesLink.androidBuilds.url.absoluteString).",
+                visibility: GuestOperatingSystem.offersAndroid ? .default : .private))
+        var androidImage: String?
 
         @Flag(
             help: ArgumentHelp(
@@ -289,8 +304,9 @@ extension VirtualMachineCommand {
         var volume: String?
 
         @Flag(
-            help:
-                "Go on with the interrupted creation of this name; with --iso, --ipsw or --image <path> when osmatesd needs the file again."
+            help: ArgumentHelp(
+                "Go on with the interrupted creation of this name; with --iso, --ipsw\(androidOption) or "
+                    + "--image <path> when osmatesd needs the file again.")
         )
         var resume = false
 
@@ -321,6 +337,20 @@ extension VirtualMachineCommand {
             }
             if iso != nil, ipsw != nil {
                 throw ValidationError("Name one installation file: --iso for Windows or --ipsw for macOS.")
+            }
+            // As ArgumentParser refuses an option it doesn't know.
+            if androidImage != nil, !GuestOperatingSystem.offersAndroid {
+                throw ValidationError("Unknown option '--android-image'")
+            }
+            if androidImage != nil, iso != nil || ipsw != nil {
+                throw ValidationError("--android-image goes with neither --iso nor --ipsw.")
+            }
+            if GuestOperatingSystem.offersAndroid, !resume,
+                (androidImage != nil) != (image == MachineTemplate.androidID)
+            {
+                throw ValidationError(
+                    "\(MachineTemplate.androidID) and --android-image go together: add --image "
+                        + "\(MachineTemplate.androidID), or the zip of a public Android build.")
             }
             let reference = try Self.reference(image)
             if checksum != nil {
@@ -375,7 +405,7 @@ extension VirtualMachineCommand {
                 imagePath = path
             }
             // osmatesd reads the file through the descriptor the CLI hands it (ADR-0047).
-            let media = try (iso ?? ipsw ?? imagePath).map { path in
+            let media = try (iso ?? ipsw ?? androidImage ?? imagePath).map { path in
                 try HandedFiles.open(URL(filePath: (path as NSString).expandingTildeInPath))
             }
             var requested: MachineRequest?
@@ -1125,6 +1155,9 @@ extension VirtualMachineCommand {
                     case .installationMedia:
                         "\(template.title), from the ISO image that --iso names, which Microsoft offers at "
                             + OSMatesLink.windowsArm64Download.url.absoluteString
+                    case .androidImage:
+                        "\(template.title), from the zip that --android-image names, of a public build at "
+                            + OSMatesLink.androidBuilds.url.absoluteString
                     case .otherApp:
                         "\(template.title), with `osmates vm import`"
                     case .installerDisc:

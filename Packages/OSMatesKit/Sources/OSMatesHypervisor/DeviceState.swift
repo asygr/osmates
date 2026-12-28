@@ -26,6 +26,7 @@ indirect enum DeviceState: Codable, Equatable, Sendable {
     case rootPort(PCIRootPort.SavedState)
     case xhci(XHCIController.SavedState)
     case nvme(NVMeController.SavedState)
+    case block(VirtioBlock.SavedState)
     case gpu(VirtioGPU.SavedState)
     case acceleratedGPU(AcceleratedVirtioGPU.SavedState)
     case network(VirtioNet.SavedState)
@@ -34,6 +35,9 @@ indirect enum DeviceState: Codable, Equatable, Sendable {
     case console(VirtioConsole.SavedState)
     case entropy(VirtioEntropy.SavedState)
     case balloon(VirtioBalloon.SavedState)
+    case input(VirtioInput.SavedState)
+    case sound(VirtioSound.SavedState)
+    case media(VirtioMedia.SavedState)
     case hid(USBHIDDevice.SavedState)
     case serialPort(USBSerialPort.SavedState)
     case massStorage(USBMassStorage.SavedState)
@@ -58,6 +62,7 @@ indirect enum DeviceState: Codable, Equatable, Sendable {
         case .rootPort: "the PCI Express root port"
         case .xhci: "the USB controller"
         case .nvme: "an NVMe controller"
+        case .block: "a virtio disk"
         case .gpu: "the virtio GPU"
         case .acceleratedGPU: "the virtio GPU with 3D acceleration"
         case .network: "the virtio network device"
@@ -66,6 +71,9 @@ indirect enum DeviceState: Codable, Equatable, Sendable {
         case .console: "the virtio console"
         case .entropy: "the virtio entropy device"
         case .balloon: "the virtio balloon"
+        case .input: "a virtio input device"
+        case .sound: "the virtio sound device"
+        case .media: VirtioMedia.name
         case .hid: "a USB HID device"
         case .serialPort: "the USB serial port"
         case .massStorage: "a USB DVD-ROM drive"

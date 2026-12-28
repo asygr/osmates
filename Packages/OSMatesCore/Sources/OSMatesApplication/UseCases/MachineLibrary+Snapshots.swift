@@ -231,6 +231,7 @@ extension MachineLibrary {
         if firmwareBack {
             current.firmware = snapshot.firmware
         }
+        if let android = snapshot.android { current.takeAndroid(android) }
         // The guest's drivers are the snapshot's; a revert that takes the app's set away keeps it from installing by
         // itself again (ADR-0114).
         let set = WindowsDriverSet.current.id

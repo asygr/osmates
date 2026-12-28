@@ -783,9 +783,9 @@ public final class MachineSettingsModel {
         info?.forwards ?? []
     }
 
-    // The guest agent carries them, so a system without one has none (ADR-0207).
+    // They go through the guest's agent or Android's adbd, and FreeBSD has neither (ADR-0207).
     public var offersForwards: Bool {
-        configuration?.operatingSystem.hasGuestAgent != false
+        configuration?.operatingSystem.answersRequests != false
     }
 
     // The sheet's check as the person types; osmatesd checks the forward again, with those of other machines.

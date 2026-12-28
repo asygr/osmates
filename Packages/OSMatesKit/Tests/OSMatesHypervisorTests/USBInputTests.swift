@@ -649,6 +649,12 @@ import Testing
         }
     }
 
+    @Test(arguments: Key.androidButtons) func androidsButtonsAreRefused(key: Key) async {
+        await #expect(throws: InputError.unsupportedKey(key)) {
+            _ = try await keyboardReports(of: .press(Keystroke(key)))
+        }
+    }
+
     @Test(.timeLimit(.minutes(1))) func f13ReachesTheKeyboardReport() async throws {
         let reports = try await keyboardReports(of: .press(Keystroke(.f13)))
 

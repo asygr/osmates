@@ -2,6 +2,7 @@ import CryptoKit
 import Darwin
 import Foundation
 import Hypervisor
+import OSMatesAndroidDisks
 import OSMatesApplication
 import OSMatesDomain
 import OSMatesGPU
@@ -49,7 +50,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     private var resettable: [any Resettable] = []
     private var deviceTree = Data()
     let gate = MachineGate()
-    private var disks: [NVMeController] = []
+    private var disks: [any MachineDisk] = []
     private var tpm: (any TPMDevice)?
     private var realTimeClock: PL031?
     private let guestRAM: GuestRAM
@@ -68,7 +69,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     let cursorShapes = GuestCursorShapes()
     // Which ports have a monitor, and the desktop's layout the pointer maps by (ADR-0226).
     private let desktop: Mutex<DesktopState>
-    private var gpu: (any MachineGPU)?
+    private(set) var gpu: (any MachineGPU)?
     private(set) var hostVisible: HostVisibleRegion?
     private(set) var framebuffer: HostVisibleRegion?
     // Starts the renderer of the accelerated GPU, which the worker hands the engine (ADR-0193).
@@ -81,6 +82,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     // After `start`, `network` changes only under `running`'s lock.
     private var network: Network?
     private var networkDevice: VirtioNet?
+    private var spareNetworkDevices: [VirtioNet] = []
     // The shares' file server, from creation on, and its device (ADR-0043).
     private let fileServer: HypervisorEngine.FileServer?
     private var fileSystem: VirtioFileSystem?
@@ -91,9 +93,19 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     private var socket: VirtioSocket?
     // A Linux guest's hvc0, and the installer's console input that answers its prompts (ADR-0223).
     private var virtioConsole: VirtioConsole?
+    // An Android machine's devices in place of a PC's.
+    private let android: AndroidBoard?
+    // Off in a trial, which brings its own board and settings.
+    private let writesAndroidSettings: Bool
+    private var androidServices: AndroidServices?
     private var entropy: VirtioEntropy?
     // Takes back the memory a Linux guest no longer uses (ADR-0294).
     private var balloon: VirtioBalloon?
+    // An Android machine's touchscreens, keyboard and sound device, in place of the USB ones (ADR-0295).
+    private var touch: TouchInput?
+    private var virtioSound: VirtioSound?
+    // An Android machine's camera, in place of the USB one (ADR-0296).
+    private(set) var virtioMedia: VirtioMedia?
     private var consolePrompts: ConsolePrompts?
     private let guestAgent: HypervisorEngine.GuestAgentEndpoint?
     // The Mac's battery, which the battery and the AC adapter follow, notified through the event selector (ADR-0050).
@@ -160,9 +172,11 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         nestedVirtualization: (any NestedVirtualizationSupport)? = nil,
         linearTextures: (any LinearTextureSupport)? = nil, fastestScreenRate: HypervisorEngine.ScreenRate? = nil,
         macOS: HostMacOS = .everyFeature, tpmSeal: TPMSeal? = nil, changes: DiskChangeTracking? = nil,
-        diskChangeFiles: (any DiskChangeFiles)? = nil
+        diskChangeFiles: (any DiskChangeFiles)? = nil, android: AndroidBoard? = nil
     ) throws {
         self.spec = spec
+        self.android = android ?? (spec.guestSystem == .android ? AndroidBoard() : nil)
+        writesAndroidSettings = android == nil && spec.guestSystem == .android
         self.tpmSeal = tpmSeal
         handedChanges = changes
         self.diskChangeFiles = diskChangeFiles
@@ -190,7 +204,9 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         (self.events, self.continuation) = (events, continuation)
         drives = try Self.opticalDrives(of: spec, discs: discs, identity: identity, events: continuation)
         self.sound = MachineSound(settings: spec.sound ?? .quiet, host: sound) { continuation.yield($0) }
-        self.camera = MachineCamera(settings: spec.camera ?? .off, host: camera) { continuation.yield($0) }
+        self.camera = MachineCamera(
+            settings: spec.camera ?? .off, isInGuest: android == nil || spec.hasAndroidCamera, host: camera
+        ) { continuation.yield($0) }
         let faults = ConsoleFaults { continuation.yield(.guestKernelFault($0)) }
         self.faults = faults
         console = try spec.serialConsoleLog.map { log in
@@ -365,28 +381,71 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         let supply = PowerSupply(battery: battery) { events.raise($0) }
         genericEvents = events
         self.supply = supply
-        let sendMessage: @Sendable (UInt64, UInt32) -> Void = { address, data in
-            hv_gic_send_msi(address, data)
+        let functions = try makeFunctions(
+            graphics: graphics, screenRate: screenRate, isColdStart: !restoring,
+            setLine: { line, level in hv_gic_set_spi(firstSPI + line, level) },
+            sendMessage: { address, data in hv_gic_send_msi(address, data) })
+        let pci = PCIHost(devices: functions)
+
+        // Written where vCPU 0 enters the firmware, by `start` and each reset, never by a restore.
+        deviceTree = MachineDescription(
+            cpuCount: spec.cpuCount, memorySize: spec.memorySize, interruptController: interruptController,
+            tpm: tpm?.kind, highPCIMemory: graphics?.highWindow, el2: el2
+        ).deviceTree().encoded()
+
+        cpus = (0..<spec.cpuCount).map {
+            VirtualCPU(index: $0, processorID: processor.midr, machine: self, hasEL2: hasEL2, macOS: macOS)
         }
-        let legacyLines = PCILegacyLines { line, level in hv_gic_set_spi(firstSPI + line, level) }
+        running.withLock { $0 = true }
+        try await startThreads()
+        // Nothing below throws: the vCPUs wait for vCPU 0 to power on.
+        let configuration = FirmwareConfiguration(
+            base: MemoryMap.firmwareConfiguration, memory: ram, items: BootManagerWait.items,
+            files: [ramfb?.file].compactMap(\.self) + tables.files() + (generationCounter?.files ?? [])
+                + SMBIOSTables(spec: spec, processor: processor, caches: caches).files() + BootManagerWait.files)
+        let trustedPlatform: [any MMIODevice] = tpm.map { [$0, PhysicalPresence()] } ?? []
+        let highWindow: [any MMIODevice] =
+            graphics?.highWindow.map { [PCIMemoryWindow(host: pci, base: $0.lowerBound, size: UInt64($0.count))] } ?? []
+        bus = MMIOBus(
+            devices: [
+                code, variables, uart, realTimeClock, configuration, pci, PCIMemoryWindow(host: pci),
+                events, supply,
+            ] + trustedPlatform + highWindow)
+        let optional: [(any Resettable)?] = [ramfb, tpm, generationCounter, androidServices]
+        resettable = [code, variables, uart, configuration, pci, events] + optional.compactMap(\.self)
+        if !restoring {
+            followTheBattery()
+        }
+        isBuilt = true
+    }
+
+    // Everything on the PCI bus, by slot; calls nothing of Hypervisor.framework.
+    func makeFunctions(
+        graphics: EngineGraphics?, screenRate: Int?, isColdStart: Bool = false,
+        setLine: @escaping @Sendable (UInt32, Bool) -> Void,
+        sendMessage: @escaping @Sendable (UInt64, UInt32) -> Void
+    ) throws -> [Int: any PCIFunction & StatefulDevice] {
+        let legacyLines = PCILegacyLines(drive: setLine)
         func interruptLine(forSlot slot: Int, below: Bool = false) -> @Sendable (Bool) -> Void {
             legacyLines.line(forSlot: slot, below: below)
         }
         // Windows has no sleep state on the engine, and its installed USB devices stay where they were (ADR-0178).
         let usbBelowRootPort = spec.guestSystem != .windows
         let virtioPowerManaged = spec.guestSystem != .windows
+        let takesTouch = takesTouch
+        let spareNetworkCards = android?.spareNetworkCards ?? []
         let ports = try XHCIController.ports(
-            fixed: [input.keyboard, input.tablet, serialPort], discs: drives,
-            trailing: [USBAudioDevice(sound: sound), input.mouse])
+            fixed: takesTouch ? [serialPort] : [input.keyboard, input.tablet, serialPort], discs: drives,
+            trailing: takesTouch ? [] : [USBAudioDevice(sound: sound), input.mouse])
+        let guestClock: @Sendable () -> Duration = { [weak self] in self?.gate.guestTime ?? .zero }
+        let cameraWake: @Sendable (Duration, @escaping @Sendable () -> Void) -> Void = { [cameraWakes] delay, work in
+            cameraWakes.asyncAfter(deadline: .now() + .nanoseconds(Int(delay / .nanoseconds(1))), execute: work)
+        }
         // The camera comes and goes on its own port with its setting (ADR-0198).
         let cameraDevice =
-            spec.takesCamera
+            spec.takesCamera && android == nil
             ? USBVideoDevice(
-                source: camera, serial: identity.serial(of: "camera/0"),
-                now: { [weak self] in self?.gate.guestTime ?? .zero },
-                after: { [wakes = cameraWakes] delay, work in
-                    wakes.asyncAfter(deadline: .now() + .nanoseconds(Int(delay / .nanoseconds(1))), execute: work)
-                }) : nil
+                source: camera, serial: identity.serial(of: "camera/0"), now: guestClock, after: cameraWake) : nil
         self.cameraDevice = cameraDevice
         // The security key, while its setting is on, with the passkeys its file holds (ADR-0199).
         let securityKey = try spec.securityKey.map { file in
@@ -417,9 +476,13 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         guard
             let slots = PCISlots(
                 diskCount: diskSpecs.count, socket: linuxDevices, console: linuxDevices, entropy: linuxDevices,
-                balloon: linuxDevices)
+                balloon: linuxDevices, inputs: takesTouch ? displays.count + 1 : 0, sound: takesTouch,
+                media: android != nil && spec.hasAndroidCamera, spareNetworks: spareNetworkCards.count)
         else {
-            throw HypervisorError.unsupported("more than \(PCISlots.diskLimit - (linuxDevices ? 3 : 0)) disks")
+            let taken =
+                (linuxDevices ? 3 : 0) + (takesTouch ? displays.count + 2 : 0)
+                + (android == nil ? 0 : 1) + spareNetworkCards.count
+            throw HypervisorError.unsupported("more than \(PCISlots.diskLimit - taken) disks")
         }
         var functions: [Int: any PCIFunction & StatefulDevice] = [
             PCISlots.usb:
@@ -428,19 +491,42 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         let storages = try diskSpecs.map { try FileBlockStorage(url: $0.image, readOnly: $0.readOnly) }
         let tracker = Self.tracker(of: zip(diskSpecs, storages), changes: handedChanges, files: diskChangeFiles)
         diskChangeTracker = tracker
+        var lock = android?.lock ?? .init()
         for (index, disk) in diskSpecs.enumerated() {
             let file = storages[index]
             let storage: any BlockStorage =
                 if !disk.readOnly, let mark = tracker?.marking(disk.image) {
                     TrackedBlockStorage(file, mark: mark)
                 } else { file }
-            let controller = NVMeController(
-                memory: ram, storage: storage,
-                serial: "OSMATES\(index + 1)", namespaceUUID: identity.namespaceUUID(ofDisk: index),
-                subsystemUUID: identity.subsystemUUID(ofDisk: index),
-                interruptLine: interruptLine(forSlot: slots.disk(index)), sendMessage: sendMessage,
-                stalled: { [weak self] path in self?.holdForStorage(path, reason: .volumeFull(path: path)) },
-                recovered: { [weak self] in self?.releaseStorage(disk.image.path) })
+            if writesAndroidSettings, isColdStart {
+                // Its settings as they are at each cold start: a clone's serial number, a new size or density.
+                if index == 1 {
+                    lock.allowedByDevice = try AndroidDisks.configureInstance(
+                        storage, configuration: AndroidBootConfiguration(settings: .init(spec: spec)),
+                        signer: .testKey())
+                } else if index == 2 {
+                    try AndroidDisks.partitionData(storage)
+                }
+            }
+            let serial = "OSMATES\(index + 1)"
+            let stalled: @Sendable (String) -> Void = { [weak self] path in
+                self?.holdForStorage(path, reason: .volumeFull(path: path))
+            }
+            let recovered: @Sendable () -> Void = { [weak self] in self?.releaseStorage(disk.image.path) }
+            let controller: any MachineDisk =
+                if android == nil {
+                    NVMeController(
+                        memory: ram, storage: storage, serial: serial,
+                        namespaceUUID: identity.namespaceUUID(ofDisk: index),
+                        subsystemUUID: identity.subsystemUUID(ofDisk: index),
+                        interruptLine: interruptLine(forSlot: slots.disk(index)), sendMessage: sendMessage,
+                        stalled: stalled, recovered: recovered)
+                } else {
+                    VirtioBlock(
+                        memory: ram, storage: storage, serial: serial, queueCount: spec.cpuCount,
+                        powerManaged: virtioPowerManaged, interruptLine: interruptLine(forSlot: slots.disk(index)),
+                        sendMessage: sendMessage, stalled: stalled, recovered: recovered)
+                }
             disks.append(controller)
             functions[slots.disk(index)] = controller
         }
@@ -476,6 +562,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
                 memory: ram, width: size.width, height: size.height, scale: size.scale, system: spec.guestSystem,
                 highDynamicRange: spec.highDynamicRange == true, scanouts: displays.count,
                 ports: spec.hasDisplayPorts, connected: connectedDisplays.count,
+                blobs: spec.guestSystem == .android,
                 presented: { [weak self] scanout, width, height, isDrawn in
                     self?.displays[scanout].gpuPresented(width: width, height: height, isDrawn: isDrawn)
                 },
@@ -492,6 +579,14 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             }
             self.gpu = gpu
             functions[slot] = gpu
+        }
+        for (index, address) in spareNetworkCards.enumerated() {
+            let slot = slots.spareNetwork(index)
+            let device = VirtioNet(
+                memory: ram, macAddress: address, link: .unlinked(maximumFrameSize: 1514), isLinkUp: false,
+                powerManaged: virtioPowerManaged, interruptLine: interruptLine(forSlot: slot), sendMessage: sendMessage)
+            spareNetworkDevices.append(device)
+            functions[slot] = device
         }
         if let attachment = spec.network, let link = network?.link {
             let device = VirtioNet(
@@ -518,12 +613,14 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             let prompts = spec.consoleInput.map { words in
                 ConsolePrompts(words, type: { [weak self] reply in self?.virtioConsole?.receive(reply) })
             }
+            let first: VirtioConsole.Output = { [console] bytes in
+                console?.append(bytes, from: .virtio)
+                prompts?.read(bytes)
+            }
             let device = VirtioConsole(
                 memory: ram, powerManaged: virtioPowerManaged,
-                output: { bytes in
-                    console?.append(bytes, from: .virtio)
-                    prompts?.read(bytes)
-                }, interruptLine: interruptLine(forSlot: slot), sendMessage: sendMessage)
+                ports: android.map { consolePorts(of: $0, lock: lock) } ?? [first],
+                interruptLine: interruptLine(forSlot: slot), sendMessage: sendMessage)
             consolePrompts = prompts
             virtioConsole = device
             functions[slot] = device
@@ -535,6 +632,39 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             entropy = device
             functions[slot] = device
         }
+        if takesTouch {
+            let screens = displays.indices.map { index in
+                VirtioTouchscreen(
+                    memory: ram, index: index, width: specSize.width, height: specSize.height,
+                    powerManaged: virtioPowerManaged, interruptLine: interruptLine(forSlot: slots.input(index)),
+                    sendMessage: sendMessage)
+            }
+            let keyboard = VirtioKeyboard(
+                memory: ram, powerManaged: virtioPowerManaged,
+                interruptLine: interruptLine(forSlot: slots.input(screens.count)), sendMessage: sendMessage)
+            for (index, screen) in screens.enumerated() {
+                functions[slots.input(index)] = screen
+            }
+            functions[slots.input(screens.count)] = keyboard
+            touch = TouchInput(screens: screens, keyboard: keyboard)
+        }
+        if let slot = slots.sound {
+            let device = VirtioSound(
+                memory: ram, sound: sound, powerManaged: virtioPowerManaged,
+                guestClock: { [weak self] in self?.gate.guestTime ?? .zero },
+                interruptLine: interruptLine(forSlot: slot), sendMessage: sendMessage)
+            virtioSound = device
+            functions[slot] = device
+        }
+        // For the whole run: turned off meanwhile, its picture is black.
+        if let slot = slots.media {
+            let device = try VirtioMedia(
+                memory: ram, source: camera, window: graphics?.highWindow ?? MemoryMap.pciMemoryWindow,
+                now: guestClock, after: cameraWake, powerManaged: virtioPowerManaged,
+                interruptLine: interruptLine(forSlot: slot), sendMessage: sendMessage)
+            virtioMedia = device
+            functions[slot] = device
+        }
         if let slot = slots.balloon {
             let device = VirtioBalloon(
                 memory: ram, giveBack: { [guestRAM] in try guestRAM.giveBack(blockAt: $0) },
@@ -543,38 +673,17 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             balloon = device
             functions[slot] = device
         }
-        let pci = PCIHost(devices: functions)
+        return functions
+    }
 
-        // Written where vCPU 0 enters the firmware, by `start` and each reset, never by a restore.
-        deviceTree = MachineDescription(
-            cpuCount: spec.cpuCount, memorySize: spec.memorySize, interruptController: interruptController,
-            tpm: tpm?.kind, highPCIMemory: graphics?.highWindow, el2: el2
-        ).deviceTree().encoded()
-
-        cpus = (0..<spec.cpuCount).map {
-            VirtualCPU(index: $0, processorID: processor.midr, machine: self, hasEL2: hasEL2, macOS: macOS)
-        }
-        running.withLock { $0 = true }
-        try await startThreads()
-        // Nothing below throws: the vCPUs wait for vCPU 0 to power on.
-        let configuration = FirmwareConfiguration(
-            base: MemoryMap.firmwareConfiguration, memory: ram, items: BootManagerWait.items,
-            files: [ramfb?.file].compactMap(\.self) + tables.files() + (generationCounter?.files ?? [])
-                + SMBIOSTables(spec: spec, processor: processor, caches: caches).files() + BootManagerWait.files)
-        let trustedPlatform: [any MMIODevice] = tpm.map { [$0, PhysicalPresence()] } ?? []
-        let highWindow: [any MMIODevice] =
-            graphics?.highWindow.map { [PCIMemoryWindow(host: pci, base: $0.lowerBound, size: UInt64($0.count))] } ?? []
-        bus = MMIOBus(
-            devices: [
-                code, variables, uart, realTimeClock, configuration, pci, PCIMemoryWindow(host: pci),
-                events, supply,
-            ] + trustedPlatform + highWindow)
-        let optional: [(any Resettable)?] = [ramfb, tpm, generationCounter]
-        resettable = [code, variables, uart, configuration, pci, events] + optional.compactMap(\.self)
-        if !restoring {
-            followTheBattery()
-        }
-        isBuilt = true
+    private func consolePorts(of board: AndroidBoard, lock: AndroidOemLock.Settings) -> [VirtioConsole.Output] {
+        let services = AndroidServices(
+            lock: lock, location: board.location,
+            reply: { [weak self] port, bytes in self?.virtioConsole?.receive(bytes, onPort: port.rawValue) },
+            report: { [weak self] port, bytes in self?.virtioConsole?.offer(bytes, onPort: port.rawValue) })
+        androidServices = services
+        let ignored: VirtioConsole.Output = { _ in }
+        return AndroidConsole.allCases.map { services.output(of: $0) ?? board.outputs[$0] ?? ignored }
     }
 
     // Without them the guest is told of no cache, as before ADR-0076.
@@ -865,12 +974,17 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         gpu?.stop()
         usbPassthrough?.stop()
         usb?.stop()
+        touch?.stop()
+        virtioSound?.stop()
+        virtioMedia?.stop()
         sound.stop()
         camera.stop()
         securityKey?.stop()
         networkDevice?.stop()
+        for device in spareNetworkDevices { device.stop() }
         fileSystem?.stop()
         socket?.stop()
+        androidServices?.stop()
         virtioConsole?.stop()
         entropy?.stop()
         balloon?.stop()
@@ -1095,6 +1209,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             try display.restore(state)
         }
         let notifies = try saved.generation.map { try generationCounter?.restore($0) ?? false } ?? false
+        if let state = saved.android { androidServices?.restore(state) }
         input.releaseAfterRestore()
         followTheBattery()
         return notifies
@@ -1105,22 +1220,30 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         genericEvents?.quiesce()
         usb?.quiesce()
         networkDevice?.quiesce()
+        for device in spareNetworkDevices { device.quiesce() }
         gpu?.quiesce()
         fileSystem?.quiesce()
         socket?.quiesce()
         virtioConsole?.quiesce()
         entropy?.quiesce()
+        touch?.quiesce()
+        virtioSound?.quiesce()
+        virtioMedia?.quiesce()
         balloon?.quiesce()
     }
 
     private func resumeDevices() {
         balloon?.resume()
+        virtioSound?.resume()
+        virtioMedia?.resume()
+        touch?.resume()
         entropy?.resume()
         virtioConsole?.resume()
         socket?.resume()
         fileSystem?.resume()
         gpu?.resume()
         networkDevice?.resume()
+        for device in spareNetworkDevices { device.resume() }
         usb?.resume()
         genericEvents?.resume()
     }
@@ -1224,7 +1347,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     }
 
     private func state(of shown: MachineDisplay.Shown, display index: Int = 0) -> DisplayState {
-        let pointer = input.pointer.flatMap { $0.display == index ? $0 : nil }
+        let pointer = (touch.map(\.pointer) ?? input.pointer).flatMap { $0.display == index ? $0 : nil }
         return DisplayState(
             frame: shown.frame, width: shown.width, height: shown.height, pointer: pointer,
             isResizing: shown.isResizing, source: shown.isGPU ? .gpu : .firmware)
@@ -1238,6 +1361,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     // The frame is compared in the read whose size scales the points: the frame's display's, the first point's.
     public func perform(_ actions: [InputAction], shown frame: FrameID?) async throws {
         let map = try checkFrame(of: actions, frame)
+        if let touch { return try await touch.perform(actions, sizes: map.sizes) }
         try await input.perform(actions, map: map)
     }
 
@@ -1245,14 +1369,16 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     public func performViewInput(_ actions: [InputAction], shown frame: FrameID?, deadline: InputDeadline) async throws
     {
         let map = try checkFrame(of: actions, frame)
+        if let touch { return try await touch.perform(actions, sizes: map.sizes, deadline: deadline) }
         try await input.perform(actions, map: map, deadline: deadline)
     }
 
     public func performViewPointer(_ report: MouseReport, deadline: InputDeadline) async throws {
+        guard touch == nil else { throw Self.noMouse }
         try await input.perform(report, deadline: deadline)
     }
 
-    public var takesRelativePointer: Bool { get async { spec.display != nil } }
+    public var takesRelativePointer: Bool { get async { spec.display != nil && !takesTouch } }
     public var viewsShowPointer: Bool { get async { true } }
     public var scrollStep: Double {
         get async { max(input.wheelResolution(ofMouse: false).step, input.wheelResolution(ofMouse: true).step) }
@@ -1393,16 +1519,30 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
 
     // At the display's size, which the zoom's point is in.
     public func perform(_ windowPointer: WindowPointer) async throws {
+        if let touch {
+            guard case .touches(let points) = windowPointer else { throw Self.noMouse }
+            return try touch.touch(points, sizes: tabletMap().sizes)
+        }
         switch windowPointer {
         case .mouse(let report):
             try await input.perform(report)
         case .zoom(let point, let notches, let ends):
             try await input.zoom(at: point, notches: notches, ends: ends, map: tabletMap())
+        case .touches:
+            throw HypervisorError.unsupported("fingers on a machine without a touchscreen")
         }
+    }
+
+    private static let noMouse = HypervisorError.unsupported("a mouse on a machine with a touchscreen")
+
+    // Whether the machine has touchscreens, whose window then sends a trackpad's gestures as fingers (ADR-0295).
+    var takesTouch: Bool {
+        spec.guestSystem?.takesVirtioInputAndSound == true
     }
 
     public func releaseHeldInput() async {
         input.releaseAll()
+        touch?.releaseAll()
     }
 
     // MARK: - Display size (ADR-0044)
@@ -1472,6 +1612,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     // The GPU's scanout took a size of the engine's rule; Windows put its pointer somewhere of its own choosing.
     func displayShows(width: Int, height: Int) {
         input.forgetPointer()
+        touch?.displayShows(width: width, height: height)
         continuation.yield(.displayChanged(DisplaySpec(width: width, height: height, scale: display?.scale ?? 1)))
     }
 
@@ -1584,7 +1725,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
 
     // A command the guest sent before the hold may still be saving the TPM's state; then each disk's commands end and
     // are synced.
-    private func settle(_ quiesced: [NVMeController]) throws {
+    private func settle(_ quiesced: [any MachineDisk]) throws {
         while tpm?.isExecuting == true {
             if let stall = gate.read({ holds, _ in holds.stalls.first }) {
                 throw HypervisorError.snapshotFailed(stall.reason.cause)
@@ -1610,7 +1751,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         let saved = try processors.save(host: try ProcessorIdentity.host(midr: cpus[0].midr, features: [:]))
         let machine = MachineState.Machine(
             shape: try shape(), devices: try bus.devices.map { try $0.capture() }, displays: displays.map(\.saved),
-            generation: generationCounter?.saved)
+            generation: generationCounter?.saved, android: androidServices?.saved)
         let state = MachineState(
             engineRevision: engineRevision, savedAt: .now, hostBuild: MachineState.currentHostBuild,
             processor: saved.processor,
@@ -1666,6 +1807,11 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
 
     public func soundStatus() async -> SoundStatus? {
         sound.status()
+    }
+
+    // Where an Android machine says it is (ADR-0296).
+    func setLocation(_ place: AndroidLocation?) {
+        androidServices?.set(place)
     }
 
     // MARK: - Security key (ADR-0199)
@@ -1754,7 +1900,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     // A guest whose driver has not taken the device, or with nothing listening, is refused at once instead.
     static let socketAnswer = Duration.seconds(5)
 
-    private func openTransport(port: UInt32) async throws -> FileHandle {
+    func openTransport(port: UInt32) async throws -> FileHandle {
         switch transport {
         case .serialPort:
             return try serialPort.open()

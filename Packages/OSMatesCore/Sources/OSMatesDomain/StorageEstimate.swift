@@ -46,15 +46,17 @@ public struct InstallationFileInfo: Codable, Hashable, Sendable {
     public var windowsDefaults: WindowsSetup?
     // Where the firmware finds a Linux ISO's arm64 loader (ADR-0204).
     public var linuxLoader: String?
+    public var android: AndroidImage?
 
     public init(
         name: String, size: UInt64, windows: WindowsMediaReading? = nil, windowsDefaults: WindowsSetup? = nil,
-        linuxLoader: String? = nil
+        linuxLoader: String? = nil, android: AndroidImage? = nil
     ) {
         self.name = name
         self.size = size
         self.windows = windows
         self.windowsDefaults = windowsDefaults
         self.linuxLoader = linuxLoader
+        self.android = android
     }
 }

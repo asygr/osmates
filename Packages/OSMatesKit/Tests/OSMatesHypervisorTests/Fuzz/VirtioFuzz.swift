@@ -647,6 +647,20 @@ enum VirtioFuzz {
         input.flag() ? UInt32(input.choice(4)) : input.integer(UInt32.self)
     }
 
+    // A backing's entries, most of them in the GPU's part of memory.
+    static func entries(_ count: Int, _ input: inout FuzzInput) -> [UInt32] {
+        (0..<count).flatMap { _ -> [UInt32] in
+            let address: UInt64
+            switch input.choice(3) {
+            case 0: address = backing + UInt64(input.integer(UInt16.self)) * 16 % (1 << 20)
+            case 1: address = VirtioDriver.base + UInt64(memorySize) - UInt64(input.integer(UInt16.self))
+            default: address = input.integer(UInt64.self)
+            }
+            let length = input.flag() ? UInt32(input.choice(65)) * 4096 : input.integer(UInt32.self)
+            return [UInt32(truncatingIfNeeded: address), UInt32(truncatingIfNeeded: address >> 32), length, 0]
+        }
+    }
+
     // A command's fields as the input gives them, after its 24-byte header.
     static func request(_ input: inout FuzzInput) -> [UInt8] {
         let type = input.flag() ? Request.types[input.choice(Request.types.count)] : input.integer(UInt32.self)
@@ -676,16 +690,23 @@ enum VirtioFuzz {
         case 0x0106:
             let count = input.choice(5)
             words += [identifier(&input), input.flag() ? UInt32(count) : input.integer(UInt32.self)]
-            for _ in 0..<count {
-                let address: UInt64
-                switch input.choice(3) {
-                case 0: address = backing + UInt64(input.integer(UInt16.self)) * 16 % (1 << 20)
-                case 1: address = VirtioDriver.base + UInt64(memorySize) - UInt64(input.integer(UInt16.self))
-                default: address = input.integer(UInt64.self)
-                }
-                let length = input.flag() ? UInt32(input.choice(65)) * 4096 : input.integer(UInt32.self)
-                words += [UInt32(truncatingIfNeeded: address), UInt32(truncatingIfNeeded: address >> 32), length, 0]
-            }
+            words += entries(count, &input)
+        // The blob commands come by their number alone, so that the inputs of old seeds keep their meaning.
+        case 0x010C:
+            let count = input.choice(5)
+            words += [identifier(&input), input.flag() ? 1 : input.integer(UInt32.self)]
+            words += [input.flag() ? 2 : input.integer(UInt32.self)]
+            words += [input.flag() ? UInt32(count) : input.integer(UInt32.self), 0, 0]
+            let size = input.flag() ? UInt64(input.choice(65)) * 4096 : input.integer(UInt64.self)
+            words += [UInt32(truncatingIfNeeded: size), UInt32(truncatingIfNeeded: size >> 32)]
+            words += entries(count, &input)
+        case 0x010D:
+            rectangle()
+            words += [input.flag() ? UInt32(input.choice(4)) : input.integer(UInt32.self), identifier(&input)]
+            words += [side(&input), side(&input)]
+            words += [input.flag() ? Request.formats[input.choice(Request.formats.count)] : input.integer(UInt32.self)]
+            words += [0, input.flag() ? UInt32(input.integer(UInt16.self)) * 4 : input.integer(UInt32.self), 0, 0, 0]
+            words += [input.flag() ? UInt32(input.integer(UInt16.self)) : input.integer(UInt32.self), 0, 0, 0]
         case 0x010A:
             words += [input.flag() ? 0 : input.integer(UInt32.self), 0]
         case 0x0300, 0x0301:
@@ -705,17 +726,20 @@ enum VirtioFuzz {
 
     static let graphics = FuzzTarget(
         name: "virtio-gpu", maximumSize: 4096,
-        words: [0x0101, 0x0106, 0x0105, 4096, 16384, 0x8000_0000, 0xFFFF_FFFF, UInt64(VirtioGPU.resourceLimit)],
+        words: [
+            0x0101, 0x0106, 0x0105, 0x010C, 0x010D, 4096, 16384, 0x8000_0000, 0xFFFF_FFFF,
+            UInt64(VirtioGPU.resourceLimit),
+        ],
         seeds: graphicsSeeds
     ) { bytes in
         var input = FuzzInput(bytes)
-        let driving = Driving(maximums: [256, 256], offered: VirtioGPU.edidFeature)
+        let driving = Driving(maximums: [256, 256], offered: VirtioGPU.edidFeature | VirtioGPU.blobFeature)
         let sender = driving.driver.interruptSender
         // Four scanouts, so that every scanout id the guest names is read (ADR-0188).
         func makeDevice() -> VirtioGPU {
             VirtioGPU(
-                memory: driving.driver.memory, width: 1280, height: 800, scanouts: 4, limits: graphicsLimits,
-                interruptLine: sender.line, sendMessage: sender.message)
+                memory: driving.driver.memory, width: 1280, height: 800, scanouts: 4, blobs: true,
+                limits: graphicsLimits, interruptLine: sender.line, sendMessage: sender.message)
         }
         var device = makeDevice()
         driving.driver.attach(device)
@@ -936,6 +960,98 @@ enum VirtioFuzz {
             program.integer(UInt32(2))
         }
 
+        // Android's: two framebuffers in the guest's pages, one of them set on the scanout and flushed, a flip to the
+        // other, a save before its flush, the pages of the first let go and given again, and a cursor in a blob.
+        var android = Program(specific: specific)
+        android.start(sizes: [64, 16], vectors: true)
+        func unlisted(_ program: inout FuzzProgram, _ type: UInt32) {
+            program.flag(false)
+            program.integer(type)
+            program.flag(true)
+            program.integer(UInt32(9))
+        }
+        func pages(_ program: inout FuzzProgram, at offset: UInt16) {
+            program.choice(0, of: 3)
+            program.integer(offset)
+            program.flag(true)
+            program.choice(4, of: 65)
+        }
+        func framebuffer(_ value: Int, at offset: UInt16) {
+            request(&android) { program in
+                unlisted(&program, 0x010C)
+                program.choice(1, of: 5)
+                id(&program, value)
+                program.flag(true)
+                program.flag(true)
+                program.flag(true)
+                program.flag(true)
+                program.choice(4, of: 65)
+                pages(&program, at: offset)
+            }
+        }
+        func show(_ value: Int, stride: UInt16) {
+            request(&android) { program in
+                unlisted(&program, 0x010D)
+                rectangle(&program, 0, 0, 60, 32)
+                program.flag(true)
+                program.choice(0, of: 4)
+                id(&program, value)
+                side(&program, 60)
+                side(&program, 32)
+                program.flag(true)
+                program.choice(4, of: Request.formats.count)
+                program.flag(true)
+                program.integer(stride)
+                program.flag(true)
+                program.integer(UInt16(0))
+            }
+        }
+        func flush(_ value: Int) {
+            request(&android) { program in
+                header(&program, 0x0104)
+                rectangle(&program, 0, 0, 60, 16)
+                id(&program, value)
+            }
+        }
+        android.specific(GraphicsOperation.fill.rawValue)
+        android.program.integer(UInt16(0))
+        android.program.byte(0x5A)
+        android.program.integer(UInt16(32768))
+        framebuffer(1, at: 0)
+        framebuffer(2, at: 1024)
+        show(1, stride: 64)
+        flush(1)
+        android.specific(GraphicsOperation.image.rawValue)
+        android.program.choice(0, of: 4)
+        show(2, stride: 64)
+        android.specific(GraphicsOperation.restore.rawValue)
+        flush(2)
+        request(&android) { program in
+            header(&program, 0x0107)
+            id(&program, 1)
+        }
+        show(1, stride: 64)
+        request(&android) { program in
+            header(&program, 0x0106)
+            program.choice(1, of: 5)
+            id(&program, 1)
+            program.flag(true)
+            pages(&program, at: 2048)
+        }
+        show(1, stride: 128)
+        flush(1)
+        request(&android, queue: 1) { program in
+            header(&program, 0x0300)
+            program.integer(UInt32(10))
+            program.integer(UInt32(20))
+            id(&program, 2)
+            program.byte(1)
+            program.byte(1)
+        }
+        android.specific(GraphicsOperation.image.rawValue)
+        android.program.choice(0, of: 4)
+        android.specific(GraphicsOperation.restore.rawValue)
+
         // More backing entries than the device takes, some let go for others, then more resources than it takes.
         var crowded = Program(specific: specific)
         crowded.start(sizes: [64, 16])
@@ -982,7 +1098,7 @@ enum VirtioFuzz {
 
         return [
             FuzzSeed("desktop", desktop.program.bytes), FuzzSeed("refused", refused.program.bytes),
-            FuzzSeed("crowded", crowded.program.bytes),
+            FuzzSeed("android", android.program.bytes), FuzzSeed("crowded", crowded.program.bytes),
         ]
     }
 }

@@ -37,7 +37,7 @@ extension TeamMacReport {
     // ties it to no other team. Machines past the most a report holds are left out, by their `id`'s order.
     public static func make(from records: Records, key: SymmetricKey, id: String? = nil) -> TeamMacReport {
         let kept = records.machines.filter { !$0.isEphemeral }
-        let machines = kept.map { machine(of: $0, key: key, policy: records.policy) }.sorted { $0.id < $1.id }
+        let machines = kept.compactMap { machine(of: $0, key: key, policy: records.policy) }.sorted { $0.id < $1.id }
         // The service takes no report without the member, so an unreadable volume reads as 0.
         let freeGB = records.libraryFree.map { Int(min($0 / 10_000_000_000, 1_000_000)) * 10 } ?? 0
         return TeamMacReport(
@@ -69,10 +69,11 @@ extension TeamMacReport {
         return AuditExport(lastDay: ReportDay.text(last.time), ok: last.outcome == .exported)
     }
 
-    static func machine(of machine: MachineConfiguration, key: SymmetricKey, policy: ManagedPolicy) -> Machine {
+    static func machine(of machine: MachineConfiguration, key: SymmetricKey, policy: ManagedPolicy) -> Machine? {
+        guard let system = System(machine.operatingSystem) else { return nil }
         let origin = origin(of: machine, policy: policy)
         return Machine(
-            id: identifier(of: machine.id, key: key), system: System(machine.operatingSystem),
+            id: identifier(of: machine.id, key: key), system: system,
             version: version(of: machine), source: origin.source, catalogImage: origin.catalogImage,
             image: origin.image, egress: policy.narrowed(machine.egress ?? .open).mode,
             shares: !machine.shares.isEmpty && policy.allows(.allowShares),
@@ -138,7 +139,7 @@ extension TeamMacReport {
                 source: .catalog, catalogImage: matches(template.id, Pattern.catalogImage) ? template.id : nil)
         case .restoreImage: return Origin(source: .restoreImage)
         case .installationMedia, .installerDisc: return Origin(source: .disc)
-        case .diskImage, .otherApp: return Origin(source: .import)
+        case .diskImage, .otherApp, .androidImage: return Origin(source: .import)
         }
     }
 

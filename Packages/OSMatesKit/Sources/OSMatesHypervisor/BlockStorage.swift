@@ -3,7 +3,7 @@ import Foundation
 import Synchronization
 import os
 
-// The disk image behind an NVMe namespace (ADR-0046). Transfers and syncs block, so they run off the vCPU threads. They
+// The disk image behind an NVMe namespace or a virtio disk (ADR-0046). Transfers and syncs block, so they run off the vCPU threads. They
 // take host buffers, never guest memory, so a transfer the host holds up leaves the guest's memory alone (ADR-0052).
 protocol BlockStorage: AnyObject, Sendable {
     var size: UInt64 { get }
@@ -45,6 +45,27 @@ enum SyncResult: Equatable, Sendable {
     // ENOSPC or EDQUOT: blocks shared with a clone need room at the sync, not at the write.
     case full
     case failed(Int32)
+}
+
+// A disk of the machine's, whichever controller it is on: what a snapshot, a suspend and the machine's end ask of it.
+protocol MachineDisk: PCIFunction, StatefulDevice {
+    var path: String { get }
+    var isReadOnly: Bool { get }
+    var bytesWritten: UInt64 { get }
+    // Takes no more commands, waits for those taken, and syncs the image.
+    func quiesce() -> SyncResult
+    func resume()
+    // Once it returns no host call runs and no guest memory is touched.
+    func close()
+}
+
+extension Range<UInt64> {
+    // An end at the disk's rounds up: a punch past the image's end keeps its size.
+    func wholeBlocks(of block: UInt64, end: UInt64) -> Range<UInt64>? {
+        let lower = (lowerBound + block - 1) / block * block
+        let upper = upperBound == end ? (end + block - 1) / block * block : upperBound / block * block
+        return lower < upper ? lower..<upper : nil
+    }
 }
 
 // Through the host's cache, synchronized with F_FULLFSYNC as VZDiskImageSynchronizationMode.full does.
@@ -347,7 +368,7 @@ final class SynchronizationGroup: Sendable {
         guard let since = tally.since, tally.slow > 0 else { return nil }
         let longest = Double(tally.longest.components.seconds) + Double(tally.longest.components.attoseconds) / 1e18
         let seconds = Int((end - since).components.seconds)
-        return "NVMe \(name): \(tally.slow) of \(tally.syncs) syncs of the image took 1 s or more in \(seconds) s, "
+        return "\(name): \(tally.slow) of \(tally.syncs) syncs of the image took 1 s or more in \(seconds) s, "
             + "the longest \(String(format: "%.1f", longest)) s; \(tally.served) waiters needed no sync of their own"
     }
 }

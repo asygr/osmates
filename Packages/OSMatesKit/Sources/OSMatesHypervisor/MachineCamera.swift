@@ -4,9 +4,9 @@ import OSMatesApplication
 import OSMatesDomain
 import os
 
-// A machine's camera between its USB camera and the Mac's (ADR-0198). @unchecked Sendable: `lock` guards the state,
+// A machine's camera between the guest's and the Mac's (ADR-0198). @unchecked Sendable: `lock` guards the state,
 // and the device's calls under the controller's lock never wait, as the Mac's camera starts on a queue of its own.
-final class MachineCamera: USBVideoSource, @unchecked Sendable {
+final class MachineCamera: CameraFrameSource, @unchecked Sendable {
     private static let logger = Logger(subsystem: "com.osmates.OSMates", category: "hypervisor")
     // How often the state is looked at while the guest streams: the linger and the retry are counted by it.
     static let tick = Duration.milliseconds(250)
@@ -36,7 +36,7 @@ final class MachineCamera: USBVideoSource, @unchecked Sendable {
 
     // Without `perform`, the Mac's camera starts and stops on a queue of the camera's own, which also ticks.
     init(
-        settings: CameraSettings, host: HypervisorEngine.CameraHost?,
+        settings: CameraSettings, isInGuest: Bool = true, host: HypervisorEngine.CameraHost?,
         report: @escaping @Sendable (MachineEvent) -> Void,
         now: @escaping @Sendable () -> Duration = MachineSound.uptime,
         perform: (@Sendable (@escaping @Sendable () -> Void) -> Void)? = nil
@@ -53,7 +53,7 @@ final class MachineCamera: USBVideoSource, @unchecked Sendable {
             self.perform = { work in queue.async(execute: work) }
             self.queue = queue
         }
-        policy = CameraPolicy(setting: settings.on, access: host?.access() ?? .undetermined)
+        policy = CameraPolicy(setting: settings.on, access: host?.access() ?? .undetermined, isInGuest: isInGuest)
         if host == nil {
             policy.setHasCamera(false)
         }

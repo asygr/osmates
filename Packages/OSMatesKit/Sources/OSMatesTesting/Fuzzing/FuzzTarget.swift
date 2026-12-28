@@ -21,6 +21,8 @@ public struct FuzzTarget: Sendable {
     public var words: [UInt64]
     public var tokens: [[UInt8]]
     public var seeds: [FuzzSeed]
+    // What the first input would otherwise wait for, made before any input is timed.
+    public var prepare: @Sendable () -> Void = {}
     // The shape of libFuzzer's LLVMFuzzerTestOneInput (ADR-0103).
     public var run: @Sendable (UnsafeRawBufferPointer) -> Void
 

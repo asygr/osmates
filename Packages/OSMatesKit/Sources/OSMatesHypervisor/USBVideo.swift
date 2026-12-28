@@ -1,9 +1,9 @@
 import Foundation
 import OSMatesDomain
 
-// What the camera device takes its frames from: the machine's camera, between it and the Mac (ADR-0198). The device
-// calls these with the controller's lock held, so none waits.
-protocol USBVideoSource: AnyObject, Sendable {
+// What a camera device, USB or virtio-media, takes its frames from: the machine's camera, between it and the Mac
+// (ADR-0198). The device calls these with its controller's lock held, so none waits.
+protocol CameraFrameSource: AnyObject, Sendable {
     // The guest committed `stream`; `reading` is false for a restore, whose guest has yet to read it.
     func streamStarted(_ stream: CameraStream, reading: Bool)
     // The device left the guest, or the guest reset it.
@@ -25,7 +25,7 @@ final class USBVideoDevice: USBBuiltInDevice, @unchecked Sendable {
     private static var requests: USBStandardRequests { USBStandardRequests(alternateCounts: [1, 1]) }
 
     let speed = USBSpeed.high
-    private let source: any USBVideoSource
+    private let source: any CameraFrameSource
     private let serial: String
     // The guest's counter, which stands still while the machine holds the guest.
     private let now: @Sendable () -> Duration
@@ -53,7 +53,7 @@ final class USBVideoDevice: USBBuiltInDevice, @unchecked Sendable {
     }
 
     init(
-        source: any USBVideoSource, serial: String, now: @escaping @Sendable () -> Duration,
+        source: any CameraFrameSource, serial: String, now: @escaping @Sendable () -> Duration,
         after: @escaping @Sendable (Duration, @escaping @Sendable () -> Void) -> Void
     ) {
         self.source = source

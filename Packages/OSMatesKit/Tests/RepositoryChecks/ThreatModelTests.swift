@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesTesting
 import Testing
 
 // docs/threat-model.md against the fuzz corpus: every parser has a target with a corpus or a reason, and
@@ -68,6 +69,29 @@ import Testing
                     "\(name)")
             } else {
                 #expect(Self.hasRegularFile(in: Self.swiftCorpus.appending(path: name)), "\(name)")
+            }
+        }
+    }
+
+    // A target that runs: a module's registry names it, which each fuzz suite compares with FuzzCorpus.suites, and it has
+    // seeds.
+    @Test func everySwiftTargetIsRegisteredAndHasSeeds() {
+        let registered = Set(FuzzCorpus.suites.values.joined())
+        for name in targetNames where !name.hasPrefix("agent_") {
+            #expect(registered.contains(name), "\(name) is in no suite")
+            let seeds = Self.files(in: Self.swiftCorpus.appending(path: name)).filter { $0.hasPrefix("seed-") }
+            #expect(!seeds.isEmpty, "\(name) has no seeds")
+        }
+    }
+
+    @Test func everySurfaceOfAndroidHasATarget() {
+        let rows = section("Android's surfaces").filter { $0.hasPrefix("|") }.dropFirst(2)
+        #expect(!rows.isEmpty)
+        for row in rows {
+            let names = row.matches(of: /`([a-z0-9_-]+)`/).map { String($0.output.1) }
+            #expect(!names.isEmpty, "no target: \(row)")
+            for name in names {
+                #expect(targetNames.contains(name), "\(name) has no row in the Parsers table")
             }
         }
     }

@@ -42,7 +42,10 @@ struct AgentWorld {
         "/opt/homebrew/bin/codex", identifier: "codex", team: "2DC432GLL2", organization: "OpenAI OpCo, LLC")
 
     // `build` is what osmatesd runs and its machines record (ADR-0094); `gate` holds launches during an update.
-    init(build: AppBuild? = nil, gate: UpdateGate = UpdateGate(), imageCache: ImageCacheLocation? = nil) {
+    init(
+        build: AppBuild? = nil, gate: UpdateGate = UpdateGate(), imageCache: ImageCacheLocation? = nil,
+        offersAndroid: Bool = true
+    ) {
         updateGate = gate
         library = .fake(store: store, appBuild: build, imageCache: imageCache)
         let clock = clock
@@ -56,7 +59,9 @@ struct AgentWorld {
             processes: processes,
             access: access, processIdentifier: 1, version: "1",
             timing: VirtualMachineSupervisor.Timing(rejoinGrace: .milliseconds(10)), build: build, gate: gate)
-        queue = JobQueue(service: supervisor, output: FakeJobOutputStore(), host: files, startTimeout: .seconds(5))
+        queue = JobQueue(
+            service: supervisor, output: FakeJobOutputStore(), host: files, startTimeout: .seconds(5),
+            offersAndroid: offersAndroid)
         files.addFolder("/Users/me")
         files.addFolder("/Users/me/Downloads")
         files.addFolder("/Users/me/Documents")

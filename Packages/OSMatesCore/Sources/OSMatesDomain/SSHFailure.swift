@@ -7,6 +7,7 @@ public indirect enum SSHFailure: Codable, Hashable, Sendable, Worded {
     case notRunning(String)
     case noAgent(String, FailureReason)
     case freeBSD(String, user: String)
+    case android(String)
     case noServer(String)
     case serverStopped(String)
     case noHostKeys(String, GuestOperatingSystem)
@@ -47,6 +48,8 @@ public indirect enum SSHFailure: Codable, Hashable, Sendable, Worded {
                 takes the keys it was made with: run ssh \(user)@<address>, with the address after "bound to" in its \
                 console log.
                 """)
+        case .android(let machine):
+            words("\(machine) runs Android, which has no ssh server. Run commands in it with osmates vm exec.")
         case .noServer(let machine):
             words(
                 """
@@ -62,7 +65,7 @@ public indirect enum SSHFailure: Codable, Hashable, Sendable, Worded {
                 """)
         case .noHostKeys(let machine, .linux):
             words("\(machine) has no SSH host keys. Install openssh-server in the guest with its package manager.")
-        case .noHostKeys(let machine, .macOS):
+        case .noHostKeys(let machine, .macOS), .noHostKeys(let machine, .android):
             words("\(machine) has no SSH host keys, and ssh-keygen -A made none.")
         case .noHostKeys(let machine, .freeBSD):
             words("\(machine) has no SSH host keys. Start sshd in the guest: service sshd onestart.")

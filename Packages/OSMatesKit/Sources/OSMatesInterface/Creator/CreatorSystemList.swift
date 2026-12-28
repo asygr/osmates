@@ -62,7 +62,7 @@ struct CreatorSystemList: View {
         .dropDestination(for: URL.self, isEnabled: !creator.isCreating) { urls, _ in
             host.tookDrop(urls, "creator.systems")
             guard let url = urls.first(where: \.isFileURL) else { return }
-            dropped(host.opened(url, [.iso, .ipsw, .machine]))
+            dropped(host.opened(url, creator.openedKinds))
         }
         .dropConfiguration { _ in .oneFile }
         .accessibilityDropPoint(.center, description: Text("Create a machine from this file", bundle: .module))

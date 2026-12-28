@@ -470,6 +470,7 @@ public enum AuditDetail {
         case .run(let request): run(request)
         case .transfer(let request): transfer(request)
         case .clipboard(let request): clipboardTransfer(request)
+        case .installApp(_, let files): ["paths": .texts(files)]
         case .compactDisk: [:]
         case .growDisk(_, let size): ["size": AuditValue(size)]
         case .workspacePush(_, let workspace, let replace):
@@ -484,6 +485,7 @@ public enum AuditDetail {
         case .updateMacOS(_, let label, let install):
             ["install": AuditValue(install)].merging(label.map { ["label": AuditValue($0)] } ?? [:]) { _, new in new }
         case .updateFirmware(_, let withoutAgent): ["withoutAgent": AuditValue(withoutAgent)]
+        case .updateAndroid(_, let file): ["file": AuditValue(file)]
         case .moveImageCache(let request): ["folder": AuditValue(request.folder ?? "default")]
         // The credential's user alone, never its secret.
         case .pushTemplate(let request):
@@ -502,8 +504,8 @@ public enum AuditDetail {
         case .execute, .run, .createMachine, .resumeCreation, .clipboard, .pushTemplate, .pullTemplate: false
         case .cloneMachine, .deleteMachine, .startMachine, .suspend, .snapshot, .revert, .transfer, .compactDisk,
             .growDisk, .workspacePush, .workspaceDiff, .exportDisk, .moveMachine, .updateMacOS, .updateFirmware,
-            .moveImageCache, .roam, .sendMachine, .startFromDisk, .shutDown, .restart, .forceStop, .deleteSnapshot,
-            .undoSession, .signIn:
+            .updateAndroid, .moveImageCache, .roam, .sendMachine, .startFromDisk, .shutDown, .restart, .forceStop,
+            .deleteSnapshot, .undoSession, .signIn, .installApp:
             true
         }
     }
@@ -548,6 +550,7 @@ public enum AuditDetail {
             ]) { _, new in new }
         case .transfer(let transfer): transferResult(transfer)
         case .clipboard(let copy): ["bytes": AuditValue(copy.bytes), "items": AuditValue(copy.paths.count)]
+        case .installedApp(let app): ["bytes": AuditValue(app.bytes), "files": AuditValue(app.files)]
         case .compaction: [:]
         case .diskGrowth: [:]
         case .workspace: [:]

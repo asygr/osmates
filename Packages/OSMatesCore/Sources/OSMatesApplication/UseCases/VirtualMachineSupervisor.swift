@@ -361,6 +361,7 @@ public actor VirtualMachineSupervisor {
     var roamJobs: [VirtualMachineID: JobID] = [:]
     // Machines whose firmware a job updates, from its refusals to its last stop (ADR-0172).
     var updatingFirmware: [VirtualMachineID: JobID] = [:]
+    var updatingAndroid: [VirtualMachineID: JobID] = [:]
     // Each running machine's views, counted from the open's start (ADR-0174 point 1).
     private var remoteViews: [VirtualMachineID: [UUID: RemoteViewSlot]] = [:]
     private var viewersSequence: UInt64 = 0
@@ -1043,6 +1044,9 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     // after its snapshot (ADR-0114), and only a library machine has a security key, whose file its bundle's lock holds
     // (ADR-0199).
     public func start(_ spec: VirtualMachineSpec) async throws -> VirtualMachineStatus {
+        guard spec.guestSystem != .android || GuestOperatingSystem.offersAndroid else {
+            throw ServiceError.invalidInput("The spec file's guestSystem is not a system OSMates runs.")
+        }
         if spec.windowsDriverPass != nil {
             throw ServiceError.invalidInput(
                 "A spec file's machine installs no Windows drivers: a library machine's start does, after a snapshot.")
@@ -1064,6 +1068,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             let saved = suspensions?.held(at: SuspensionFiles(url: folder))?.suspension
             savedSound = saved?.frameworkSound
             spec.discController = saved?.discController
+            spec.cameraDevice = saved?.cameraDevice == true
         }
         return try await launch(spec, installation: nil, savedSound: savedSound)
     }
@@ -2356,6 +2361,12 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     ) async throws {
         let control = try await controllableMachine(id)
         do {
+            // Another system's keyboard has none of Android's buttons.
+            if records[id]?.spec.guestSystem != .android,
+                let button = actions.lazy.flatMap(\.keys).first(where: Key.androidButtons.contains)
+            {
+                throw InputError.unsupportedKey(button)
+            }
             for action in actions {
                 // Only the worker maps text to keystrokes (ADR-0115).
                 if case .keystrokes = action { throw InputError.invalidKeystrokes }
@@ -2660,6 +2671,9 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         guard machine.operatingSystem != .freeBSD else {
             throw ServiceError.invalidInput("FreeBSD machines from the library have no password to sign in with.")
         }
+        guard machine.operatingSystem != .android else {
+            throw ServiceError.invalidInput("Android machines have no password to sign in with.")
+        }
         guard let password = try await library.password(of: machine) else {
             throw ServiceError.noPassword(machine: machine.name)
         }
@@ -2876,10 +2890,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             throw ServiceError.invalidInput("\"\(GuestText.printable(user))\" is not an account name.")
         }
         // Its account takes the person's keys at its first boot; OSMates' key and the host key pin need the agent.
-        guard machine.operatingSystem.hasGuestAgent else {
-            throw ServiceError.sshUnavailable(
-                .ssh(.freeBSD(machine.name, user: machine.account.user)))
-        }
+        try Self.refuseSSHWithoutAgent(machine)
         try refuseWhileBusy(machine.id, name: machine.name)
         switch records[machine.id]?.status.state {
         case .starting?, .running?, .paused?:
@@ -2982,14 +2993,19 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     // A phone waits for an answer, so it is asked to come again instead of a minute's wait for cloud-init.
     private static let deviceSSH = SSHAccess.Timing(hostKeyWait: .seconds(15), pinsWhileSettingUp: false)
 
+    private static func refuseSSHWithoutAgent(_ machine: MachineConfiguration) throws {
+        switch machine.operatingSystem {
+        case .freeBSD: throw ServiceError.sshUnavailable(.ssh(.freeBSD(machine.name, user: machine.account.user)))
+        case .android: throw ServiceError.sshUnavailable(.ssh(.android(machine.name)))
+        case .linux, .macOS, .windows: break
+        }
+    }
+
     private func sshMachine(_ id: VirtualMachineID, as user: String?) async throws -> MachineConfiguration {
         guard let machine = try await lookUp(id.description).0 else {
             throw ServiceError.noSuchMachine(id.description)
         }
-        guard machine.operatingSystem.hasGuestAgent else {
-            throw ServiceError.sshUnavailable(
-                .ssh(.freeBSD(machine.name, user: machine.account.user)))
-        }
+        try Self.refuseSSHWithoutAgent(machine)
         if let user, !Self.isAccountName(user) {
             throw ServiceError.sshUnavailable(.ssh(.noAccount(user: GuestText.printable(user), machine: machine.name)))
         }
@@ -3309,12 +3325,16 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     private func isBusy(_ id: VirtualMachineID) -> Bool {
         compacting[id] != nil || growing[id] != nil || reverting.contains(id) || deleting.contains(id)
             || workspaceWork[id] != nil || moving[id] != nil || updatingFirmware[id] != nil
+            || updatingAndroid[id] != nil
     }
 
     // `job` passes its own firmware update's mark, for the snapshot, starts and stops it makes.
     func refuseWhileBusy(_ id: VirtualMachineID, name: String, except job: JobID? = nil) throws {
         if let updating = updatingFirmware[id], updating != job {
             throw ServiceError.firmwareUpdate(machine: name, .updating(job: updating))
+        }
+        if let updating = updatingAndroid[id], updating != job {
+            throw ServiceError.androidUpdateRefused(machine: name, .updating)
         }
         if let job = compacting[id] {
             throw ServiceError.diskBeingCompacted(name, job: job)

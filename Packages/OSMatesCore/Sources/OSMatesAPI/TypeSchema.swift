@@ -23,13 +23,27 @@ public final class TypeSchema {
     }
 
     public let context: SchemaContext
+    private let offersAndroid: Bool
     public private(set) var definitions: [String: JSONSchema] = [:]
     private var names: [String: ObjectIdentifier] = [:]
     private var placeholders: [ObjectIdentifier: Any] = [:]
     private var inProgress: Set<ObjectIdentifier> = []
 
-    public init(context: SchemaContext) {
+    public init(context: SchemaContext, offersAndroid: Bool = GuestOperatingSystem.offersAndroid) {
         self.context = context
+        self.offersAndroid = offersAndroid
+    }
+
+    private static let onlyAndroidHas: Set = ["install-app", "installedApp", "cameraDevice"]
+
+    // An enum's value, a case or a property that only an Android machine has is in no schema while OSMates doesn't
+    // offer Android.
+    public static func offers(_ name: String, android: Bool = GuestOperatingSystem.offersAndroid) -> Bool {
+        android || !(name.lowercased().contains("android") || onlyAndroidHas.contains(name))
+    }
+
+    func offers(_ name: String) -> Bool {
+        Self.offers(name, android: offersAndroid)
     }
 
     public static func document(for type: any Decodable.Type, context: SchemaContext) throws -> JSONSchema {
@@ -167,7 +181,7 @@ public final class TypeSchema {
     private func walk(_ type: any (EncodedCases & Decodable).Type, at path: [String]) throws -> (JSONSchema, Any) {
         var branches: [JSONSchema] = []
         var first: Any?
-        for name in Self.caseNames(of: type) {
+        for name in Self.caseNames(of: type) where offers(name) {
             if let value = Self.named(type, name) {
                 branches.append(.enumeration([name]))
                 first = first ?? value
@@ -216,7 +230,7 @@ public final class TypeSchema {
                 throw failure(type, path, "a case encodes as no string or integer; conform it to EncodedCases")
             }
             return decoded
-        }
+        }.filter { if case .string(let name) = $0 { offers(name) } else { true } }
         guard let first = cases.first else {
             throw failure(type, path, "it has no case")
         }
@@ -392,8 +406,10 @@ struct KeyedProbe<Key: CodingKey>: KeyedDecodingContainerProtocol {
 
     private func required<T: Decodable>(_ type: T.Type, _ key: Key) throws -> T {
         let here = path + [key.stringValue]
-        record.properties[key.stringValue] = try types.schema(for: type, at: here)
-        record.required.insert(key.stringValue)
+        if types.offers(key.stringValue) {
+            record.properties[key.stringValue] = try types.schema(for: type, at: here)
+            record.required.insert(key.stringValue)
+        }
         guard let value = try types.placeholder(of: type, at: here) as? T else {
             throw types.failure(type, here, "no placeholder of this type")
         }
@@ -401,6 +417,7 @@ struct KeyedProbe<Key: CodingKey>: KeyedDecodingContainerProtocol {
     }
 
     private func optional<T: Decodable>(_ type: T.Type, _ key: Key) throws -> T? {
+        guard types.offers(key.stringValue) else { return nil }
         record.properties[key.stringValue] = try types.schema(for: type, at: path + [key.stringValue])
         return nil
     }

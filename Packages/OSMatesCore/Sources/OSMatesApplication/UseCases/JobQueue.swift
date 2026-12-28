@@ -42,6 +42,7 @@ public actor JobQueue {
     private let moves: MachineMoves?
     private let askToShutDown: ShutDownRequest
     private let shutDownTimeout: Duration
+    nonisolated let offersAndroid: Bool
     private var entries: [JobID: Entry] = [:]
     private var follower: (@Sendable (JobChange) -> Void)?
 
@@ -52,10 +53,12 @@ public actor JobQueue {
         audit: (any AuditRecorder)? = nil, recording: (any SessionRecording)? = nil,
         macOSUpdates: MacOSUpdates? = nil, images: MachineImages? = nil, roaming: Roaming? = nil,
         moves: MachineMoves? = nil, shutDownTimeout: Duration = .seconds(180),
+        offersAndroid: Bool = GuestOperatingSystem.offersAndroid,
         askToShutDown: @escaping ShutDownRequest = { _ in
             throw ServiceError.controlFailed("This osmatesd can't ask a machine to shut down.")
         }
     ) {
+        self.offersAndroid = offersAndroid
         self.moves = moves
         self.shutDownTimeout = shutDownTimeout
         self.askToShutDown = askToShutDown
@@ -300,6 +303,11 @@ public actor JobQueue {
                     .perform(transfer, in: running(transfer.machine).id, progress: progress))
         case .clipboard(let transfer):
             return .clipboard(try await copyClipboardFiles(transfer, progress: progress))
+        case .installApp(let name, let files):
+            let machine = try await running(name)
+            return .installedApp(
+                try await AppInstall(service: service, host: host, note: silenceNote(of: id, machine: machine.name))
+                    .install(files, in: machine, progress: progress))
         case .compactDisk(let machine):
             let message: HostText = "Compacting the disk of \(host: machine)"
             await progress(JobProgress(fraction: 0, message: message))
@@ -331,6 +339,14 @@ public actor JobQueue {
                 try await service.updateFirmware(
                     named: machine, withoutAgent: withoutAgent, job: id,
                     progress: { await progress(JobProgress($0)) }))
+        case .updateAndroid(let machine, _):
+            defer { media?.closeAll() }
+            guard let file = media?.file else { throw ServiceError.invalidInput("An Android update takes its zip.") }
+            return .machine(
+                MachineDetails(
+                    try await service.updateAndroid(named: machine, from: file, job: id) {
+                        await progress(JobProgress(message: $0))
+                    }))
         case .moveImageCache(let request):
             return .imageCacheMoved(try await moveImageCache(request, job: id, progress: progress))
         case .pushTemplate(let request):
@@ -803,6 +819,12 @@ public actor JobQueue {
 
 extension JobQueue: JobService {
     public func startJob(_ request: JobRequest, media: HandedSource?) async throws -> JobStatus {
+        do {
+            try request.checkOffered(android: offersAndroid)
+        } catch {
+            media?.closeAll()
+            throw error
+        }
         try await gate.allowJob()
         // macOS Recovery runs no guest agent (ADR-0237).
         if case .startMachine(let name, .agent, let options) = request, options.inRecovery {
@@ -819,6 +841,11 @@ extension JobQueue: JobService {
             guard media?.file != nil else {
                 media?.closeAll()
                 throw ServiceError.invalidInput("An export writes into one file the client opened.")
+            }
+        case .updateAndroid:
+            guard media?.file != nil else {
+                media?.closeAll()
+                throw ServiceError.invalidInput("An Android update takes its zip.")
             }
         default:
             guard media == nil else { throw ServiceError.invalidInput("Only a creation takes an installation file.") }

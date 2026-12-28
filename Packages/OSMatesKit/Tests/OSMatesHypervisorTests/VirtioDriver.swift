@@ -145,6 +145,9 @@ final class VirtioDriver {
                 size: size, descriptors: descriptors, driverArea: descriptors + 0x4000,
                 deviceArea: descriptors + 0x5000)
             rings.append(ring)
+            // Flags and index: a second driver finds the first one's rings.
+            _ = memory.write(Data(count: 4), at: ring.driverArea)
+            _ = memory.write(Data(count: 4), at: ring.deviceArea)
             setCommon(0x16, UInt64(index), width: 2)
             setCommon(0x18, UInt64(size), width: 2)
             setCommon(0x20, ring.descriptors, width: 8)

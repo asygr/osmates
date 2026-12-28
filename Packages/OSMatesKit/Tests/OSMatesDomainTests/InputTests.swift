@@ -40,13 +40,22 @@ import Testing
         ("IntlYen", .intlYen), ("yen", .intlYen), ("keypad-comma", .keypadComma), ("NumpadComma", .keypadComma),
         ("KP_Comma", .keypadComma), ("lang1", .lang1), ("Lang1", .lang1), ("ImeOn", .lang1), ("Hangul", .lang1),
         ("Hangul_Mode", .lang1), ("lang2", .lang2), ("Eisu", .lang2), ("Eisu_toggle", .lang2), ("ImeOff", .lang2),
-        ("Hanja", .lang2), ("kana-mode", .kanaMode), ("KanaMode", .kanaMode), ("Hiragana_Katakana", .kanaMode),
+        ("Hanja", .lang2), ("kana-mode", .kanaMode), ("KanaMode", .kanaMode),
+        ("android-back", .androidBack), ("KEYCODE_BACK", .androidBack), ("KEYCODE_HOME", .androidHome),
+        ("AndroidRecents", .androidRecents), ("KEYCODE_APP_SWITCH", .androidRecents), ("back", .delete),
+        ("Hiragana_Katakana", .kanaMode),
         ("Katakana_Hiragana", .kanaMode), ("convert", .convert), ("Henkan", .convert), ("Henkan_Mode", .convert),
         ("non-convert", .nonConvert), ("NonConvert", .nonConvert), ("Muhenkan", .nonConvert),
         ("Zenkaku_Hankaku", .grave),
     ])
     func namesTheISOAndJISKeys(name: String, key: Key) {
-        #expect(Key(name: name) == key)
+        #expect(Key(name: name, offersAndroid: true) == key)
+    }
+
+    @Test func androidsButtonsAreNoKeysWhileItIsNotOffered() {
+        for name in ["android-back", "KEYCODE_HOME", "AndroidRecents"] {
+            #expect(Key(name: name, offersAndroid: false) == nil)
+        }
     }
 
     // かな is lang1 on a Mac's keyboard and kana-mode on a PC's, so the name alone says neither.

@@ -18,7 +18,8 @@ import Testing
         #expect(
             model.systems.map(\.id) == [
                 "Ubuntu", "Debian", "Fedora", "Omarchy", "CentOS Stream", "openSUSE Leap", "freebsd-15.1",
-                "linux-file", "macos", "macos-file", "windows", "import",
+                "linux-file", "macos", "macos-file", "windows",
+                "import",
             ])
         let choices = Dictionary(uniqueKeysWithValues: model.systems.map { ($0.id, $0.choices.map(\.id)) })
         #expect(choices["Ubuntu"] == ["ubuntu-26.04-desktop", "ubuntu-26.04", "ubuntu-26.04-server-iso"])

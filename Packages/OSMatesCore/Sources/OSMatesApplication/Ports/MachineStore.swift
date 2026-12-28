@@ -73,6 +73,11 @@ public protocol MachineStore: Sendable {
     func beginCreation(_ creation: MachineCreation, outOfBackups: Bool) async throws
     func updateCreation(_ creation: MachineCreation) async throws
     func creations() async throws -> [MachineCreation]
+    // An Android machine's disks and flash: the cached system disk cloned, the machine's own settings and its data blank
+    // for the worker's first start, and the bootloader of the app.
+    func stageAndroid(_ configuration: MachineConfiguration, systemDisk: URL) async throws
+    // A stopped Android machine's system disk replaced in one step by a clone of another, its other disks kept.
+    func replaceAndroidSystem(of id: VirtualMachineID, with systemDisk: URL) async throws
     // A Linux or FreeBSD machine's root disk, cloned from the base image and grown, with its seed and configuration.
     func stage(
         _ configuration: MachineConfiguration, rootDiskFrom baseImage: URL, seed: MachineSeed, firmware: UEFIFirmware?
@@ -283,6 +288,13 @@ public protocol ImageProvider: Sendable {
     // What a handed Windows ISO holds, read through its descriptor in a process of its own before anything is copied
     // (ADR-0115).
     func windowsMedia(of file: HandedFile) async throws -> WindowsMediaReading
+    func androidImage(of file: HandedFile) async throws -> AndroidImageReading
+    // A handed Android image's zip, checked against its own verified boot data in a process of its own and kept as the
+    // system disk its machines clone, under the zip's digest; with `digest` an entry is found without the file
+    // (ADR-0298).
+    func androidSystem(
+        file: HandedFile?, name: String, digest: FileDigest?, limit: UInt64, progress: @escaping ImageProgress
+    ) async throws -> AndroidSystemDisk
     // Where the firmware finds an arm64 loader on a handed ISO, read as the disk Virtualization.framework shows it
     // through its descriptor in the unpacker's process (ADR-0204).
     func installerDisc(of file: HandedFile) async throws -> DiskImageInfo
@@ -394,6 +406,20 @@ public struct BaseImage: Hashable, Sendable {
         self.url = url
         self.digest = digest
         self.info = info
+    }
+}
+
+public struct AndroidSystemDisk: Hashable, Sendable {
+    public var url: URL
+    public var digest: FileDigest
+    public var size: UInt64
+    public var image: AndroidImage
+
+    public init(url: URL, digest: FileDigest, size: UInt64, image: AndroidImage) {
+        self.url = url
+        self.digest = digest
+        self.size = size
+        self.image = image
     }
 }
 

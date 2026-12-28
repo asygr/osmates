@@ -209,6 +209,9 @@ public struct MachineImageLayout: Hashable, Sendable {
         } catch {
             throw refused("its settings are not a machine's: \(error)")
         }
+        guard machine.operatingSystem != .android || GuestOperatingSystem.offersAndroid else {
+            throw refused("its settings name no system OSMates runs")
+        }
         guard sizes[MachineImageFormat.rootDisk] == machine.diskSize else {
             throw refused("its disk is not the size its settings give")
         }
@@ -223,7 +226,7 @@ public struct MachineImageLayout: Hashable, Sendable {
         let needed: [String] =
             switch machine.operatingSystem {
             case .macOS: ["hardware-model.bin", "auxiliary-storage.bin"]
-            case .windows, .freeBSD: ["firmware.fd", "nvram.bin"]
+            case .windows, .freeBSD, .android: ["firmware.fd", "nvram.bin"]
             case .linux: []
             }
         for path in needed where sizes[path] == nil {

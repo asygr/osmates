@@ -57,7 +57,7 @@ final class USBInput: Sendable {
     }
 
     // A request's key presses, and the time its keyboard spent waiting for the guest and the pace (ADR-0066).
-    private final class Typing {
+    final class Typing {
         let budget: Duration
         let presses: Int
         var waited = Duration.zero
@@ -422,6 +422,7 @@ final class USBInput: Sendable {
 
     // A key goes down only within its request's budget; a key up always goes, so that nothing stays down.
     private func down(_ key: Key, _ typing: Typing) async throws {
+        guard !Key.androidButtons.contains(key) else { throw InputError.unsupportedKey(key) }
         try await keyboardTurn(typing)
         guard typing.waited <= typing.budget else {
             throw InputError.keysTakenTooSlowly(pressed: typing.pressed, of: typing.presses)

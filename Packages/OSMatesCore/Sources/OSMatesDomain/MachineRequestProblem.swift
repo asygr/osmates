@@ -134,6 +134,7 @@ public struct MachineRequestProblem: Codable, Hashable, Sendable, Worded {
         // A machine whose system is not set up by OSMates, or an agent's template; a macOS machine OSMates does not set
         // up asks in Setup Assistant (ADR-0125, ADR-0221).
         case localeNotForSystem
+        case accountNotForSystem
         case localeNeedsSetUp
         // A Windows machine from another app (ADR-0117).
         case machineRequired
@@ -468,6 +469,8 @@ public struct MachineRequestProblem: Codable, Hashable, Sendable, Worded {
                 None of these layouts types ASCII, so US joins them: give at most \(maximum), or one that types \
                 ASCII.
                 """)
+        case .accountNotForSystem:
+            words("Android has no account that OSMates makes: leave out the user name, password and SSH keys.")
         case .localeNotForSystem:
             words(
                 """
@@ -558,13 +561,13 @@ extension MachineRequest {
         }
         if let shares, !shares.isEmpty {
             check(.shares) {
-                guard template.system.hasGuestAgent else { throw NoGuestAgentError.shares }
+                guard template.system.takesSharedFolders else { throw NoGuestAgentError.shares }
                 try SharedFolder.validate(shares)
             }
         }
         if let forwards, !forwards.isEmpty {
             check(.forwards) {
-                guard template.system.hasGuestAgent else { throw NoGuestAgentError.forwards }
+                guard template.system.answersRequests else { throw NoGuestAgentError.forwards }
                 try PortForward.validate(forwards)
             }
         }
@@ -621,6 +624,9 @@ extension MachineRequest {
         problems += Self.nameProblems(
             names: MachineNames(name: name, hostName: hostName ?? derivedHostName(template: template)),
             hostNameGiven: hostName != nil, template: template, taken: taken)
+        if !template.system.hasAccount, user != nil || password != nil || !authorizedKeys.isEmpty {
+            problems.append(MachineRequestProblem(.user, .accountNotForSystem))
+        }
         // An imported Linux or macOS account is the one it has, by POSIX's portable rule (ADR-0147 point 3).
         if let user, !(template.source == .otherApp && template.system == .windows) {
             let valid =
@@ -751,7 +757,7 @@ extension MachineRequest {
         switch template.system {
         case .windows:
             return []
-        case .freeBSD:
+        case .freeBSD, .android:
             return [MachineRequestProblem(.language, .localeNotForSystem)]
         case .linux:
             guard template.takesLocale else { return [MachineRequestProblem(.language, .localeNotForSystem)] }

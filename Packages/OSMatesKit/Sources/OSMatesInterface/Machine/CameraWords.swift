@@ -23,6 +23,7 @@ public enum CameraWords {
         case .heldForAgent:
             String(localized: "Held while an agent drives the machine: the machine sees black", bundle: .module)
         case .unavailable: String(localized: "The Mac’s camera did not start", bundle: .module)
+        case .nextStart: String(localized: "The machine gets the camera the next time it starts", bundle: .module)
         }
     }
 
@@ -31,7 +32,7 @@ public enum CameraWords {
         switch state {
         case .live: "video.fill"
         case .asking, .denied, .heldForAgent, .unavailable: "video.slash"
-        case .idle, .off, nil: "video"
+        case .idle, .off, .nextStart, nil: "video"
         }
     }
 }

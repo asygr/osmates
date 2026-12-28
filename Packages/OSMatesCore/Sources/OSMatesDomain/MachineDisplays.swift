@@ -131,6 +131,7 @@ extension DisplayCountAvailability {
         case (_, .macOS): return .oneDisplay(.macOS)
         case (_, .windows): return .oneDisplay(.windows)
         case (_, .freeBSD): return .oneDisplay(.freeBSD)
+        case (_, .android): return .oneDisplay(.otherSystem)
         case (.hypervisor, .linux): return .offered
         case (.hypervisor, nil): return .oneDisplay(.otherSystem)
         case (.virtualization, .linux), (.virtualization, nil):

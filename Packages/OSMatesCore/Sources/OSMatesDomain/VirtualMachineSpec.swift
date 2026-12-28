@@ -68,6 +68,9 @@ public struct VirtualMachineSpec: Codable, Hashable, Sendable, Identifiable {
     public var sound: SoundSettings?
     // An engine machine's camera, which a spec file may leave out for off (ADR-0198).
     public var camera: CameraSettings?
+    // Whether an Android run has its camera's device, whatever the setting became since: a cold start goes by the
+    // setting, and a restore takes the saved run's, which its memory holds (ADR-0296).
+    public var cameraDevice: Bool?
     // An engine machine's security key while it is on: its sealed passkeys in the bundle, which only a library
     // machine has (ADR-0199).
     public var securityKey: URL?
@@ -504,6 +507,11 @@ public struct VirtualMachineSpec: Codable, Hashable, Sendable, Identifiable {
 
     public var takesSecurityKey: Bool {
         boot.engine.has(.securityKey, for: system)
+    }
+
+    // Android finds a camera only while it starts, and its camera service can stop a start that has one (ADR-0296).
+    public var hasAndroidCamera: Bool {
+        guestSystem == .android && (cameraDevice ?? (camera?.on == true))
     }
 
     // A spec file's `vm info` has no lines for its settings, so its facts name those it turns on.

@@ -33,6 +33,7 @@ public enum DiskGrowthError: Error, Codable, Hashable, Sendable {
     case smaller(current: UInt64)
     case notWholeMiB
     case tooLarge(maximum: UInt64)
+    case notOnAndroid
 
     public func description(of machine: String, in words: Wording = .english) -> String {
         switch self {
@@ -46,6 +47,8 @@ public enum DiskGrowthError: Error, Codable, Hashable, Sendable {
             words("A disk grows in whole MiB.")
         case .tooLarge(let maximum):
             words("A disk grows to \(words.binarySize(maximum)) at most.")
+        case .notOnAndroid:
+            words("Android does not grow its data into a larger disk. Create a machine with the size you need.")
         }
     }
 }

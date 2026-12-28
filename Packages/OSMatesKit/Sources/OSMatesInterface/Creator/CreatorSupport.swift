@@ -65,6 +65,7 @@ extension InstallationFileKind {
         case .iso: UTType(importedAs: "public.iso-image")
         case .ipsw: UTType(importedAs: "com.apple.itunes.ipsw")
         case .diskImage: .data
+        case .androidImage: .zip
         case .machine: .item
         }
     }

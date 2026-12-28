@@ -124,6 +124,7 @@ side:
 | `osmatesd` | the person | hardened runtime, Enhanced Security's runtime protections, `com.apple.security.virtualization`; no App Sandbox | signatures and checksum lists of downloads, the agent's workspace stream, a macOS disk's GPT, a Linux disk's tables and ESP at a cold start, a guest's SSH host keys, the line each of its readers prints, a recorded program's output, which it writes as a cast, a recording's index, whose casts and videos it ends when an `osmatesd` before it left the recording open, programs' requests a worker relays from its guest ([ADR-0131](adr/0131-guest-initiated-snapshots-reverts-and-restarts.md)), the marks of changed chunks a roaming machine's worker leaves in its bundle ([ADR-0260](adr/0260-one-machine-on-several-macs.md) point 18), HTTP/1.1 requests from granted guests and the answers and WebSocket frames of the services they reach through its credential proxy ([ADR-0160](adr/0160-proxy-credentials.md)), GitHub's REST API answers for runner pools, bounded and never followed through a redirect ([ADR-0184](adr/0184-ci-jobs-in-throwaway-clones.md)), and in the official app the account service's answers, its entitlements, a sign-in's callback address and activation files ([ADR-0212](adr/0212-account-sign-in-and-entitlements.md)) | requests and jobs in flight and their handles ([ADR-0031](adr/0031-long-operations-run-as-jobs.md) point 9); machines go on and their workers rejoin ([ADR-0010](adr/0010-workers-rejoin-a-restarted-daemon.md)); downloads resume | the person's account |
 | `osmatesd --unpack-image` | the person | as `osmatesd`; no sandbox ([ADR-0090](adr/0090-linux-machines-from-arm-disk-images.md)) | a downloaded or handed disk image: qcow2, tar, xz, raw, ASIF through `diskutil`, and its EFI boot files | one creation | the person's account |
 | `osmatesd --read-windows-media` | the person | as `osmatesd`; no sandbox; only its standard input and pipes, through posix_spawn with `POSIX_SPAWN_CLOEXEC_DEFAULT` ([ADR-0115](adr/0115-windows-installation-media-and-regional-settings.md)) | a handed Windows ISO: its UDF volume, `install.wim` or `install.esd` and their XML image list | one inspection or creation | the person's account |
+| `osmatesd --read-android-image` | the person | as `osmatesd`; no sandbox; only its standard input and pipes, through posix_spawn with `POSIX_SPAWN_CLOEXEC_DEFAULT`, and the folder it writes the images into | a handed Android image zip: its records, its verified boot data and its sparse images | one inspection or creation | the person's account |
 | `osmatesd --import-machine` | the person | as `osmatesd`; no sandbox; only the handed descriptors from 3 on and its pipes, through posix_spawn with `POSIX_SPAWN_CLOEXEC_DEFAULT` ([ADR-0117](adr/0117-imported-windows-machines-keep-system-uuid.md)), and `diskutil` for an ASIF disk, on a copy in the staging bundle ([ADR-0147](adr/0147-importing-machines-and-exporting-disks.md)) | another app's Windows, Linux or macOS machine folder: VMDK descriptors, extents and grains, expanding images and their DiskDescriptor.xml, qcow2, RAW, ASIF, a VMX file, config.plist, a macOS machine's hardware model, machine identifier and auxiliary storage, and the disks' EFI boot files and GPTs | one import | the person's account |
 | `osmatesd --latest-restore-image` | the person | as `osmatesd` | Apple's restore image catalog, read by Virtualization.framework ([ADR-0068](adr/0068-restore-image-lookup-process.md)) | one lookup | the person's account |
 | `osmatesd --login`, the login job | the person | as `osmatesd` | no guest bytes: its own session record and the library's `config.json` files, which `osmatesd` wrote ([ADR-0123](adr/0123-machine-start-at-login.md)) | that login's start of the machines set to start at login | the person's account |
@@ -161,7 +162,7 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   `IsochronousSchedule.swift`, `USBHID.swift`, `USBSecurityKey.swift` with `OSMatesSecurityKey/CTAPHID.swift`,
   `CBOR.swift` and `SecurityKeyAuthenticator.swift`, `USBSerialPort.swift`, `USBMassStorage.swift` with
   `OpticalDrive.swift`, `USBAudio.swift` with `MachineSound.swift`, `USBVideo.swift` and `UVC.swift` with
-  `MachineCamera.swift`, `NVMe.swift` with `NVMeQueues.swift`,
+  `MachineCamera.swift`, `VirtioMedia.swift` with `V4L2.swift`, `NVMe.swift` with `NVMeQueues.swift`,
   `FirmwareConfiguration.swift` with `Ramfb.swift` and `GenerationCounter.swift`, `PL011.swift`, `PL031.swift`,
   `Flash.swift`, `GenericEventDevice.swift`, `PowerSupply.swift`, `PhysicalPresence.swift`, `TPMInterface.swift` and
   `TPMCommandResponseBuffer.swift` with `TPMInterrupt.swift` and `OSMatesTPM/TPM.swift`. A Virtualization.framework
@@ -198,7 +199,7 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   PRP list only as far as the command's pages; fw_cfg's DMA writes what is left of an item and zeros past it, takes a
   write only into a writable item that holds all of it before it reads guest memory, and moves its offset only
   through the item's bytes; ramfb bounds its stride and height, and virtio-gpu a resource's width and
-  height, before their product; the accelerated GPU maps a blob's host memory into the guest with `hv_vm_map` only
+  height, before their product, and a blob's framebuffer to the blob's size and its pages to the guest's memory; the accelerated GPU maps a blob's host memory into the guest with `hv_vm_map` only
   at its BAR's address while the BAR decodes whole inside the high PCI window, where nothing else is mapped into the
   guest, in whole pages of the VM's stage 2, the Mac's 16 KiB or 4 KiB, that overlap no other mapping, moves the
   mappings with the BAR, and takes them out with `hv_vm_unmap` before the renderer lets the memory go, and maps a
@@ -285,14 +286,18 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
 - Transport: vsock port 1023 on Virtualization.framework ([ADR-0016](adr/0016-guest-agent.md)) and on the engine's
   socket device for Linux ([ADR-0187](adr/0187-linux-on-the-engine.md)), the USB serial port for Windows on the engine
   ([ADR-0028](adr/0028-windows-guest-agent.md)), port 1024 while a macOS machine is made
-  ([ADR-0080](adr/0080-macos-creation-installs-guest-agent.md)).
+  ([ADR-0080](adr/0080-macos-creation-installs-guest-agent.md)). An Android machine has no agent: adbd answers on
+  vsock port 5555, and its packets, shell output, file status and UI dumps cross in the agent's place
+  ([ADR-0297](adr/0297-androids-adbd-is-the-guest-channel.md)).
 - Entry points: `OSMatesGuestAgent/GuestAgentChannel.swift` (frames), `GuestAgentClient.swift` (replies),
-  `ClipboardPixels.swift`, `OSMatesDomain/WorkspaceStream.swift` and `GitPatch.swift`, `OSMatesDomain/SSH.swift`
-  through `SSHAccess.readHostKeys`.
+  `OSMatesADB/ADBConnection.swift`, `ADBShell.swift`, `ADBSync.swift`, `AndroidAnswers.swift` and `UIDump.swift` for
+  Android, `ClipboardPixels.swift`, `OSMatesDomain/WorkspaceStream.swift` and `GitPatch.swift`,
+  `OSMatesDomain/SSH.swift` through `SSHAccess.readHostKeys`.
 - Process: the worker for frames and replies; `osmatesd` for the workspace stream and the host keys.
 - A crash costs the machine in the worker, or the requests in flight in `osmatesd`.
 - Code execution runs as the person.
-- Host memory: a message of 1 MiB at most, 64 unanswered requests, a host key file of 16 KiB.
+- Host memory: a message of 1 MiB at most, 64 unanswered requests, a host key file of 16 KiB. From adbd, a packet of
+  256 KiB, 1 MiB waiting in a stream, 64 programs with 1 MiB of each output, a dump of 4 MiB.
 - Controls: the bootstrap, the same in every build ([ADR-0040](adr/0040-guest-agent-updates-itself.md)); sizes checked
   before a frame is read; replies held to their request's shape ([ADR-0032](adr/0032-agent-protocol-2.md)), their hex
   ids and digests ASCII only, an address's numbers ASCII digits without a sign; paths in a patch quoted; host key types
@@ -502,7 +507,9 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   packet sent to it from outside that set. `host` is the Mac at its other addresses, which ranges never reach; the
   relay never connects to the Mac or over `lo0`; in allowlist and blocked, broadcast and multicast by either destination
   carry only the link's own messages
-  ([ADR-0153](adr/0153-guest-isolation-from-host-loopback.md)).
+  ([ADR-0153](adr/0153-guest-isolation-from-host-loopback.md)). TCP to
+  port 5555 of an Android machine is dropped in every mode, from the Mac and other machines too, since the image's adbd
+  gives anyone a shell ([ADR-0296](adr/0296-android-boots-through-u-boot-on-the-engine.md)).
 - Credential flows ([ADR-0160](adr/0160-proxy-credentials.md)): while a machine has grants, the filter diverts a SYN to
   an address its own DNS answered for a granted host and port, refuses UDP there with ICMP port unreachable so that
   HTTP/3 can't pass the proxy, and the worker's relay reads the guest's ClientHello, at most 16 KiB. A hello to a
@@ -600,14 +607,21 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   disc; `OSMatesDomain/GuestUserData.swift`; a Windows
   ISO's UDF volume and WIM image list, `OSMatesDomain/UDFVolume.swift` and `WindowsImageFile.swift`, in
   `osmatesd --read-windows-media`; `diskutil` and `hdiutil` for ASIF images and the ISO's copy, which the answer disc
-  takes Setup's files from. The ISO then reaches the guest as a disc.
-- Process: the unpacker; the Windows ISO's reader; `osmates` or `osmates mcp` for user-data.
+  takes Setup's files from. The ISO then reaches the guest as a disc. An Android image's zip,
+  `OSMatesImages/ZIPReader.swift`, `AndroidBootData.swift` and `AndroidSparseReader.swift`, in
+  `osmatesd --read-android-image`.
+- Process: the unpacker; the Windows ISO's reader; the Android image's reader; `osmates` or `osmates mcp` for user-data.
 - A crash costs one creation, or one inspection or command.
 - Code execution runs as the person, in the unpacker, the reader, `osmates` or `osmates mcp`.
 - Controls: as above, and the person's checksum for a URL. The ISO's reader takes the descriptor, reads with `pread`,
   bounds every size and count, refuses a list with a DTD, keeps only edition IDs and language tags of letters, digits
   and hyphens, and prints one line, which `osmatesd` decodes with the same checks; no text from the ISO reaches a
   surface ([ADR-0115](adr/0115-windows-installation-media-and-regional-settings.md)).
+  The Android image's reader takes the descriptor the same way. It names no file after the zip's own names, refuses
+  entries that overlap or disagree with the directory, and stops at the sizes it was given. It takes only images whose
+  verified boot data is signed with AOSP's public test key, with verification on, and whose hashes match. That key is
+  public: this shows the parts are whole and belong together, not who made them. The hashtrees inside `super` are
+  checked by the guest on each read, not here.
   Another app's machine is read in `osmatesd --import-machine`, which holds only the descriptors the client opened
   without following a link, at most 1,024, bounds every field, takes a number only as ASCII digits without a sign,
   refuses a DiskDescriptor.xml other than UTF-8 or with a DOCTYPE, and prints one line, whose names `osmatesd` keeps
@@ -1137,9 +1151,9 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   ([ADR-0126](adr/0126-optional-crash-reports-and-usage-statistics.md)), and the last report to a team and its key
   in `TeamReport` ([ADR-0239](adr/0239-macs-report-to-their-team.md)). XPC to `osmatesd` takes only OSMates' signed programs.
   The login job's service takes `osmatesd`'s own signature, which its children `--unpack-image`,
-  `--read-windows-media`, `--import-machine`, `--latest-restore-image` and `--login` also hold, and one request without
-  input, `startAtLogin`, that only that service may send; each of them already runs as the person and could run the
-  command line, so the service gives them nothing new
+  `--read-windows-media`, `--read-android-image`, `--import-machine`, `--latest-restore-image` and `--login` also
+  hold, and one request without input, `startAtLogin`, that only that service may send; each of them already runs as
+  the person and could run the command line, so the service gives them nothing new
   ([ADR-0123](adr/0123-machine-start-at-login.md) point 6). Remote's service,
   `com.osmates.OSMates.Daemon.remote`, takes only `com.osmates.OSMates.Remote`: the helper's own requests, the agent
   sessions it opens with a token's digest, which `osmatesd` checks, and its drain through the bootstrap's
@@ -1380,10 +1394,17 @@ output, events, the trail or a log; a line of output that holds it is left out
 | virtio-console: the bytes a Linux guest transmits on hvc0, which go into the console log that [ADR-0102](adr/0102-guest-content-is-marked-and-bounded.md) marks and bounds, the receive buffers it gives for typed input, and the buffers and input a restore holds ([ADR-0223](adr/0223-linux-desktops-on-the-engine.md)) | `OSMatesHypervisor/VirtioConsole.swift`, `ConsoleMerge.swift` | the guest | worker, vCPU and the merge's queue | the machine | `virtio-console` |
 | virtio-entropy: the request chains a Linux guest and its firmware post, each filled with the Mac's random bytes up to 64 KiB, and the transport a restore holds ([ADR-0227](adr/0227-engine-starts-without-waiting.md)) | `OSMatesHypervisor/VirtioEntropy.swift` | the guest | worker, vCPU | the machine | `virtio-entropy` |
 | virtio-balloon: the ranges a Linux guest reports free, of which only whole 2 MiB blocks of its RAM are replaced, the balloon's pages it is never asked for, and the transport a restore holds ([ADR-0294](adr/0294-idle-memory-of-a-linux-guest-goes-back.md)) | `OSMatesHypervisor/VirtioBalloon.swift`, `GuestRAM.swift` | the guest | worker, vCPU and the device's queue | the machine | `virtio-balloon` |
+| virtio-input: the configuration a driver selects, the event buffers it gives, the lights it sends, and the buffers, events and touches a restore holds ([ADR-0295](adr/0295-touch-keyboard-and-sound-over-virtio.md)) | `OSMatesHypervisor/VirtioInput.swift`, `VirtioTouchscreen.swift`, `VirtioKeyboard.swift` | the guest | worker, vCPU | the machine | `virtio-input` |
+| virtio-snd: control requests of any length, stream parameters, frames to play and buffers for recorded ones, and the streams a restore holds ([ADR-0295](adr/0295-touch-keyboard-and-sound-over-virtio.md)) | `OSMatesHypervisor/VirtioSound.swift`, `SoundConverter.swift`, `MachineSound.swift` | the guest | worker, vCPU and `virtio sound` | the machine; the Mac's microphone only while the person's setting and macOS's answer let it | `virtio-snd` |
+| virtio-blk: requests of any type, place and layout, discard and zero segments, a volume that fills or fails under them, and the transport a restore holds ([ADR-0296](adr/0296-android-boots-through-u-boot-on-the-engine.md)) | `OSMatesHypervisor/VirtioBlock.swift` | the guest | worker, vCPU and the disk's threads | the machine | `virtio-blk` |
+| A virtio console with several ports: the control messages, each port's bytes both ways, and the buffers and messages a restore holds ([ADR-0296](adr/0296-android-boots-through-u-boot-on-the-engine.md)) | `OSMatesHypervisor/VirtioConsole.swift` | the guest | worker, vCPU | the machine | `virtio-console-ports` |
+| The requests Android's services write on their console ports: the OEM lock's fields and the sensors' list ([ADR-0296](adr/0296-android-boots-through-u-boot-on-the-engine.md)) | `OSMatesHypervisor/AndroidConsole.swift` | the guest | worker, vCPU and each service's queue | the machine | `android-services` |
 | Bulk-Only Transport and SCSI commands | `OSMatesHypervisor/USBMassStorage.swift`, `OpticalDrive.swift` | the guest | worker, vCPU and the drive's reader | the machine | `usb-storage` |
 | A device of the Mac's on the engine: setup packets the device answers, sends to the Mac's stack or forwards, alternate settings, bulk and interrupt transfers and their results, isochronous TDs, the Mac's isochronous transfers and frames, interfaces not ready yet | `OSMatesHypervisor/USBPassthrough.swift`, `IsochronousStream.swift`, `MachineUSBPassthrough.swift` | the guest, and the device through `OSMatesAccessories/IOUSBHostConnection.swift` | worker, vCPU, `xHCI isochronous` and the device's queue | the machine | `usb-passthrough` |
 | USB Audio Class 2 requests, alternate settings and isochronous packets | `OSMatesHypervisor/USBAudio.swift`, `MachineSound.swift`, `SoundRate.swift` | the guest | worker, vCPU and `xHCI isochronous` | the machine | `usb-audio` |
 | USB Video Class requests: probe and commit blocks of any length, the error code, every entity and selector, and bulk reads of any length ([ADR-0198](adr/0198-usb-camera-on-the-engine.md)) | `OSMatesHypervisor/USBVideo.swift`, `UVC.swift`, `MachineCamera.swift` | the guest | worker, vCPU and the camera's queue | the machine; the Mac's camera only while the person's setting, macOS's answer and no agent's lease let it | `usb-video` |
+| virtio-media: commands of any length, V4L2 structures with any fields, buffer indexes and offsets, event buffers of any size, and the sessions and buffers a restore holds ([ADR-0296](adr/0296-android-boots-through-u-boot-on-the-engine.md)) | `OSMatesHypervisor/VirtioMedia.swift`, `V4L2.swift`, `HostVisibleRegion.swift`, `MachineCamera.swift` | the guest | worker, vCPU and the camera's queue | the machine; the Mac's camera only while the person's setting, macOS's answer and no agent's lease let it | `virtio-media` |
+| Android's request for its place, in pieces of any length ([ADR-0296](adr/0296-android-boots-through-u-boot-on-the-engine.md)) | `OSMatesHypervisor/AndroidLocation.swift` | the guest | worker, vCPU and the service's queue | the machine, and the place the person gave it | `android-location` |
 | NVMe PRP lists and Dataset Management ranges | `OSMatesHypervisor/NVMe.swift` | the guest | worker, NVMe's queue and pool | the machine | `nvme-prp` |
 | NVMe registers, queues and commands | `OSMatesHypervisor/NVMe.swift`, `NVMeQueues.swift` | the guest | worker, NVMe's queue and pool | the machine | `nvme-commands` |
 | The virtio PCI transport: configuration space, BAR, common configuration, MSI-X table | `OSMatesHypervisor/VirtioPCI.swift`, `PCI.swift` | the guest | worker, vCPU | the machine | `virtio-pci` |
@@ -1396,7 +1417,7 @@ output, events, the trail or a log; a line of output that holds it is left out
 | The credential proxy's HTTP/1.1: request heads, chunked bodies and trailers from the guest, response heads, bodies and trailers from the service ([ADR-0160](adr/0160-proxy-credentials.md)) | `OSMatesHTTP/HTTPMessageReader.swift`, `OSMatesCredentialProxy/ProxyExchange.swift` | the guest, the granted service | `osmatesd`, a connection's task | that connection's requests | `credential-http-messages` |
 | A guest's print requests: IPP attributes, their collections and options ([ADR-0293](adr/0293-print-from-windows-to-the-macs-printers.md)) | `OSMatesPrinting/IPPMessage.swift`, `PrintOptions.swift` | the guest | worker, a connection's task | the machine | `ipp-requests` |
 | A granted service's WebSocket frames, scanned per message ([ADR-0160](adr/0160-proxy-credentials.md)) | `OSMatesCredentialProxy/WebSocketRelay.swift` | the granted service | `osmatesd`, a connection's task | that connection | `credential-websocket-frames` |
-| virtio-gpu control and cursor requests, resources and their backing, at most 32,768 resources and 1,048,576 backing entries in all; the cursor's hot spot, kept on the scanout, places the Mac's pointer once at Capture Pointer's end | `OSMatesHypervisor/VirtioGPU.swift`, `OSMatesGPU/GPURequest.swift` | the guest | worker, virtio-gpu's queue | the machine | `virtio-gpu` |
+| virtio-gpu control and cursor requests, resources and their backing, at most 32,768 resources and 1,048,576 backing entries in all; for an Android machine, blobs in the guest's memory alone, within those limits, with a framebuffer that lies inside the blob, of 8192 pixels a side at most, copied from the pages at each flush; the cursor's hot spot, kept on the scanout, places the Mac's pointer once at Capture Pointer's end | `OSMatesHypervisor/VirtioGPU.swift`, `OSMatesGPU/GPURequest.swift` | the guest | worker, virtio-gpu's queue | the machine | `virtio-gpu` |
 | The accelerated virtio-gpu of a Linux machine on Virtualization.framework: control and cursor requests, backing entries, resources and blobs, contexts and their capability sets, Venus contexts only for a driver that took blob alignment and at most 32, transfers, fences on the device's timeline and on each context's rings, and the blobs mapped into the host-visible region, whole 16 KiB pages inside it that overlap none and stay under the mapped-bytes limit, with a cache mode Linux knows whatever the render server said; the renderer lets a blob's memory go only once the region no longer shows it; a scanout of a blob in a layout that lies inside the blob, of 4096 pixels a side at most, copied from guest memory or from the renderer's shared memory object mapped read-only; the command streams go on to virglrenderer, whose own limits bound the sub-contexts, objects and shader text they make and each shader's length, or to the render server | `OSMatesGPU/GPURequest.swift`, `VirglDevice.swift`, `OSMatesVirgl/VirglRenderer.swift`, `OSMatesVirtualization/GPUTransport.swift` | the guest | worker, the GPU's device queue and renderer thread | the machine | `virtio-gpu-virgl` |
 | The engine's accelerated virtio-gpu ([ADR-0193](adr/0193-accelerated-gpu-on-the-engine.md)): its PCI transport's chains, copied once and bounded by the request limit before `VirglGPU.receive` decodes them, backing entries mapped from guest RAM alone, replies returned only to chains of the device's current reset, several scanouts and their blobs, copied only from inside the blob, 8-bit or R10G10B10A2, the display event, BAR 2 as the guest places, moves and turns it off, and the host-visible region's pages mapped into the guest's addresses only inside the high PCI window, in the VM's stage 2 pages, the Mac's 16 KiB or the 4 KiB of a Windows guest and of a Linux guest whose machine recorded a driver without blob alignment, where such a driver gets Venus contexts, 64 contexts in all and 32 in the render server, or for a Windows guest 256 and 64 and, where the worker carries DXMT, Direct3D contexts, counted with Venus' against those 64, with one shared zeroed scratch page at each page of BAR 2 the guest faults on where no blob is mapped, and at each page of BAR 2's last place it faults on while the BAR does not decode, until the BAR decodes again, a reset, or any BAR about to decode there; for a Windows guest, BAR 0's 64 MiB as anonymous host memory under the same rules, its transport's registers in BAR 4 of their own, mapped only where BAR 0 decodes inside the high window, with the same scratch page at its last place | `OSMatesHypervisor/AcceleratedVirtioGPU.swift`, `HostVisibleRegion.swift`, `PCI.swift`, `OSMatesGPU/VirglGPU.swift`, `VirglDevice.swift` | the guest | worker, the GPU's device queue, the renderer thread and the vCPU threads for BAR 2 and a Windows guest's BAR 0 | the machine | `virtio-gpu-3d` |
 | Venus' command streams and the shaders in them, decoded by virglrenderer's Venus renderer and compiled by KosmicKrisp for Metal ([ADR-0166](adr/0166-vulkan-through-venus-on-kosmickrisp.md)) | virglrenderer's `src/venus` and KosmicKrisp from OSMates' Mesa fork in `virgl_render_server` | the guest | a process of the render server's, one for each Venus context | that context, the guest's Vulkan program | none: C and C++, in a process in App Sandbox ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)), that OSMates does not build for fuzzing; Venus' decoder is upstream's, the fork checks what commands name around it, up to `7b54d99a`, and virglrenderer's own fuzzers cover vrend, not Venus; KosmicKrisp carries the transform feedback commits of Mesa's open merge request !44928, not yet taken upstream, which handle the guest's transform feedback buffers, counters and byte count draws, and OSMates' own polygon mode commits, not sent upstream, which rewrite the geometry stage of every guest pipeline with `VK_POLYGON_MODE_POINT` and read its cull, depth bias and viewport state through new root table fields; it also carries OSMates' texel buffer offset commits, not sent upstream, which start a guest texel buffer view's Metal texture at the 16-byte boundary below the view, in the guest's own memory, and add the skipped texels, from a new descriptor field, to every shader access with a saturating add, so a negative coordinate stays out of bounds; and OSMates' sparse resource commits, not sent upstream, which map 64 KB tiles of the guest's own memory into its sparse buffers and images only where a bind lies inside both its resource and its memory, and keep freed memory until its last tile unmaps, and its min/max commits, which read the footprint of a guest's min or max sample through nearest samplers of the driver's own; and its tiled resources tier 2 commit, not sent upstream, which gives each guest sparse image a shadow and each sparse buffer a mirror of the driver's own, mapped to a heap of ones where the guest's tiles map memory, and has the guest's shaders read them before sparse reads, stores, atomics and framebuffer reads, with the distance to a buffer's mirror in bits 43 to 47 of its device address; and its linear color attachment and fcanonicalize commits, not sent upstream, which let a guest render into a linear 2D image and flush denormals where its shader's float controls ask; and its commits `a4111e03` to `da81a9ad`, not sent upstream, which hold counts, planes, stages and host memory to the driver's own limits; OSMates builds none of them for fuzzing ([ADR-0183](adr/0183-third-party-changes-in-forks.md)) |
@@ -1414,6 +1435,9 @@ output, events, the trail or a log; a line of output that holds it is left out
 | A macOS guest's `softwareupdate --list`: labels, titles, versions, sizes, whether an item restarts ([ADR-0133](adr/0133-macos-snapshots-before-os-updates.md)) | `OSMatesDomain/MacOSUpdate.swift` | the guest | `osmatesd` | the watch's listing or one Update macOS… | `softwareupdate-listing` |
 | Windows PowerShell's standard error under `-EncodedCommand`: the CLIXML line, its blocks through XMLParser, their strings and `_xHHHH_` escapes | `OSMatesDomain/PowerShellStandardError.swift`, through `SandboxScreen.failure`, `SSHAccess`, `WorkspaceSync` and the driver pass | the guest | `osmatesd`, worker | requests in flight, or the machine | `powershell-stderr` |
 | The agent's frames | `OSMatesGuestAgent/GuestAgentChannel.swift` | the guest's agent | worker | the machine | `agent-frames` |
+| adbd's packets and the shell's streams in them: headers, acknowledgements, windows and shell v2's parts ([ADR-0297](adr/0297-androids-adbd-is-the-guest-channel.md)) | `OSMatesADB/ADBPacket.swift`, `ADBConnection.swift`, `ADBShell.swift` | an Android guest | worker | the machine | `adb-messages` |
+| adbd's greeting, sync's file status, and what Android's own programs print: the version, addresses, listening ports, a digest, a process id ([ADR-0297](adr/0297-androids-adbd-is-the-guest-channel.md)) | `OSMatesADB/ADBConnection.swift`, `ADBSync.swift`, `AndroidAnswers.swift`, `AndroidProcess.swift` | an Android guest | worker | the machine | `adb-answers` |
+| The XML of Android's `uiautomator dump`: at most 4 MiB, 10,000 nodes and 256 levels, no external entities ([ADR-0297](adr/0297-androids-adbd-is-the-guest-channel.md)) | `OSMatesADB/UIDump.swift`, through `XMLParser`, and `AndroidGuest+Elements.swift` | an Android guest's apps | worker | the machine | `ui-dump` |
 | A capture connection's formats, rects, frames' ends and held reasons | `OSMatesGuestAgent/CaptureMessage.swift` | a screen source in the guest | worker | the machine | `capture-frames` |
 | A DNS connection's frames: queries over UDP or TCP of 12 to 4,096 bytes under tags no waiting query has, at most 128 waiting; the queries themselves then go through `DNSMessage` as the filter's DNS over TCP does ([ADR-0015](adr/0015-linux-machines-from-cloud-images.md), amended) | `OSMatesGuestAgent/GuestDNSConnection.swift` (`GuestDNSFrames`) | the guest agent | worker | the machine | `dns-queries` |
 | An input connection's lights: whole 8-byte events, each a light Linux numbers turned on or off, and `SYN_REPORT` after a change ([ADR-0175](adr/0175-accelerated-linux-input-through-the-agent.md)) | `OSMatesGuestAgent/GuestInputConnection.swift` (`GuestInputLights`) | the guest agent | worker | the machine | `input-lights` |
@@ -1429,6 +1453,8 @@ output, events, the trail or a log; a line of output that holds it is left out
 | An expanding image's header and block table, and the DiskDescriptor.xml that chains them | `OSMatesImages/ExpandingImage.swift`, `DiskDescriptorXML.swift` | the person, another app's machine | `osmatesd --import-machine` | one import | `expanding-disk` |
 | A qcow2 image: header, L1 and L2 tables, compressed clusters, snapshot table | `OSMatesImages/QCOW2Reader.swift`, through `ImageUnpacker` | downloads, handed images | `osmatesd --unpack-image` | one creation | `qcow2` |
 | A tar's headers and GNU sparse maps | `OSMatesImages/TarReader.swift`, through `ImageUnpacker` | downloads, handed images | `osmatesd --unpack-image` | one creation | `tar` |
+| An Android image zip's end records, directory, local headers, ZIP64 fields and deflated data | `OSMatesImages/ZIPReader.swift`, Compression's deflate | the person, a handed file | `osmatesd --read-android-image` | one inspection or creation | `zip` |
+| An Android image's verified boot data: footers, headers, descriptors and signatures; and its sparse images | `OSMatesImages/AndroidBootData.swift`, `AndroidSparseReader.swift`, Security's check of the signature, and `AndroidImageReading`'s decoder in `osmatesd` | the person, a handed file | `osmatesd --read-android-image` | one inspection or creation | `android-image` |
 | The unpacker's reading of an xz stream, within ByteSource's limits | `OSMatesImages/ByteSource.swift`, `ImageUnpacker.swift` | downloads, handed images | `osmatesd --unpack-image` | one creation | `xz` |
 | Vendors' OpenPGP signatures, detached and cleartext, against the pinned keys | `OSMatesImages/OpenPGP.swift` | downloads | `osmatesd` | the download | `openpgp` |
 | An OCI registry's manifest and a template image's config: descriptors, annotations, paths, sizes, ranges and the template's settings ([ADR-0186](adr/0186-templates-through-oci-registries.md)) | `OSMatesDomain/MachineImage.swift` (`MachineImageLayout`), `OCIManifest.swift` | an OCI registry | `osmatesd` | the pull | `machine-image` |
@@ -1541,6 +1567,25 @@ These input surfaces have no fuzz target. The list includes features not yet imp
 
 - **Installer ISOs**: autoinstall, kickstart and preseed data.
 - **Remote API formats**: pairing links in `OSMatesRemoteProtocol`, which no program of the Mac reads.
+
+## Android's surfaces
+
+Every surface of an Android machine ([ADR-0296](adr/0296-android-boots-through-u-boot-on-the-engine.md)) needs a fuzz
+target before the app offers Android.
+
+| Surface | Target |
+| --- | --- |
+| Disk requests | `virtio-blk` |
+| The console's ports and their control messages | `virtio-console-ports` |
+| The OEM lock's and the sensors' requests | `android-services` |
+| The request for a place | `android-location` |
+| The camera | `virtio-media` |
+| The GPU, with blobs in the guest's memory | `virtio-gpu` |
+| A downloaded image's zip, boot data and sparse files | `zip`, `android-image` |
+| adb: packets and the shell's streams | `adb-messages` |
+| adb: uiautomator's XML | `ui-dump` |
+| adb: sync's file status | `adb-answers` |
+| adb: adbd's banner and the text commands print | `adb-answers` |
 
 ## Residual risks
 

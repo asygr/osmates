@@ -18,10 +18,10 @@ import Testing
         #expect(ClipboardSharing.allCases.map(\.rawValue) == ["off", "to-guest", "to-mac", "both"])
         #expect(ClipboardSharing.allCases.map(\.carriesToGuest) == [false, true, false, true])
         #expect(ClipboardSharing.allCases.map(\.carriesToMac) == [false, false, true, true])
-        // FreeBSD has no agent to carry it (ADR-0207).
+        // FreeBSD and Android have no agent to carry it (ADR-0207, ADR-0296).
         #expect(
             GuestOperatingSystem.allCases.allSatisfy {
-                ClipboardSharing.standard(for: $0) == ($0 == .freeBSD ? .off : .both)
+                ClipboardSharing.standard(for: $0) == ([.freeBSD, .android].contains($0) ? .off : .both)
             })
         #expect(throws: ClipboardError.self) { try ClipboardSharing.both.validate(for: .freeBSD) }
         #expect(throws: DecodingError.self) {

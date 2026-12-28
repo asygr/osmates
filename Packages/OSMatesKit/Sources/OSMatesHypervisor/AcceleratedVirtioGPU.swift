@@ -172,13 +172,13 @@ final class AcceleratedVirtioGPU: VirtioPCIFunction, StatefulDevice, MachineGPU,
             switch system {
             case .linux: display.linuxPhysicalSize
             case .windows: display.windowsPhysicalSize
-            case .macOS, .freeBSD, nil: nil
+            case .macOS, .freeBSD, .android, nil: nil
             }
         let rates: EDID.Rates =
             switch system {
             case .windows where takesVirgl: .single(windowsRate(screenRate: screenRate))
             case .linux: .offeringHighRefresh(displayID: true)
-            case .windows, .macOS, .freeBSD, nil: .offeringHighRefresh(displayID: false)
+            case .windows, .macOS, .freeBSD, .android, nil: .offeringHighRefresh(displayID: false)
             }
         return EDID(
             width: display.width, height: display.height,
@@ -272,7 +272,7 @@ final class AcceleratedVirtioGPU: VirtioPCIFunction, StatefulDevice, MachineGPU,
         window: Range<UInt64>, page: UInt64, space: HostVisibleRegion.AddressSpace = .hypervisor
     ) -> HostVisibleRegion {
         HostVisibleRegion(
-            size: barSize, window: window, page: page, bar: 0, name: "framebuffer memory", space: space)
+            size: barSize, window: window, page: page, bar: 0, name: "GPU's framebuffer memory", space: space)
     }
 
     // Withdrawn before the device's reset inside it, so the log names a conventional reset.

@@ -172,14 +172,14 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .snapshotPolicy(let edit):
             try edit.validate()
         case .forward:
-            guard spec.guestSystem?.hasGuestAgent != false else { throw NoGuestAgentError.forwards }
+            guard spec.guestSystem?.answersRequests != false else { throw NoGuestAgentError.forwards }
             try PortForward.validate(applied(to: spec.forwards ?? []))
         case .unforward(let key):
             guard (spec.forwards ?? []).contains(where: { $0.key == key }) else {
                 throw PortForwardError.noSuchForward(key, machine: spec.name)
             }
         case .watchdog(true):
-            guard spec.guestSystem?.hasGuestAgent != false else { throw NoGuestAgentError.watchdog }
+            guard spec.guestSystem?.answersRequests != false else { throw NoGuestAgentError.watchdog }
         case .suspendsAfterIdle(let minutes?):
             _ = try IdleSuspend.setting(minutes)
         case .tags, .recording, .keepsMacAwake, .startsAtLogin, .watchdog, .suspendsAfterIdle, .endTimeLimit:
@@ -330,7 +330,9 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .rightCommand(let key): spec.rightCommand = Self.recorded(key)
         case .forward, .unforward: spec.forwards = Self.recorded(applied(to: spec.forwards ?? []))
         case .mute, .microphone: spec.sound = applied(to: spec.sound)
-        case .camera, .cameraDevice: spec.camera = applied(to: spec.camera)
+        case .camera, .cameraDevice:
+            if spec.guestSystem == .android { spec.cameraDevice = spec.hasAndroidCamera }
+            spec.camera = applied(to: spec.camera)
         case .keepsMacAwake(let on): spec.keepsMacAwake = on ? true : nil
         case .egress(let edit): spec.egress = Self.recorded(edit.applied(to: spec.egress ?? .open))
         case .disc(let change):

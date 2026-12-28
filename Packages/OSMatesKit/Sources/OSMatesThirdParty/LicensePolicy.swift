@@ -35,9 +35,9 @@ public struct LicensePolicy: Sendable {
         // A dynamic library apart, which OSMates loads and never links, with its notice and its fork's commit as its
         // source: DXMT (ADR-0087 point 5).
         loadedOnly: ["LGPL-2.1-or-later"],
-        // An unmodified program handed on beside OSMates, never linked, with its source beside each release: WinFsp's
-        // installer (ADR-0164 point 17).
-        containedOnly: ["GPL-3.0-only"])
+        // A program or firmware apart, handed on beside OSMates and never linked, with its source beside each release:
+        // WinFsp's installer (ADR-0164 point 17) and an Android machine's U-Boot (ADR-0087 point 5).
+        containedOnly: ["GPL-3.0-only", "GPL-2.0-only"])
 
     public func allows(_ expression: LicenseExpression, _ carriage: Carriage) -> Bool {
         switch expression {

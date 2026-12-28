@@ -32,6 +32,7 @@ struct MachineState: Codable, Equatable, Sendable {
         // One a display, in order (ADR-0188).
         var displays: [MachineDisplay.SavedState] = []
         var generation: GenerationCounter.SavedState?
+        var android: AndroidServices.SavedState? = nil
 
         // The restore builds the GPU the save had (ADR-0248).
         var hasAcceleratedGPU: Bool {

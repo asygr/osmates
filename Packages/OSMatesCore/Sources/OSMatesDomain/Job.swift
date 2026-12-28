@@ -60,6 +60,8 @@ public enum JobRequest: Codable, Hashable, Sendable {
     case run(RunRequest)
     case transfer(FileTransfer)
     case clipboard(ClipboardFileTransfer)
+    // One app's APK files on the Mac into a running Android machine; more than one when the app is split.
+    case installApp(machine: String, files: [String])
     // Rewrites a stopped machine's disk image in fewer pieces (ADR-0053).
     case compactDisk(machine: String)
     // Grows a stopped machine's disk image; its guest grows its system volume at its next start (ADR-0088).
@@ -77,6 +79,8 @@ public enum JobRequest: Codable, Hashable, Sendable {
     // Saves a stopped Windows machine, then puts Debian's newest EDK2 in its firmware.fd between a BitLocker suspend
     // and resume, or without asking Windows (ADR-0172).
     case updateFirmware(machine: String, withoutAgent: Bool)
+    // Replaces a stopped Android machine's system with the one in the zip handed over, after a snapshot (ADR-0299).
+    case updateAndroid(machine: String, file: String)
     // The image cache's images to a folder of the person's, or back to the default folder (ADR-0068).
     case moveImageCache(ImageCacheMoveRequest)
     // A template to an OCI registry, and an image from one as a new template (ADR-0186).
@@ -109,6 +113,7 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .run: .run
         case .transfer: .transfer
         case .clipboard: .clipboard
+        case .installApp: .installApp
         case .compactDisk: .compactDisk
         case .growDisk: .growDisk
         case .workspacePush: .workspacePush
@@ -117,6 +122,7 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .moveMachine: .moveMachine
         case .updateMacOS: .updateMacOS
         case .updateFirmware: .updateFirmware
+        case .updateAndroid: .updateAndroid
         case .moveImageCache: .moveImageCache
         case .pushTemplate: .pushTemplate
         case .pullTemplate: .pullTemplate
@@ -164,6 +170,8 @@ public enum JobRequest: Codable, Hashable, Sendable {
             case (.toGuest, let count): "Put \(count) items on \(transfer.machine)'s clipboard"
             case (.toMac, _): "Copy the files on \(transfer.machine)'s clipboard to \(transfer.paths.first ?? "")"
             }
+        case .installApp(let machine, let files):
+            "Install \(files.map { URL(filePath: $0).lastPathComponent }.joined(separator: ", ")) in \(machine)"
         case .compactDisk(let machine): "Compact the disk of \(machine)"
         case .growDisk(let machine, let size): "Grow the disk of \(machine) to \(DiskGrowth.spoken(size))"
         case .workspacePush(let machine, let request, _):
@@ -179,6 +187,7 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .updateMacOS(let machine, nil, true): "Save \(machine), then update its macOS"
         case .updateFirmware(let machine, false): "Save \(machine), then update its firmware"
         case .updateFirmware(let machine, true): "Save \(machine), then update its firmware without asking Windows"
+        case .updateAndroid(let machine, let file): "Save \(machine), then update its Android from \(file)"
         case .moveImageCache(let request): "Move the image cache to \(request.folder ?? "its default folder")"
         case .pushTemplate(let request): "Push \(request.template) to \(request.reference.tagged)"
         case .pullTemplate(let request):
@@ -208,12 +217,13 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .run(let request): request.source ?? AgentTemplate.image
         case .transfer(let transfer): transfer.machine
         case .clipboard(let transfer): transfer.machine
-        case .compactDisk(let machine), .growDisk(let machine, _): machine
+        case .installApp(let machine, _), .compactDisk(let machine), .growDisk(let machine, _): machine
         case .workspacePush(let machine, _, _), .workspaceDiff(let machine, _): machine
         case .exportDisk(let request): request.machine
         case .moveMachine(let request): request.machine
         case .updateMacOS(let machine, _, _): machine
         case .updateFirmware(let machine, _): machine
+        case .updateAndroid(let machine, _): machine
         // No machine's: no agent reads it, and no machine's events name it.
         case .moveImageCache: ""
         case .pushTemplate(let request): request.template
@@ -238,6 +248,17 @@ extension GuestProcessRequest {
     }
 }
 
+extension JobRequest {
+    // Before anything else is looked at, so that nobody is asked about it.
+    public func checkOffered(android: Bool) throws {
+        switch self {
+        case .installApp where !android, .updateAndroid where !android:
+            throw ServiceError.invalidInput("\(kind.rawValue) is not a job.")
+        default: break
+        }
+    }
+}
+
 public enum JobKind: String, Codable, Hashable, Sendable, CaseIterable {
     case createMachine = "create"
     case resumeCreation = "resume"
@@ -258,6 +279,7 @@ public enum JobKind: String, Codable, Hashable, Sendable, CaseIterable {
     case run
     case transfer
     case clipboard
+    case installApp = "install-app"
     case compactDisk = "compact"
     case growDisk = "grow-disk"
     case workspacePush = "workspace-push"
@@ -266,6 +288,7 @@ public enum JobKind: String, Codable, Hashable, Sendable, CaseIterable {
     case moveMachine = "move"
     case updateMacOS = "update-macos"
     case updateFirmware = "update-firmware"
+    case updateAndroid = "update-android"
     case moveImageCache = "move-image-cache"
     case pushTemplate = "template-push"
     case pullTemplate = "template-pull"
@@ -356,6 +379,7 @@ public indirect enum JobResult: Codable, Hashable, Sendable {
     case run(RunResult)
     case transfer(TransferResult)
     case clipboard(ClipboardFileCopy)
+    case installedApp(AppInstallResult)
     case compaction(DiskCompaction)
     case diskGrowth(DiskGrowthResult)
     case workspace(WorkspaceRecord)
@@ -386,6 +410,7 @@ public indirect enum JobResult: Codable, Hashable, Sendable {
     enum RunCodingKeys: String, CodingKey { case _0 = "result" }
     enum TransferCodingKeys: String, CodingKey { case _0 = "result" }
     enum ClipboardCodingKeys: String, CodingKey { case _0 = "copy" }
+    enum InstalledAppCodingKeys: String, CodingKey { case _0 = "result" }
     enum CompactionCodingKeys: String, CodingKey { case _0 = "result" }
     enum DiskGrowthCodingKeys: String, CodingKey { case _0 = "result" }
     enum WorkspaceCodingKeys: String, CodingKey { case _0 = "record" }
@@ -654,6 +679,17 @@ public struct RunResult: Codable, Hashable, Sendable {
     }
 }
 
+// Android's package manager says only that it took the app, not which package it is.
+public struct AppInstallResult: Codable, Hashable, Sendable {
+    public var files: Int
+    public var bytes: UInt64
+
+    public init(files: Int, bytes: UInt64) {
+        self.files = files
+        self.bytes = bytes
+    }
+}
+
 // Copies a file or a folder between the host and a running machine.
 public struct FileTransfer: Codable, Hashable, Sendable {
     public enum Direction: String, Codable, Hashable, Sendable {
@@ -754,7 +790,7 @@ extension JobResult: EncodedCases {
     public enum EncodedCase: String, CaseIterable, Hashable, Sendable {
         case machine, deleted, started, suspended, snapshot, reverted, process, run, transfer, clipboard, compaction
         case diskGrowth, workspace, workspaceDiff, exported, moved, macOSUpdate, firmwareUpdate, imageCacheMoved
-        case pushed, pulled, roamed, stopped, snapshotDeleted, signedIn
+        case pushed, pulled, roamed, stopped, snapshotDeleted, signedIn, installedApp
     }
 
     public var encodedCase: EncodedCase {
@@ -784,6 +820,7 @@ extension JobResult: EncodedCases {
         case .stopped: .stopped
         case .snapshotDeleted: .snapshotDeleted
         case .signedIn: .signedIn
+        case .installedApp: .installedApp
         }
     }
 }

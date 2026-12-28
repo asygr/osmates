@@ -25,7 +25,7 @@ public struct MachineRequirements: Codable, Hashable, Sendable {
         switch system {
         case .windows: .windows
         case .macOS: recorded
-        case .linux, .freeBSD: .linux
+        case .linux, .freeBSD, .android: .linux
         }
     }
 }

@@ -136,6 +136,10 @@ import Testing
                         paths: FileCopy(host: "/Users/me/Downloads/a.txt", guest: "/tmp/a.txt"))),
                 media: nil)
         },
+        Call(name: "install an app", asked: [.machine, .folder], leases: true) { gate, machine in
+            _ = try await gate.startJob(
+                .installApp(machine: machine.name, files: ["/Users/me/Downloads/base.apk"]), media: nil)
+        },
         Call(name: "workspace push", asked: [.machine, .folder], leases: true) { gate, machine in
             _ = try await gate.startJob(
                 .workspacePush(

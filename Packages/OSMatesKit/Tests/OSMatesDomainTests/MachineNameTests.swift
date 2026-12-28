@@ -115,7 +115,8 @@ import Testing
     }
 
     @Test func templatesHaveFamilyNames() throws {
-        let names = Dictionary(uniqueKeysWithValues: MachineTemplate.catalog().map { ($0.id, $0.machineName) })
+        let names = Dictionary(
+            uniqueKeysWithValues: MachineTemplate.catalog(offersAndroid: true).map { ($0.id, $0.machineName) })
         #expect(names["windows"] == "Windows 11")
         #expect(names["macos"] == "macOS")
         #expect(names["macos-xcode"] == "macOS for Xcode")
@@ -128,6 +129,7 @@ import Testing
         #expect(names["opensuse-leap-16.0-iso"] == "openSUSE Leap")
         #expect(names["omarchy"] == "Omarchy")
         #expect(names["freebsd-15.1"] == "FreeBSD")
+        #expect(names["android"] == "Android")
         #expect(names["linux-iso"] == "Linux")
         #expect(names["agent-linux"] == "agent-linux")
         for (id, name) in names {

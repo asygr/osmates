@@ -134,7 +134,27 @@ extension VirtualMachineToolbox {
         return (String(parts[0]), String(parts[1]))
     }
 
-    public static let guide = """
+    public static let guide = guide(offersAndroid: GuestOperatingSystem.offersAndroid)
+
+    public static func guide(offersAndroid: Bool) -> String {
+        guide(with: offersAndroid ? .withAndroid : GuideWords())
+    }
+
+    // What the guide says of Android, in the places that say it.
+    private struct GuideWords {
+        var installing = ""
+        var systems = "Windows, macOS and a Linux desktop"
+        var machines = ""
+        var elements = ""
+        var keys = ""
+
+        static let withAndroid = GuideWords(
+            installing: "`vm_install_app`, ", systems: "Windows, macOS, a Linux desktop and Android",
+            machines: androidMachines, elements: androidElements, keys: androidKeys)
+    }
+
+    private static func guide(with words: GuideWords) -> String {
+        """
         # Using OSMates
 
         OSMates runs macOS, Linux and Windows machines on this Mac. These notes help you use its tools well.
@@ -144,9 +164,9 @@ extension VirtualMachineToolbox {
         ask the person in a sheet on the Mac; you get a link to it, or a text, and the same call again finds the same \
         question. Only the person answers, in OSMates. After Don't Allow OSMates does not ask again for 10 minutes. \
         `vm_list` says what you may do with each machine.
-        - Copies between the Mac and a machine (`vm_push`, `vm_pull`, `vm_run`'s copies), host files such as \
-        installation media, and deleting a machine you did not make ask each time, unless the person allowed copies \
-        in that folder. `vm_forward` asks the person for each request that adds a forward. A machine's shared folders \
+        - Copies between the Mac and a machine (`vm_push`, \(words.installing)`vm_pull`, `vm_run`'s copies), host files \
+        such as installation media, and deleting a machine you did not make ask each time, unless the person allowed \
+        copies in that folder. `vm_forward` asks the person for each request that adds a forward. A machine's shared folders \
         are part of the question, since programs and keys in the guest reach them. Running a program as an account \
         OSMates made counts as an administrator's.
         - One session drives a machine at a time. A change takes the machine's lease when it is free and each of your \
@@ -181,7 +201,7 @@ extension VirtualMachineToolbox {
         set up in about 20 minutes, and image `omarchy` is Arch Linux with Hyprland on Wayland, installed from its 6 GB \
         ISO in a minute or two after the download; both sign in the same way.
         - Image `freebsd-15.1` is FreeBSD on the OSMates engine, without a guest agent: `vm_exec`, files and the \
-        clipboard refuse it, so drive its console with the screen and input tools.
+        clipboard refuse it, so drive its console with the screen and input tools.\(words.machines)
         - A creation that was interrupted goes on with `vm_create` and `resume`, or goes with `vm_delete`.
         - `vm_import` brings in a Windows 11 for Arm, Linux for Arm or macOS machine another Mac app made, which asks \
         the person for its path; `check` first says what stays behind and the preparation the person runs in the old \
@@ -236,20 +256,20 @@ extension VirtualMachineToolbox {
         one cmd's `start` opens; PowerShell's `Start-Process` does not keep it.
 
         ## Driving a desktop
-        - Read the controls first. In Windows, macOS and a Linux desktop, `screen_elements` lists the window with the \
-        focus as controls with roles, names, values, refs and boxes, which is exacter than pixels for buttons, \
-        fields, lists and menus; `element_action` invokes, toggles, expands, selects, sets a value or focuses one by \
-        its ref, without keys or clicks. A Linux element has no box in a GTK 4 app or on a Wayland desktop other \
-        than Hyprland, KDE Plasma 6 or the GNOME of image `ubuntu-26.04-desktop`: act on it by ref, or click what \
-        `screen_text` finds. Refs are new at every read; read again after the window changes, with `since` the last \
-        `readId` to list only what was added, removed or changed, whose unchanged elements keep their refs. A ref \
-        also lapses when the guest agent connects again, after 10 minutes with no element request, or once 4096 \
-        newer refs push it out. A window out of reach, elevated in Windows or another user's in macOS, lists as \
-        denied and a hung one as unresponsive, without their controls. Read \
-        `mode` `interactive` to act, and `skeleton` to find a region, then read it with `scope` `element` and its \
-        ref. A full read of a large window can come cut at 32 KiB, without a `readId`. macOS asks a person once per \
-        machine to allow OSMates Agent, and clones keep it; until then the call fails saying so, and you leave \
-        macOS's request on the screen to the person.
+        - Read the controls first. In \(words.systems), `screen_elements` lists the window \
+        with the focus as controls with roles, names, values, refs and boxes, which is exacter than pixels for \
+        buttons, fields, lists and menus; `element_action` invokes, toggles, expands, selects, sets a value or \
+        focuses one by its ref, without keys or clicks. \(words.elements)A Linux element has no box in a \
+        GTK 4 app or on a Wayland desktop other than Hyprland, KDE Plasma 6 or the GNOME of image \
+        `ubuntu-26.04-desktop`: act on it by ref, or click what `screen_text` finds. Refs are new at every read; read \
+        again after the window changes, with `since` the last `readId` to list only what was added, removed or \
+        changed, whose unchanged elements keep their refs. A ref also lapses when the guest agent connects again, \
+        after 10 minutes with no element request, or once 4096 newer refs push it out. A window out of reach, \
+        elevated in Windows or another user's in macOS, lists as denied and a hung one as unresponsive, without their \
+        controls. Read `mode` `interactive` to act, and `skeleton` to find a region, then read it with `scope` \
+        `element` and its ref. A full read of a large window can come cut at 32 KiB, without a `readId`. macOS asks a \
+        person once per machine to allow OSMates Agent, and clones keep it; until then the call fails saying so, and \
+        you leave macOS's request on the screen to the person.
         - Use the pointer, through `input_actions`, for drag and drop, drawing on a canvas, a game, and scrolling a \
         very long list to an item the controls do not list yet. Then check the result with `screen_capture`: the \
         result of a drag says only whether the screen changed, not where the item went.
@@ -281,7 +301,7 @@ extension VirtualMachineToolbox {
         - `type_text` types on the guest's keyboard layout at about 40 characters a second, at most 30 seconds of \
         typing a call; `auto` pastes what that layout cannot type, and `method` `paste` handles any characters and \
         longer text. Write a long text to a file instead. On Windows, a letter or digit held with ctrl, alt or the \
-        Windows key goes to that letter on the guest's layout; other key names are US positions.
+        Windows key goes to that letter on the guest's layout; other key names are US positions.\(words.keys)
         - Enter a Windows product key only when the user gives one for vm_create; never run slmgr or changepk, or \
         change a key, yourself. A clone of a Windows machine is another PC to Windows and needs its own license.
         - A Windows machine's first cold start after an OSMates update with a new set of Windows drivers installs \
@@ -336,5 +356,24 @@ extension VirtualMachineToolbox {
         Mac; once they allow it, the rule is added and the same command goes through. The person may refuse.
         - `vm_info` says in one place what a machine reaches past its disks: shared folders, the clipboard, drag and \
         drop, its network, credentials, USB devices and port forwards. Only the person isolates a machine.
+        """
+    }
+
+    private static let androidMachines = """
+
+        - In an Android machine `vm_exec` and files work as Android's `shell` user, never as root: `pm` and `am` manage \
+        apps, `logcat -d` prints the log, and `/sdcard` and `/data/local/tmp` take files. `vm_install_app` installs \
+        APK files. Its clipboard is out of reach, and `type_text` types US characters alone.
+        """
+
+    private static let androidElements = """
+        In Android it taps the element, so it only invokes, toggles and focuses: type a value with `type_text` and \
+        scroll with `input_actions`. \
+
+        """
+
+    private static let androidKeys = """
+         On Android the keys `android-back`, `android-home` and `android-recents` are the system's own buttons; `back` \
+        is Backspace there too.
         """
 }

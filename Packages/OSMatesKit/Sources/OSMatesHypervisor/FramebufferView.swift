@@ -43,7 +43,11 @@ final class FramebufferView: NSView, NSDraggingSource, NSFilePromiseProviderDele
     private var windowObservers: [any NSObjectProtocol] = []
     // The person's buttons down in the guest, the wheel's part of a unit, and the drag off the view.
     private var pressed: Set<MouseButton> = []
+    private var touched: DisplayPoint?
     private var scrolled = ScrollAccumulator()
+    // On a machine with touchscreens, a trackpad's gestures are fingers (ADR-0295).
+    private let touches: Bool
+    private var gestures = TouchGestures()
     // Where a pinch that sent a step is, until its end goes.
     private var pinching: DisplayPoint?
     // Capture Pointer: where the Mac's pointer was, the mouse's buttons down, and the motion's part of a pixel.
@@ -83,7 +87,8 @@ final class FramebufferView: NSView, NSDraggingSource, NSFilePromiseProviderDele
         display: MachineDisplay, index: Int = 0, input: @escaping @Sendable (WindowInput) -> Void,
         wheelResolution: @escaping @Sendable (_ ofMouse: Bool) -> USBInput.WheelResolution = { _ in .whole },
         guestCursor: @escaping @Sendable () -> DisplayPoint? = { nil }, cursorShapes: GuestCursorShapes? = nil,
-        macPointer: MacPointer = .system, dropFiles: FileDropHandler? = nil, dragOut: FileDragOut? = nil
+        macPointer: MacPointer = .system, touches: Bool = false, dropFiles: FileDropHandler? = nil,
+        dragOut: FileDragOut? = nil
     ) {
         self.display = display
         self.index = index
@@ -92,6 +97,7 @@ final class FramebufferView: NSView, NSDraggingSource, NSFilePromiseProviderDele
         self.guestCursor = guestCursor
         self.cursorShapes = cursorShapes
         self.macPointer = macPointer
+        self.touches = touches
         self.dropFiles = dropFiles
         self.dragOut = dragOut
         super.init(frame: .zero)
@@ -145,6 +151,7 @@ final class FramebufferView: NSView, NSDraggingSource, NSFilePromiseProviderDele
         windowObservers = []
         guard let window else {
             endPinch()
+            liftFingers()
             _ = holdPointer(false)
             stopWaking()
             cursorWatch.map { cursorShapes?.stopWatching($0) }
@@ -176,14 +183,17 @@ final class FramebufferView: NSView, NSDraggingSource, NSFilePromiseProviderDele
         followVisibility()
     }
 
-    // A pinch ends when the window resigns key; the held pointer goes back to the image's centre whenever the image
+    // A pinch ends and fingers lift when the window resigns key; the held pointer goes back to the image's centre whenever the image
     // moves on screen.
     private func observeGeometry(of window: NSWindow) {
         let center = NotificationCenter.default
         windowObservers = [
             center.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main) {
                 [weak self] _ in
-                MainActor.assumeIsolated { self?.endPinch() }
+                MainActor.assumeIsolated {
+                    self?.endPinch()
+                    self?.liftFingers()
+                }
             }
         ]
         // Another app's pointer is the arrow: the frames draw the guest's cursor in meanwhile.
@@ -412,7 +422,7 @@ final class FramebufferView: NSView, NSDraggingSource, NSFilePromiseProviderDele
     func companion() -> any HypervisorDisplayView {
         let view = FramebufferView(
             display: display, index: index, input: input, wheelResolution: wheelResolution, guestCursor: guestCursor,
-            cursorShapes: cursorShapes, macPointer: macPointer)
+            cursorShapes: cursorShapes, macPointer: macPointer, touches: touches)
         view.isCompanion = true
         return view
     }
@@ -598,6 +608,14 @@ final class FramebufferView: NSView, NSDraggingSource, NSFilePromiseProviderDele
 
     override func scrollWheel(with event: NSEvent) {
         guard takesPointer || holdsPointer else { return refused() }
+        // A mouse's wheel has no phases, and Android flings on by itself after a trackpad's fingers lift.
+        guard !touches || (event.phase.isEmpty && event.momentumPhase.isEmpty) else {
+            let ratio = pixelsPerPoint
+            return gesture(
+                .scroll, event.phase,
+                TouchGestures.Motion(x: event.scrollingDeltaX * ratio, y: event.scrollingDeltaY * ratio),
+                at: nearestPixel(of: event))
+        }
         scroll(
             deltaX: event.scrollingDeltaX, deltaY: event.scrollingDeltaY, isPrecise: event.hasPreciseScrollingDeltas,
             phase: event.phase, at: pixel(of: event))
@@ -619,7 +637,48 @@ final class FramebufferView: NSView, NSDraggingSource, NSFilePromiseProviderDele
 
     override func magnify(with event: NSEvent) {
         guard takesPointer else { return refused() }
+        guard !touches else {
+            return gesture(
+                .pinch, event.phase, TouchGestures.Motion(spread: 1 + event.magnification), at: nearestPixel(of: event))
+        }
         pinch(magnification: event.magnification, phase: event.phase, at: nearestPixel(of: event))
+    }
+
+    override func rotate(with event: NSEvent) {
+        guard touches, takesPointer else { return super.rotate(with: event) }
+        gesture(
+            .rotation, event.phase, TouchGestures.Motion(turn: -Double(event.rotation) * .pi / 180),
+            at: nearestPixel(of: event))
+    }
+
+    func gesture(
+        _ kind: TouchGestures.Kind, _ phase: NSEvent.Phase, _ motion: TouchGestures.Motion, at point: DisplayPoint?
+    ) {
+        let step: TouchGestures.Phase
+        switch phase {
+        case let phase where phase.contains(.began): step = .began
+        case let phase where phase.contains(.changed): step = .changed
+        case let phase where phase.contains(.ended) || phase.contains(.cancelled): step = .ended
+        default: return
+        }
+        guard let size = display.size else { return liftFingers() }
+        send(gestures.take(kind, step, motion, at: point, width: size.width, height: size.height))
+    }
+
+    private func send(_ steps: [[DisplayPoint]]) {
+        for points in steps {
+            input(.pointer(.touches(points)))
+        }
+    }
+
+    // The gesture's fingers and the button's leave the glass, whatever the trackpad and the mouse do next.
+    private func liftFingers() {
+        guard touches else { return }
+        send(gestures.end())
+        for button in pressed {
+            input(.action(.buttonUp(button, at: touched ?? DisplayPoint(x: 0, y: 0, display: index))))
+        }
+        pressed = []
     }
 
     // A pinch is Control and the vertical wheel at its first point; rotation and smart zoom go nowhere.
@@ -655,6 +714,7 @@ final class FramebufferView: NSView, NSDraggingSource, NSFilePromiseProviderDele
         guard let point = pixel(of: event) else { return }
         guard takesPointer else { return refused() }
         pressed.insert(button)
+        touched = point
         input(.action(.buttonDown(button, at: point)))
     }
 
@@ -675,6 +735,7 @@ final class FramebufferView: NSView, NSDraggingSource, NSFilePromiseProviderDele
     private func drag(_ event: NSEvent) {
         guard !holdsPointer else { return heldMove(event) }
         guard !pressed.isEmpty, let point = dragPixel(of: event) else { return }
+        touched = point
         input(.action(.move(to: point)))
         lastDrag = event
         guard pressed.contains(.left), leaving == .inside, dragOut != nil, point.display == index,
@@ -727,7 +788,7 @@ final class FramebufferView: NSView, NSDraggingSource, NSFilePromiseProviderDele
 
     func holdPointer(_ holds: Bool) -> Bool {
         guard holds != holdsPointer else { return true }
-        guard !isCompanion else { return false }
+        guard !isCompanion, !touches else { return false }
         guard holds else {
             releasePointer()
             return true

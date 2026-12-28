@@ -3,7 +3,7 @@ import OSMatesDomain
 import Testing
 
 struct MachineTemplateTests {
-    let catalog = MachineTemplate.catalog()
+    let catalog = MachineTemplate.catalog(offersAndroid: true)
 
     // The desktops, the template for agents and the installers' ISOs follow the catalog's Linux cloud images
     // (ADR-0136, ADR-0156, ADR-0162, ADR-0173), FreeBSD follows them (ADR-0207), Linux from a disk image follows it
@@ -16,28 +16,28 @@ struct MachineTemplateTests {
                     "ubuntu-26.04-desktop", "debian-13-desktop", "agent-linux", "omarchy", "ubuntu-26.04-server-iso",
                     "fedora-44-server-iso", "fedora-44-workstation-iso", "centos-stream-10-iso",
                     "opensuse-leap-16.0-iso", "freebsd-15.1", "linux", "linux-iso", "macos", "macos-xcode", "windows",
-                    "windows-import", "linux-import", "macos-import",
+                    "android", "windows-import", "linux-import", "macos-import",
                 ])
         #expect(
             catalog.map(\.system)
                 == Array(repeating: .linux, count: 12) + [.freeBSD, .linux, .linux]
-                + [.macOS, .macOS, .windows, .windows, .linux, .macOS])
+                + [.macOS, .macOS, .windows, .android, .windows, .linux, .macOS])
         #expect(
             catalog.map(\.source)
                 == Array(repeating: .cloudImage, count: 13) + [
-                    .diskImage, .installerDisc, .restoreImage, .restoreImage, .installationMedia, .otherApp,
-                    .otherApp, .otherApp,
+                    .diskImage, .installerDisc, .restoreImage, .restoreImage, .installationMedia, .androidImage,
+                    .otherApp, .otherApp, .otherApp,
                 ])
         #expect(
             catalog.map(\.takesUserData)
                 == [true, true, true, true, true, false] + Array(repeating: false, count: 7) + [true]
-                + Array(repeating: false, count: 7))
+                + Array(repeating: false, count: 8))
         #expect(MachineTemplate.named(MachineTemplate.importID, in: catalog) == nil)
         #expect(MachineTemplate.isImport("import") && MachineTemplate.isImport("macos-import"))
         #expect(!MachineTemplate.isImport("linux"))
         #expect(
             GuestOperatingSystem.allCases.allSatisfy {
-                MachineTemplate.imported(for: $0)?.system == ($0 == .freeBSD ? nil : $0)
+                MachineTemplate.imported(for: $0)?.system == ([.freeBSD, .android].contains($0) ? nil : $0)
             })
         #expect(MachineTemplate.windowsImport.takesPassword && !MachineTemplate.windowsImport.needsPassword)
         #expect(MachineTemplate.linuxImage.minimums.diskSize == MachineConfiguration.minimumDiskSize)
@@ -45,10 +45,10 @@ struct MachineTemplateTests {
 
     // The values `vm create` and `vm_create` had of their own before the catalog; the template for agents is smaller
     // (ADR-0162), and a desktop an installer sets up or GNOME's is as large as macOS and Windows (ADR-0156, ADR-0173,
-    // ADR-0234). FreeBSD's cloud image takes a Linux cloud image's (ADR-0207).
+    // ADR-0234). FreeBSD's cloud image and Android take a Linux cloud image's (ADR-0207, ADR-0299).
     @Test func defaultsMatchTheFormerCLIAndMCPValues() {
         for template in catalog where !template.becomesTemplate {
-            let cloudImage = template.system == .linux || template.system == .freeBSD
+            let cloudImage = [.linux, .freeBSD, .android].contains(template.system)
             let large =
                 !cloudImage || template.installer?.desktop != nil || template.needsDisc || template.desktop == .gnome
             #expect(template.defaults.cpuCount == 4)
@@ -402,16 +402,16 @@ struct MachineTemplateTests {
 
     @Test func namedFindsEveryTemplate() {
         for template in catalog {
-            #expect(MachineTemplate.named(template.id) == template)
+            #expect(MachineTemplate.named(template.id, in: catalog) == template)
         }
         #expect(MachineTemplate.named("plan9") == nil)
     }
 
-    // Windows, FreeBSD and the Linux desktops run on the engine (ADR-0223).
+    // Windows, FreeBSD, Android and the Linux desktops run on the engine (ADR-0223).
     @Test func eachTemplateNamesItsEngine() {
         #expect(MachineTemplate.windows.engine == .hypervisor)
         #expect(MachineTemplate.named(GuestImage.freeBSDID)?.engine == .hypervisor)
-        let onTheEngine: Set<GuestOperatingSystem> = [.windows, .freeBSD]
+        let onTheEngine: Set<GuestOperatingSystem> = [.windows, .freeBSD, .android]
         let desktops: Set<String> = [
             MachineTemplate.ubuntuDesktopID, "debian-13-desktop", "omarchy", MachineTemplate.fedoraWorkstationISOID,
             MachineTemplate.linuxISOID,

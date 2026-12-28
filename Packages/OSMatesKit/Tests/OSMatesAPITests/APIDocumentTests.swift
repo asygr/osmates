@@ -27,7 +27,8 @@ import Testing
 
     @Test func listsEveryCodeAndKindAndSortsTheCommands() throws {
         let document = try APIDocument(version: "0.1.0", cli: Self.cli, mcp: Self.mcp)
-        #expect(document.errorCodes == ServiceError.EncodedCase.allCases.map(\.rawValue).sorted())
+        let codes = ServiceError.EncodedCase.allCases.map(\.rawValue).sorted()
+        #expect(document.errorCodes == codes.filter { TypeSchema.offers($0) })
         #expect(document.errorCodes.contains("machineNotRunning") && document.errorCodes.contains("serviceUnreachable"))
         #expect(document.errorKinds == ["failed", "temporary", "wrongInput"])
         #expect(document.cli.commands.map(\.command) == ["audit show", "vm exec"])
