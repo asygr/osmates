@@ -678,7 +678,10 @@ public enum ServiceErrorSamples {
                 .androidImageRefused(creation: nil, .changed(.super)),
             ]
         case .androidUpdateRefused:
-            [.androidUpdateRefused(machine: "phone", .olderVersion("16", than: "17"))]
+            [
+                .androidUpdateRefused(machine: "phone", .olderVersion("16", than: "17")),
+                .androidUpdateRefused(machine: "phone", .running),
+            ]
         case .notTypeable:
             [
                 .notTypeable(.character("ê", layout: .windows("040C040C"))),

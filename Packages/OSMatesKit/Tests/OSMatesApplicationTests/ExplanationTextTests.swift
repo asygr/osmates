@@ -261,6 +261,21 @@ import Testing
                 #expect(error.explanation.kind == kind, "\(problem)")
                 continue
             }
+            // ADR-0299: a zip of another image or of an older one is the wrong file; a machine that is on, and an update
+            // that runs, are over later.
+            if case .androidImageRefused(_, let problem) = error {
+                #expect(error.explanation.kind == .wrongInput, "\(problem)")
+                continue
+            }
+            if case .androidUpdateRefused(_, let problem) = error {
+                let kind: ProblemKind =
+                    switch problem {
+                    case .running, .updating: .temporary
+                    case .notAndroid, .sameBuild, .olderVersion, .olderSecurityPatch: .wrongInput
+                    }
+                #expect(error.explanation.kind == kind, "\(problem)")
+                continue
+            }
             #expect(error.explanation.kind == expected, "\(error.caseName)")
         }
     }
