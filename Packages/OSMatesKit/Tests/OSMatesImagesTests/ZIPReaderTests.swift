@@ -20,13 +20,15 @@ import Testing
     }
 
     func contents(_ data: Data) throws -> [String: Data] {
-        try reading(data) { zip in
-            try zip.entries.mapValues { entry in
-                let source = try zip.source(of: entry)
-                var content = Data()
-                while let piece = try source.read(upTo: 100_000) { content += piece }
-                return content
-            }
+        try reading(data) { try Self.contents(of: $0) }
+    }
+
+    static func contents(of zip: ZIPReader) throws -> [String: Data] {
+        try zip.entries.mapValues { entry in
+            let source = try zip.source(of: entry)
+            var content = Data()
+            while let piece = try source.read(upTo: 100_000) { content += piece }
+            return content
         }
     }
 
@@ -56,16 +58,22 @@ import Testing
         expect(.notAnArchive, Data("not a zip, but as long as one is".utf8))
     }
 
-    // No byte of the archive's records makes it trap, whatever it becomes.
-    @Test(arguments: [false, true]) func survivesEveryChangedByte(isZIP64: Bool) {
-        let zip = ZIPFixture(files: [File("a.txt", Self.text), File("b", Self.text)], isZIP64: isZIP64).data()
+    // No byte of the archive's records makes it trap, whatever it becomes. In one file, as there are thousands.
+    @Test(arguments: [false, true]) func survivesEveryChangedByte(isZIP64: Bool) throws {
+        let files = [File("a.txt", Self.text), File("b", Self.text)]
+        let zip = ZIPFixture(files: files, isZIP64: isZIP64).data()
+        let file = FileManager.default.temporaryDirectory.appending(path: "osmates-zip-\(UUID().uuidString)")
+        try zip.write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let handle = try FileHandle(forUpdating: file)
+        defer { try? handle.close() }
         for offset in zip.indices {
-            for value: UInt8 in [0, 1, 0x7F, 0xFF] {
-                var changed = zip
-                changed[offset] = value
-                _ = try? contents(changed)
+            for value in [0, 1, 0x7F, 0xFF, zip[offset]] {
+                try #require(pwrite(handle.fileDescriptor, [value], 1, off_t(offset)) == 1)
+                _ = try? Self.contents(of: ZIPReader(ImageInput(handle)))
             }
         }
+        #expect(try Self.contents(of: ZIPReader(ImageInput(handle))) == ["a.txt": Self.text, "b": Self.text])
     }
 
     @Test(arguments: [
