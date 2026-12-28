@@ -32,13 +32,13 @@ import Testing
     func makeModel(
         taken: Set<String> = [], discChoice: @escaping @Sendable (URL) throws -> URL = { $0 },
         host: HostCapacity = .fake, discVolume: @escaping @Sendable (URL) -> String? = { _ in nil },
-        macAccountPolicy: (any MacAccountPolicy)? = nil
+        macAccountPolicy: (any MacAccountPolicy)? = nil, offersAndroid: Bool = false
     ) async throws -> MachineCreatorModel {
         MachineCreatorModel(
             service: service, jobs: jobs, templates: try await supervisor.templates(), host: host,
             taken: MachineNameIndex(taken: taken), defaultUser: "me", availableKeys: ["ssh-ed25519 AAAA me@mac"],
             timing: MachineCreatorModel.Timing(estimateDelay: .milliseconds(10)), macAccountPolicy: macAccountPolicy,
-            discChoice: discChoice, discVolume: discVolume)
+            discChoice: discChoice, discVolume: discVolume, offersAndroid: offersAndroid)
     }
 
     func choose(_ id: String, in model: MachineCreatorModel) throws {
@@ -54,9 +54,9 @@ import Testing
                 "debian-13", "ubuntu-26.04", "fedora-44", "ubuntu-26.04-desktop", "debian-13-desktop", "omarchy",
                 "ubuntu-26.04-server-iso", "fedora-44-server-iso", "fedora-44-workstation-iso", "centos-stream-10-iso",
                 "opensuse-leap-16.0-iso", "freebsd-15.1", "linux", "linux-iso", "macos", "macos-file", "windows",
-                "android", "import",
+                "import",
             ])
-        #expect(model.choices.filter(\.takesFile).map(\.template.id) == ["linux-iso", "macos", "windows", "android"])
+        #expect(model.choices.filter(\.takesFile).map(\.template.id) == ["linux-iso", "macos", "windows"])
         #expect(model.latestRestoreImage == FakeRestoreImageCatalog.latest)
         #expect(
             model.downloadSizes.keys.sorted() == [

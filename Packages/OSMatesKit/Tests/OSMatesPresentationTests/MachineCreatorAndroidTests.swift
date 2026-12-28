@@ -9,7 +9,7 @@ import Testing
 // The zip is checked when it is chosen or dropped, and a refusal is under its row (ADR-0298).
 extension MachineCreatorModelTests {
     private func androidModel() async throws -> MachineCreatorModel {
-        let model = try await makeModel()
+        let model = try await makeModel(offersAndroid: true)
         try choose(MachineTemplate.androidID, in: model)
         return model
     }
@@ -31,6 +31,12 @@ extension MachineCreatorModelTests {
         try await observing { model.canCreate }
     }
 
+    @Test func theAppOffersNoAndroidYet() async throws {
+        let model = try await makeModel()
+        #expect(!model.choices.contains { $0.template.system == .android })
+        #expect(!model.openedKinds.contains(.androidImage))
+    }
+
     @Test func aRefusedAndroidZipSaysWhyUnderItsRow() async throws {
         await images.setAndroid(failure: .changed(.super))
         let model = try await androidModel()
@@ -42,7 +48,8 @@ extension MachineCreatorModelTests {
     }
 
     @Test func aZipDroppedOnTheListOpensAndroid() async throws {
-        let model = try await makeModel()
+        let model = try await makeModel(offersAndroid: true)
+        #expect(model.openedKinds.contains(.androidImage))
         await model.open(OpenedFile(name: "phone.zip", content: .installationFile(try zip(), .androidImage)))
         #expect(model.template?.id == MachineTemplate.androidID && model.installationFile?.name == "phone.zip")
     }

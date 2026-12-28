@@ -328,7 +328,7 @@ public final class MachineCreatorModel {
         discChoice: @escaping @Sendable (URL) throws -> URL = { $0 },
         discVolume: @escaping @Sendable (URL) -> String? = {
             try? $0.resourceValues(forKeys: [.volumeUUIDStringKey]).volumeUUIDString
-        }
+        }, offersAndroid: Bool = false
     ) {
         self.discChoice = discChoice
         self.discVolume = discVolume
@@ -353,6 +353,9 @@ public final class MachineCreatorModel {
             // The template for agents is made where a request first needs it; once made, it is among the library's
             // templates (ADR-0162).
             case .cloudImage where template.becomesTemplate:
+                []
+            // Not in the app until an Android machine has its window (ADR-0299).
+            case .androidImage where !offersAndroid:
                 []
             case .cloudImage, .installationMedia, .diskImage, .installerDisc, .androidImage:
                 [Choice(template: template, takesFile: template.needsInstallationFile || template.needsDisc)]
@@ -1691,6 +1694,13 @@ public final class MachineCreatorModel {
             return false
         }
         return !isImport || importSource == nil || importRefusal != nil || (!isInspecting && entries == filled)
+    }
+
+    // What a file dropped on the list may be.
+    public var openedKinds: [InstallationFileKind] {
+        [.iso, .ipsw, .androidImage, .machine].filter { kind in
+            kind != .androidImage || choices.contains { $0.fileKind == kind }
+        }
     }
 
     // An ISO opens Windows' form only once osmatesd's reading finds Windows in it, without a second read.
