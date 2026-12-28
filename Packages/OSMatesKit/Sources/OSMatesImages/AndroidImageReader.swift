@@ -49,20 +49,27 @@ public struct AndroidImageReader: Sendable {
         var limit: UInt64
     }
 
+    // A checked image and those of its partitions that are in the folder.
+    public struct Unpacked: Codable, Hashable, Sendable {
+        public var image: AndroidImage
+        public var partitions: Set<AndroidImage.Partition>
+    }
+
     // What the child prints on standard output.
     enum Outcome: Codable, Hashable, Sendable {
-        case read(AndroidImageReading)
+        case read(AndroidImageReading, partitions: Set<AndroidImage.Partition>)
         case roomExceeded(needed: UInt64, available: UInt64)
         case volumeFilled(volume: String)
         case failed(String)
 
-        init(_ work: () throws -> AndroidImage) {
+        init(_ work: () throws -> Unpacked) {
             do {
-                self = .read(.image(try work()))
+                let unpacked = try work()
+                self = .read(.image(unpacked.image), partitions: unpacked.partitions)
             } catch let problem as AndroidImageProblem {
-                self = .read(.unsuitable(problem))
+                self = .read(.unsuitable(problem), partitions: [])
             } catch let problem as ZIPProblem {
-                self = .read(.unsuitable(.archive(problem)))
+                self = .read(.unsuitable(.archive(problem)), partitions: [])
             } catch ImageError.roomExceeded(let needed, let available) {
                 self = .roomExceeded(needed: needed, available: available)
             } catch let filled as VolumeFilled {
@@ -72,9 +79,15 @@ public struct AndroidImageReader: Sendable {
             }
         }
 
-        func reading() throws -> AndroidImageReading {
+        // Throws the problem of a zip that is refused.
+        func unpacked() throws -> Unpacked {
             switch self {
-            case .read(let reading): return reading
+            case .read(let reading, let partitions):
+                let image = try reading.result()
+                guard partitions.isSuperset(of: AndroidImage.Partition.required) else {
+                    throw ImageError.androidImageUnread("its reader left out a partition")
+                }
+                return Unpacked(image: image, partitions: partitions)
             case .roomExceeded(let needed, let available):
                 throw ImageError.roomExceeded(needed: needed, available: available)
             case .volumeFilled(let volume): throw VolumeFilled(volume: volume)
@@ -87,23 +100,26 @@ public struct AndroidImageReader: Sendable {
 
     // Checks the whole zip and writes nothing.
     public func read(_ input: FileHandle) async throws -> AndroidImageReading {
-        try await run(input, output: nil)
+        do {
+            return .image(try await run(input, output: nil).image)
+        } catch let problem as AndroidImageProblem {
+            return .unsuitable(problem)
+        }
     }
 
     // Checks the zip and writes each partition's image into `folder`, an empty one, as `AndroidImage.Partition`'s
-    // `fileName`: raw, its zeros holes. Unless the zip is an image, the folder is deleted.
-    public func unpack(_ input: FileHandle, into folder: URL, limit: UInt64) async throws -> AndroidImageReading {
+    // `fileName`: raw, its zeros holes. A zip that is refused throws its `AndroidImageProblem`, and any failure deletes
+    // the folder.
+    public func unpack(_ input: FileHandle, into folder: URL, limit: UInt64) async throws -> Unpacked {
         do {
-            let reading = try await run(input, output: Output(folder: folder, limit: limit))
-            if case .unsuitable = reading { try FileManager.default.removeItem(at: folder) }
-            return reading
+            return try await run(input, output: Output(folder: folder, limit: limit))
         } catch {
             try? FileManager.default.removeItem(at: folder)
             throw error
         }
     }
 
-    private func run(_ input: FileHandle, output: Output?) async throws -> AndroidImageReading {
+    private func run(_ input: FileHandle, output: Output?) async throws -> Unpacked {
         switch mode {
         case .process(let executable):
             try await allow()
@@ -113,11 +129,11 @@ public struct AndroidImageReader: Sendable {
             guard let outcome = try? JSONDecoder().decode(Outcome.self, from: line) else {
                 throw ImageError.androidImageUnread("its reader printed a line OSMates does not take")
             }
-            return try outcome.reading()
+            return try outcome.unpacked()
         case .inProcess(let key):
             let box = HandleBox(input)
             return try await onThreadOfItsOwn {
-                try Outcome { try Self.image(box.handle, output: output, trusting: key) }.reading()
+                try Outcome { try Self.image(try ImageInput(box.handle), output: output, trusting: key) }.unpacked()
             }
         }
     }
@@ -138,7 +154,8 @@ public struct AndroidImageReader: Sendable {
                 else { throw ImageError.androidImageUnread("its reader takes --output and --limit") }
                 output = Output(folder: URL(filePath: arguments[1], directoryHint: .isDirectory), limit: limit)
             }
-            return try image(FileHandle.standardInput, output: output, trusting: AndroidBootData.testKey)
+            return try image(
+                try ImageInput(FileHandle.standardInput), output: output, trusting: AndroidBootData.testKey)
         }
         guard let line = try? JSONEncoder().encode(outcome) else { return EXIT_FAILURE }
         FileHandle.standardOutput.write(line + Data("\n".utf8))
@@ -146,17 +163,20 @@ public struct AndroidImageReader: Sendable {
         return EXIT_SUCCESS
     }
 
-    static func image(_ handle: FileHandle, output: Output?, trusting key: String) throws -> AndroidImage {
-        let archive = try ZIPReader(try ImageInput(handle))
-        if let missing = AndroidImage.Partition.allCases.first(where: { archive.entries[$0.fileName] == nil }) {
-            throw AndroidImageProblem.missing(missing)
+    static func image(_ input: ImageInput, output: Output?, trusting key: String) throws -> Unpacked {
+        let archive = try ZIPReader(input)
+        let present = AndroidImage.Partition.allCases.filter { archive.entries[$0.fileName] != nil }
+        func refuseMissing(_ needed: Set<AndroidImage.Partition>) throws(AndroidImageProblem) {
+            let missing = needed.subtracting(present)
+            if let first = AndroidImage.Partition.allCases.first(where: missing.contains) { throw .missing(first) }
         }
+        try refuseMissing(AndroidImage.Partition.required)
         var checker = AndroidImageChecker(key: key)
         var room = output?.limit ?? .max
-        for partition in AndroidImage.Partition.allCases {
-            guard let entry = archive.entries[partition.fileName] else {
-                throw AndroidImageProblem.missing(partition)
-            }
+        for partition in present {
+            guard let entry = archive.entries[partition.fileName] else { continue }
+            // Every name is known once the last metadata image is read.
+            if !partition.isMetadata { try refuseMissing(try checker.named()) }
             let writer = try output.map {
                 try SparseFileWriter(creating: $0.folder.appending(path: partition.fileName), limit: room)
             }
@@ -180,7 +200,7 @@ public struct AndroidImageReader: Sendable {
                 room -= min(room, writer.written)
             }
         }
-        return try checker.image()
+        return Unpacked(image: try checker.image(), partitions: Set(present))
     }
 
     // Both kinds go to their end, so the zip's checksum holds for them.
@@ -209,6 +229,13 @@ public struct AndroidImageReader: Sendable {
     }
 }
 
+extension AndroidImage.Partition {
+    // Verified boot data and nothing else.
+    fileprivate var isMetadata: Bool {
+        [.vbmeta, .vbmetaSystem, .vbmetaSystemDLKM, .vbmetaVendorDLKM].contains(self)
+    }
+}
+
 // Follows the trust from vbmeta to every other image, which `AndroidImage.Partition`'s order allows in one pass.
 struct AndroidImageChecker {
     let key: String
@@ -224,7 +251,7 @@ struct AndroidImageChecker {
             bootData = try AndroidBootData(of: partition, in: image, hasFooter: false, trusting: key)
             return
         }
-        let isBootData = [.vbmetaSystem, .vbmetaSystemDLKM, .vbmetaVendorDLKM].contains(partition)
+        let isBootData = partition.isMetadata
         if known.chains.contains(partition.rawValue) {
             let own = try AndroidBootData(of: partition, in: image, hasFooter: !isBootData, trusting: key)
             // A chained image vouches for itself alone.
@@ -243,11 +270,28 @@ struct AndroidImageChecker {
         }
     }
 
+    // The partitions the metadata read so far covers with a hash or a chain, each of which `check` checks.
+    func named() throws(AndroidImageProblem) -> Set<AndroidImage.Partition> {
+        var named: Set<AndroidImage.Partition> = []
+        for name in bootData?.chains.sorted() ?? [] {
+            guard let partition = AndroidImage.Partition(rawValue: name), ![.vbmeta, .super].contains(partition)
+            else { throw .notChecked(name) }
+            named.insert(partition)
+        }
+        for name in bootData?.hashes.keys.sorted() ?? [] {
+            guard let partition = AndroidImage.Partition(rawValue: name), !partition.isMetadata, partition != .super
+            else { throw .notChecked(name) }
+            named.insert(partition)
+        }
+        return named
+    }
+
     func image() throws(AndroidImageProblem) -> AndroidImage {
         guard let bootData else { throw .missing(.vbmeta) }
         if let name = AndroidImageReader.hashtrees.first(where: { !bootData.hashtrees.contains($0) }) {
             throw .noHashtree(name)
         }
+        if let name = bootData.hashtrees.subtracting(AndroidImageReader.hashtrees).min() { throw .notChecked(name) }
         let properties = bootData.properties
         guard let text = properties["com.android.build.vendor.fingerprint"], let own = Fingerprint(text),
             let patch = properties["com.android.build.system.security_patch"], AndroidImage.isDate(patch)
@@ -255,6 +299,8 @@ struct AndroidImageChecker {
         guard own.product == AndroidImage.product else { throw .otherProduct(own.product) }
         guard own.type == "userdebug" else { throw .otherBuildType(own.type) }
         guard AndroidImage.apiLevels[own.version] != nil else { throw .unknownVersion(own.version) }
+        // Both are yyyy-MM-dd.
+        guard patch >= AndroidImage.oldestSecurityPatch else { throw .tooOld(patch) }
         for (name, value) in properties {
             if name.hasSuffix(".fingerprint") {
                 guard var other = Fingerprint(value) else { throw .missingFact }

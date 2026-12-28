@@ -67,7 +67,8 @@ typealias Partition = AndroidImage.Partition
         let folder = root.appending(path: "out", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
-        #expect(try await reader.unpack(input, into: folder, limit: 1 << 30) == .image(Self.facts))
+        let unpacked = try await reader.unpack(input, into: folder, limit: 1 << 30)
+        #expect(unpacked.image == Self.facts && unpacked.partitions == Set(Partition.allCases))
 
         #expect(try input.offset() == 7)
         #expect(
@@ -94,8 +95,9 @@ typealias Partition = AndroidImage.Partition
                     try await self.reader.unpack(input, into: folder, limit: limit)
                 }
             } else {
-                #expect(
-                    try await reader.unpack(input, into: folder, limit: limit) == .unsuitable(.otherBuildType("user")))
+                await #expect(throws: AndroidImageProblem.otherBuildType("user")) {
+                    try await self.reader.unpack(input, into: folder, limit: limit)
+                }
             }
             #expect(!FileManager.default.fileExists(atPath: folder.path))
         }
@@ -105,6 +107,49 @@ typealias Partition = AndroidImage.Partition
 
     @Test(arguments: Partition.allCases) func refusesAZipWithoutAnImage(_ partition: Partition) async throws {
         #expect(try await problem { $0[partition] = nil } == .missing(partition))
+    }
+
+    @Test func readsABuildFromBeforeAPartition() async throws {
+        let input = try handle(AndroidFixture.zip(AndroidFixture.withoutFirmware))
+        defer { try? input.close() }
+        let folder = root.appending(path: "out", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+        let unpacked = try await reader.unpack(input, into: folder, limit: 1 << 30)
+
+        #expect(unpacked.image.build == "17000000")
+        #expect(unpacked.partitions == Set(Partition.allCases).subtracting([.pvmfw]))
+        #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "pvmfw.img").path))
+    }
+
+    // By a hash or a chain, in the root's boot data or in a part's.
+    @Test func refusesAZipWithoutAnImageItsBootDataNames() async throws {
+        let hash = AndroidDescriptor.hash("pvmfw", of: Data([1]))
+        for fixture in [
+            AndroidFixture(), AndroidFixture(chained: AndroidFixture().chained + ["pvmfw"], hashed: [.vendorBoot]),
+            AndroidFixture(hashed: [.vendorBoot], systemDescriptors: [hash]),
+        ] {
+            #expect(
+                try await problem(AndroidFixture.zip(fixture.images().filter { $0.key != .pvmfw })) == .missing(.pvmfw))
+        }
+    }
+
+    @Test func refusesAnImageItsBootDataDoesNotName() async throws {
+        var images = AndroidFixture.withoutFirmware
+        images[.pvmfw] = AndroidFixture.whole[.pvmfw]
+        #expect(try await problem(AndroidFixture.zip(images)) == .notCovered(.pvmfw))
+    }
+
+    @Test(arguments: ["dtbo", "super", "vbmeta"]) func refusesANameItDoesNotCheck(_ name: String) async throws {
+        let hash = AndroidDescriptor.hash(name, of: Data([1]))
+        for fixture in [
+            AndroidFixture(chained: AndroidFixture().chained + [name]), AndroidFixture(systemDescriptors: [hash]),
+        ] {
+            #expect(try await problem(fixture.zip()) == .notChecked(name))
+        }
+        #expect(
+            try await problem(AndroidFixture(systemDescriptors: [AndroidDescriptor.hash("a/b", of: Data([1]))]).zip())
+                == .damagedBootData(.vbmetaSystem))
     }
 
     // In the bytes the hashes and signatures cover, with the zip's own checksum right again.
@@ -203,6 +248,24 @@ typealias Partition = AndroidImage.Partition
         var fixture = AndroidFixture()
         fixture.hashtrees.removeAll { $0 == name }
         #expect(try await problem(fixture.zip()) == .noHashtree(name))
+    }
+
+    @Test(arguments: ["pvmfw", "dtbo"]) func refusesAHashtreeOfAnotherPartition(_ name: String) async throws {
+        var fixture = AndroidFixture(hashed: [.vendorBoot])
+        fixture.systemDescriptors = [AndroidDescriptor.hashtree(name)]
+        #expect(
+            try await problem(AndroidFixture.zip(fixture.images().filter { $0.key != .pvmfw })) == .notChecked(name))
+    }
+
+    // Before the first build whose parts the boot configuration names.
+    @Test func refusesABuildOlderThanTheOldestThatStarts() async throws {
+        #expect(try await problem(AndroidFixture(securityPatch: "2026-06-05").zip()) == .tooOld("2026-06-05"))
+        let oldest = AndroidFixture(securityPatch: AndroidImage.oldestSecurityPatch)
+        #expect(try await problem(oldest.zip()) == nil)
+        let explanation = AndroidImageProblem.tooOld("2026-06-05").explanation(creation: nil)
+        let words = explanation.problem.description
+        #expect(words.contains("2026-06-05") && words.contains(AndroidImage.oldestSecurityPatch))
+        #expect(explanation.suggestion?.contains("newest build") == true)
     }
 
     @Test func refusesOtherAndMixedBuilds() async throws {
@@ -307,7 +370,7 @@ typealias Partition = AndroidImage.Partition
             #expect(try await child.read(input) == .unsuitable(expected))
             let folder = root.appending(path: "child", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            #expect(try await child.unpack(input, into: folder, limit: 1 << 30) == .unsuitable(expected))
+            await #expect(throws: expected) { try await child.unpack(input, into: folder, limit: 1 << 30) }
             #expect(!FileManager.default.fileExists(atPath: folder.path))
         }
     }
@@ -315,12 +378,15 @@ typealias Partition = AndroidImage.Partition
     @Test func checksTheChildsLineAgain() async throws {
         var facts = Self.facts
         facts.build = "<b>"
-        func line(_ reading: AndroidImageReading) throws -> String {
-            String(decoding: try JSONEncoder().encode(AndroidImageReader.Outcome.read(reading)), as: UTF8.self)
+        func line(_ reading: AndroidImageReading, _ partitions: Set<Partition> = Set(Partition.allCases)) throws
+            -> String
+        {
+            let outcome = AndroidImageReader.Outcome.read(reading, partitions: partitions)
+            return String(decoding: try JSONEncoder().encode(outcome), as: UTF8.self)
         }
         let bodies = [
-            "echo '\(try line(.image(facts)))'", "echo '\(try line(.unsuitable(.otherProduct("a b"))))'", "exit 0",
-            "kill -TRAP $$",
+            "echo '\(try line(.image(facts)))'", "echo '\(try line(.unsuitable(.otherProduct("a b"))))'",
+            "echo '\(try line(.image(Self.facts), [.vbmeta]))'", "exit 0", "kill -TRAP $$",
         ]
         for (index, body) in bodies.enumerated() {
             let script = root.appending(path: "\(index).sh")

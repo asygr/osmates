@@ -108,14 +108,15 @@ import Testing
     }
 
     @Test func keepsThePersonsDataOnADiskOfItsOwn() throws {
-        for (index, name) in (AndroidDisks.slotted + ["super"]).enumerated() {
-            try Data(repeating: UInt8(index + 1), count: 4096).write(to: folder.appending(path: "\(name).img"))
+        let partitions = AndroidImage.Partition.allCases
+        for (index, partition) in partitions.enumerated() {
+            try Data(repeating: UInt8(index + 1), count: 4096).write(to: folder.appending(path: partition.fileName))
         }
         let key = try #require(Self.key)
         let configuration = AndroidBootConfiguration(
             settings: .init(serialNumber: "ONE", memorySize: 4 << 30, density: 320))
         let disks = ["system", "instance", "data"].map { folder.appending(path: "\($0).disk") }
-        try AndroidDisks.writeSystem(images: folder, to: disks[0])
+        try AndroidDisks.writeSystem(Set(partitions), images: folder, to: disks[0])
         try AndroidDisks.writeInstance(
             configuration: configuration, signer: AndroidVerifiedBoot(pem: key.pem, publicKey: key.publicKey),
             to: disks[1])

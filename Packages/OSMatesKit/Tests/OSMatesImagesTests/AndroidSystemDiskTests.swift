@@ -19,29 +19,31 @@ import Testing
         try? FileManager.default.removeItem(at: root)
     }
 
-    @Test func theReaderUnpacksWhatTheSystemDiskHolds() {
-        #expect(Set(AndroidDisks.slotted + ["super"]) == Set(AndroidImage.Partition.allCases.map(\.rawValue)))
-    }
-
-    @Test func aCheckedImageFillsTheSystemDisk() async throws {
+    // An update between them replaces the whole disk.
+    @Test(arguments: [true, false]) func aCheckedImageFillsTheSystemDisk(_ hasFirmware: Bool) async throws {
         let archive = root.appending(path: "image.zip")
-        try AndroidFixture.zip(AndroidFixture.whole).write(to: archive)
+        let made = hasFirmware ? AndroidFixture.whole : AndroidFixture.withoutFirmware
+        try AndroidFixture.zip(made).write(to: archive)
         let input = try FileHandle(forReadingFrom: archive)
         defer { try? input.close() }
         let images = root.appending(path: "images", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: images, withIntermediateDirectories: true)
         let reader = AndroidImageReader(mode: .inProcess(trusting: AndroidFixture.trusted.digest))
-        _ = try await reader.unpack(input, into: images, limit: 1 << 30).result()
+        let unpacked = try await reader.unpack(input, into: images, limit: 1 << 30)
+        // Not by what lies in the folder.
+        if !hasFirmware { try Data([1]).write(to: images.appending(path: "pvmfw.img")) }
 
         let disk = root.appending(path: "system.disk")
-        try AndroidDisks.writeSystem(images: images, to: disk)
+        try AndroidDisks.writeSystem(unpacked.partitions, images: images, to: disk)
 
         let bytes = try Data(contentsOf: disk)
         let size = UInt64(bytes.count)
         let location = try GUIDPartitionTable.locate(head: bytes.prefix(8192), diskSize: size)
         let entries = bytes[Int(location.entries.lowerBound)..<Int(location.entries.upperBound)]
         let table = try GUIDPartitionTable.parse(head: bytes.prefix(8192), entries: Data(entries), diskSize: size)
-        let names = (AndroidDisks.slotted.flatMap { [$0 + "_a", $0 + "_b"] } + ["misc", "super"]).sorted()
+        let slotted = made.keys.filter { $0 != .super }.map(\.rawValue)
+        let names = (slotted.flatMap { [$0 + "_a", $0 + "_b"] } + ["misc", "super"]).sorted()
+        #expect(names.contains("pvmfw_a") == hasFirmware)
         try #require(table.partitions.count == names.count)
         for (name, partition) in zip(names, table.partitions) where name != "misc" {
             let image = name.hasSuffix("_a") || name.hasSuffix("_b") ? String(name.dropLast(2)) : name
@@ -70,13 +72,13 @@ struct PublishedAndroidImageTests {
 
         let image = try await child.read(input).result()
         let checked = clock.now
-        let again = try await child.unpack(input, into: images, limit: 8 << 30).result()
+        let again = try await child.unpack(input, into: images, limit: 8 << 30)
         let unpacked = clock.now
         let disk = root.appending(path: "system.disk")
-        try AndroidDisks.writeSystem(images: images, to: disk)
+        try AndroidDisks.writeSystem(again.partitions, images: images, to: disk)
         let written = clock.now
 
-        #expect(image == again && image.version == "17" && image.pageSize == 4096)
+        #expect(image == again.image && image.version == "17" && image.pageSize == 4096)
         let allocated = try disk.resourceValues(forKeys: [.fileAllocatedSizeKey]).fileAllocatedSize ?? 0
         print("\(image)")
         print("checked in \(checked - start), checked and unpacked in \(unpacked - checked)")

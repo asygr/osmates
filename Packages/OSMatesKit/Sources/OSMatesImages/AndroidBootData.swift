@@ -143,7 +143,8 @@ struct AndroidBootData {
     private mutating func readHashtree(_ body: Data) -> Bool {
         // AvbHashtreeDescriptor's fields to its root digest, whose name, salt and digest follow.
         guard let parts = Self.parts(body, lengthsAt: 88, dataAt: 164), parts[2].count >= 32 else { return false }
-        return hashtrees.insert(String(decoding: parts[0], as: UTF8.self)).inserted
+        let name = String(decoding: parts[0], as: UTF8.self)
+        return AndroidImage.isPlain(name) && hashtrees.insert(name).inserted
     }
 
     private mutating func readHash(_ body: Data) -> Bool {
@@ -154,7 +155,8 @@ struct AndroidBootData {
             parts[2].count == SHA256.byteCount
         else { return false }
         let hash = Hash(size: fields.read64(0), salt: parts[1], digest: parts[2])
-        return Self.insert(hash, for: String(decoding: parts[0], as: UTF8.self), into: &hashes)
+        let name = String(decoding: parts[0], as: UTF8.self)
+        return AndroidImage.isPlain(name) && Self.insert(hash, for: name, into: &hashes)
     }
 
     // The part named is signed with the same key.
@@ -165,7 +167,8 @@ struct AndroidBootData {
         guard nameLength + keyLength <= body.count - 76, body.dropFirst(76 + nameLength).prefix(keyLength) == key else {
             return false
         }
-        return chains.insert(String(decoding: body.dropFirst(76).prefix(nameLength), as: UTF8.self)).inserted
+        let name = String(decoding: body.dropFirst(76).prefix(nameLength), as: UTF8.self)
+        return AndroidImage.isPlain(name) && chains.insert(name).inserted
     }
 
     // Three lengths side by side, and what they measure from `dataAt` on.
