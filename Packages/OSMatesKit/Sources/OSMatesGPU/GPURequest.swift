@@ -261,6 +261,21 @@ public struct GPUScanoutBlob: Equatable, Sendable {
         self.strides = strides
         self.offsets = offsets
     }
+
+    // The shown rectangle inside the framebuffer, and the framebuffer's last shown byte inside a blob of `size`.
+    public func fits(in size: UInt64) -> Bool {
+        guard (1...GPULimits.largestCopiedSide).contains(rectangle.width),
+            (1...GPULimits.largestCopiedSide).contains(rectangle.height),
+            UInt64(rectangle.width) * UInt64(rectangle.height) <= GPULimits.largestCopiedPixels,
+            rectangle.fits(width: width, height: height)
+        else { return false }
+        let stride = UInt64(strides[0])
+        guard stride >= UInt64(width) * 4 else { return false }
+        let end =
+            UInt64(offsets[0]) + (UInt64(rectangle.y) + UInt64(rectangle.height) - 1) * stride
+            + (UInt64(rectangle.x) + UInt64(rectangle.width)) * 4
+        return end <= size
+    }
 }
 
 public enum GPUCommand: Equatable, Sendable {

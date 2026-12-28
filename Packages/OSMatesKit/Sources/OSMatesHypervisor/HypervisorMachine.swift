@@ -68,7 +68,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     let cursorShapes = GuestCursorShapes()
     // Which ports have a monitor, and the desktop's layout the pointer maps by (ADR-0226).
     private let desktop: Mutex<DesktopState>
-    private var gpu: (any MachineGPU)?
+    private(set) var gpu: (any MachineGPU)?
     private(set) var hostVisible: HostVisibleRegion?
     private(set) var framebuffer: HostVisibleRegion?
     // Starts the renderer of the accelerated GPU, which the worker hands the engine (ADR-0193).
@@ -544,6 +544,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
                 memory: ram, width: size.width, height: size.height, scale: size.scale, system: spec.guestSystem,
                 highDynamicRange: spec.highDynamicRange == true, scanouts: displays.count,
                 ports: spec.hasDisplayPorts, connected: connectedDisplays.count,
+                blobs: spec.guestSystem == .android,
                 presented: { [weak self] scanout, width, height, isDrawn in
                     self?.displays[scanout].gpuPresented(width: width, height: height, isDrawn: isDrawn)
                 },

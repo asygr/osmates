@@ -1,5 +1,7 @@
+import CoreImage
 import Darwin
 import Foundation
+import IOSurface
 import OSMatesApplication
 import OSMatesDomain
 import Synchronization
@@ -119,6 +121,13 @@ final class AndroidRun: Sendable {
             let shot = try await machine.screenshot(display: 0, maxPixelSize: nil)
             try shot.png.write(to: logs.appending(path: "\(rest).png"))
             say("\(rest).png is \(shot.width)x\(shot.height)")
+        case "window":
+            guard let png = await windowPicture() else { return say("the window has no picture") }
+            try png.write(to: logs.appending(path: "\(rest).png"))
+        case "bytes":
+            let numbers = rest.split(separator: " ").compactMap { Int($0) }
+            guard numbers.count == 2 else { throw ProbeError.usage("bytes <x> <y>") }
+            printBytes(x: numbers[0], y: numbers[1])
         case "tap":
             let numbers = rest.split(separator: " ").compactMap { Int($0) }
             guard numbers.count == 2 else { throw ProbeError.usage("tap <x> <y>") }
@@ -205,6 +214,38 @@ final class AndroidRun: Sendable {
             }
         }
         throw last
+    }
+
+    // The surface an app window draws, made from the picture the machine's window draws.
+    @MainActor
+    private func windowPicture() async -> Data? {
+        let surfaces = FrameSurfaces(display: machine.displays[0])
+        defer { surfaces.stop() }
+        let surface = await withCheckedContinuation { (continuation: CheckedContinuation<IOSurface, Never>) in
+            let first = Mutex<CheckedContinuation<IOSurface, Never>?>(continuation)
+            surfaces.start { frame in
+                first.withLock { $0.take() }?.resume(returning: frame.surface)
+            }
+        }
+        let picture = CIImage(ioSurface: surface)
+        return CGColorSpace(name: CGColorSpace.sRGB).flatMap {
+            CIContext().pngRepresentation(of: picture, format: .RGBA8, colorSpace: $0)
+        }
+    }
+
+    // The bytes of a pixel as the guest left them, beside the format it told the GPU.
+    private func printBytes(x: Int, y: Int) {
+        guard let gpu = machine.gpu as? VirtioGPU, case .gpu(let state) = gpu.capture(),
+            let scanout = state.scanouts.first, let id = scanout.resource, let area = scanout.rectangle,
+            let resource = state.resources.first(where: { $0.id == id })
+        else { return say("no scanout") }
+        let picture = scanout.framebuffer?.picture ?? resource
+        let (left, top) = scanout.framebuffer == nil ? (area.x, area.y) : (0, 0)
+        let start = ((top + y) * picture.width + left + x) * 4
+        guard (0..<area.width).contains(x), (0..<area.height).contains(y) else { return say("outside the scanout") }
+        let bytes = picture.pixels.dropFirst(start).prefix(4).map(String.init).joined(separator: " ")
+        let kind = scanout.framebuffer == nil ? "resource" : "blob"
+        say("scanout 0 shows \(kind) \(id), format \(picture.format); bytes at \(x), \(y): \(bytes)")
     }
 
     private func printStatistics() {

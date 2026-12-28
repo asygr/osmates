@@ -57,6 +57,11 @@ date: 2026-12-28
     [ADR-0198](0198-usb-camera-on-the-engine.md), in eight buffers behind a BAR. Its frames, the setting and the rule
     for agents are ADR-0198's too. The device is always there, so the setting works while Android runs: off, the picture
     is black and the Mac's camera stays closed.
+12. **The 2D GPU takes blob resources in the guest's memory**, on Android machines alone
+    (`VIRTIO_GPU_F_RESOURCE_BLOB`; VIRTIO 1.3, 5.7.6.8). Android's composer writes RGBA. Linux tells the GPU that every
+    plain resource is BGRX, so red and blue came out swapped. For a blob, `SET_SCANOUT_BLOB` names the framebuffer's
+    own format. The device copies what a scanout shows from the guest's pages at each flush. A blob that no scanout
+    shows takes none of the Mac's memory.
 
 ## Consequences
 
@@ -92,4 +97,7 @@ date: 2026-12-28
   change of Android's boot image format.
 - The USB camera of ADR-0198. The guest's kernel makes a video node of it, but the image's camera service only takes
   one whose bus is `platform:virtio-media`.
+- `androidboot.hardware.hwcomposer.display_framebuffer_format=bgra`. It changes the name of the composer's buffer and
+  not the bytes in it, so the colours stay swapped.
+- Reading Android's BGRX framebuffers as RGBA in the display. It would swap the colours of whatever does draw BGRX.
 - NVMe, as other machines have. Cuttlefish gives the image virtio block devices, so nothing tests it with NVMe.
