@@ -222,6 +222,19 @@ import Testing
         #expect(refusal(Self.manifest(config: config, layers: []), config).map(Self.isNotAMachine) == true)
     }
 
+    // ADR-0296 point 9: a pulled template is no way around the switch.
+    @Test(.enabled(if: !GuestOperatingSystem.offersAndroid)) func refusesAnAndroidImageWhileItIsNotOffered() throws {
+        var phone = Self.machine()
+        phone.operatingSystem = .android
+        phone.processor = .standard
+        phone.clipboard = .off
+        phone.shares = []
+        let config = try Self.config(phone)
+        #expect(
+            refusal(Self.manifest(config: config, layers: []), config)
+                == .notAMachineImage(reference: Self.reference, reason: "its settings name no system OSMates runs"))
+    }
+
     @Test func refusesLayersThatAreNotRangesOfItsFiles() throws {
         let config = try Self.config()
         let cases: [OCIDescriptor] = [
