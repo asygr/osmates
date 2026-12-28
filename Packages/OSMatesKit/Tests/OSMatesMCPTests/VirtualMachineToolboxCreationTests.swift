@@ -208,7 +208,9 @@ import Testing
         _ = try await harness.callTool("vm_create", ["name": "srv", "password": "s3cret", "wait_seconds": 10])
         let machine = try #require(await store.configurations.values.first { $0.name == "srv" })
         #expect(machine.account.hasPassword == true && machine.seedHoldsPassword == true)
-        #expect(await store.seeds[machine.id]?.password?.cryptHash?.hasPrefix("$6$rounds=500000$") == true)
+        #expect(
+            await store.seeds[machine.id]?.password?.cryptHash?
+                .hasPrefix("$6$rounds=\(MachineLibrary.fakePasswordRounds)$") == true)
         #expect(await store.passwordHashes[machine.id] == nil)
     }
 
