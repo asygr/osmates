@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import OSMatesDomain
+import OSMatesGPU
 import OSMatesTesting
 import Synchronization
 import Testing
@@ -459,6 +460,47 @@ import Testing
         #expect(type(of: send(VirtioGPURequests.header(0x0101) + VirtioGPURequests.words(1, 2, 16384, 1))) == 0x1100)
     }
 
+    // viogpudo backs a framebuffer with 16,384 pages: two for each of four displays.
+    @Test func holdsTheBackingOfFourWindowsDisplays() {
+        let (driver, gpu) = Self.driven(limits: .standard)
+        let page = driver.allocate(4096)
+        for id in UInt32(1)...8 {
+            #expect(Self.attach(16384, to: id, page: page, on: driver, gpu) == [0x1100, 0x1100])
+        }
+    }
+
+    @Test func limitsResourcesAndTheirBackingEntries() throws {
+        var limits = GPULimits.standard
+        limits.resources = 3
+        limits.backingEntries = 10
+        let (driver, gpu) = Self.driven(limits: limits)
+        let page = driver.allocate(4096)
+        #expect(Self.attach(6, to: 1, page: page, on: driver, gpu) == [0x1100, 0x1100])
+        #expect(Self.attach(5, to: 2, page: page, on: driver, gpu) == [0x1100, 0x1201], "one entry too many")
+        let two = [UInt32(0x0106), 0x0107].map { type in
+            VirtioGPURequests.header(type)
+                + (type == 0x0106
+                    ? VirtioGPURequests.words(2, 4) + Self.entries(4, page: page) : VirtioGPURequests.words(1, 0))
+        }
+        #expect(Self.types(two, on: driver, gpu) == [0x1100, 0x1100], "the rest, then the first let go")
+        #expect(Self.attach(6, to: 3, page: page, on: driver, gpu) == [0x1100, 0x1100])
+        let fourth = VirtioGPURequests.header(0x0101) + VirtioGPURequests.words(4, 2, 1, 1)
+        #expect(Self.types([fourth], on: driver, gpu) == [0x1201], "a resource too many")
+
+        gpu.quiesce()
+        let saved = gpu.capture()
+        func device(resources: Int, entries: Int) -> VirtioGPU {
+            limits.resources = resources
+            limits.backingEntries = entries
+            return VirtioGPU(
+                memory: driver.memory, width: 1920, height: 1200, limits: limits, interruptLine: { _ in },
+                sendMessage: { _, _ in })
+        }
+        try device(resources: 3, entries: 10).restore(saved)
+        #expect(throws: HypervisorError.self) { try device(resources: 2, entries: 10).restore(saved) }
+        #expect(throws: HypervisorError.self) { try device(resources: 3, entries: 9).restore(saved) }
+    }
+
     @Test func drawsTheCursorTheGuestSets() throws {
         start()
         // A 64 by 48 scanout, grey, and a 64 by 64 cursor resource with one opaque red pixel at its hot spot.
@@ -545,17 +587,41 @@ import Testing
 extension VirtioGPUTests {
     // A GPU and its driver; with `vectors`, MSI-X is on with the configuration's vector 0 and the queues' 1 and 2,
     // whose messages carry 100, 101 and 102.
-    static func driven(vectors: Bool = true, ready: Bool = true) -> (VirtioDriver, VirtioGPU) {
+    static func driven(vectors: Bool = true, ready: Bool = true, limits: GPULimits = .standard)
+        -> (VirtioDriver, VirtioGPU)
+    {
         let driver = VirtioDriver()
         let sender = driver.interruptSender
         let gpu = VirtioGPU(
-            memory: driver.memory, width: 1920, height: 1200, interruptLine: sender.line,
+            memory: driver.memory, width: 1920, height: 1200, limits: limits, interruptLine: sender.line,
             sendMessage: sender.message)
         driver.attach(gpu)
         driver.start(
             features: VirtioPCIFunction.version1 | VirtioGPU.edidFeature, queueSizes: [16, 16], vectors: vectors,
             ready: ready)
         return (driver, gpu)
+    }
+
+    // Backing entries that all name one page.
+    static func entries(_ count: Int, page: UInt64) -> [UInt8] {
+        let entry = AML.bytes(page) + AML.bytes(UInt32(4096)) + AML.bytes(UInt32(0))
+        return (0..<count).flatMap { _ in entry }
+    }
+
+    // A resource of one pixel with `count` backing entries, and the two answers.
+    static func attach(_ count: Int, to id: UInt32, page: UInt64, on driver: VirtioDriver, _ gpu: VirtioGPU)
+        -> [UInt32]
+    {
+        types(
+            [
+                VirtioGPURequests.header(0x0101) + VirtioGPURequests.words(id, 2, 1, 1),
+                VirtioGPURequests.header(0x0106) + VirtioGPURequests.words(id, UInt32(count))
+                    + entries(count, page: page),
+            ], on: driver, gpu)
+    }
+
+    static func types(_ requests: [[UInt8]], on driver: VirtioDriver, _ gpu: VirtioGPU) -> [UInt32] {
+        commands(requests, responseLength: 24, on: driver, gpu).map { VirtioGPURequests.type(of: Data($0)) }
     }
 
     // Sends commands on the control queue together, and returns their responses in the order they were sent.
