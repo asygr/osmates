@@ -171,7 +171,7 @@ extension IntegrationTests {
             let signIn = try call(
                 ["vm", "sign-in", machine.name] + (machine.system == .macOS ? ["--locked"] : []), in: environment)
             switch machine.system {
-            case .linux, .freeBSD:
+            case .linux, .freeBSD, .android:
                 #expect(!signIn.worked && signIn.took <= Self.errorWithin, "a sign-in without a password is refused")
             case .windows:
                 #expect(signIn.worked && signIn.output.contains("Verified"), "\(signIn.output)\(signIn.errors)")
@@ -232,7 +232,7 @@ extension IntegrationTests {
                 #expect(
                     (Int64(after) ?? 0) >= (Int64(before) ?? .max),
                     "\(phase.rawValue): Windows' uptime \(before) ms, then \(after) ms")
-            case .linux, .macOS, .freeBSD:
+            case .linux, .macOS, .freeBSD, .android:
                 #expect(after == before, "\(phase.rawValue): \(machine.name) booted: \(before), then \(after)")
             }
             logsTheDisplay(of: machine, in: phase, environment)
@@ -247,7 +247,8 @@ extension IntegrationTests {
         // Linux's and macOS's boot ID, Windows' uptime in milliseconds.
         func bootMark(of machine: Machine, _ environment: IntegrationEnvironment) throws -> String {
             switch machine.system {
-            case .linux: try environment.guestOutput(machine.name, "cat", "/proc/sys/kernel/random/boot_id")
+            case .linux, .android:
+                try environment.guestOutput(machine.name, "cat", "/proc/sys/kernel/random/boot_id")
             case .macOS: try environment.guestOutput(machine.name, "sysctl", "-n", "kern.bootsessionuuid")
             case .freeBSD: try environment.guestOutput(machine.name, "sysctl", "-n", "kern.boottime")
             case .windows:
@@ -310,8 +311,8 @@ extension IntegrationTests {
                     try jobLines(job, environment).contains("input")
                 }
                 #expect(seen, "GetLastInputInfo did not change after the key")
-            case .freeBSD:
-                Issue.record("\(machine.name): the unattended suite has no FreeBSD machine")
+            case .freeBSD, .android:
+                Issue.record("\(machine.name): the unattended suite has no \(machine.system.rawValue) machine")
             }
         }
 
