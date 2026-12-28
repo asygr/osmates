@@ -185,7 +185,9 @@ extension VirtualMachineToolbox {
         let last =
             offersAndroid
             ? "\(windows), or android from the zip of a public Android build for Cuttlefish on arm64" : "or \(windows)"
-        let zip = offersAndroid ? "android: the build's zip. " : ""
+        let media =
+            offersAndroid
+            ? "an IPSW instead of a download. android: the build's zip. " : "an IPSW file instead of a download. "
         return MCPTool(
             name: "vm_create", title: "Create a virtual machine",
             description: """
@@ -220,8 +222,8 @@ extension VirtualMachineToolbox {
                             + "windows, and for macos unless macos_version, the IPSW or the Mac is older than macOS 27."
                             + " linux: hashed, never kept; required for a desktop; SSH takes keys only."),
                     "installation_media": string(
-                        "windows: the path of Microsoft's Windows 11 multi-edition ISO for Arm64. macos: an IPSW "
-                            + "instead of a download. \(zip)With resume: the file again."),
+                        "windows: the path of Microsoft's Windows 11 multi-edition ISO for Arm64. macos: "
+                            + "\(media)With resume: the file again."),
                     "macos_version": string(
                         "macos: a release instead of the newest, such as 26.6.2; a wrong one's error lists them."),
                     "edition": string(

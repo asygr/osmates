@@ -188,7 +188,7 @@ enum ElementReadRules {
 
     // Both element tools name each system's source, and leave macOS's request to the person (ADR-0081, ADR-0146, ADR-0297).
     @Test func theElementToolsNameEachSystem() throws {
-        let tools = VirtualMachineToolbox.allTools
+        let tools = VirtualMachineToolbox.tools(offersAndroid: true)
         let read = try #require(tools.first { $0.name == "screen_elements" })
         let act = try #require(tools.first { $0.name == "element_action" })
 

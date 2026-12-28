@@ -34,10 +34,12 @@ public final class TypeSchema {
         self.offersAndroid = offersAndroid
     }
 
+    private static let onlyAndroidHas: Set = ["install-app", "installedApp", "cameraDevice"]
+
     // An enum's value, a case or a property that only an Android machine has is in no schema while OSMates doesn't
     // offer Android.
     public static func offers(_ name: String, android: Bool = GuestOperatingSystem.offersAndroid) -> Bool {
-        android || !(name.lowercased().contains("android") || ["install-app", "installedApp"].contains(name))
+        android || !(name.lowercased().contains("android") || onlyAndroidHas.contains(name))
     }
 
     func offers(_ name: String) -> Bool {

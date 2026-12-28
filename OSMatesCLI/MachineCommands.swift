@@ -14,7 +14,7 @@ extension VirtualMachineCommand {
             GuestOperatingSystem.offersAndroid
             ? "$ osmates vm create phone --image android --android-image aosp_cf_arm64_only_phone-img-17174557.zip\n"
             : ""
-        private static let androidOption = GuestOperatingSystem.offersAndroid ? "--android-image " : ""
+        private static let androidOption = GuestOperatingSystem.offersAndroid ? ", --android-image" : ""
 
         static let configuration = CommandConfiguration(
             abstract: "Create a machine from an image.",
@@ -305,7 +305,7 @@ extension VirtualMachineCommand {
 
         @Flag(
             help: ArgumentHelp(
-                "Go on with the interrupted creation of this name; with --iso, --ipsw, \(androidOption)or "
+                "Go on with the interrupted creation of this name; with --iso, --ipsw\(androidOption) or "
                     + "--image <path> when osmatesd needs the file again.")
         )
         var resume = false

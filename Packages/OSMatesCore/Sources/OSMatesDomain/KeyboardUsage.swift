@@ -4,8 +4,10 @@ public enum KeyboardUsage {
     private static let keys = Dictionary(uniqueKeysWithValues: Key.allCases.map { (of($0), $0) })
 
     // Nil for a key no machine's keyboard has.
-    public static func key(of usage: UInt16) -> Key? {
-        UInt8(exactly: usage).flatMap { keys[$0] }
+    public static func key(of usage: UInt16, offersAndroid: Bool = GuestOperatingSystem.offersAndroid) -> Key? {
+        guard let key = UInt8(exactly: usage).flatMap({ keys[$0] }), offersAndroid || !Key.androidButtons.contains(key)
+        else { return nil }
+        return key
     }
 
     public static func of(_ key: Key) -> UInt8 {

@@ -28,7 +28,7 @@ import Testing
         #expect(Set(model.systems.flatMap(\.choices)) == Set(model.choices), "no choice is lost")
         #expect(
             CreatorSystem.Group.allCases.map { group in model.systems.filter { $0.group == group }.map(\.id).count }
-                == [7, 1, 2, 3])
+                == [7, 1, 2, 2])
     }
 
     @Test func opensWithTheFirstSystemsForm() async throws {
