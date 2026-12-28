@@ -1560,10 +1560,26 @@ These input surfaces have no fuzz target. The list includes features not yet imp
 
 - **Installer ISOs**: autoinstall, kickstart and preseed data.
 - **Remote API formats**: pairing links in `OSMatesRemoteProtocol`, which no program of the Mac reads.
-- **Android machines** ([ADR-0296](adr/0296-android-boots-through-u-boot-on-the-engine.md)), which nothing in the app
-  makes yet: virtio-blk requests (`VirtioBlock.swift`), the control messages of a console with several ports
-  (`VirtioConsole.swift`), the OEM lock's and the sensors' requests (`AndroidConsole.swift`), and a downloaded
-  image's sparse files (`AndroidDisks.swift`). Each needs a target before the app offers Android.
+- **Android machines**: the rows marked missing below.
+
+## Android's surfaces
+
+Every surface of an Android machine ([ADR-0296](adr/0296-android-boots-through-u-boot-on-the-engine.md)) needs a fuzz
+target before the app offers Android.
+
+| Surface | Target |
+| --- | --- |
+| Disk requests | `virtio-blk` |
+| The console's ports and their control messages | `virtio-console-ports` |
+| The OEM lock's and the sensors' requests | `android-services` |
+| The request for a place | `android-location` |
+| The camera | `virtio-media` |
+| The GPU, with blobs in the guest's memory | `virtio-gpu` |
+| A downloaded image's zip, boot data and sparse files | `zip`, `android-image` |
+| adb: packets and the shell's streams | `adb-messages` |
+| adb: uiautomator's XML | `ui-dump` |
+| adb: sync's file status | missing |
+| adb: adbd's banner and the text commands print | missing |
 
 ## Residual risks
 
