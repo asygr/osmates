@@ -7,7 +7,7 @@ import Testing
 @testable import OSMatesApplication
 
 @Suite(.timeLimit(.minutes(1))) struct RunnerAndroidTests {
-    // adbd has the image's build, which is never the app's, and stays as it is.
+    // adbd has the image's build, which is never the app's, and stays as it is. It takes no notice.
     @Test func servesAndroidsOwnChannelWithoutAnUpdate() async throws {
         var spec = Fixtures.spec()
         spec.guestSystem = .android
@@ -17,6 +17,7 @@ import Testing
         }
         _ = try await world.runner.guest(.info)
         #expect(machine.guest.sentPackages.isEmpty)
+        #expect(machine.guest.hostCalls.notices.isEmpty)
         #expect(!world.coordinator.events.contains { if case .agentUpdating = $0 { true } else { false } })
         machine.finish(with: .stopped)
         await run.value

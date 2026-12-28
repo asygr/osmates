@@ -15,6 +15,8 @@ extension VirtualMachineRunner {
     // sends sequence 0, so that the agent in a memory snapshot of it holds a notice the revert's is newer than.
     func startGuestCalls(with agent: any GuestAgent) async {
         guestCalls.loop?.cancel()
+        // adbd has no way for a program to ask OSMates.
+        guard assignment?.spec.guestSystem != .android else { return }
         do {
             try await agent.sendNotice(assignment?.guestNotice ?? GuestNotice())
         } catch {
