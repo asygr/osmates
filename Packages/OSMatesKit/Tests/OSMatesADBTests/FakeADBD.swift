@@ -29,6 +29,9 @@ final class FakeADBD: Sendable {
         self.services = services
     }
 
+    // Closed only once no stream's thread can write to it: another test's connection may get the same number.
+    deinit { Darwin.close(socket) }
+
     static func pair() -> (FileHandle, Int32) {
         var sockets: [Int32] = [0, 0]
         _ = socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets)
@@ -84,8 +87,12 @@ final class FakeADBD: Sendable {
                 break
             }
         }
-        for stream in streams.withLock({ Array($0.values) }) { stream.ended() }
-        sending.withLock { _ = Darwin.close(socket) }
+        let left = streams.withLock { streams in
+            defer { streams = [:] }
+            return Array(streams.values)
+        }
+        for stream in left { stream.ended() }
+        hangUp()
     }
 
     func hangUp() {
