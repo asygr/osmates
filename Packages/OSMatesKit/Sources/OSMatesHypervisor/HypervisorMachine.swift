@@ -104,6 +104,8 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     // An Android machine's touchscreens, keyboard and sound device, in place of the USB ones (ADR-0295).
     private var touch: TouchInput?
     private var virtioSound: VirtioSound?
+    // An Android machine's camera, in place of the USB one (ADR-0296).
+    private(set) var virtioMedia: VirtioMedia?
     private var consolePrompts: ConsolePrompts?
     private let guestAgent: HypervisorEngine.GuestAgentEndpoint?
     // The Mac's battery, which the battery and the AC adapter follow, notified through the event selector (ADR-0050).
@@ -433,15 +435,15 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         let ports = try XHCIController.ports(
             fixed: takesTouch ? [serialPort] : [input.keyboard, input.tablet, serialPort], discs: drives,
             trailing: takesTouch ? [] : [USBAudioDevice(sound: sound), input.mouse])
+        let guestClock: @Sendable () -> Duration = { [weak self] in self?.gate.guestTime ?? .zero }
+        let cameraWake: @Sendable (Duration, @escaping @Sendable () -> Void) -> Void = { [cameraWakes] delay, work in
+            cameraWakes.asyncAfter(deadline: .now() + .nanoseconds(Int(delay / .nanoseconds(1))), execute: work)
+        }
         // The camera comes and goes on its own port with its setting (ADR-0198).
         let cameraDevice =
-            spec.takesCamera
+            spec.takesCamera && android == nil
             ? USBVideoDevice(
-                source: camera, serial: identity.serial(of: "camera/0"),
-                now: { [weak self] in self?.gate.guestTime ?? .zero },
-                after: { [wakes = cameraWakes] delay, work in
-                    wakes.asyncAfter(deadline: .now() + .nanoseconds(Int(delay / .nanoseconds(1))), execute: work)
-                }) : nil
+                source: camera, serial: identity.serial(of: "camera/0"), now: guestClock, after: cameraWake) : nil
         self.cameraDevice = cameraDevice
         // The security key, while its setting is on, with the passkeys its file holds (ADR-0199).
         let securityKey = try spec.securityKey.map { file in
@@ -473,9 +475,11 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             let slots = PCISlots(
                 diskCount: diskSpecs.count, socket: linuxDevices, console: linuxDevices, entropy: linuxDevices,
                 balloon: linuxDevices, inputs: takesTouch ? displays.count + 1 : 0, sound: takesTouch,
-                spareNetworks: spareNetworkCards.count)
+                media: android != nil, spareNetworks: spareNetworkCards.count)
         else {
-            let taken = (linuxDevices ? 3 : 0) + (takesTouch ? displays.count + 2 : 0) + spareNetworkCards.count
+            let taken =
+                (linuxDevices ? 3 : 0) + (takesTouch ? displays.count + 2 : 0)
+                + (android == nil ? 0 : 1) + spareNetworkCards.count
             throw HypervisorError.unsupported("more than \(PCISlots.diskLimit - taken) disks")
         }
         var functions: [Int: any PCIFunction & StatefulDevice] = [
@@ -647,6 +651,15 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             virtioSound = device
             functions[slot] = device
         }
+        // Always there, as a phone's camera is: the setting decides whether its picture is black.
+        if let slot = slots.media {
+            let device = try VirtioMedia(
+                memory: ram, source: camera, window: graphics?.highWindow ?? MemoryMap.pciMemoryWindow,
+                now: guestClock, after: cameraWake, powerManaged: virtioPowerManaged,
+                interruptLine: interruptLine(forSlot: slot), sendMessage: sendMessage)
+            virtioMedia = device
+            functions[slot] = device
+        }
         if let slot = slots.balloon {
             let device = VirtioBalloon(
                 memory: ram, giveBack: { [guestRAM] in try guestRAM.giveBack(blockAt: $0) },
@@ -660,7 +673,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
 
     private func consolePorts(of board: AndroidBoard) -> [VirtioConsole.Output] {
         let services = AndroidServices(
-            lock: board.lock,
+            lock: board.lock, location: board.location,
             reply: { [weak self] port, bytes in self?.virtioConsole?.receive(bytes, onPort: port.rawValue) },
             report: { [weak self] port, bytes in self?.virtioConsole?.offer(bytes, onPort: port.rawValue) })
         androidServices = services
@@ -958,6 +971,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         usb?.stop()
         touch?.stop()
         virtioSound?.stop()
+        virtioMedia?.stop()
         sound.stop()
         camera.stop()
         securityKey?.stop()
@@ -1209,12 +1223,14 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         entropy?.quiesce()
         touch?.quiesce()
         virtioSound?.quiesce()
+        virtioMedia?.quiesce()
         balloon?.quiesce()
     }
 
     private func resumeDevices() {
         balloon?.resume()
         virtioSound?.resume()
+        virtioMedia?.resume()
         touch?.resume()
         entropy?.resume()
         virtioConsole?.resume()
@@ -1786,6 +1802,11 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
 
     public func soundStatus() async -> SoundStatus? {
         sound.status()
+    }
+
+    // Where an Android machine says it is (ADR-0296).
+    func setLocation(_ place: AndroidLocation?) {
+        androidServices?.set(place)
     }
 
     // MARK: - Security key (ADR-0199)

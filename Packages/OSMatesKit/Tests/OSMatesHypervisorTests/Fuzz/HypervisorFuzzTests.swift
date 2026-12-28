@@ -13,6 +13,7 @@ enum HypervisorFuzzTargets {
         USBDeviceFuzz.securityKey, VirtioConsoleFuzz.target, VirtioEntropyFuzz.target,
         VirtioBalloonFuzz.target, VirtioInputFuzz.target, VirtioSoundFuzz.target,
         VirtioBlockFuzz.target, VirtioConsolePortsFuzz.target, AndroidServicesFuzz.target,
+        VirtioMediaFuzz.target, AndroidLocationFuzz.target,
     ]
     static let names = all.map(\.name)
 

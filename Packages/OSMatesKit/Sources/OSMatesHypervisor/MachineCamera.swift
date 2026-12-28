@@ -4,9 +4,9 @@ import OSMatesApplication
 import OSMatesDomain
 import os
 
-// A machine's camera between its USB camera and the Mac's (ADR-0198). @unchecked Sendable: `lock` guards the state,
+// A machine's camera between the guest's and the Mac's (ADR-0198). @unchecked Sendable: `lock` guards the state,
 // and the device's calls under the controller's lock never wait, as the Mac's camera starts on a queue of its own.
-final class MachineCamera: USBVideoSource, @unchecked Sendable {
+final class MachineCamera: CameraFrameSource, @unchecked Sendable {
     private static let logger = Logger(subsystem: "com.osmates.OSMates", category: "hypervisor")
     // How often the state is looked at while the guest streams: the linger and the retry are counted by it.
     static let tick = Duration.milliseconds(250)

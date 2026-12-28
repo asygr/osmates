@@ -37,6 +37,7 @@ indirect enum DeviceState: Codable, Equatable, Sendable {
     case balloon(VirtioBalloon.SavedState)
     case input(VirtioInput.SavedState)
     case sound(VirtioSound.SavedState)
+    case media(VirtioMedia.SavedState)
     case hid(USBHIDDevice.SavedState)
     case serialPort(USBSerialPort.SavedState)
     case massStorage(USBMassStorage.SavedState)
@@ -72,6 +73,7 @@ indirect enum DeviceState: Codable, Equatable, Sendable {
         case .balloon: "the virtio balloon"
         case .input: "a virtio input device"
         case .sound: "the virtio sound device"
+        case .media: VirtioMedia.name
         case .hid: "a USB HID device"
         case .serialPort: "the USB serial port"
         case .massStorage: "a USB DVD-ROM drive"

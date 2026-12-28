@@ -9,6 +9,9 @@ struct ProbeOptions {
     var display = DisplaySpec(width: 720, height: 1280)
     var density = 320
     var recordedBuild: String?
+    // The test tone and the test picture (TestSources.swift).
+    var hasMicrophone = false
+    var hasCamera = false
     var properties: [String: String] = [:]
 
     init(_ words: some Sequence<String>) throws {
@@ -18,6 +21,8 @@ struct ProbeOptions {
             switch parts.first {
             case "restore": restores = true
             case "open-bridge-port": opensBridgePort = true
+            case "microphone": hasMicrophone = true
+            case "camera": hasCamera = true
             case "network":
                 guard let mode = NetworkSpec.Mode(rawValue: value) else { throw ProbeError.usage(word) }
                 network = mode

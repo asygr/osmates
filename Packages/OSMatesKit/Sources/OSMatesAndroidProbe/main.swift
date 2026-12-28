@@ -4,14 +4,18 @@
 // Usage: osmates-android-probe prepare <images> <host package> <machine> [density=N] [boot.<property>=<value>]
 //        osmates-android-probe configure <host package> <machine> [density=N] [boot.<property>=<value>]
 //        osmates-android-probe replace-system <images> <machine>
-//        osmates-android-probe run <machine> <logs> [restore] [display=WxH] [network=shared|hostOnly] [open-bridge-port]
+//        osmates-android-probe run <machine> <logs> [restore] [display=WxH] [network=shared|hostOnly]
+//            [open-bridge-port] [microphone] [camera]
 //        osmates-android-probe create <zip> <u-boot.bin> <library> <name>
 //        osmates-android-probe update-android <zip> <library> <name> [recorded-build=N]
 //        osmates-android-probe clone <library> <name> <copy>
 // `prepare` writes a new machine folder: the bootloader's flash and the three disks; `configure` writes the machine's
 // own disk again. `run` prints what happens and reads commands, one a line, from <logs>/commands:
 //        shot <name> | tap <x> <y> | swipe <x> <y> <x> <y> | type <text> | shell <command> | install <apk> |
-//        port <vsock port> | forward <TCP port> | hold | go | stats | suspend | stop
+//        port <vsock port> | forward <TCP port> | bridge <socket> | location off | location <latitude> <longitude> |
+//        camera on|off | microphone on|off | agent on|off | media | hold | go | stats | suspend | stop
+// `microphone` and `camera` give the guest a test tone and a test picture, never the Mac's own.
+// `bridge` lets another program reach adbd at a Unix socket, as AndroidGuestLiveTests do.
 import Darwin
 import Foundation
 import OSMatesApplication

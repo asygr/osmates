@@ -38,7 +38,9 @@ final class AndroidRun: Sendable {
                     network: NetworkSpec(name: "android-probe", mode: $0), ownership: .worker,
                     macAddress: ProbeNetwork.macAddress)
             },
-            display: options.display, serialConsoleLog: logs.appending(path: "uart.log"), guestSystem: .android)
+            display: options.display, serialConsoleLog: logs.appending(path: "uart.log"), guestSystem: .android,
+            sound: SoundSettings(muted: true, microphone: options.hasMicrophone),
+            camera: CameraSettings(on: options.hasCamera))
         if let bundle = folder.bundle {
             let (network, log) = (spec.network, spec.serialConsoleLog)
             spec = try await LibraryTrial.spec(of: bundle)
@@ -61,7 +63,7 @@ final class AndroidRun: Sendable {
         }
         var board = AndroidBoard()
         board.outputs[.kernel] = { kernel.append($0) }
-        for port in AndroidConsole.allCases where ![.kernel, .oemLock, .sensorsControl].contains(port) {
+        for port in AndroidConsole.allCases where ![.kernel, .location, .oemLock, .sensorsControl].contains(port) {
             let log = try LogFile(logs.appending(path: "hvc\(port.rawValue)-\(port).log"), since: started)
             board.outputs[port] = { log.append($0) }
         }
@@ -69,8 +71,9 @@ final class AndroidRun: Sendable {
             spec: spec, boot: boot, powerSource: HypervisorEngine.PowerSource(battery: { nil }, onChange: { _ in }),
             diskImages: FolderCopier(),
             network: network.map { network in .init(link: network.link, rebind: { _ in network.link }) },
-            serialPortID: DeviceIdentifiers.serialPort, consoleLogs: uart,
-            engineRevision: "android-probe", macOS: HostMacOS(ProcessInfo.processInfo.operatingSystemVersion),
+            serialPortID: DeviceIdentifiers.serialPort, sound: TestTone.host, consoleLogs: uart,
+            engineRevision: "android-probe", camera: TestPicture.host,
+            macOS: HostMacOS(ProcessInfo.processInfo.operatingSystemVersion),
             // Without a board of the probe's, the engine writes the settings disk as it does in the worker.
             android: folder.bundle == nil ? board : nil)
     }
@@ -161,6 +164,21 @@ final class AndroidRun: Sendable {
             // What a port forward to the guest does: a connection in the guest to its own port.
             let answer = try await bridge { try $0.exchange("tcp:\(rest)", Bridge.greeting) }
             say("port \(rest) answered \(answer.count) bytes: \(String(decoding: answer.prefix(120), as: UTF8.self))")
+        case "bridge":
+            let machine = machine
+            try BridgeSocket.listen(at: rest) { try await machine.openTransport(port: Self.bridgePorts[0]) }
+            say("\(rest) leads to adbd")
+        case "location":
+            let numbers = rest.split(separator: " ").compactMap { Double($0) }
+            let place = numbers.count == 2 ? AndroidLocation(latitude: numbers[0], longitude: numbers[1]) : nil
+            guard rest == "off" || place != nil else { throw ProbeError.usage("location off | <latitude> <longitude>") }
+            machine.setLocation(place)
+        case "camera": try await machine.setCamera(CameraSettings(on: rest == "on"))
+        case "microphone": try await machine.setSound(SoundSettings(muted: true, microphone: rest == "on"))
+        case "agent": await machine.setAgentDrives(rest == "on")
+        case "media":
+            say("sound: \(String(describing: await machine.soundStatus()))")
+            say("camera: \(String(describing: await machine.cameraStatus()))")
         case "hold": try await machine.pause()
         case "go": try await machine.resume()
         case "stats": printStatistics()

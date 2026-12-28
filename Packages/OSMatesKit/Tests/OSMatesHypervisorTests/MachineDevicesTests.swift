@@ -22,7 +22,7 @@ import Testing
             names == [
                 "1 PCIRootPort ", "2 VirtioBlock ", "3 VirtioBlock ", "4 VirtioGPU ", "5 VirtioNet ",
                 "6 VirtioNet ", "9 VirtioSocket ", "10 VirtioConsole ", "11 VirtioEntropy ", "12 VirtioTouchscreen ",
-                "13 VirtioKeyboard ", "14 VirtioSound ", "15 VirtioBalloon ", "usb 1 USBSerialPort ",
+                "13 VirtioKeyboard ", "14 VirtioSound ", "15 VirtioMedia ", "16 VirtioBalloon ", "usb 1 USBSerialPort ",
             ])
     }
 

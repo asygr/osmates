@@ -302,6 +302,15 @@ import Testing
         #expect(Set(keys).count == keys.count)
     }
 
+    // The kernel refuses a list with a key twice.
+    @Test func aTrialValueReplacesTheUsualOne() {
+        var settings = configuration().settings
+        settings.trial = ["hardware.egl": "other", "qemu": "1"]
+        let values = AndroidBootConfiguration(settings: settings).values
+        #expect(values.filter { $0.key == "androidboot.hardware.egl" }.map(\.value) == ["other"])
+        #expect(values.last?.key == "androidboot.qemu")
+    }
+
     @Test(arguments: ["", "a b", "a\nb=c", "a;b", "a#b"]) func refusesAValueThatEndsItsLine(serial: String) {
         #expect(throws: AndroidBootConfiguration.Failure.badValue("androidboot.serialno")) {
             _ = try configuration(serial: serial).bootconfig()
@@ -395,5 +404,54 @@ import Testing
         services.reset()
         #expect(services.saved == .init(lock: saved.lock, reportsSensors: false))
         services.stop()
+    }
+
+    func location(_ place: AndroidLocation?) -> AndroidLocationService {
+        AndroidLocationService(
+            place: place, now: { Date(timeIntervalSince1970: 1_800_000_000.5) },
+            reply: { [answers] bytes in answers.withLock { $0 += bytes } })
+    }
+
+    func write(_ text: String, to service: AndroidLocationService) {
+        Array(text.utf8).withUnsafeBytes { service.read($0) }
+    }
+
+    func answer(expecting count: Int) async throws -> String {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while answers.value.count < count, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        return String(decoding: answers.value, as: UTF8.self)
+    }
+
+    static let fix = "Fix,GPS,10.7769,-106.7009,12.0,0,5.0,0,1800000000500,0,0,0\n\n\n\n"
+
+    @Test func answersWithAFixedPlace() async throws {
+        let place = try #require(AndroidLocation(latitude: 10.7769, longitude: -106.7009, altitude: 12))
+        let service = location(place)
+        // The terminal's echo of the last answer comes before the next command, and a write may end inside one.
+        write("Fix,GPS,1\r\nCMD_GET_LOC", to: service)
+        #expect(answers.value.isEmpty)
+        write("ATION", to: service)
+        #expect(try await answer(expecting: Self.fix.utf8.count) == Self.fix)
+        write("CMD_GET_LOCATION", to: service)
+        #expect(try await answer(expecting: 2 * Self.fix.utf8.count) == Self.fix + Self.fix)
+    }
+
+    @Test func saysNothingWithoutAPlace() async throws {
+        let place = try #require(AndroidLocation(latitude: 10.7769, longitude: -106.7009, altitude: 12))
+        let service = location(nil)
+        write("CMD_GET_LOCATION", to: service)
+        write("CMD_GET_", to: service)
+        service.reset()
+        service.set(place)
+        write("LOCATION", to: service)
+        write("CMD_GET_LOCATION", to: service)
+        #expect(try await answer(expecting: Self.fix.utf8.count) == Self.fix, "only the last command had a place")
+    }
+
+    @Test(arguments: [(90.1, 0.0), (0, -180.5), (.nan, 0), (0, .infinity)])
+    func refusesAPlaceOffTheGlobe(latitude: Double, longitude: Double) {
+        #expect(AndroidLocation(latitude: latitude, longitude: longitude) == nil)
     }
 }

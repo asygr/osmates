@@ -767,15 +767,17 @@ struct PCISlots {
     // Virtio input devices, and the virtio sound device after them (ADR-0295).
     let inputCount: Int
     let hasSound: Bool
+    // The virtio camera, after them (ADR-0296).
+    let hasMedia: Bool
     // Network cards before the machine's own.
     let spareNetworkCount: Int
 
     // Nil for more disks than the bus has room for.
     init?(
         diskCount: Int, socket: Bool = false, console: Bool = false, entropy: Bool = false, balloon: Bool = false,
-        inputs: Int = 0, sound: Bool = false, spareNetworks: Int = 0
+        inputs: Int = 0, sound: Bool = false, media: Bool = false, spareNetworks: Int = 0
     ) {
-        let taken = [socket, console, entropy, sound].filter(\.self).count + inputs + spareNetworks
+        let taken = [socket, console, entropy, sound, media].filter(\.self).count + inputs + spareNetworks
         guard diskCount <= Self.diskLimit - taken else { return nil }
         self.diskCount = diskCount
         hasSocket = socket
@@ -784,6 +786,7 @@ struct PCISlots {
         hasBalloon = balloon
         inputCount = inputs
         hasSound = sound
+        hasMedia = media
         spareNetworkCount = spareNetworks
     }
 
@@ -797,9 +800,10 @@ struct PCISlots {
     var entropy: Int? { hasEntropy ? network + 2 + [hasSocket, hasConsole].filter(\.self).count : nil }
     func input(_ index: Int) -> Int { firstInput + index }
     var sound: Int? { hasSound ? firstInput + inputCount : nil }
+    var media: Int? { hasMedia ? firstInput + inputCount + (hasSound ? 1 : 0) : nil }
     private var firstInput: Int { network + 2 + [hasSocket, hasConsole, hasEntropy].filter(\.self).count }
     var balloon: Int? {
-        let slot = firstInput + inputCount + (hasSound ? 1 : 0)
+        let slot = firstInput + inputCount + [hasSound, hasMedia].filter(\.self).count
         return hasBalloon && slot < Self.count ? slot : nil
     }
 }
