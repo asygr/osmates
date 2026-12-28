@@ -668,9 +668,12 @@ public actor MachineLibrary {
 
     // A machine whose disk was never written has nothing to boot but its disc, and neither has a Linux machine whose
     // disk gives the firmware no program to start, as an installation that stopped before its boot loader leaves it.
-    // A disk the check cannot read starts as before (ADR-0204).
+    // A disk the check cannot read starts as before (ADR-0204). Android starts from its system disk, and its first start
+    // finds an empty data disk (ADR-0299).
     public func startsFromDisc(_ machine: MachineConfiguration) async -> Bool {
-        guard let usage = await store.diskUsage(of: machine.id) else { return false }
+        guard machine.operatingSystem != .android, let usage = await store.diskUsage(of: machine.id) else {
+            return false
+        }
         if usage.allocated == 0 { return true }
         guard machine.operatingSystem == .linux else { return false }
         return await store.rootDiskHoldsLoader(of: machine.id) == false
