@@ -575,6 +575,24 @@ import Testing
         try await stop(run)
     }
 
+    // A machine resumed on its side shows its size with the sides swapped, which no other system's may.
+    @Test(arguments: [GuestOperatingSystem.android, .linux]) func anAndroidScreenOnItsSideShowsItsSize(
+        _ system: GuestOperatingSystem
+    ) async throws {
+        let (runner, coordinator, run) = try await running(
+            Self.spec(system: system),
+            prepare: {
+                $0.hasDisplaySet = false
+                $0.shownDisplay = (2400, 1080)
+            })
+        try await agentConnected(coordinator)
+
+        let result = try await runner.resizeDisplay(DisplaySpec(width: 1080, height: 2400))
+
+        #expect((result.outcome == .shown) == (system == .android), "\(result.outcome)")
+        try await stop(run)
+    }
+
     // A Linux guest has no display/set: its own system follows the display event or not.
     @Test func treatsMinus32007AsNoGuestStep() async throws {
         let (runner, coordinator, run) = try await running(
