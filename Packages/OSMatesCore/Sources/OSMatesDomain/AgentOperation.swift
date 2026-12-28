@@ -282,6 +282,9 @@ public struct AgentOperation: Hashable, Sendable {
             let facts = try machine(transfer.machine)
             let access = transfer.direction == .toGuest ? FolderAccess.from : .into
             return [.input(facts)] + (try transfer.paths.map { try copy(access, $0, on: facts) })
+        case .installApp(let name, let files):
+            let facts = try machine(name)
+            return try files.map { try copy(.from, $0, on: facts) }
         case .compactDisk:
             throw AgentOperationError.personOnly("Compacting a disk")
         // It takes the machine off for as long as the copy runs, onto a volume the person chose (ADR-0159).

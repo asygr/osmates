@@ -242,6 +242,31 @@ extension VirtualMachineCommand {
             return missing.reduce(String(cString: resolved)) { ($0 as NSString).appendingPathComponent($1) }
         }
     }
+
+    struct InstallApp: AsyncParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Install an app in a running Android machine.",
+            discussion: """
+                A split app needs its base and every split it uses in one command. A version already installed is \
+                replaced and keeps its data.
+
+                Example:
+                $ osmates vm install-app phone base.apk split_config.arm64_v8a.apk
+                """)
+
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
+        var machine: String
+
+        @Argument(help: "The app's APK files.", completion: .file(extensions: ["apk"]))
+        var files: [String]
+
+        func run() async throws {
+            let service = makeService()
+            let job = try await service.startJob(.installApp(machine: machine, files: files.map(Copy.absolute)))
+            guard case .installedApp = try result(of: try await follow(job, in: service)) else { return }
+            print("Installed the app in \(machine).")
+        }
+    }
 }
 
 // Like scp: a colon names a guest only when no slash comes before it.

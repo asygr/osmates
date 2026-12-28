@@ -113,6 +113,7 @@ extension ServedStep {
         case .execute: .ranProgram
         case .run: .ranProgramInCopy
         case .transfer: .copiedFiles
+        case .installApp: .copiedFromMac
         case .clipboard: .copiedThroughClipboard
         case .workspacePush: .copiedWorkspace
         case .workspaceDiff: .tookWorkspaceChanges
@@ -142,6 +143,7 @@ extension ServedStep {
         "vm_read_file": .readFile,
         "vm_write_file": .wroteFile,
         "vm_push": .copiedFromMac,
+        "vm_install_app": .copiedFromMac,
         "vm_pull": .copiedToMac,
         "vm_workspace_push": .copiedWorkspace,
         "vm_workspace_diff": .tookWorkspaceChanges,

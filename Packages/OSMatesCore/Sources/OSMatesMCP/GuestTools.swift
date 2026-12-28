@@ -260,6 +260,14 @@ extension VirtualMachineToolbox {
                 owner: owner))
     }
 
+    func installApp(_ arguments: [String: JSONValue]) throws -> JobRequest {
+        let files = (arguments["host_paths"]?.arrayValue ?? []).compactMap(\.stringValue)
+        guard !files.isEmpty, files.allSatisfy({ $0.hasPrefix("/") }) else {
+            throw ToolError("host_paths must be absolute paths on this Mac.")
+        }
+        return .installApp(machine: try Self.string(arguments, "vm"), files: files)
+    }
+
     func runRequest(_ arguments: [String: JSONValue]) throws -> RunRequest {
         func copies(_ key: String) throws -> [FileCopy] {
             try (arguments[key]?.arrayValue ?? []).map { copy in

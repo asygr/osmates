@@ -300,6 +300,11 @@ public actor JobQueue {
                     .perform(transfer, in: running(transfer.machine).id, progress: progress))
         case .clipboard(let transfer):
             return .clipboard(try await copyClipboardFiles(transfer, progress: progress))
+        case .installApp(let name, let files):
+            let machine = try await running(name)
+            return .installedApp(
+                try await AppInstall(service: service, host: host, note: silenceNote(of: id, machine: machine.name))
+                    .install(files, in: machine, progress: progress))
         case .compactDisk(let machine):
             let message: HostText = "Compacting the disk of \(host: machine)"
             await progress(JobProgress(fraction: 0, message: message))

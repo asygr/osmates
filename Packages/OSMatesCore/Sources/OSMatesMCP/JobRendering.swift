@@ -178,6 +178,10 @@ extension VirtualMachineToolbox {
                     ],
                     structuredContent: (try? JSONValue(encoding: transfer)) ?? [:]),
                 transfer.verification)
+        case .installedApp(let app):
+            return MCPToolResult(
+                content: [.text("Installed the app in \(machine) from \(app.files) APK files, \(app.bytes) bytes.")],
+                structuredContent: (try? JSONValue(encoding: app)) ?? [:])
         case .clipboard(let copy):
             // The files' names are the guest's.
             var budget = GuestMarkup.Budget()

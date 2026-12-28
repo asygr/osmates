@@ -49,6 +49,22 @@
       ],
       "type": "object"
     },
+    "AppInstallResult": {
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bytes",
+        "files"
+      ],
+      "type": "object"
+    },
     "BitLockerNotNeeded": {
       "enum": [
         "notPresent",
@@ -1118,7 +1134,8 @@
         "linux",
         "macOS",
         "windows",
-        "freeBSD"
+        "freeBSD",
+        "android"
       ],
       "type": "string"
     },
@@ -1450,6 +1467,7 @@
         "run",
         "transfer",
         "clipboard",
+        "install-app",
         "compact",
         "grow-disk",
         "workspace-push",
@@ -1963,6 +1981,25 @@
           },
           "required": [
             "signedIn"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "installedApp": {
+              "properties": {
+                "result": {
+                  "$ref": "#/$defs/AppInstallResult"
+                }
+              },
+              "required": [
+                "result"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "installedApp"
           ],
           "type": "object"
         }

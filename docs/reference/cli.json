@@ -6337,6 +6337,46 @@
             ]
           },
           {
+            "abstract": "Install an app in a running Android machine.",
+            "arguments": [
+              {
+                "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "machine"
+              },
+              {
+                "abstract": "The app's APK files.",
+                "completionKind": {
+                  "file": {
+                    "extensions": [
+                      "apk"
+                    ]
+                  }
+                },
+                "isOptional": false,
+                "isRepeating": true,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "files"
+              }
+            ],
+            "commandName": "install-app",
+            "discussion": "A split app needs its base and every split it uses in one command. A version already installed is replaced and keeps its data.\n\nExample:\n$ osmates vm install-app phone base.apk split_config.arm64_v8a.apk",
+            "shouldDisplay": true,
+            "superCommands": [
+              "osmates",
+              "vm"
+            ]
+          },
+          {
             "abstract": "Read and write the clipboard of the user at a Windows, macOS or Linux machine's screen.",
             "arguments": [],
             "commandName": "clipboard",

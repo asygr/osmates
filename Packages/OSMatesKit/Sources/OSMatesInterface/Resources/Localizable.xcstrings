@@ -36241,16 +36241,6 @@
         }
       }
     },
-    "Shared folders need OSMates' guest agent, which FreeBSD machines run without." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thư mục được chia sẻ cần phần mềm hỗ trợ của OSMates, mà máy ảo FreeBSD không có."
-          }
-        }
-      }
-    },
     "Shared folders stayed on: %@" : {
       "localizations" : {
         "vi" : {
@@ -59677,6 +59667,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "⌘Tab, ⌘Space và Mission Control vẫn thuộc về máy Mac. I/O > Phím tắt > Cho phép phím tắt hệ thống…"
+          }
+        }
+      }
+    },
+    "Shared folders need OSMates' guest agent, which FreeBSD and Android machines run without." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thư mục được chia sẻ cần phần mềm hỗ trợ của OSMates, mà máy ảo FreeBSD và Android không có."
+          }
+        }
+      }
+    },
+    "Install an app" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài đặt một ứng dụng"
+          }
+        }
+      }
+    },
+    "%@ runs Android, which has no ssh server. Run commands in it with osmates vm exec." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” chạy Android, hệ thống không có máy chủ ssh. Hãy chạy lệnh trong máy ảo bằng osmates vm exec."
           }
         }
       }
