@@ -10,6 +10,12 @@ import OSMatesXPC
 
 extension VirtualMachineCommand {
     struct Create: AsyncParsableCommand, JSONCommand {
+        private static let androidExample =
+            GuestOperatingSystem.offersAndroid
+            ? "$ osmates vm create phone --image android --android-image aosp_cf_arm64_only_phone-img-17174557.zip\n"
+            : ""
+        private static let androidOption = GuestOperatingSystem.offersAndroid ? "--android-image " : ""
+
         static let configuration = CommandConfiguration(
             abstract: "Create a machine from an image.",
             discussion: """
@@ -33,7 +39,7 @@ extension VirtualMachineCommand {
                 $ osmates vm create web --share code=$HOME/src --forward 8080:80 --start
                 $ printf '%s\\n' "$PASSWORD" | osmates vm create win --image windows --iso Win11_Arm64.iso --password-stdin
                 $ osmates vm create old --image macos --macos-version 26.6.2
-                $ osmates vm create phone --image android --android-image aosp_cf_arm64_only_phone-img-17174557.zip
+                \(androidExample)\
                 $ printf '%s\\n' "$PASSWORD" | osmates vm create desk --image ubuntu-26.04-desktop --password-stdin
                 """
         )
@@ -162,7 +168,8 @@ extension VirtualMachineCommand {
             help: ArgumentHelp(
                 "Android: the zip of a public Android build for Cuttlefish on arm64.",
                 discussion: "OSMates checks it against its own verified boot data and downloads nothing. "
-                    + "The builds are at \(OSMatesLink.androidBuilds.url.absoluteString)."))
+                    + "The builds are at \(OSMatesLink.androidBuilds.url.absoluteString).",
+                visibility: GuestOperatingSystem.offersAndroid ? .default : .private))
         var androidImage: String?
 
         @Flag(
@@ -297,8 +304,9 @@ extension VirtualMachineCommand {
         var volume: String?
 
         @Flag(
-            help:
-                "Go on with the interrupted creation of this name; with --iso, --ipsw, --android-image or --image <path> when osmatesd needs the file again."
+            help: ArgumentHelp(
+                "Go on with the interrupted creation of this name; with --iso, --ipsw, \(androidOption)or "
+                    + "--image <path> when osmatesd needs the file again.")
         )
         var resume = false
 
@@ -330,10 +338,16 @@ extension VirtualMachineCommand {
             if iso != nil, ipsw != nil {
                 throw ValidationError("Name one installation file: --iso for Windows or --ipsw for macOS.")
             }
+            // As ArgumentParser refuses an option it doesn't know.
+            if androidImage != nil, !GuestOperatingSystem.offersAndroid {
+                throw ValidationError("Unknown option '--android-image'")
+            }
             if androidImage != nil, iso != nil || ipsw != nil {
                 throw ValidationError("--android-image goes with neither --iso nor --ipsw.")
             }
-            if !resume, (androidImage != nil) != (image == MachineTemplate.androidID) {
+            if GuestOperatingSystem.offersAndroid, !resume,
+                (androidImage != nil) != (image == MachineTemplate.androidID)
+            {
                 throw ValidationError(
                     "\(MachineTemplate.androidID) and --android-image go together: add --image "
                         + "\(MachineTemplate.androidID), or the zip of a public Android build.")

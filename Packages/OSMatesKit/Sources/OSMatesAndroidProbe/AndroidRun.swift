@@ -158,7 +158,7 @@ final class AndroidRun: Sendable {
             try await machine.perform([.drag(path: path, button: .left, modifiers: [])], shown: nil)
         case "type": try await machine.perform([.type(rest)], shown: nil)
         case "key":
-            guard let key = Key(name: rest) else { throw ProbeError.usage("key <name>") }
+            guard let key = Key(name: rest, offersAndroid: true) else { throw ProbeError.usage("key <name>") }
             try await machine.perform([.press(Keystroke(key))], shown: nil)
         case "shell":
             let output = try await bridge { try $0.run("shell:\(rest)") }

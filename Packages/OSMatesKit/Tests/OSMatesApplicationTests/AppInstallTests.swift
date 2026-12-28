@@ -66,7 +66,7 @@ import Testing
     ) async throws -> JobStatus {
         let jobs = JobQueue(
             service: try await runningPhone(with: manager, on: system), output: FakeJobOutputStore(), host: host,
-            startTimeout: .seconds(5))
+            startTimeout: .seconds(5), offersAndroid: true)
         let job = try await jobs.startJob(.installApp(machine: "phone", files: files), media: nil)
         return try await jobs.job(job.id, waiting: .seconds(30))
     }
@@ -111,6 +111,19 @@ import Testing
         #expect(job.failure?.description.contains("does not run Android") == true)
         let commands = manager.commands.withLock(\.self)
         #expect(commands.isEmpty)
+    }
+
+    @Test func onlyAndroidsKeyboardHasItsButtons() async throws {
+        let back = InputAction.press(Keystroke(.androidBack))
+        let phone = try await runningPhone(with: PackageManager())
+        let id = try #require(try await phone.virtualMachines().first?.id)
+        try await phone.perform([back], on: id, frame: nil)
+
+        let linux = try await AppInstallTests().runningPhone(with: PackageManager(), on: .linux)
+        let other = try #require(try await linux.virtualMachines().first?.id)
+        await #expect(throws: ServiceError.invalidInput(FailureReason(InputError.unsupportedKey(.androidBack)))) {
+            try await linux.perform([back], on: other, frame: nil)
+        }
     }
 
     @Test func signInAndAppsAloneArentForAndroid() async throws {

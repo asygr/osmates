@@ -3,7 +3,7 @@ import OSMatesDomain
 import Testing
 
 struct MachineTemplateTests {
-    let catalog = MachineTemplate.catalog()
+    let catalog = MachineTemplate.catalog(offersAndroid: true)
 
     // The desktops, the template for agents and the installers' ISOs follow the catalog's Linux cloud images
     // (ADR-0136, ADR-0156, ADR-0162, ADR-0173), FreeBSD follows them (ADR-0207), Linux from a disk image follows it

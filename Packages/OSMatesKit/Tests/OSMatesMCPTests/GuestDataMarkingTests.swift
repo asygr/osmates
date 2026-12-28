@@ -106,8 +106,8 @@ import Testing
     static let noGuestText: Set<String> = [
         "control_acquire", "control_release", "job_cancel", "vm_create", "vm_delete", "vm_grow_disk", "vm_import",
         "vm_pull", "vm_push", "vm_stop", "vm_suspend", "vm_workspace_push", "vm_write_file", "vm_usb_devices",
-        "vm_usb_attach", "vm_usb_detach", "vm_apps_only", "vm_install_app",
-    ]
+        "vm_usb_attach", "vm_usb_detach", "vm_apps_only",
+    ].union(GuestOperatingSystem.offersAndroid ? ["vm_install_app"] : [])
 
     // Scanned by their own tests below, as they need a job, a workspace or a machine of the library.
     static let scannedApart: Set<String> = [

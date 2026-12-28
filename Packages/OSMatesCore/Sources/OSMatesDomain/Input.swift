@@ -345,7 +345,7 @@ public struct Keystroke: Codable, Hashable, Sendable, CustomStringConvertible {
 
     // Keys pressed together, such as ["CTRL", "C"]: modifiers and at most one other key, or modifiers alone.
     public init?(keys names: [String]) {
-        var keys = names.compactMap(Key.init(name:))
+        var keys = names.compactMap { Key(name: $0) }
         guard !keys.isEmpty, keys.count == names.count else { return nil }
         let key = keys.remove(at: keys.lastIndex { $0.modifier == nil } ?? keys.count - 1)
         let modifiers = keys.compactMap(\.modifier)
@@ -443,11 +443,11 @@ public enum Key: String, Codable, Hashable, Sendable, CaseIterable {
     // Looks a key up by its name in any letter case, accepting the spellings of xdotool and X keysyms (Return,
     // BackSpace, Page_Up, Super_L, KP_Enter), of browsers and OpenAI's computer tool (ENTER, ARROWLEFT, CTRL, META)
     // and of other tools (cmd, win, opt, del, esc).
-    public init?(name: String) {
+    public init?(name: String, offersAndroid: Bool = GuestOperatingSystem.offersAndroid) {
         let folded = name.lowercased()
-        guard let key = Key(rawValue: folded) ?? Self.aliases[folded.replacingOccurrences(of: "_", with: "")] else {
-            return nil
-        }
+        guard let key = Key(rawValue: folded) ?? Self.aliases[folded.replacingOccurrences(of: "_", with: "")],
+            offersAndroid || !Self.androidButtons.contains(key)
+        else { return nil }
         self = key
     }
 

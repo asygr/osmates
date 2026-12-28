@@ -42,6 +42,7 @@ public actor JobQueue {
     private let moves: MachineMoves?
     private let askToShutDown: ShutDownRequest
     private let shutDownTimeout: Duration
+    nonisolated let offersAndroid: Bool
     private var entries: [JobID: Entry] = [:]
     private var follower: (@Sendable (JobChange) -> Void)?
 
@@ -52,10 +53,12 @@ public actor JobQueue {
         audit: (any AuditRecorder)? = nil, recording: (any SessionRecording)? = nil,
         macOSUpdates: MacOSUpdates? = nil, images: MachineImages? = nil, roaming: Roaming? = nil,
         moves: MachineMoves? = nil, shutDownTimeout: Duration = .seconds(180),
+        offersAndroid: Bool = GuestOperatingSystem.offersAndroid,
         askToShutDown: @escaping ShutDownRequest = { _ in
             throw ServiceError.controlFailed("This osmatesd can't ask a machine to shut down.")
         }
     ) {
+        self.offersAndroid = offersAndroid
         self.moves = moves
         self.shutDownTimeout = shutDownTimeout
         self.askToShutDown = askToShutDown
@@ -816,6 +819,12 @@ public actor JobQueue {
 
 extension JobQueue: JobService {
     public func startJob(_ request: JobRequest, media: HandedSource?) async throws -> JobStatus {
+        do {
+            try request.checkOffered(android: offersAndroid)
+        } catch {
+            media?.closeAll()
+            throw error
+        }
         try await gate.allowJob()
         // macOS Recovery runs no guest agent (ADR-0237).
         if case .startMachine(let name, .agent, let options) = request, options.inRecovery {

@@ -33,7 +33,8 @@ final class UpdateWorld: Sendable {
         timing: VirtualMachineSupervisor.Timing = UpdateWorld.timing,
         editions: Editions = .everything,
         policy: OrganizationPolicy = .unmanaged,
-        host: HostCapacity = .fake
+        host: HostCapacity = .fake,
+        offersAndroid: Bool = GuestOperatingSystem.offersAndroid
     ) {
         let app = FakeInstalledApp(own: own)
         self.app = app
@@ -41,13 +42,14 @@ final class UpdateWorld: Sendable {
         library = .fake(
             store: store, images: images, restoreImages: restoreImages, host: host, bundleLock: bundleLock,
             appBuild: FakeInstalledApp.a,
-            hostBuild: "27.0.1 (26A434)", gate: gate)
+            hostBuild: "27.0.1 (26A434)", gate: gate, offersAndroid: offersAndroid)
         supervisor = VirtualMachineSupervisor(
             networks: networks, launcher: launcher, library: library, hostNetwork: FakeHostNetwork(),
             processes: processes, processIdentifier: 100, version: "0.2.0", timing: timing,
             build: FakeInstalledApp.a, gate: gate, rosettaAvailability: rosettaAvailability, editions: editions,
             policy: policy)
-        jobs = JobQueue(service: supervisor, output: FakeJobOutputStore(), host: files, gate: gate)
+        jobs = JobQueue(
+            service: supervisor, output: FakeJobOutputStore(), host: files, gate: gate, offersAndroid: offersAndroid)
         gate.nameHolders(running: supervisor, jobs: jobs)
     }
 

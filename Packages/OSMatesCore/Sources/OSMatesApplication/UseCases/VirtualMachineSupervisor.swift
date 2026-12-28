@@ -1044,6 +1044,9 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     // after its snapshot (ADR-0114), and only a library machine has a security key, whose file its bundle's lock holds
     // (ADR-0199).
     public func start(_ spec: VirtualMachineSpec) async throws -> VirtualMachineStatus {
+        guard spec.guestSystem != .android || GuestOperatingSystem.offersAndroid else {
+            throw ServiceError.invalidInput("The spec file's guestSystem is not a system OSMates runs.")
+        }
         if spec.windowsDriverPass != nil {
             throw ServiceError.invalidInput(
                 "A spec file's machine installs no Windows drivers: a library machine's start does, after a snapshot.")
@@ -2358,6 +2361,12 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     ) async throws {
         let control = try await controllableMachine(id)
         do {
+            // Another system's keyboard has none of Android's buttons.
+            if records[id]?.spec.guestSystem != .android,
+                let button = actions.lazy.flatMap(\.keys).first(where: Key.androidButtons.contains)
+            {
+                throw InputError.unsupportedKey(button)
+            }
             for action in actions {
                 // Only the worker maps text to keystrokes (ADR-0115).
                 if case .keystrokes = action { throw InputError.invalidKeystrokes }

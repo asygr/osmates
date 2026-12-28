@@ -93,6 +93,7 @@ public actor MachineLibrary {
         deviceKeys: any DeviceKeyStore,
         macAccountPolicy: (any MacAccountPolicy)? = nil,
         catalog: [GuestImage] = GuestImage.catalog,
+        offersAndroid: Bool = GuestOperatingSystem.offersAndroid,
         host: HostCapacity,
         defaultUser: String,
         sshCommand: URL,
@@ -136,7 +137,7 @@ public actor MachineLibrary {
         self.hostXcode = hostXcode
         self.macAccountPolicy = macAccountPolicy
         self.catalog = catalog
-        templates = MachineTemplate.catalog(images: catalog)
+        templates = MachineTemplate.catalog(images: catalog, offersAndroid: offersAndroid)
         self.host = host
         self.defaultUser = defaultUser
     }

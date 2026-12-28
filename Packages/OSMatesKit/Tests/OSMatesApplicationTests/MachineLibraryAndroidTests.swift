@@ -7,13 +7,13 @@ import Testing
 
 // Android from the zip the person chose, its updates and its copies (ADR-0299).
 @Suite(.timeLimit(.minutes(1))) struct MachineLibraryAndroidTests {
-    let world = UpdateWorld()
+    let world = UpdateWorld(offersAndroid: true)
 
     private func zip() throws -> HandedFile { try FakeHandedFiles.make(Data("zip".utf8), named: "phone.zip") }
 
     private func request(_ change: (inout MachineRequest) -> Void = { _ in }) throws -> MachineRequest {
         var request = MachineRequest(
-            template: try #require(MachineTemplate.named(MachineTemplate.androidID)), name: "phone")
+            template: .android, name: "phone")
         request.installationFileName = "phone.zip"
         change(&request)
         return request
@@ -30,6 +30,22 @@ import Testing
 
     private func image(version: String = "17", build: String, patch: String = "2026-12-05") -> AndroidImage {
         AndroidImage(version: version, build: build, buildID: "CP1A", securityPatch: patch, pageSize: 4096)
+    }
+
+    @Test func isAnUnknownImageAndNoJobWhileItIsNotOffered() async throws {
+        let world = UpdateWorld(offersAndroid: false)
+        await #expect(throws: ServiceError.unknownImage("android")) {
+            _ = try await world.library.beginCreation(try request(), file: try zip())
+        }
+        let jobs: [JobRequest] = [
+            .installApp(machine: "phone", files: ["/Users/me/base.apk"]),
+            .updateAndroid(machine: "phone", file: "phone.zip"),
+        ]
+        for job in jobs {
+            await #expect(throws: ServiceError.invalidInput("\(job.kind.rawValue) is not a job.")) {
+                try await world.jobs.startJob(job, media: nil)
+            }
+        }
     }
 
     @Test func recordsWhatTheZipHolds() async throws {

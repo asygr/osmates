@@ -29,7 +29,8 @@ struct LibraryTrial {
             restoreImages: FakeRestoreImageCatalog(), secrets: FakeSecretStore(), hostNetwork: FakeHostNetwork(),
             bundleLock: FileBundleLock(), settings: FakeLibrarySettings(), hostLocale: FakeHostLocale(),
             importer: FakeMachineImporter(), exporter: FakeDiskExporter(), hostXcode: FakeHostXcode(),
-            deviceKeys: FakeDeviceKeyStore(), host: .fake, defaultUser: "me", sshCommand: FakeSSHKeys.command,
+            deviceKeys: FakeDeviceKeyStore(), offersAndroid: true, host: .fake, defaultUser: "me",
+            sshCommand: FakeSSHKeys.command,
             personSSH: FakePersonSSHConfiguration(), macName: "trial", log: { print("library: \($0)") },
             discClones: folder.appending(path: "Discs", directoryHint: .isDirectory))
         supervisor = VirtualMachineSupervisor(
@@ -52,10 +53,7 @@ struct LibraryTrial {
     }
 
     func create(_ name: String, from zip: URL) async throws {
-        guard let template = MachineTemplate.named(MachineTemplate.androidID) else {
-            throw ProbeError.usage("no Android template")
-        }
-        var request = MachineRequest(template: template, name: name)
+        var request = MachineRequest(template: .android, name: name)
         request.installationFileName = zip.lastPathComponent
         let started = ContinuousClock.now
         let machine = try await supervisor.createMachine(request, media: HandedSource(try handed(zip)))

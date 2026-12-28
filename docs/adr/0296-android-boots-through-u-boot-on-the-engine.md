@@ -44,10 +44,11 @@ date: 2026-12-28
 8. **adbd is not on the network.** The image's adbd takes TCP 5555 and asks for no key, so the worker's filter drops
    every segment to that port, over IPv4 and IPv6, whatever the machine's network access is. OSMates reaches adbd over
    the virtio socket.
-9. **The app doesn't offer it yet.** `osmates vm create` and MCP's `vm_create` make an Android machine
-   ([ADR-0299](0299-an-android-machine-has-three-disks-and-is-updated-from-a-zip.md)). New Machine leaves it out until
-   its window is done. The remote API and the reports have no word for Android, so they name no system for it or leave
-   the machine out.
+9. **OSMates doesn't offer it yet.** `GuestOperatingSystem.offersAndroid` is one constant, which no setting, environment
+   variable or defaults key changes. While it is off, New Machine, the commands' help, MCP's tools and guide and
+   `docs/reference` don't name Android, and a request for an Android image, update or app is refused as an unknown one
+   is, by `osmatesd` too. A test holds the reference and the tools to it. It turns on once the machine's window is done.
+   The remote API and the reports have no word for Android, so they name no system for it or leave the machine out.
 10. **A place that stays put, off by default.** The GNSS service writes `CMD_GET_LOCATION` on `/dev/gnss1`, and the
     host answers with one line, as AOSP's `FixLocationParser` reads it. The Mac's own location is not used: it needs
     the location entitlement and a usage text in the worker, and the person's yes.

@@ -49,7 +49,13 @@ import Testing
         ("Zenkaku_Hankaku", .grave),
     ])
     func namesTheISOAndJISKeys(name: String, key: Key) {
-        #expect(Key(name: name) == key)
+        #expect(Key(name: name, offersAndroid: true) == key)
+    }
+
+    @Test func androidsButtonsAreNoKeysWhileItIsNotOffered() {
+        for name in ["android-back", "KEYCODE_HOME", "AndroidRecents"] {
+            #expect(Key(name: name, offersAndroid: false) == nil)
+        }
     }
 
     // かな is lang1 on a Mac's keyboard and kana-mode on a PC's, so the name alone says neither.

@@ -3,7 +3,13 @@ import OSMatesDomain
 // What each tool may do to a machine. A profile lists a tool only when it allows all of them, and osmatesd holds the
 // session to the same profile whatever reaches it (ADR-0077 point 5).
 extension VirtualMachineToolbox {
-    public static let operations: [String: Set<AgentOperation.Kind>] = [
+    public static let operations = operations(offersAndroid: GuestOperatingSystem.offersAndroid)
+
+    static func operations(offersAndroid: Bool) -> [String: Set<AgentOperation.Kind>] {
+        offersAndroid ? everyOperation : everyOperation.filter { $0.key != "vm_install_app" }
+    }
+
+    private static let everyOperation: [String: Set<AgentOperation.Kind>] = [
         "vm_list": [.observe], "vm_info": [.observe], "vm_logs": [.observe], "vm_events": [.observe],
         "vm_snapshots": [.observe], "vm_read_clipboard": [.observe], "screen_capture": [.observe],
         "screen_wait": [.observe], "screen_text": [.observe], "screen_elements": [.observe], "job_status": [.observe],

@@ -164,7 +164,9 @@ public enum CameraError: Error, Codable, Hashable, Sendable, Worded {
     public func description(in words: Wording) -> String {
         switch self {
         case .notOnThisMachine:
-            words("Only Windows, Linux and Android machines on the OSMates engine have a camera.")
+            GuestOperatingSystem.offersAndroid
+                ? words("Only Windows, Linux and Android machines on the OSMates engine have a camera.")
+                : words("Only Windows and Linux machines on the OSMates engine have a camera.")
         case .invalidDevice:
             words(
                 """

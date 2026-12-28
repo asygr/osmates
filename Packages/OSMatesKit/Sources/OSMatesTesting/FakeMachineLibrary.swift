@@ -2175,12 +2175,12 @@ extension MachineLibrary {
         deviceKeys: FakeDeviceKeyStore = FakeDeviceKeyStore(),
         log: @escaping @Sendable (String) -> Void = { _ in },
         egressFolder: URL? = nil, discClones: URL = URL(filePath: "/fake/Discs", directoryHint: .isDirectory),
-        imageCache: ImageCacheLocation? = nil
+        imageCache: ImageCacheLocation? = nil, offersAndroid: Bool = GuestOperatingSystem.offersAndroid
     ) -> MachineLibrary {
         MachineLibrary(
             store: store, images: images, restoreImages: restoreImages, secrets: secrets, hostNetwork: hostNetwork,
             bundleLock: bundleLock, settings: settings, hostLocale: hostLocale, importer: importer,
-            exporter: exporter, hostXcode: hostXcode, deviceKeys: deviceKeys, host: host,
+            exporter: exporter, hostXcode: hostXcode, deviceKeys: deviceKeys, offersAndroid: offersAndroid, host: host,
             defaultUser: defaultUser,
             sshCommand: FakeSSHKeys.command,
             personSSH: personSSH, macName: macName, hostBuild: hostBuild, appBuild: appBuild, gate: gate,

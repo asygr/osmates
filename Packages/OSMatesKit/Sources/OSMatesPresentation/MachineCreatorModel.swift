@@ -328,7 +328,7 @@ public final class MachineCreatorModel {
         discChoice: @escaping @Sendable (URL) throws -> URL = { $0 },
         discVolume: @escaping @Sendable (URL) -> String? = {
             try? $0.resourceValues(forKeys: [.volumeUUIDStringKey]).volumeUUIDString
-        }, offersAndroid: Bool = false
+        }, offersAndroid: Bool = GuestOperatingSystem.offersAndroid
     ) {
         self.discChoice = discChoice
         self.discVolume = discVolume
@@ -354,7 +354,7 @@ public final class MachineCreatorModel {
             // templates (ADR-0162).
             case .cloudImage where template.becomesTemplate:
                 []
-            // Not in the app until an Android machine has its window (ADR-0299).
+            // The catalog has none either while OSMates doesn't offer Android (ADR-0296 point 9).
             case .androidImage where !offersAndroid:
                 []
             case .cloudImage, .installationMedia, .diskImage, .installerDisc, .androidImage:

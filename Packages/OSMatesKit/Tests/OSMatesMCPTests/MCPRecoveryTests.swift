@@ -181,7 +181,8 @@ import Testing
             let tool = try #require(VirtualMachineToolbox.allTools.first { $0.name == name })
             #expect(tool.inputSchema["properties"]?["queue"]?["type"] == "boolean", "\(name)")
         }
-        #expect(VirtualMachineToolbox.allTools.count == 47)
+        #expect(VirtualMachineToolbox.tools(offersAndroid: false).count == 46)
+        #expect(VirtualMachineToolbox.tools(offersAndroid: true).count == 47)
     }
 }
 private struct Unexpected: Error {}

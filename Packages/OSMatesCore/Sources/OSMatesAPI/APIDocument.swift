@@ -219,7 +219,7 @@ public struct APIDocument: Codable, Hashable, Sendable {
         var mcp = mcp
         mcp.tools.sort { $0.name < $1.name }
         self.mcp = mcp
-        errorCodes = ServiceError.EncodedCase.allCases.map(\.rawValue).sorted()
+        errorCodes = ServiceError.EncodedCase.allCases.map(\.rawValue).filter { TypeSchema.offers($0) }.sorted()
         errorKinds = ProblemKind.allCases.map(\.rawValue)
         editionFeatures = EditionFeature.allCases.map { EditionFeatureEntry(code: $0.code, edition: $0.edition) }
             .sorted { $0.code < $1.code }

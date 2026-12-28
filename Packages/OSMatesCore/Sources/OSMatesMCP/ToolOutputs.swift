@@ -518,7 +518,7 @@ public enum ToolOutputs {
 
         // Each its own document, as each tool's result is.
         static func everyJobResult() throws -> [JSONSchema] {
-            try JobResult.EncodedCase.allCases.map { kind in
+            try JobResult.EncodedCase.allCases.filter { TypeSchema.offers($0.rawValue) }.map { kind in
                 let parts = Parts()
                 return try parts.document(try parts.result(kind))
             }

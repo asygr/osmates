@@ -21,14 +21,17 @@ struct VirtualMachineCommand: AsyncParsableCommand {
             Disc.self, USB.self, Ports.self, RemountShares.self,
             Suspend.self,
             Stop.self, Restart.self, Pause.self, Resume.self, Control.self, UndoSession.self, Delete.self,
-            Compact.self, UpdateMacOS.self, UpdateFirmware.self, UpdateAndroid.self, Authorize.self, Egress.self,
+            Compact.self, UpdateMacOS.self, UpdateFirmware.self, Authorize.self, Egress.self,
             Isolate.self,
             Images.self, SignIn.self, Password.self, Resize.self, AppsOnly.self, Logs.self, Events.self,
             Screenshot.self, Text.self, Elements.self, Act.self, Wait.self, TypeText.self, Key.self, Move.self,
             Click.self, Drag.self,
-            Scroll.self, Exec.self, Copy.self, InstallApp.self, Clipboard.self,
-        ]
+            Scroll.self, Exec.self, Copy.self, Clipboard.self,
+        ] + android
     )
+
+    private static let android: [any ParsableCommand.Type] =
+        GuestOperatingSystem.offersAndroid ? [InstallApp.self, UpdateAndroid.self] : []
 
     struct Start: AsyncParsableCommand {
         static let configuration = CommandConfiguration(

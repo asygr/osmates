@@ -30780,6 +30780,16 @@
         }
       }
     },
+    "Only Windows and Linux machines on the OSMates engine have a camera." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ máy ảo Windows và Linux trên trình ảo hóa OSMates có camera."
+          }
+        }
+      }
+    },
     "Only Windows, Linux and Android machines on the OSMates engine have a camera." : {
       "localizations" : {
         "vi" : {
@@ -60183,6 +60193,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "⌘Tab, ⌘Space và Mission Control vẫn thuộc về máy Mac. I/O > Phím tắt > Cho phép phím tắt hệ thống…"
+          }
+        }
+      }
+    },
+    "Shared folders need OSMates' guest agent, which FreeBSD machines run without." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thư mục được chia sẻ cần phần mềm hỗ trợ của OSMates, mà máy ảo FreeBSD không có."
           }
         }
       }

@@ -232,7 +232,9 @@ import Testing
 
     // Written by hand, one row a tool, in an order that keeps alpine running until vm_stop. The rows that fail do so
     // before anything starts, so that no job's id differs between the two fakes.
-    static let calls: [Call] = [
+    static let calls = GuestOperatingSystem.offersAndroid ? everyCall : everyCall.filter { $0.tool != "vm_install_app" }
+
+    private static let everyCall: [Call] = [
         Call(tool: "vm_list", arguments: [:], succeeds: true),
         Call(tool: "vm_info", arguments: ["vm": "alpine"], succeeds: true),
         Call(tool: "vm_events", arguments: ["vm": "alpine"], succeeds: true),
@@ -279,7 +281,6 @@ import Testing
         Call(
             tool: "vm_push", arguments: ["vm": "alpine", "host_path": "relative", "guest_path": "/tmp/x"],
             succeeds: false),
-        Call(tool: "vm_install_app", arguments: ["vm": "alpine", "host_paths": ["relative"]], succeeds: false),
         Call(
             tool: "vm_pull", arguments: ["vm": "alpine", "guest_path": "/etc/hostname", "host_path": "relative"],
             succeeds: false),
@@ -298,6 +299,7 @@ import Testing
         // Nothing is given to OSMates, and the machine remembers nothing.
         Call(tool: "vm_usb_attach", arguments: ["vm": "alpine", "device": "0781:5581"], succeeds: false),
         Call(tool: "vm_usb_detach", arguments: ["vm": "alpine", "device": "0781:5581"], succeeds: false),
+        Call(tool: "vm_install_app", arguments: ["vm": "alpine", "host_paths": ["relative"]], succeeds: false),
         Call(tool: "vm_stop", arguments: ["vm": "alpine", "force": true], succeeds: true),
     ]
 

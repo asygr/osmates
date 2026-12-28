@@ -666,6 +666,7 @@ extension AgentGate: VirtualMachineService {
 
 extension AgentGate: JobService {
     public func startJob(_ request: JobRequest, media: HandedSource?) async throws -> JobStatus {
+        try request.checkOffered(android: queue.offersAndroid)
         let request = try await namingAgentTemplate(try agents(request))
         // Only what can delete a machine asks about its snapshots.
         let deletes =

@@ -231,12 +231,14 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
         desktop?.title ?? installer?.desktop
     }
 
-    public static func catalog(images: [GuestImage] = GuestImage.catalog) -> [MachineTemplate] {
+    public static func catalog(
+        images: [GuestImage] = GuestImage.catalog, offersAndroid: Bool = GuestOperatingSystem.offersAndroid
+    ) -> [MachineTemplate] {
         let cloudImages = images.filter { !$0.isInstaller && $0.system == .linux }.map(cloudImage)
         return cloudImages + desktopTemplates(images: images) + agentTemplates(images: images)
-            + installerTemplates(images: images) + freeBSDTemplates(images: images) + [
-                linuxImage, linuxISO, macOS, macOSXcode, windows, android, windowsImport, linuxImport, macOSImport,
-            ]
+            + installerTemplates(images: images) + freeBSDTemplates(images: images)
+            + [linuxImage, linuxISO, macOS, macOSXcode, windows] + (offersAndroid ? [android] : [])
+            + [windowsImport, linuxImport, macOSImport]
     }
 
     public static func named(_ id: String, in catalog: [MachineTemplate] = catalog()) -> MachineTemplate? {

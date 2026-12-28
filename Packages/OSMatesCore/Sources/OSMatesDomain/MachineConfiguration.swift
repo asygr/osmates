@@ -596,6 +596,10 @@ public enum GuestOperatingSystem: String, Codable, Hashable, Sendable, CaseItera
 }
 
 extension GuestOperatingSystem {
+    // The one switch for Android machines (ADR-0296 point 9). While it is off, no list, schema, help or reference names
+    // Android, and a request that does is refused as an unknown value is.
+    public static let offersAndroid = false
+
     // As a sentence names it.
     public var spoken: String {
         switch self {
@@ -641,7 +645,10 @@ public enum NoGuestAgentError: String, Error, Codable, Hashable, Sendable, Worde
 
     public func description(in words: Wording) -> String {
         switch self {
-        case .shares: words("Shared folders need OSMates' guest agent, which FreeBSD and Android machines run without.")
+        case .shares:
+            GuestOperatingSystem.offersAndroid
+                ? words("Shared folders need OSMates' guest agent, which FreeBSD and Android machines run without.")
+                : words("Shared folders need OSMates' guest agent, which FreeBSD machines run without.")
         case .forwards: words("Port forwards need OSMates' guest agent, which FreeBSD machines run without.")
         case .anything: GuestOperatingSystem.noGuestAgentReason(in: words)
         case .watchdog:

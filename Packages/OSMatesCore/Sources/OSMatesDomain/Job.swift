@@ -248,6 +248,17 @@ extension GuestProcessRequest {
     }
 }
 
+extension JobRequest {
+    // Before anything else is looked at, so that nobody is asked about it.
+    public func checkOffered(android: Bool) throws {
+        switch self {
+        case .installApp where !android, .updateAndroid where !android:
+            throw ServiceError.invalidInput("\(kind.rawValue) is not a job.")
+        default: break
+        }
+    }
+}
+
 public enum JobKind: String, Codable, Hashable, Sendable, CaseIterable {
     case createMachine = "create"
     case resumeCreation = "resume"
