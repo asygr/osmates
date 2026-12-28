@@ -45,7 +45,7 @@ public struct DraggedFile: Hashable, Sendable {
 // Which guests take files dragged across their window, and so have the per-machine switch (ADR-0043, ADR-0243).
 public enum DragAndDrop {
     public static func takesFiles(_ system: GuestOperatingSystem) -> Bool {
-        system == .windows || system == .macOS
+        system == .windows || system == .macOS || system == .android
     }
 }
 
@@ -56,7 +56,7 @@ public enum DragAndDropError: Error, Codable, Hashable, Sendable, Worded {
     public func description(in words: Wording) -> String {
         switch self {
         case .notOnThisGuest:
-            words("Only Windows and macOS guests take files dragged across their window.")
+            words("Only Windows, macOS and Android guests take files dragged across their window.")
         case .off(let machine):
             words("Drag and drop is off for \(machine). Turn it on in its Sharing settings.")
         }

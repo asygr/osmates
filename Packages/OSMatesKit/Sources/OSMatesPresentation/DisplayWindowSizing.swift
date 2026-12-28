@@ -87,8 +87,34 @@ public struct DisplayWindowSizing: Sendable {
         DisplaySpec.limits(engine: engine, system: system, scale: requestScale)
     }
 
+    // The display keeps its size, and the window its shape.
+    public var keepsShape: Bool {
+        system?.resizesWithItsWindow == false
+    }
+
+    // Points, of the content's shorter side.
+    static let smallestShapedSide = 240.0
+
+    public var contentAspectRatio: Size? {
+        keepsShape ? points(of: shown) : nil
+    }
+
+    // A saved frame's content in the display's shape, which may have changed since.
+    public func shaped(_ content: Size) -> Size {
+        fitted(points(of: shown), into: content)
+    }
+
     // The rule's smallest display, in points: 1024 x 720 for Windows.
     public var minimumContentSize: Size {
+        if keepsShape {
+            let whole = points(of: shown)
+            let share = Self.smallestShapedSide / min(whole.width, whole.height)
+            return Size(width: (whole.width * share).rounded(), height: (whole.height * share).rounded())
+        }
+        return ruledContentSize
+    }
+
+    private var ruledContentSize: Size {
         Size(
             width: Double(limits.widths.lowerBound) / Double(requestScale),
             height: Double(limits.heights.lowerBound) / Double(requestScale))
@@ -239,7 +265,7 @@ public struct DisplayWindowSizing: Sendable {
     }
 
     private mutating func follow(content: Size, screen: Size?) -> [Action] {
-        let target = fitted(points(of: shown), into: screen)
+        let target = fitted(keepsShape ? shaped(content) : points(of: shown), into: screen)
         guard !Self.matches(target, content) else { return [] }
         ownChange = target
         return [.resizeWindow(target)]
@@ -254,7 +280,7 @@ public struct DisplayWindowSizing: Sendable {
     }
 
     private mutating func request(_ display: DisplaySpec) -> [Action] {
-        guard !(requests.last ?? shown).sameSize(as: display) else { return [] }
+        guard !keepsShape, !(requests.last ?? shown).sameSize(as: display) else { return [] }
         requests.append(display)
         return [.request(display)]
     }

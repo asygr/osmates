@@ -180,6 +180,13 @@ import Testing
         }
     }
 
+    @Test func androidListsItsButtonsAlone() {
+        #expect(
+            Self.all(for: .android, keyboard: .everyKey) == [
+                .androidBack, .androidHome, .androidRecents, .androidVolumeUp, .androidVolumeDown, .androidPower,
+            ])
+    }
+
     @Test func macOSListsSystemShortcuts() {
         let keys = SendKeys.groups(for: .macOS, keyboard: .framework)
         #expect(keys == [[.commandTab, .spotlight, .missionControl, .forceQuit, .screenshot, .lockScreen]])

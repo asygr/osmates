@@ -57,6 +57,8 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
     case camera(Bool)
     // The Mac's camera by its unique ID or name; nil follows the one macOS prefers.
     case cameraDevice(String?)
+    // An Android machine's size and density, from its next start.
+    case androidDisplay(DisplaySpec)
     case keepsMacAwake(Bool)
     case startsAtLogin(Bool)
     case watchdog(Bool)
@@ -103,7 +105,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
             .highDynamicRange, .secureBoot, .securityKey, .nestedVirtualization:
             .whileStopped
         case .tags, .snapshotPolicy, .recording, .startsAtLogin, .watchdog, .suspendsAfterIdle, .endTimeLimit,
-            .grantCredential, .revokeCredential, .endCredential, .keep:
+            .grantCredential, .revokeCredential, .endCredential, .keep, .androidDisplay:
             .anyTime
         }
     }
@@ -166,6 +168,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
             }
         case .processorName(let name):
             guard case .firmware(let boot) = spec.boot else { throw ProcessorModelError.notOnThisEngine }
+            guard spec.guestSystem?.showsProcessorName != false else { throw ProcessorModelError.notInAndroid }
             guard var processor = boot.processor else { throw VirtualMachineSpecError.noProcessor }
             processor.name = name
             try processor.validate()
@@ -191,6 +194,9 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
             if case .cameraDevice(let device?) = self {
                 try CameraSettings.validate(device: device)
             }
+        case .androidDisplay(let display):
+            guard spec.guestSystem == .android, spec.display != nil else { throw DisplayError.densityNeedsMacOS }
+            try display.validate(engine: spec.boot.engine, system: .android)
         case .rosetta:
             guard spec.takesRosetta else { throw RosettaError.notOnThisMachine }
         case .acceleratedGraphics(let on):
@@ -263,6 +269,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .recording(let setting): configuration.recording = setting == .off ? nil : setting
         case .mute, .microphone: configuration.sound = applied(to: configuration.sound)
         case .camera, .cameraDevice: configuration.camera = Self.recorded(applied(to: configuration.camera))
+        case .androidDisplay(let display): configuration.display = display
         case .keepsMacAwake(let on): configuration.keepsMacAwake = on ? true : nil
         case .startsAtLogin(let on): configuration.startsAtLogin = on ? true : nil
         case .watchdog(let on): configuration.watchdog = on ? true : nil
@@ -344,7 +351,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .rename, .tags, .cpuCount, .memorySize, .network, .processorName, .snapshotPolicy, .recording,
             .startsAtLogin, .watchdog, .suspendsAfterIdle, .endTimeLimit, .rosetta, .acceleratedGraphics,
             .highDynamicRange, .secureBoot, .securityKey, .nestedVirtualization, .grantCredential, .revokeCredential,
-            .endCredential, .keep:
+            .endCredential, .keep, .androidDisplay:
             break
         }
     }
@@ -478,6 +485,7 @@ extension MachineSettingChange: CustomStringConvertible {
         case .microphone(let on): "microphone \(on ? "on" : "off")"
         case .camera(let on): "camera \(on ? "on" : "off")"
         case .cameraDevice(let device): "camera \(device.map { "“\($0)”" } ?? "macOS's preferred")"
+        case .androidDisplay(let display): "display \(display.width) x \(display.height)"
         case .keepsMacAwake(let on): "keep the Mac awake \(on ? "on" : "off")"
         case .startsAtLogin(let on): "start at login \(on ? "on" : "off")"
         case .watchdog(let on): "watchdog \(on ? "on" : "off")"

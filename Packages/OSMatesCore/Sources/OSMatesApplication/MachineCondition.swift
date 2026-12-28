@@ -224,7 +224,7 @@ extension MachineCondition {
             hasWorker: !status.state.isFinal && status.workerProcessIdentifier != nil,
             agent: status.control.map { Agent(name: $0.name, isPaused: $0.isPaused) },
             canUndoAgentSession: info?.sessionSnapshot != nil, canSuspendNow: status.canSuspend,
-            hasDiscDrive: configuration != nil, hasDisc: configuration?.disc != nil,
+            hasDiscDrive: configuration?.operatingSystem.isMobile == false, hasDisc: configuration?.disc != nil,
             isCompacting: machine.compaction != nil, isMoving: machine.move != nil,
             shutdownWait: status.shutdownWait, volume: machine.volume,
             roaming: RoamingPlace(configuration?.roaming, status: configuration?.roamingStatus),

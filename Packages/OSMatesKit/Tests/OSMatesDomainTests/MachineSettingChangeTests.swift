@@ -264,6 +264,12 @@ import Testing
         }
     }
 
+    @Test func refusesARenameInAndroid() {
+        #expect(throws: ProcessorModelError.notInAndroid) {
+            try MachineSettingChange.processorName("Lab CPU").validate(for: Self.spec(of: Self.machine(.android)))
+        }
+    }
+
     @Test func refusesARenameWithoutAProcessor() {
         var machine = Self.machine(.windows)
         machine.processor = nil

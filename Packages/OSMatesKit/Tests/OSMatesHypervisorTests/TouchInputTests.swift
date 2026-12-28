@@ -102,6 +102,17 @@ import Testing
         #expect(keys() == ["158 down", "158 up", "172 down", "172 up", "580 down", "580 up"])
     }
 
+    // Android's power menu needs the button held; the window's button never is.
+    @Test func powerIsATapFarFromALongPress() async throws {
+        let longest = Mutex(Duration.zero)
+        let input = TouchInput(screens: screens.map(\.device), keyboard: keyboard.device) { pause in
+            longest.withLock { $0 = max($0, pause) }
+        }
+        try await input.perform([.press(SendKeys.androidPower.keystroke)], sizes: Self.sizes)
+        #expect(keys() == ["116 down", "116 up"])
+        #expect(longest.withLock { $0 } < .milliseconds(250))
+    }
+
     @Test func aRightClickIsALongPress() async throws {
         let longest = Mutex(Duration.zero)
         let input = TouchInput(screens: screens.map(\.device), keyboard: keyboard.device) { pause in

@@ -242,3 +242,41 @@ import Testing
         return sizing
     }
 }
+
+// Android draws one size for a whole run (ADR-0296).
+@Suite struct DisplayWindowSizingAndroidTests {
+    typealias Size = DisplayWindowSizing.Size
+
+    var phone: DisplayWindowSizing {
+        var sizing = DisplayWindowSizing(display: .androidPhone, engine: .hypervisor, system: .android)
+        sizing.opened()
+        return sizing
+    }
+
+    @Test func aResizeAsksAndroidForNothing() throws {
+        var sizing = phone
+        sizing.liveResizeStarted()
+        #expect(sizing.liveResizeEnded(content: Size(width: 540, height: 1200)) == [])
+        let deadline = sizing.contentChanged(to: Size(width: 400, height: 889), at: .now)
+        #expect(sizing.settle(at: try #require(deadline)) == [])
+        #expect(sizing.screenScaleChanged(to: 2, content: Size(width: 400, height: 889)) == [])
+    }
+
+    @Test func theWindowKeepsTheScreensShape() {
+        #expect(phone.contentAspectRatio == Size(width: 1080, height: 2400))
+        #expect(phone.minimumContentSize == Size(width: 240, height: 533))
+        #expect(phone.shaped(Size(width: 1000, height: 800)) == Size(width: 360, height: 800))
+        let windows = DisplayWindowSizing(
+            display: DisplaySpec(width: 1280, height: 800), engine: .hypervisor, system: .windows)
+        #expect(windows.contentAspectRatio == nil)
+    }
+
+    // Turned on its side, the picture's new shape fits where the window was.
+    @Test func aTurnedScreenTurnsTheWindow() {
+        var sizing = phone
+        let actions = sizing.shows(
+            DisplaySpec(width: 2400, height: 1080), content: Size(width: 400, height: 889),
+            screen: Size(width: 1512, height: 920))
+        #expect(actions == [.resizeWindow(Size(width: 400, height: 180))])
+    }
+}

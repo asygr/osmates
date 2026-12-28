@@ -1,12 +1,13 @@
 import CryptoKit
 import Darwin
 import Foundation
-import OSMatesApplication
 import OSMatesDomain
+import OSMatesPlatform
 import Synchronization
 import Testing
 
 @testable import OSMatesADB
+@testable import OSMatesApplication
 
 enum LiveGuest {
     static let socket = ProcessInfo.processInfo.environment["OSMATES_ANDROID_BRIDGE"]
@@ -71,6 +72,44 @@ struct AndroidGuestLiveTests {
         await #expect(throws: ServiceError.self) {
             _ = try await guest.watchClipboard(after: nil, waiting: .zero)
         }
+    }
+
+    // As a drop on the window copies them: under their own names, or the next free one, and in the media index.
+    @Test func droppedFilesReachDownloads() async throws {
+        let guest = try await Self.connect()
+        let folder = FileManager.default.temporaryDirectory.appending(path: "drop-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder.appending(path: "album"), withIntermediateDirectories: true)
+        let names = ["ảnh chụp.txt", ".hidden", "no-end", "-dash.txt", "album/one.txt"]
+        for name in names { try Data(name.utf8).write(to: folder.appending(path: name)) }
+        let paths = [names[0], names[1], names[2], names[3], "album"].map { folder.appending(path: $0).path }
+        let clean = "cd /sdcard/Download && rm -rf ./-dash* 'ảnh chụp'* .hidden* no-end* album* .osmates-*"
+        _ = try await Self.sh(guest, clean)
+        for _ in 0..<2 {
+            try await AndroidDrop.copy(
+                paths, host: HostFiles(),
+                start: { request in
+                    let id = GuestProcessID.makeProcess()
+                    let started = try await guest.startProcess(request, id: id, again: false)
+                    return AgentProcessChannel(agent: guest, process: started.process)
+                }, progress: { _ in })
+        }
+        let (listed, _, _) = try await Self.sh(
+            guest, "cd /sdcard/Download && ls -Ad ./-dash* .[!.]* 'ảnh chụp'* no-end* album* && cat 'album (1)/one.txt'"
+        )
+        print(listed)
+        #expect(
+            Set(listed.split(separator: "\n").map(String.init)) == [
+                "./-dash.txt", "./-dash (1).txt", ".hidden", ".hidden (1)", "ảnh chụp.txt", "ảnh chụp (1).txt",
+                "no-end", "no-end (1)", "album",
+                "album (1)", "album/one.txt",
+            ])
+        let query = "content query --uri content://media/external/file --projection _display_name | grep 'ảnh chụp'"
+        #expect(
+            try await Self.eventually(within: .seconds(30)) {
+                try await Self.sh(guest, query).0.split(separator: "\n").count == 2
+            }, "Android's media index has them")
+        _ = try await Self.sh(guest, clean)
     }
 
     @Test func theClockIsSetAndSetBack() async throws {

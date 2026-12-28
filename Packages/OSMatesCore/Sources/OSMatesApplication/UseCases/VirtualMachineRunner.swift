@@ -2817,7 +2817,7 @@ extension VirtualMachineRunner: MachineControl {
         case .tags, .cpuCount, .memorySize, .network, .processorName, .snapshotPolicy, .recording, .startsAtLogin,
             .watchdog, .rosetta, .acceleratedGraphics, .displayCount, .highDynamicRange, .secureBoot, .securityKey,
             .nestedVirtualization, .grantCredential, .revokeCredential, .endCredential, .suspendsAfterIdle,
-            .endTimeLimit:
+            .endTimeLimit, .androidDisplay:
             throw ServiceError.invalidInput("A running machine does not take \(change); osmatesd records it.")
         }
         if var spec = assignment?.spec {

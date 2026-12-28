@@ -106,6 +106,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
                 + (traits.hasSound ? [SoundToolbarItem.identifier] : [])
                 + (traits.hasCamera ? [CameraToolbarItem.identifier] : []),
             offersAllDisplays: offersAllDisplays, offersAppsOnly: offersAppsOnly,
+            buttons: traits.isMobile ? traits.sendKeys : [],
             keysMenu: { MainMenu.sendKeysMenu(traits: traits, withStyles: true) })
         super.init(window: window)
         window.title = model.name
@@ -360,6 +361,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
                 + (traits.hasSound ? [SoundToolbarItem.identifier] : [])
                 + (traits.hasCamera ? [CameraToolbarItem.identifier] : []),
             offersAllDisplays: offersAllDisplays, offersAppsOnly: offersAppsOnly,
+            buttons: traits.isMobile ? traits.sendKeys : [],
             keysMenu: { MainMenu.sendKeysMenu(traits: traits, withStyles: true) })
         delegate.target = self
         delegate.makeItem = { [weak self] identifier in self?.toolbarItem(identifier) }
@@ -1313,8 +1315,9 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         .compactMap(\.self)
 
     // Takes the machine from an agent that drives it first, as the person's keys do (ADR-0085).
-    @objc func sendKeys(_ sender: NSMenuItem) {
-        guard let keys = sender.representedObject as? SendKeys else { return }
+    @objc func sendKeys(_ sender: Any?) {
+        let chosen = (sender as? NSMenuItem)?.representedObject as? SendKeys ?? (sender as? SendKeysToolbarItem)?.keys
+        guard let keys = chosen else { return }
         run(failure: String(localized: "The keys did not reach \(model.name)")) { model in
             await model.personUsedWindow()
             try await model.send(keys)
@@ -1721,6 +1724,11 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     func showDrop(_ text: String?) {
         dropStatus = text
         updateSubtitle()
+    }
+
+    // Clears a drop's last line, unless another drop took its place.
+    func endDrop(_ text: String?) {
+        if dropStatus == text { showDrop(nil) }
     }
 
     func alert(_ message: String, _ information: String) {

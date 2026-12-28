@@ -448,10 +448,11 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
     public func isShown(by model: MachineSettingsModel, screen: MachineSettingsHost.Screen?) -> Bool {
         let display = model.configuration?.display != nil
         return switch self {
-        case .name, .hostName, .processors, .memory, .engine, .disk, .keepMacAwake, .startAtLogin, .suspendWhenIdle,
-            .watchdog, .connection, .networkAccess, .identity, .sharedFolders, .usbDevices, .snapshotsBeforeReverting,
-            .snapshotSchedule, .snapshotsIncludeMemory, .snapshotsKeep, .recording, .permissions:
+        case .name, .processors, .memory, .engine, .disk, .keepMacAwake, .startAtLogin, .suspendWhenIdle, .watchdog,
+            .connection, .networkAccess, .identity, .snapshotsBeforeReverting, .snapshotSchedule,
+            .snapshotsIncludeMemory, .snapshotsKeep, .recording, .permissions:
             true
+        case .hostName, .sharedFolders, .usbDevices: !model.isMobile
         case .timeLimit: model.timeLimit != nil
         case .portForwards, .listeningPorts: model.offersForwards
         case .processorName: model.processorName != nil
@@ -540,7 +541,8 @@ extension MachineSettingsPane: SettingsIndexPane {
         case .display: model.configuration?.display != nil
         case .sound: model.hasSound
         case .devices: model.hasCamera || model.hasSecurityKey
-        case .general, .hardware, .storage, .power, .network, .sharing, .usb, .snapshots, .agents: true
+        case .usb: !model.isMobile
+        case .general, .hardware, .storage, .power, .network, .sharing, .snapshots, .agents: true
         }
     }
 

@@ -393,8 +393,8 @@ public struct HypervisorEngine: VirtualMachineEngine {
             linearTextures: linearTextures, fastestScreenRate: fastestScreenRate, macOS: macOS, tpmSeal: tpm,
             changes: changes, diskChangeFiles: diskChangeFiles)
         if let display = machine.display, spec.display != nil {
-            let isWindows = spec.guestSystem == .windows
-            let (dropFiles, dragOut) = (isWindows ? dropFiles : nil, isWindows ? dragOut : nil)
+            let dropFiles = spec.guestSystem.map(DragAndDrop.takesFiles) == true ? dropFiles : nil
+            let dragOut = spec.guestSystem == .windows ? dragOut : nil
             await MainActor.run {
                 let view = FramebufferView(
                     display: display, input: { [weak machine] in machine?.windowInput($0) },

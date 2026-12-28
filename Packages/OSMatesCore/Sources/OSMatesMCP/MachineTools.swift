@@ -247,7 +247,7 @@ extension VirtualMachineToolbox {
                                 + "is refused unless forced" : "")
                         + ". Run `osmates vm compact \(host: machine.name)` while it is stopped to rewrite it.")
             }
-            if let processor = machine.processor {
+            if let processor = machine.processor, machine.operatingSystem.showsProcessorName {
                 lines.append(HostText(host: describe(processor)))
             }
             if let address = info.fixedAddress, let network = machine.daemonNetwork {

@@ -13,31 +13,33 @@ struct SharingPane: View {
 
     var body: some View {
         Form {
-            Section {
-                if model.offersClipboard, let machine = model.configuration {
-                    Picker(
-                        selection: Binding(
-                            get: { clipboardManaged ? .off : machine.clipboard },
-                            set: { sharing in Task { await model.setClipboard(sharing) } })
-                    ) {
-                        ForEach(ClipboardSharing.allCases, id: \.self) { sharing in
-                            Text(verbatim: sharing.title).tag(sharing)
+            if !model.isMobile {
+                Section {
+                    if model.offersClipboard, let machine = model.configuration {
+                        Picker(
+                            selection: Binding(
+                                get: { clipboardManaged ? .off : machine.clipboard },
+                                set: { sharing in Task { await model.setClipboard(sharing) } })
+                        ) {
+                            ForEach(ClipboardSharing.allCases, id: \.self) { sharing in
+                                Text(verbatim: sharing.title).tag(sharing)
+                            }
+                        } label: {
+                            Text(MachineSettingsItem.clipboard.title)
                         }
-                    } label: {
-                        Text(MachineSettingsItem.clipboard.title)
+                        .disabled(model.isAgentSandbox || clipboardManaged)
+                        .accessibilityIdentifier("settings.clipboard")
+                        .settingsItem(.clipboard)
+                        SettingProblem(model.error(of: .clipboard))
+                    } else {
+                        Text("Windows, Linux and macOS machines share the clipboard with this Mac.", bundle: .module)
                     }
-                    .disabled(model.isAgentSandbox || clipboardManaged)
-                    .accessibilityIdentifier("settings.clipboard")
-                    .settingsItem(.clipboard)
-                    SettingProblem(model.error(of: .clipboard))
-                } else {
-                    Text("Windows, Linux and macOS machines share the clipboard with this Mac.", bundle: .module)
-                }
-            } header: {
-                Text("Clipboard", bundle: .module)
-            } footer: {
-                if clipboardManaged {
-                    ManagedFooter(identifier: "settings.clipboard")
+                } header: {
+                    Text("Clipboard", bundle: .module)
+                } footer: {
+                    if clipboardManaged {
+                        ManagedFooter(identifier: "settings.clipboard")
+                    }
                 }
             }
             if model.offersDragAndDrop {
@@ -51,6 +53,10 @@ struct SharingPane: View {
                         if model.offersAppLaunchers {
                             Text(
                                 "Drag files between this Mac and the machine’s window, and open files on this Mac with Windows apps and files in Windows with Mac apps.",
+                                bundle: .module)
+                        } else if model.isMobile {
+                            Text(
+                                "Drop files on the machine’s window. APK files install, and other files go to Downloads.",
                                 bundle: .module)
                         } else {
                             Text("Drag files between this Mac and the machine’s window.", bundle: .module)
@@ -84,75 +90,77 @@ struct SharingPane: View {
                     SettingProblem(model.error(of: .macPrinter))
                 }
             }
-            Section {
-                if model.offersShares {
-                    List(selection: $model.shareSelection) {
-                        ForEach(model.shares) { row in
-                            ShareRowView(row: row, model: model)
-                                .tag(row.id)
-                                .settingsRecords()
+            if !model.isMobile {
+                Section {
+                    if model.offersShares {
+                        List(selection: $model.shareSelection) {
+                            ForEach(model.shares) { row in
+                                ShareRowView(row: row, model: model)
+                                    .tag(row.id)
+                                    .settingsRecords()
+                            }
                         }
-                    }
-                    .contextMenu(forSelectionType: MachineSettingsModel.ShareRow.ID.self) { ids in
-                        Button {
-                            model.shareSelection = ids.first
+                        .contextMenu(forSelectionType: MachineSettingsModel.ShareRow.ID.self) { ids in
+                            Button {
+                                model.shareSelection = ids.first
+                                Task { await model.removeSelectedShare() }
+                            } label: {
+                                Text("Remove", bundle: .module)
+                            }
+                            .disabled(ids.isEmpty)
+                        }
+                        .onDeleteCommand {
                             Task { await model.removeSelectedShare() }
-                        } label: {
-                            Text("Remove", bundle: .module)
                         }
-                        .disabled(ids.isEmpty)
-                    }
-                    .onDeleteCommand {
-                        Task { await model.removeSelectedShare() }
-                    }
-                    .frame(minHeight: 120)
-                    .accessibilityLabel(Text("Shared Folders", bundle: .module))
-                    HStack(spacing: 0) {
-                        Button {
-                            showsImporter = true
-                        } label: {
-                            Image(systemName: "plus")
+                        .frame(minHeight: 120)
+                        .accessibilityLabel(Text("Shared Folders", bundle: .module))
+                        HStack(spacing: 0) {
+                            Button {
+                                showsImporter = true
+                            } label: {
+                                Image(systemName: "plus")
+                            }
+                            .disabled(model.isAgentSandbox || sharesManaged)
+                            .accessibilityLabel(Text("Add Shared Folder", bundle: .module))
+                            Button {
+                                Task { await model.removeSelectedShare() }
+                            } label: {
+                                Image(systemName: "minus")
+                            }
+                            .disabled(model.selectedShare == nil)
+                            .accessibilityLabel(Text("Remove Shared Folder", bundle: .module))
+                            Spacer()
                         }
-                        .disabled(model.isAgentSandbox || sharesManaged)
-                        .accessibilityLabel(Text("Add Shared Folder", bundle: .module))
-                        Button {
-                            Task { await model.removeSelectedShare() }
-                        } label: {
-                            Image(systemName: "minus")
-                        }
-                        .disabled(model.selectedShare == nil)
-                        .accessibilityLabel(Text("Remove Shared Folder", bundle: .module))
-                        Spacer()
+                        .buttonStyle(.borderless)
+                        SettingProblem(model.error(of: .newShare))
+                    } else {
+                        Text("Shared folders are for machines in the library.", bundle: .module)
                     }
-                    .buttonStyle(.borderless)
-                    SettingProblem(model.error(of: .newShare))
-                } else {
-                    Text("Shared folders are for machines in the library.", bundle: .module)
+                } header: {
+                    Text(MachineSettingsItem.sharedFolders.title)
+                } footer: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if sharesManaged {
+                            ManagedFooter(identifier: "settings.sharing")
+                        }
+                        if model.isAgentSandbox {
+                            Text(
+                                "An agent sandbox shares no folders, clipboard, dragged files or printers with this Mac.",
+                                bundle: .module
+                            )
+                            .accessibilityIdentifier("settings.sharing.sandbox")
+                        }
+                        Text("OSMatesWorker may ask for access to a folder you add.", bundle: .module)
+                        if model.error(of: .newShare) != nil {
+                            Text(
+                                "If macOS denied the folder, allow OSMatesWorker in System Settings > Privacy & Security > Files and Folders.",
+                                bundle: .module)
+                        }
+                    }
+                    .foregroundStyle(.primary)
                 }
-            } header: {
-                Text(MachineSettingsItem.sharedFolders.title)
-            } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    if sharesManaged {
-                        ManagedFooter(identifier: "settings.sharing")
-                    }
-                    if model.isAgentSandbox {
-                        Text(
-                            "An agent sandbox shares no folders, clipboard, dragged files or printers with this Mac.",
-                            bundle: .module
-                        )
-                        .accessibilityIdentifier("settings.sharing.sandbox")
-                    }
-                    Text("OSMatesWorker may ask for access to a folder you add.", bundle: .module)
-                    if model.error(of: .newShare) != nil {
-                        Text(
-                            "If macOS denied the folder, allow OSMatesWorker in System Settings > Privacy & Security > Files and Folders.",
-                            bundle: .module)
-                    }
-                }
-                .foregroundStyle(.primary)
+                .settingsItem(.sharedFolders)
             }
-            .settingsItem(.sharedFolders)
         }
         .formStyle(.grouped)
         .fileImporter(isPresented: $showsImporter, allowedContentTypes: [.folder]) { result in

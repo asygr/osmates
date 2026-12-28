@@ -8,10 +8,13 @@ public struct CustomDisplaySize: Hashable, Sendable {
         // A field that is not a whole number.
         case notANumber
         case outsideLimits(DisplaySpec.Limits)
+        case outsideDensities(ClosedRange<Int>)
     }
 
     public var width: String
     public var height: String
+    // Android's alone, which it draws everything by.
+    public var pixelsPerInch: String?
     public let scale: Int
     public let limits: DisplaySpec.Limits
     private let current: DisplaySpec
@@ -20,6 +23,9 @@ public struct CustomDisplaySize: Hashable, Sendable {
         self.current = current
         width = String(current.width)
         height = String(current.height)
+        if system?.isMobile == true {
+            pixelsPerInch = String(current.pixelsPerInch ?? 320)
+        }
         scale = current.scale
         limits = DisplaySpec.limits(engine: engine, system: system, scale: current.scale)
     }
@@ -30,19 +36,28 @@ public struct CustomDisplaySize: Hashable, Sendable {
         var display = current
         display.width = width
         display.height = height
+        if let pixelsPerInch {
+            guard let density = Self.number(pixelsPerInch) else { return nil }
+            display.pixelsPerInch = density
+        }
         return display
     }
 
     // Nothing to say while the fields hold a size the machine takes.
     public var problem: Problem? {
         guard let display else { return .notANumber }
-        return limits.contains(width: display.width, height: display.height) ? nil : .outsideLimits(limits)
+        guard limits.contains(width: display.width, height: display.height) else { return .outsideLimits(limits) }
+        let densities = DisplaySpec.androidPixelsPerInchRange
+        guard pixelsPerInch == nil || display.pixelsPerInch.map(densities.contains) == true else {
+            return .outsideDensities(densities)
+        }
+        return nil
     }
 
     // Change sends only a size the machine takes and does not have.
     public var canChange: Bool {
         guard problem == nil, let display else { return false }
-        return !display.sameSize(as: current)
+        return !display.sameSize(as: current) || display.pixelsPerInch != current.pixelsPerInch
     }
 
     // Digits alone, as a person types pixels.

@@ -169,8 +169,10 @@ enum MainMenu {
         if traits.hasCamera {
             menu.addItem(item(with: delegated(String(localized: "Camera"), cameraMenu, submenuDelegate)))
         }
-        menu.addItem(item(with: discMenu()))
-        menu.addItem(item(with: delegated(String(localized: "USB Devices"), usbMenu, submenuDelegate)))
+        if !traits.isMobile {
+            menu.addItem(item(with: discMenu()))
+            menu.addItem(item(with: delegated(String(localized: "USB Devices"), usbMenu, submenuDelegate)))
+        }
         menu.addItem(.separator())
         menu.addItem(item(with: networkAccessMenu()))
         return menu

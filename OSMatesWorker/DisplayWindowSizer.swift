@@ -94,6 +94,9 @@ final class DisplayWindowSizer {
         } else if !keepingSavedSize {
             let size = sizing.reopeningContentSize(screen: screenSize)
             resize(to: NSSize(width: size.width, height: size.height))
+        } else if sizing.keepsShape {
+            let size = sizing.shaped(contentSize)
+            resize(to: NSSize(width: size.width, height: size.height))
         }
         if let scale = window.screen?.backingScaleFactor {
             _ = sizing.screenScaleChanged(to: Int(scale), content: contentSize)
@@ -266,6 +269,11 @@ final class DisplayWindowSizer {
         let minimum = sizing.minimumContentSize
         let increments = sizing.resizeIncrements
         window.contentMinSize = NSSize(width: minimum.width, height: minimum.height)
+        // AppKit keeps either a ratio or increments, the one set last.
+        if let ratio = sizing.contentAspectRatio {
+            window.contentAspectRatio = NSSize(width: ratio.width, height: ratio.height)
+            return
+        }
         window.contentResizeIncrements = NSSize(width: increments.width, height: increments.height)
     }
 

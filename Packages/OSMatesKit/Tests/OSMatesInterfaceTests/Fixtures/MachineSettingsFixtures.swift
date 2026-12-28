@@ -28,6 +28,7 @@ final class MachineSettingsFixtures {
             case windowsStopped = "windows stopped"
             case macOS = "macOS"
             case freeBSD = "FreeBSD"
+            case android = "Android"
             case temporaryWindows = "temporary windows"
             case windowsTemplate = "windows template"
             case agentSandbox = "agent sandbox"
@@ -277,6 +278,13 @@ final class MachineSettingsFixtures {
                 machine.operatingSystem = .freeBSD
                 machine.processor = .standard
                 machine.display = DisplaySpec(width: 1280, height: 800)
+            }
+        case .android:
+            machine = try await fixtures.debian("phone") { machine in
+                machine.operatingSystem = .android
+                machine.processor = .standard
+                machine.clipboard = .off
+                machine.display = .androidPhone
             }
         case .temporaryWindows:
             machine = try await fixtures.windows("temporary") { $0.isEphemeral = true }

@@ -77,7 +77,10 @@ date: 2026-12-28
   SELinux policy denies it a virtio socket, and it tries again ten times a second.
 - Bluetooth has no controller. Its app stops and starts every 25 seconds until Bluetooth is off, so OSMates turns it off
   once ([ADR-0297](0297-androids-adbd-is-the-guest-channel.md)).
-- The scanout keeps its size when Android turns the screen. The guest names the rotation on its kernel console.
+- The display's size and density are in the guest's boot data, so a change waits for the next start. A phone is
+  1080x2400 at 420 pixels per inch and a tablet 2560x1600 at 320. The machine's window keeps the display's shape.
+- The scanout keeps its size when Android turns the screen. The guest names the rotation on its kernel console. The
+  window has no button that turns the screen, since the picture would lie on its side; the tablet size is wide already.
 - Turning location off stops new places, and Android keeps the last one until it restarts. A guest started without a
   place makes one up: its GNSS service reports 37.422, -122.084, in Mountain View, California (`MockLocation.cpp`). The
   setting's text may only say that the Mac's location is not shared.

@@ -13,35 +13,37 @@ struct GeneralPane: View {
     var body: some View {
         Form {
             NameSection(model: model)
-            Section {
-                LabeledContent {
-                    HStack {
-                        Text(verbatim: model.hostName ?? "")
-                            .monospaced()
-                            .textSelection(.enabled)
-                            .foregroundStyle(.primary)
-                        Button {
-                            isEditingHostName = true
-                        } label: {
-                            Text("Edit…", bundle: .module)
+            if !model.isMobile {
+                Section {
+                    LabeledContent {
+                        HStack {
+                            Text(verbatim: model.hostName ?? "")
+                                .monospaced()
+                                .textSelection(.enabled)
+                                .foregroundStyle(.primary)
+                            Button {
+                                isEditingHostName = true
+                            } label: {
+                                Text("Edit…", bundle: .module)
+                            }
+                            .disabled(!model.canChangeHostName || model.applying.contains(.hostName))
+                            .help(String(localized: "Change the machine’s host name", bundle: .module))
+                            .accessibilityIdentifier("settings.hostName.edit")
                         }
-                        .disabled(!model.canChangeHostName || model.applying.contains(.hostName))
-                        .help(String(localized: "Change the machine’s host name", bundle: .module))
-                        .accessibilityIdentifier("settings.hostName.edit")
+                    } label: {
+                        Text(MachineSettingsItem.hostName.title)
                     }
-                } label: {
-                    Text(MachineSettingsItem.hostName.title)
-                }
-                .accessibilityIdentifier("settings.hostName")
-                .settingsItem(.hostName)
-            } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    if let waits = MachineSettingsWords.hostNameWaits(model) {
-                        Text(verbatim: waits)
+                    .accessibilityIdentifier("settings.hostName")
+                    .settingsItem(.hostName)
+                } footer: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let waits = MachineSettingsWords.hostNameWaits(model) {
+                            Text(verbatim: waits)
+                        }
+                        Text(verbatim: MachineNameWords.hostNameFooter(system: model.configuration?.operatingSystem))
                     }
-                    Text(verbatim: MachineNameWords.hostNameFooter(system: model.configuration?.operatingSystem))
+                    .foregroundStyle(.primary)
                 }
-                .foregroundStyle(.primary)
             }
             if let reach = model.reach {
                 ReachSection(model: model, reach: reach)

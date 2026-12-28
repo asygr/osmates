@@ -433,12 +433,17 @@ public enum Key: String, Codable, Hashable, Sendable, CaseIterable {
     case kanaMode = "kana-mode"
     case convert
     case nonConvert = "non-convert"
-    // The three buttons of Android's navigation bar, which only an Android machine's keyboard has.
+    // The buttons of Android's navigation bar and of a phone's side, which only an Android machine's keyboard has.
     case androidBack = "android-back"
     case androidHome = "android-home"
     case androidRecents = "android-recents"
+    case androidVolumeUp = "android-volume-up"
+    case androidVolumeDown = "android-volume-down"
+    case androidPower = "android-power"
 
-    public static let androidButtons: Set<Key> = [.androidBack, .androidHome, .androidRecents]
+    public static let androidButtons: Set<Key> = [
+        .androidBack, .androidHome, .androidRecents, .androidVolumeUp, .androidVolumeDown, .androidPower,
+    ]
 
     // Looks a key up by its name in any letter case, accepting the spellings of xdotool and X keysyms (Return,
     // BackSpace, Page_Up, Super_L, KP_Enter), of browsers and OpenAI's computer tool (ENTER, ARROWLEFT, CTRL, META)
@@ -496,6 +501,8 @@ public enum Key: String, Codable, Hashable, Sendable, CaseIterable {
             "henkanmode": .convert, "muhenkan": .nonConvert,
             // Android's own names, without their underscores.
             "keycodeback": .androidBack, "keycodehome": .androidHome, "keycodeappswitch": .androidRecents,
+            "keycodevolumeup": .androidVolumeUp, "keycodevolumedown": .androidVolumeDown,
+            "keycodepower": .androidPower,
         ]
         for digit in 0...9 {
             aliases["kp\(digit)"] = Key(rawValue: "keypad-\(digit)")

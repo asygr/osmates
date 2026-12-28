@@ -39,6 +39,15 @@ public enum SendKeysWords {
         case .forceQuit: String(localized: "Force Quit Applications", bundle: .module)
         case .screenshot: String(localized: "Screenshot", bundle: .module)
         case .lockScreen: String(localized: "Lock Screen", bundle: .module)
+        case .androidBack: String(localized: "Back", bundle: .module)
+        case .androidHome: String(localized: "Home", bundle: .module)
+        case .androidRecents: String(localized: "Recents", bundle: .module)
+        case .androidVolumeUp: String(localized: "Volume Up", bundle: .module)
+        case .androidVolumeDown: String(localized: "Volume Down", bundle: .module)
+        case .androidPower:
+            String(
+                localized: "key.androidPower", defaultValue: "Power", bundle: .module, comment: "Android’s Power button"
+            )
         case .console(let number): String(localized: "Ctrl+Alt+F\(number) (Console \(number))", bundle: .module)
         }
     }
@@ -50,7 +59,22 @@ public enum SendKeysWords {
             String(localized: "The guest decides what this does; a Linux console usually restarts.", bundle: .module)
         case (.windowsKey, .linux), (.windowsKey, nil):
             String(localized: "The Super key, alone.", bundle: .module)
+        case (.androidPower, _):
+            String(localized: "Android’s Power button: turns the screen off, or on again", bundle: .module)
         default: nil
+        }
+    }
+
+    // Android's buttons in the toolbar.
+    static func symbolName(_ keys: SendKeys) -> String {
+        switch keys {
+        case .androidBack: "chevron.backward"
+        case .androidHome: "house"
+        case .androidRecents: "square.on.square"
+        case .androidVolumeUp: "speaker.plus"
+        case .androidVolumeDown: "speaker.minus"
+        case .androidPower: "lock.iphone"
+        default: "keyboard"
         }
     }
 }

@@ -30,6 +30,12 @@ public enum SendKeys: Hashable, Sendable {
     case forceQuit
     case screenshot
     case lockScreen
+    case androidBack
+    case androidHome
+    case androidRecents
+    case androidVolumeUp
+    case androidVolumeDown
+    case androidPower
     // Ctrl+Alt+F1 to F6, a Linux virtual console.
     case console(Int)
 
@@ -60,6 +66,12 @@ public enum SendKeys: Hashable, Sendable {
         case .forceQuit: Keystroke(.escape, modifiers: [.option, .command])
         case .screenshot: Keystroke(.digit5, modifiers: [.shift, .command])
         case .lockScreen: Keystroke(.q, modifiers: [.control, .command])
+        case .androidBack: Keystroke(.androidBack)
+        case .androidHome: Keystroke(.androidHome)
+        case .androidRecents: Keystroke(.androidRecents)
+        case .androidVolumeUp: Keystroke(.androidVolumeUp)
+        case .androidVolumeDown: Keystroke(.androidVolumeDown)
+        case .androidPower: Keystroke(.androidPower)
         case .console(let number):
             Keystroke(Key(rawValue: "f\(min(max(number, 1), 6))") ?? .f1, modifiers: [.control, .option])
         }
@@ -108,14 +120,18 @@ public enum SendKeys: Hashable, Sendable {
             case .linux, nil: [[.controlAltDelete] + (1...6).map(SendKeys.console), [.windowsKey, .altTab]]
             // vt(4) switches its consoles on Ctrl+Alt+F1 to F6 too, and Ctrl+Alt+Delete reboots.
             case .freeBSD: [[.controlAltDelete] + (1...6).map(SendKeys.console)]
-            case .android: []
+            case .android:
+                [
+                    [.androidBack, .androidHome, .androidRecents], [.androidVolumeUp, .androidVolumeDown],
+                    [.androidPower],
+                ]
             }
         return groups.map { $0.filter { $0.reaches(system, keyboard) } }.filter { !$0.isEmpty }
     }
 
-    // Keys of a PC keyboard that a Mac's lacks.
+    // Keys of a PC keyboard that a Mac's lacks, and which Android has no use for.
     public static func lacking(for system: GuestOperatingSystem?, keyboard: Keyboard) -> [SendKeys] {
-        guard system != .macOS, keyboard == .everyKey else { return [] }
+        guard system != .macOS, system != .android, keyboard == .everyKey else { return [] }
         return [.printScreen, .altPrintScreen, .insert, .pause, .break, .scrollLock, .numLock, .menu]
     }
 

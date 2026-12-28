@@ -365,7 +365,7 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
         }
         spec.partitionGrowth = partitionGrowth.flatMap { $0.retries ? $0.diskSize : nil }
         // Every library machine has one DVD drive on either engine, empty or not (ADR-0152).
-        spec.discDrives = [DiscDrive(disc: disc)]
+        spec.discDrives = operatingSystem.isMobile ? nil : [DiscDrive(disc: disc)]
         // A throwaway clone ends when it stops, so it has nothing to suspend to (ADR-0064).
         spec.suspension = isEphemeral ? nil : bundle.suspension.url
         // A macOS machine's agent installs from the share, an imported Windows or Linux machine's and one installed by

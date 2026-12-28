@@ -105,6 +105,9 @@ public enum LinuxKeyCodes {
         case .androidBack: 158
         case .androidHome: 172
         case .androidRecents: applicationSwitch
+        case .androidVolumeUp: 115
+        case .androidVolumeDown: 114
+        case .androidPower: 116
         default: UInt16(usages[Int(KeyboardUsage.of(key))])
         }
     }

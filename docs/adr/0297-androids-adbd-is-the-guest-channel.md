@@ -33,6 +33,8 @@ date: 2026-12-28
    external entities. An action is a tap in the middle of the element's bounds, and only what a tap does is offered.
 7. **`vm_install_app` and `osmates vm install-app`** send an app's APK files to `cmd package` in one install session,
    closed when it fails. They need the machine's permission and, for an agent, the files' folder, as `vm_push` does.
+   Files dropped on the machine's window take the same way: the APK files of one drop are one app, and the others are
+   unpacked into Downloads, where a name that is taken gets a number.
 8. **OSMates turns Bluetooth off once.** The machine has no controller, and Bluetooth's app crashes every 25 seconds
    while it looks for one. The first connection to a booted guest runs `cmd bluetooth_manager disable` and notes it in
    Android's settings, so Bluetooth that a person turns on later stays on.
@@ -43,9 +45,11 @@ date: 2026-12-28
     just before it in five tries of five. `reboot -p`, which goes straight to init, lost it in two of three. Android
     refuses the command until it has started, so before that a process in the guest waits for the start and then
     sends it. The engine cuts the power only after the machine's grace, also when Android never finishes starting.
-11. **Back, Home and recent apps are keys** of the virtio keyboard: `android-back`, `android-home` and `android-recents`
-    are `KEY_BACK`, `KEY_HOMEPAGE` and `KEY_APPSELECT`, which Android's generic key layout maps. They go in order with
-    other input and need no adbd. Another machine's keyboard refuses them.
+11. **Android's buttons are keys** of the virtio keyboard: `android-back`, `android-home`, `android-recents`,
+    `android-volume-up`, `android-volume-down` and `android-power` are `KEY_BACK`, `KEY_HOMEPAGE`, `KEY_APPSELECT`,
+    `KEY_VOLUMEUP`, `KEY_VOLUMEDOWN` and `KEY_POWER`, which Android's generic key layout maps. They go in order with
+    other input and need no adbd. Another machine's keyboard refuses them. The window's toolbar presses each for a
+    moment, so Power turns the screen off and on and never opens Android's power menu.
 12. **The rest answers that Android has no such feature**: the clipboard, which the image's SELinux policy keeps from
     the shell, shared folders, the agent's network check, the disk's growth, accounts and desktop sessions.
     `GuestOperatingSystem.answersRequests` tells a system with something to answer from FreeBSD, and `hasGuestAgent`

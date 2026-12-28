@@ -538,6 +538,10 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         Task { [weak self] in
             await runner.personUsedWindow()
             do {
+                if self?.model?.traits.isMobile == true {
+                    try await self?.dropInAndroid(paths, runner)
+                    return
+                }
                 let effect = try await runner.drop(paths, at: point) { [weak self] fraction in
                     await self?.windowController?.showDrop(
                         fraction.map { String(localized: "Copying to the guest: \(Formats.percent($0))") }
@@ -552,6 +556,22 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                     Explanation(error).shown.description)
             }
         }
+    }
+
+    // What became of the files stays under the title for a while, since nothing on Android's screen says it.
+    private func dropInAndroid(_ paths: [String], _ runner: VirtualMachineRunner) async throws {
+        let result = try await runner.dropInAndroid(paths) { [weak self] step in
+            await self?.windowController?.showDrop(DropWords.step(step))
+        }
+        let done = DropWords.done(result)
+        windowController?.showDrop(done)
+        if let refusal = result.refusal {
+            windowController?.alert(
+                String(localized: "Android didn’t install the app."), Explanation(refusal).shown.description)
+        }
+        guard done != nil else { return }
+        try? await Task.sleep(for: .seconds(6))
+        windowController?.endDrop(done)
     }
 
     private func takeDrag(at point: DisplayPoint, nudge: @escaping FileDragOut.Nudge) async -> [DraggedFile] {

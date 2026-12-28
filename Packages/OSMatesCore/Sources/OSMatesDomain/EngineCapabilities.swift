@@ -17,10 +17,18 @@ public enum MachineCapability: String, Codable, Hashable, Sendable, CaseIterable
 }
 
 extension GuestOperatingSystem {
+    // A phone or a tablet has no disc drive, second display, host name or USB devices of the Mac's.
+    public var isMobile: Bool { self == .android }
     // Android's people are inside it: OSMates makes no account and signs in to none.
     public var hasAccount: Bool { self != .android }
     // Shared folders are the guest agent's to mount.
     public var takesSharedFolders: Bool { hasGuestAgent }
+    // Android draws at a density of its own instead, from its next start.
+    public var takesDisplayScale: Bool { self != .android }
+    // Android draws its size and density for a whole run, so its window scales the picture and asks for nothing.
+    public var resizesWithItsWindow: Bool { self != .android }
+    // Android reads no SMBIOS, which carries the name.
+    public var showsProcessorName: Bool { self != .android }
 }
 
 extension VirtualMachineEngineKind {

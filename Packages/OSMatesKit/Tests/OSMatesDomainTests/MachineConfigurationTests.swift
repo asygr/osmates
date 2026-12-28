@@ -23,8 +23,8 @@ import Testing
     }
 
     // ADR-0152: every library machine has one DVD drive on either engine, and config.json names its disc only when
-    // there is one; a macOS creation's runs have none.
-    @Test(arguments: GuestOperatingSystem.allCases)
+    // there is one; a macOS creation's runs have none, and Android takes no disc.
+    @Test(arguments: GuestOperatingSystem.allCases.filter { !$0.isMobile })
     func everyLibraryMachineHasOneDrive(system: GuestOperatingSystem) throws {
         var machine = configuration(system: system)
         let bundle = MachineBundle(library: URL(filePath: "/Machines"), id: machine.id)
