@@ -40,7 +40,7 @@ public enum FuzzCorpus {
         "SecurityKeyFuzzTests": ["ctaphid", "ctap-cbor", "ctap-commands"],
         "ApplicationFuzzTests": ["console-faults", "recording-index"],
         "GuestAgentFuzzTests": ["agent-frames", "agent-replies", "capture-frames", "input-lights", "dns-queries"],
-        "ADBFuzzTests": ["adb-messages", "ui-dump"],
+        "ADBFuzzTests": ["adb-messages", "adb-answers", "ui-dump"],
         "DomainFuzzTests": [
             "workspace-stream", "ssh-host-key", "gpt", "cast-text", "udf", "wim-image-list", "crash-summary",
             "efi-boot-check", "image-checksums", "user-data", "cast-writer", "diagnostics-text",

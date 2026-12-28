@@ -23,9 +23,13 @@ struct ADBSync: Sendable {
         request.append(littleEndian: UInt32(path.utf8.count))
         request.append(Data(path.utf8))
         try await stream.write(request)
-        let reply = try await stream.read(exactly: hasVersion2 ? 72 : 16)
+        return try Self.stat(from: try await stream.read(exactly: hasVersion2 ? 72 : 16), as: id)
+    }
+
+    // `reply` has the whole length its version gives it.
+    static func stat(from reply: Data, as id: String) throws -> Stat {
         guard reply.prefix(4) == Data(id.utf8) else { throw ADBProtocolError("a file's status out of order") }
-        guard hasVersion2 else {
+        guard id != "STAT" else {
             let mode = reply.littleEndian(UInt32.self, at: 4)
             guard mode != 0 else { throw Failure.system(UInt32(ENOENT)) }
             return Stat(mode: mode, size: UInt64(reply.littleEndian(UInt32.self, at: 8)))

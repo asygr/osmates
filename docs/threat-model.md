@@ -289,9 +289,9 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   vsock port 5555, and its packets, shell output, file status and UI dumps cross in the agent's place
   ([ADR-0297](adr/0297-androids-adbd-is-the-guest-channel.md)).
 - Entry points: `OSMatesGuestAgent/GuestAgentChannel.swift` (frames), `GuestAgentClient.swift` (replies),
-  `OSMatesADB/ADBConnection.swift`, `ADBShell.swift`, `ADBSync.swift` and `UIDump.swift` for Android,
-  `ClipboardPixels.swift`, `OSMatesDomain/WorkspaceStream.swift` and `GitPatch.swift`, `OSMatesDomain/SSH.swift`
-  through `SSHAccess.readHostKeys`.
+  `OSMatesADB/ADBConnection.swift`, `ADBShell.swift`, `ADBSync.swift`, `AndroidAnswers.swift` and `UIDump.swift` for
+  Android, `ClipboardPixels.swift`, `OSMatesDomain/WorkspaceStream.swift` and `GitPatch.swift`,
+  `OSMatesDomain/SSH.swift` through `SSHAccess.readHostKeys`.
 - Process: the worker for frames and replies; `osmatesd` for the workspace stream and the host keys.
 - A crash costs the machine in the worker, or the requests in flight in `osmatesd`.
 - Code execution runs as the person.
@@ -1422,8 +1422,9 @@ output, events, the trail or a log; a line of output that holds it is left out
 | A macOS guest's `softwareupdate --list`: labels, titles, versions, sizes, whether an item restarts ([ADR-0133](adr/0133-macos-snapshots-before-os-updates.md)) | `OSMatesDomain/MacOSUpdate.swift` | the guest | `osmatesd` | the watch's listing or one Update macOS… | `softwareupdate-listing` |
 | Windows PowerShell's standard error under `-EncodedCommand`: the CLIXML line, its blocks through XMLParser, their strings and `_xHHHH_` escapes | `OSMatesDomain/PowerShellStandardError.swift`, through `SandboxScreen.failure`, `SSHAccess`, `WorkspaceSync` and the driver pass | the guest | `osmatesd`, worker | requests in flight, or the machine | `powershell-stderr` |
 | The agent's frames | `OSMatesGuestAgent/GuestAgentChannel.swift` | the guest's agent | worker | the machine | `agent-frames` |
-| adbd's packets: headers, streams' opens, acknowledgements and closes, shell v2 and sync replies ([ADR-0297](adr/0297-androids-adbd-is-the-guest-channel.md)) | `OSMatesADB/ADBPacket.swift`, `ADBConnection.swift`, `ADBShell.swift`, `ADBSync.swift` | an Android guest | worker | the machine | `adb-messages` |
-| The XML of Android's `uiautomator dump`: at most 4 MiB, 10,000 nodes and 256 levels, no external entities ([ADR-0297](adr/0297-androids-adbd-is-the-guest-channel.md)) | `OSMatesADB/UIDump.swift`, through `XMLParser` | an Android guest's apps | worker | the machine | `ui-dump` |
+| adbd's packets and the shell's streams in them: headers, acknowledgements, windows and shell v2's parts ([ADR-0297](adr/0297-androids-adbd-is-the-guest-channel.md)) | `OSMatesADB/ADBPacket.swift`, `ADBConnection.swift`, `ADBShell.swift` | an Android guest | worker | the machine | `adb-messages` |
+| adbd's greeting, sync's file status, and what Android's own programs print: the version, addresses, listening ports, a digest, a process id ([ADR-0297](adr/0297-androids-adbd-is-the-guest-channel.md)) | `OSMatesADB/ADBConnection.swift`, `ADBSync.swift`, `AndroidAnswers.swift`, `AndroidProcess.swift` | an Android guest | worker | the machine | `adb-answers` |
+| The XML of Android's `uiautomator dump`: at most 4 MiB, 10,000 nodes and 256 levels, no external entities ([ADR-0297](adr/0297-androids-adbd-is-the-guest-channel.md)) | `OSMatesADB/UIDump.swift`, through `XMLParser`, and `AndroidGuest+Elements.swift` | an Android guest's apps | worker | the machine | `ui-dump` |
 | A capture connection's formats, rects, frames' ends and held reasons | `OSMatesGuestAgent/CaptureMessage.swift` | a screen source in the guest | worker | the machine | `capture-frames` |
 | A DNS connection's frames: queries over UDP or TCP of 12 to 4,096 bytes under tags no waiting query has, at most 128 waiting; the queries themselves then go through `DNSMessage` as the filter's DNS over TCP does ([ADR-0015](adr/0015-linux-machines-from-cloud-images.md), amended) | `OSMatesGuestAgent/GuestDNSConnection.swift` (`GuestDNSFrames`) | the guest agent | worker | the machine | `dns-queries` |
 | An input connection's lights: whole 8-byte events, each a light Linux numbers turned on or off, and `SYN_REPORT` after a change ([ADR-0175](adr/0175-accelerated-linux-input-through-the-agent.md)) | `OSMatesGuestAgent/GuestInputConnection.swift` (`GuestInputLights`) | the guest agent | worker | the machine | `input-lights` |

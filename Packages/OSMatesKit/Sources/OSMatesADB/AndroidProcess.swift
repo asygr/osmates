@@ -149,7 +149,13 @@ final class AndroidProcess: Sendable {
                 case .output(var bytes):
                     if state.read({ $0.pid == nil }) {
                         head.append(bytes)
-                        guard let pid = try startedProcess(&head, on: guest) else { continue }
+                        let started: UInt32?
+                        do {
+                            started = try startedProcess(&head)
+                        } catch {
+                            throw guest.connection.violation(error.words)
+                        }
+                        guard let pid = started else { continue }
                         bytes = head
                         state.update { state in
                             state.pid = pid
@@ -180,13 +186,13 @@ final class AndroidProcess: Sendable {
     }
 
     // Takes the line of the process id off `head`; nil while it isn't whole.
-    private static func startedProcess(_ head: inout Data, on guest: AndroidShell) throws -> UInt32? {
+    static func startedProcess(_ head: inout Data) throws(ADBProtocolError) -> UInt32? {
         guard let end = head.firstIndex(of: 0x0A) else {
-            guard head.count <= 10 else { throw guest.connection.violation("no process id for a program") }
+            guard head.count <= 10 else { throw ADBProtocolError("no process id for a program") }
             return nil
         }
         guard let pid = UInt32(String(decoding: head[..<end], as: UTF8.self)), pid > 1, pid <= Int32.max else {
-            throw guest.connection.violation("a process id that isn't one")
+            throw ADBProtocolError("a process id that isn't one")
         }
         head = Data(head[head.index(after: end)...])
         return pid

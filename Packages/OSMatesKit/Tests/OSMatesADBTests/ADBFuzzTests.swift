@@ -8,7 +8,7 @@ import Testing
 
 // The host's side of adb against what a guest's adbd sends, and the screen its uiautomator writes (ADR-0103).
 enum ADBFuzzTargets {
-    static let all: [FuzzTarget] = [ADBMessagesFuzz.target, UIDumpFuzz.target]
+    static let all: [FuzzTarget] = [ADBMessagesFuzz.target, ADBAnswersFuzz.target, UIDumpFuzz.target]
     static let names = all.map(\.name)
 
     static func named(_ name: String) -> FuzzTarget {
@@ -137,6 +137,77 @@ enum ADBMessagesFuzz {
         FuzzSeed(
             "too-large",
             [24] + Array(packet(.write, 9, 1).prefix(12)) + [1, 0, 4, 0, 0, 0, 0, 0, 0xA8, 0xAD, 0xAB, 0xBA]),
+    ]
+}
+
+// What adbd and Android's programs answer, by the first byte: whatever is taken holds the port's bounds.
+enum ADBAnswersFuzz {
+    static let target = FuzzTarget(
+        name: "adb-answers", maximumSize: 1 << 16,
+        words: [0, 2, 40, 4096, 0x0100_0001, 0x8000_0000, 0xFFFF_FFFF],
+        tokens: [
+            "STA2", "LST2", "STAT", "device::features=", "shell_v2", "delayed_ack", " inet ", " inet6 ", "/24", " 0A ",
+            "0100007F:1F90", "\n",
+        ].map { Array($0.utf8) }, seeds: seeds
+    ) { bytes in
+        guard let kind = bytes.first else { return }
+        let rest = Data(bytes.dropFirst())
+        switch kind % 7 {
+        case 0:
+            for (id, size) in [("STA2", 72), ("LST2", 72), ("STAT", 16)] where rest.count >= size {
+                _ = try? ADBSync.stat(from: Data(rest.prefix(size)), as: id)
+            }
+        case 1:
+            guard rest.count >= 8 else { return }
+            let packet = ADBPacket(
+                command: .connect, first: rest.littleEndian(UInt32.self, at: 0),
+                second: rest.littleEndian(UInt32.self, at: 4), payload: Data(rest.dropFirst(8)))
+            guard let banner = try? ADBConnection.banner(of: packet) else { return }
+            guard (4096...ADBPacketReader.maximumPayload).contains(banner.maximumPayload) else {
+                fatalError("adb-answers: a largest message past the bound")
+            }
+        case 2:
+            guard let identity = try? AndroidAnswers.identity(rest) else { return }
+            guard (try? identity.validate()) != nil else { fatalError("adb-answers: an identity that isn't one") }
+        case 3:
+            guard let info = try? AndroidAnswers.info(rest) else { return }
+            guard info.hostname.utf8.count <= GuestInfo.maximumField, info.kernel.utf8.count <= GuestInfo.maximumField,
+                info.addresses.count <= GuestInfo.maximumAddresses
+            else { fatalError("adb-answers: details past their bounds") }
+        case 4: _ = try? AndroidAnswers.digest(rest)
+        case 5:
+            guard AndroidAnswers.listeningPorts(rest).ports.count <= ListeningPorts.maximumListeners else {
+                fatalError("adb-answers: more ports than the bound")
+            }
+        default:
+            var head = rest
+            guard let pid = try? AndroidProcess.startedProcess(&head) else { return }
+            guard pid > 1, head.count < rest.count else { fatalError("adb-answers: a process id out of nothing") }
+        }
+    }
+
+    static let seeds: [FuzzSeed] = [
+        FuzzSeed("status", [0] + Array("STA2".utf8) + [UInt8](repeating: 1, count: 68)),
+        FuzzSeed("status-1", [0] + Array("STAT".utf8) + [0xA4, 0x81, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0]),
+        FuzzSeed("banner", [1, 1, 0, 0, 1, 0, 0, 16, 0] + Array("device::features=shell_v2,delayed_ack".utf8)),
+        FuzzSeed("identity", [2] + Array("17\ngeneric/a/b:17/c/1:userdebug/test-keys\naarch64\n".utf8)),
+        FuzzSeed(
+            "info",
+            [3]
+                + Array(
+                    "localhost\n17\n6.18.32\n1798424184.5\n2: eth0    inet 10.0.2.15/24 brd 10.0.2.255\n".utf8)),
+        FuzzSeed("digest", [4] + Array("12\n\(String(repeating: "a", count: 64))  -\n".utf8)),
+        FuzzSeed(
+            "ports",
+            [5]
+                + Array(
+                    """
+                      sl  local_address rem_address   st
+                       0: 0100007F:1F90 00000000:0000 0A 0:0 0:0 0 10123 0 1
+                       1: 0000000000000000FFFF00000F02000A:1F91 0:0 0A 0:0 00:0 0 10001 0 1
+
+                    """.utf8)),
+        FuzzSeed("process", [6] + Array("4242\nout".utf8)),
     ]
 }
 

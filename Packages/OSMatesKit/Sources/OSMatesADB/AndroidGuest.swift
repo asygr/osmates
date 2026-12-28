@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 import OSMatesApplication
 import OSMatesDomain
@@ -53,28 +52,23 @@ public final class AndroidGuest: GuestAgent, GuestAgentUpdater {
         cmd bluetooth_manager disable && settings put global osmates_bluetooth_off 1
         """
 
-    // The image stands for the build: adbd comes with it.
     private func identity() async throws -> GuestAgentIdentity {
-        let lines = try await lines(
-            of: "getprop ro.build.version.release; getprop ro.build.fingerprint; uname -m", count: 3)
-        let build = SHA256.hash(data: Data(lines[1].utf8)).map { String(format: "%02x", $0) }.joined()
-        do {
-            let identity = GuestAgentIdentity(
-                version: "Android \(lines[0])", build: try GuestAgentBuild(build), system: .android,
-                architecture: lines[2])
-            try identity.validate()
-            return identity
-        } catch {
-            throw connection.violation("a version or an architecture that isn't one")
+        try await answer(to: "getprop ro.build.version.release; getprop ro.build.fingerprint; uname -m") {
+            try AndroidAnswers.identity($0)
         }
     }
 
-    // The first lines a script writes, one for each command.
-    private func lines(of script: String, count: Int) async throws -> [String] {
-        let output = try await shell.succeed(script)
-        let lines = String(decoding: output, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false)
-        guard lines.count >= count else { throw connection.violation("an answer of \(lines.count) lines") }
-        return lines.map(String.init)
+    // What a script writes, where an answer that isn't one closes the connection.
+    private func answer<Answer>(
+        to script: String, limit: Int = AndroidShell.maximumOutput, within timeout: Duration? = nil,
+        _ read: (Data) throws -> Answer
+    ) async throws -> Answer {
+        let output = try await shell.succeed(script, limit: limit, within: timeout)
+        do {
+            return try read(output)
+        } catch let error as ADBProtocolError {
+            throw connection.violation(error.words)
+        }
     }
 
     private static func unavailable(_ what: String) -> ServiceError {
@@ -246,14 +240,11 @@ public final class AndroidGuest: GuestAgent, GuestAgentUpdater {
         try GuestFile.validate(path: path)
         let quoted = ADBShellReader.quoted(path)
         let missing = ADBShellReader.quoted("\(path) is not a regular file")
-        let output = try await shell.succeed(
-            "[ -f \(quoted) ] || { echo \(missing) >&2; exit 1; }\nstat -L -c %s \(quoted) && sha256sum < \(quoted)",
-            within: GuestRequest.digestDeadline)
-        let words = String(decoding: output, as: UTF8.self).split { $0 == "\n" || $0 == " " }
-        guard words.count >= 2, let size = UInt64(words[0]),
-            String(words[1]).isASCIIHex(count: 64, allowingUppercase: false)
-        else { throw connection.violation("a digest that isn't SHA-256") }
-        return GuestFileDigest(size: size, sha256: String(words[1]))
+        return try await answer(
+            to:
+                "[ -f \(quoted) ] || { echo \(missing) >&2; exit 1; }\nstat -L -c %s \(quoted) && sha256sum < \(quoted)",
+            within: GuestRequest.digestDeadline
+        ) { try AndroidAnswers.digest($0) }
     }
 
     public func flushDisks() async throws {
@@ -281,57 +272,13 @@ public final class AndroidGuest: GuestAgent, GuestAgentUpdater {
     }
 
     public func info() async throws -> GuestInfo {
-        let lines = try await lines(
-            of: "uname -n; getprop ro.build.version.release; uname -r; date +%s.%N; ip -o addr show", count: 4)
-        let field = { (text: String) in
-            GuestText.cut(GuestText.printable(text), maximumBytes: GuestInfo.maximumField).text
-        }
-        // "2: eth0    inet 10.0.2.15/24 brd 10.0.2.255 scope global eth0"
-        let addresses = lines.dropFirst(4).lazy.compactMap { line -> GuestAddress? in
-            let words = line.split(separator: " ")
-            guard words.count >= 4, words[2] == "inet" || words[2] == "inet6",
-                let address = words[3].split(separator: "/").first.map(String.init), IPAddress(address) != nil,
-                words[1].utf8.count <= GuestInfo.maximumInterface
-            else { return nil }
-            return GuestAddress(interface: GuestText.printable(String(words[1])), address: address)
-        }
-        return GuestInfo(
-            hostname: field(lines[0]), operatingSystem: "Android \(field(lines[1]))", kernel: field(lines[2]),
-            addresses: Array(addresses.prefix(GuestInfo.maximumAddresses)),
-            time: Double(lines[3]).flatMap { (0..<4e9).contains($0) ? Date(timeIntervalSince1970: $0) : nil })
+        try await answer(
+            to: "uname -n; getprop ro.build.version.release; uname -r; date +%s.%N; ip -o addr show"
+        ) { try AndroidAnswers.info($0) }
     }
 
     public func listeningPorts() async throws -> ListeningPorts {
-        let output = try await shell.succeed("cat /proc/net/tcp /proc/net/tcp6", limit: 4 << 20)
-        let listeners = String(decoding: output, as: UTF8.self).split(separator: "\n").lazy.compactMap(Self.listener)
-        let some = Array(listeners.prefix(ListeningPorts.maximumListeners + 1))
-        return ListeningPorts(
-            listeners: Array(some.prefix(ListeningPorts.maximumListeners)),
-            truncated: some.count > ListeningPorts.maximumListeners)
-    }
-
-    // "0: 0100007F:1F90 00000000:0000 0A ... uid": addresses in the CPU's order by words of 32 bits, 0A for LISTEN.
-    static func listener(_ line: Substring) -> GuestListener? {
-        let words = line.split(separator: " ")
-        guard words.count >= 8, words[3] == "0A", let uid = UInt32(words[7]) else { return nil }
-        let local = words[1].split(separator: ":")
-        guard local.count == 2, let port = UInt16(local[1], radix: 16), port > 0,
-            [8, 32].contains(local[0].utf8.count), local[0].utf8.count == local[0].count
-        else { return nil }
-        var bytes: [UInt8] = []
-        var rest = local[0]
-        while !rest.isEmpty {
-            guard let word = UInt32(rest.prefix(8), radix: 16) else { return nil }
-            withUnsafeBytes(of: word.littleEndian) { bytes.append(contentsOf: $0) }
-            rest = rest.dropFirst(8)
-        }
-        let isMapped = bytes.count == 16 && bytes.prefix(10).allSatisfy { $0 == 0 } && bytes[10...11] == [0xFF, 0xFF]
-        let address =
-            bytes.count == 4 || isMapped
-            ? IPAddress(bytes.suffix(4).map(String.init).joined(separator: "."))
-            : IPv6Address(bytes: bytes).map(IPAddress.ipv6)
-        // Apps' uids start at 10000.
-        return address.map { GuestListener(address: $0, port: port, system: uid % 100_000 < 10_000) }
+        try await answer(to: "cat /proc/net/tcp /proc/net/tcp6", limit: 4 << 20) { AndroidAnswers.listeningPorts($0) }
     }
 
     public func sessionState() async throws -> GuestSessionState {

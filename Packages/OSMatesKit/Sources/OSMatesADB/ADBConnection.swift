@@ -227,7 +227,7 @@ final class ADBConnection: Sendable {
         }
     }
 
-    private static func banner(of packet: ADBPacket) throws -> Banner {
+    static func banner(of packet: ADBPacket) throws -> Banner {
         guard packet.first >= version else { throw ADBProtocolError("a protocol version older than Android 9's") }
         guard packet.second >= 4096 else { throw ADBProtocolError("a largest message of \(packet.second) bytes") }
         let text = String(decoding: packet.payload, as: UTF8.self)

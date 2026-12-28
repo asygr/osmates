@@ -390,4 +390,5 @@ Tools on this platform:
   print requests in pieces, which must read the same however they are cut and encode back to themselves, and
   `agent-replies` gains `printer/next`.
 - Point 7 is amended by [ADR-0297](0297-androids-adbd-is-the-guest-channel.md) on 2026-12-28: `OSMatesADBTests` has
-  `adb-messages`, what adbd sends in pieces through the connection, and `ui-dump`, the XML of `uiautomator dump`.
+  `adb-messages`, adbd's packets in pieces with the shell's streams in them, `adb-answers`, its greeting, sync's file
+  status and what Android's programs print, and `ui-dump`, the XML of `uiautomator dump`.
