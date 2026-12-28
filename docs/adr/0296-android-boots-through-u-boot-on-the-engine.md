@@ -91,6 +91,8 @@ date: 2026-12-28
   `cameraserver` arrives before the provider has looked at the camera. Android's watchdog then restarts the system.
 - That hang came in 2 of 52 starts with the device there. The engine cannot rule it out. Its 30 answers to the
   provider take 0.2 ms together, and `cameraserver` arrived 6 to 228 ms after the provider started.
+  OSMates doesn't restart the machine: Android recovers by itself, the camera is off by default, and a restart could
+  cut a slow but healthy start.
 - The camera's pictures are at most 640x480, a limit of the image. Its camera service reads
   `/vendor/etc/external_camera_config.xml`, which the image doesn't have, and then takes larger pictures only at
   7.5 frames a second or fewer (`ExternalCameraUtils.cpp`). The device offers what the service keeps, 640x480 and
