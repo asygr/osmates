@@ -50,6 +50,12 @@ struct InstallationFileRows: View {
                         }
                         .accessibilityIdentifier("creator.downloadWindows")
                     }
+                    if creator.offersAndroidBuilds {
+                        Link(destination: OSMatesLink.androidBuilds.url) {
+                            Text("Public Android Builds", bundle: .module)
+                        }
+                        .accessibilityIdentifier("creator.androidBuilds")
+                    }
                 }
                 if creator.isInspecting {
                     ProgressView {
@@ -94,6 +100,7 @@ struct InstallationFileRows: View {
         guard let info = creator.fileInfo else { return nil }
         if let media = info.windows?.media { return CreatorWords.windowsMedia(media, size: info.size) }
         if info.windows != nil { return nil }
+        if let image = info.android { return CreatorWords.androidImage(image) }
         if creator.template?.needsDisc == true {
             return creator.copiesDisc ? CreatorWords.copiedIn(info.size) : CreatorWords.readInPlace(info.size)
         }

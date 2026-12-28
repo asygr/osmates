@@ -380,6 +380,9 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
 
     // The root disk, then the data disks on its bus; the engine puts each on an NVMe controller of its own.
     private func disks(in bundle: MachineBundle) -> [DiskSpec] {
+        if operatingSystem == .android {
+            return [bundle.androidSystemDisk, bundle.androidInstanceDisk, bundle.rootDisk].map { DiskSpec(image: $0) }
+        }
         let bus = operatingSystem == .linux ? diskBus : nil
         return [DiskSpec(image: bundle.rootDisk, bus: bus)]
             + (dataDisks ?? []).map { DiskSpec(image: bundle.url.appending(path: $0.file), bus: bus) }
@@ -388,7 +391,7 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
     // An imported Linux machine, or one installed by hand, has no seed: a new instance would change the person's
     // system (ADR-0147, ADR-0204).
     private func seedDisk(in bundle: MachineBundle) -> [DiskSpec] {
-        takesAgentFromDisc ? [] : [DiskSpec(image: bundle.seed, readOnly: true)]
+        takesAgentFromDisc || operatingSystem == .android ? [] : [DiskSpec(image: bundle.seed, readOnly: true)]
     }
 
     private func bootSpec(in bundle: MachineBundle) -> VirtualMachineSpec {
@@ -661,6 +664,8 @@ public struct ImageSource: Codable, Hashable, Sendable {
     public var macOSLocale: MacOSLocale?
     // What a Linux machine's cloud-init was given (ADR-0165).
     public var linuxLocale: LinuxLocale?
+    // What the image of an Android machine's system disk says of itself, which an update replaces (ADR-0298).
+    public var android: AndroidImage?
     // The Mac's Xcode that the template for Xcode work copied in (ADR-0179).
     public var xcode: XcodeApp?
 
@@ -668,7 +673,7 @@ public struct ImageSource: Codable, Hashable, Sendable {
         image: String, digest: String? = nil, build: String? = nil, version: String? = nil, installedOn: String? = nil,
         location: String? = nil, format: DiskImageFormat? = nil, virtualSize: UInt64? = nil,
         windows: WindowsSetup? = nil, macOSLocale: MacOSLocale? = nil, linuxLocale: LinuxLocale? = nil,
-        xcode: XcodeApp? = nil
+        android: AndroidImage? = nil, xcode: XcodeApp? = nil
     ) {
         self.image = image
         self.digest = digest
@@ -681,6 +686,7 @@ public struct ImageSource: Codable, Hashable, Sendable {
         self.windows = windows
         self.macOSLocale = macOSLocale
         self.linuxLocale = linuxLocale
+        self.android = android
         self.xcode = xcode
     }
 }

@@ -217,6 +217,7 @@ public enum ServiceErrorSamples {
             [
                 .machineRequestRefused(MachineRequestProblem(.timeZone, .unknownMacTimeZone("Mars/Base"))),
                 .machineRequestRefused(MachineRequestProblem(.language, .localeNotForSystem)),
+                .machineRequestRefused(MachineRequestProblem(.user, .accountNotForSystem)),
                 .machineRequestRefused(
                     MachineRequestProblem(.language, .unknownLinuxLocale("en_VN", regions: ["GB", "US"]))),
                 .machineRequestRefused(MachineRequestProblem(.identity, .identityNotForSystem)),
@@ -671,6 +672,13 @@ public enum ServiceErrorSamples {
             [
                 .installationMediaRefused(creation: "win", file: "Win11_x64.iso", .setupDidNotStart("Not Found"))
             ]
+        case .androidImageRefused:
+            [
+                .androidImageRefused(creation: "phone", .archive(.notAnArchive)),
+                .androidImageRefused(creation: nil, .changed(.super)),
+            ]
+        case .androidUpdateRefused:
+            [.androidUpdateRefused(machine: "phone", .olderVersion("16", than: "17"))]
         case .notTypeable:
             [
                 .notTypeable(.character("ê", layout: .windows("040C040C"))),

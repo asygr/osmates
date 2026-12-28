@@ -45,6 +45,8 @@ public struct MachineDraftFacts: Sendable {
             "macOS, Apple's newest for this Mac"
         case .installationMedia:
             "Windows, installed from Microsoft's ISO the person chooses"
+        case .androidImage:
+            "Android, from the zip of a public build the person chooses"
         case .otherApp:
             "Another app's machine"
         case .installerDisc:

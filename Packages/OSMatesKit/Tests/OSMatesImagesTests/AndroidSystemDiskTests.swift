@@ -1,8 +1,8 @@
 import Foundation
+import OSMatesAndroidDisks
 import OSMatesDomain
 import Testing
 
-@testable import OSMatesHypervisor
 @testable import OSMatesImages
 
 // What the reader unpacks is what the engine's disk writer takes.
@@ -24,9 +24,9 @@ import Testing
     }
 
     @Test func aCheckedImageFillsTheSystemDisk() async throws {
-        let zip = root.appending(path: "image.zip")
-        try AndroidFixture.zip(AndroidFixture.whole).write(to: zip)
-        let input = try FileHandle(forReadingFrom: zip)
+        let archive = root.appending(path: "image.zip")
+        try AndroidFixture.zip(AndroidFixture.whole).write(to: archive)
+        let input = try FileHandle(forReadingFrom: archive)
         defer { try? input.close() }
         let images = root.appending(path: "images", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: images, withIntermediateDirectories: true)

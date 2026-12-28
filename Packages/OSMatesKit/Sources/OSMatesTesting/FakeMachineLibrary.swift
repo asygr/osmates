@@ -394,6 +394,19 @@ public actor FakeMachineStore: MachineStore {
         stagedFirmware[configuration.id] = firmware
     }
 
+    public private(set) var androidSystems: [VirtualMachineID: URL] = [:]
+
+    public func stageAndroid(_ configuration: MachineConfiguration, systemDisk: URL) async throws {
+        if let failure { throw failure }
+        staged[configuration.id] = configuration
+        androidSystems[configuration.id] = systemDisk
+    }
+
+    public func replaceAndroidSystem(of id: VirtualMachineID, with systemDisk: URL) async throws {
+        if let failure { throw failure }
+        androidSystems[id] = systemDisk
+    }
+
     public func stagedConfiguration(of id: VirtualMachineID) async throws -> MachineConfiguration {
         if let failure { throw failure }
         guard let configuration = staged[id] else { throw FakeStoreError.noCreation }
@@ -1743,6 +1756,33 @@ public actor FakeImageProvider: ImageProvider {
         inspections.append(file.name)
         if let diskImageFailure { throw diskImageFailure }
         return diskImageInfo
+    }
+
+    public static let androidImage = AndroidImage(
+        version: "17", build: "17174557", buildID: "CP1A.261205.001", securityPatch: "2026-12-05", pageSize: 4096)
+    public private(set) var androidFailure: AndroidImageProblem?
+    public private(set) var androidImageAnswer = FakeImageProvider.androidImage
+
+    public func setAndroid(_ image: AndroidImage = FakeImageProvider.androidImage, failure: AndroidImageProblem? = nil)
+    {
+        androidImageAnswer = image
+        androidFailure = failure
+    }
+
+    public func androidImage(of file: HandedFile) async throws -> AndroidImageReading {
+        androidFailure.map(AndroidImageReading.unsuitable) ?? .image(androidImageAnswer)
+    }
+
+    public func androidSystem(
+        file: HandedFile?, name: String, digest: FileDigest?, limit: UInt64, progress: @escaping ImageProgress
+    ) async throws -> AndroidSystemDisk {
+        limits.append(limit)
+        if let androidFailure { throw androidFailure }
+        guard file != nil || digest.map(cachedDigests.contains) == true else { throw DiskImageFileNeeded(file: name) }
+        cachedDigests.insert(Self.handedDigest)
+        return AndroidSystemDisk(
+            url: URL(filePath: "/fake/Images/android/disk.img"), digest: Self.handedDigest, size: 8 << 30,
+            image: androidImageAnswer)
     }
 
     // Reads every Windows ISO as Microsoft's 26300 one, unless told otherwise (ADR-0115).

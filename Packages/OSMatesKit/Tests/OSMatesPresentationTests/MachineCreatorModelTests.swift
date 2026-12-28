@@ -54,9 +54,9 @@ import Testing
                 "debian-13", "ubuntu-26.04", "fedora-44", "ubuntu-26.04-desktop", "debian-13-desktop", "omarchy",
                 "ubuntu-26.04-server-iso", "fedora-44-server-iso", "fedora-44-workstation-iso", "centos-stream-10-iso",
                 "opensuse-leap-16.0-iso", "freebsd-15.1", "linux", "linux-iso", "macos", "macos-file", "windows",
-                "import",
+                "android", "import",
             ])
-        #expect(model.choices.filter(\.takesFile).map(\.template.id) == ["linux-iso", "macos", "windows"])
+        #expect(model.choices.filter(\.takesFile).map(\.template.id) == ["linux-iso", "macos", "windows", "android"])
         #expect(model.latestRestoreImage == FakeRestoreImageCatalog.latest)
         #expect(
             model.downloadSizes.keys.sorted() == [

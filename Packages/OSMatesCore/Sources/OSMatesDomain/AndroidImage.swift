@@ -74,10 +74,15 @@ public struct AndroidImage: Codable, Hashable, Sendable {
     }
 }
 
-extension AndroidImage: CustomStringConvertible {
-    public var description: String {
-        "Matches its own verified boot data. Android \(version), build \(build), security patch \(securityPatch)."
+extension AndroidImage: Worded {
+    // Never who made it: anyone can sign with the key.
+    public func description(in words: Wording) -> String {
+        words(
+            "Matches its own verified boot data. Android \(version), build \(build), security patch \(securityPatch).")
     }
+
+    // The build page's name for the zip, N being the build.
+    public static let archiveName = "aosp_cf_arm64_only_phone-img-N.zip"
 }
 
 // Why a zip's bytes can't be taken as an archive.
@@ -91,22 +96,6 @@ public enum ZIPProblem: String, Codable, Hashable, Sendable, Error, CaseIterable
     case overlapping
     case tooLarge
     case checksum
-}
-
-extension ZIPProblem: CustomStringConvertible {
-    public var description: String {
-        switch self {
-        case .notAnArchive: "it is not a zip archive"
-        case .truncated: "it ends early"
-        case .malformed: "its structure is damaged"
-        case .unsupported: "it is encrypted, split or compressed in a way OSMates does not read"
-        case .unsafeName: "it names a file outside its own folder"
-        case .duplicateName: "it holds two files of one name"
-        case .overlapping: "two of its files share the same bytes"
-        case .tooLarge: "it holds more than OSMates reads"
-        case .checksum: "a file in it does not match its checksum"
-        }
-    }
 }
 
 public enum AndroidImageProblem: Codable, Hashable, Sendable, Error {
@@ -142,44 +131,60 @@ public enum AndroidImageProblem: Codable, Hashable, Sendable, Error {
     }
 }
 
-extension AndroidImageProblem: CustomStringConvertible {
-    public var description: String {
+extension AndroidImageProblem: Worded {
+    public func description(in words: Wording) -> String {
         switch self {
-        case .archive(let problem):
-            "The file cannot be read as an Android image: \(problem)."
+        case .archive(.notAnArchive): words("The file is not a zip archive.")
+        case .archive(.truncated): words("The zip archive ends early. Its download may not have finished.")
+        case .archive(.malformed), .archive(.duplicateName), .archive(.overlapping):
+            words("The zip archive is damaged.")
+        case .archive(.unsupported):
+            words("The zip archive is encrypted, split or compressed in a way OSMates does not read.")
+        case .archive(.unsafeName): words("The zip archive names a file outside its own folder.")
+        case .archive(.tooLarge): words("The zip archive holds more than an Android image does.")
+        case .archive(.checksum): words("A file in the zip archive does not match its checksum.")
         case .missing(let partition):
-            "The file is not a complete Android image: it has no \(partition.fileName)."
-        case .tooLarge(let partition):
-            "\(partition.fileName) is larger than OSMates takes."
-        case .damagedImage(let partition):
-            "\(partition.fileName) is damaged."
+            words("The file is not a complete Android image: it has no \(partition.fileName).")
+        case .tooLarge(let partition): words("\(partition.fileName) is larger than OSMates takes.")
+        case .damagedImage(let partition): words("\(partition.fileName) is damaged.")
         case .damagedBootData(let partition):
-            "The verified boot data of \(partition.fileName) is damaged."
-        case .unsigned(let partition):
-            "The verified boot data of \(partition.fileName) is not signed."
+            words("The verified boot data of \(partition.fileName) is damaged.")
+        case .unsigned(let partition): words("The verified boot data of \(partition.fileName) is not signed.")
         case .otherKey(let partition):
-            "\(partition.fileName) is signed with another key than the public test key of Android's virtual devices."
+            words(
+                "\(partition.fileName) is signed with another key than the public test key of Android's virtual devices."
+            )
         case .badSignature(let partition):
-            "The verified boot data of \(partition.fileName) does not match its signature."
+            words("The verified boot data of \(partition.fileName) does not match its signature.")
         case .verificationOff(let partition):
-            "\(partition.fileName) turns Android's verified boot off."
+            words("\(partition.fileName) turns Android's verified boot off.")
         case .notCovered(let partition):
-            "The verified boot data says nothing of \(partition.fileName)."
-        case .noHashtree(let name):
-            "The verified boot data says nothing of the \(name) partition."
+            words("The verified boot data says nothing of \(partition.fileName).")
+        case .noHashtree(let name): words("The verified boot data says nothing of the \(name) partition.")
         case .changed(let partition):
-            "\(partition.fileName) does not match the verified boot data: it was changed or is damaged."
-        case .mixedBuilds:
-            "The file mixes parts of different Android builds."
+            words("\(partition.fileName) does not match the verified boot data: it was changed or is damaged.")
+        case .mixedBuilds: words("The file mixes parts of different Android builds.")
         case .otherProduct(let product):
-            "The file is an Android image for \(product); OSMates runs \(AndroidImage.product)."
+            words("The file is an Android image for \(product). OSMates runs \(AndroidImage.product).")
         case .otherBuildType(let type):
-            "The file is a \(type) build of Android; OSMates runs the userdebug build."
+            words("The file is a \(type) build of Android. OSMates runs the userdebug build.")
         case .unknownVersion(let version):
-            "The file holds Android \(version), which this version of OSMates does not know."
+            words("The file holds Android \(version), which this version of OSMates does not know.")
         case .missingFact:
-            "The verified boot data does not name the image's Android version, build and security patch."
+            words("The verified boot data does not name the image's Android version, build and security patch.")
         }
+    }
+
+    // With the creation that waits for another file, when one does.
+    public func explanation(creation: String?, in words: Wording = .english) -> Explanation {
+        words.explanation(
+            stating: HostText(host: description(in: words)),
+            suggestion: """
+                Download \(AndroidImage.archiveName) from the public build page of the Android Open Source Project.
+                """,
+            actions: [.openPage(.androidBuilds)]
+                + (creation.map { [.resumeCreation(name: $0, file: .androidImage)] } ?? []),
+            kind: .wrongInput)
     }
 }
 

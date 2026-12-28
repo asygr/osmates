@@ -25,3 +25,8 @@ regexes = [
   '''kVK_ANSI_Keypad''',
   '''W269N-WFGWX-YVC9B-4J6C9-T83GX|NW6C2-QMPVW-D7KKK-3GKT6-VCFB2''',
 ]
+
+# AOSP's published test key, which Android's virtual devices are signed with.
+[[allowlists]]
+description = "Android's public test key"
+paths = ['''^Packages/OSMatesKit/Sources/OSMatesHypervisor/AndroidTestKey\.swift$''']

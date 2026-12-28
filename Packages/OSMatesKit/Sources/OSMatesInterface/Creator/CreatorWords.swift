@@ -20,7 +20,7 @@ public enum CreatorWords {
         case (.restoreImage, true): String(localized: "IPSW File", bundle: .module)
         case (.diskImage, _), (.installerDisc, _): String(localized: "Disk Image or ISO", bundle: .module)
         case (.otherApp, _): String(localized: "From Another App", bundle: .module)
-        case (.cloudImage, _), (.installationMedia, _): choice.template.machineName
+        case (.cloudImage, _), (.installationMedia, _), (.androidImage, _): choice.template.machineName
         }
     }
 
@@ -130,7 +130,7 @@ public enum CreatorWords {
             image.map { String(localized: "macOS \($0.version)", bundle: .module) }
                 ?? String(localized: "macOS", bundle: .module)
         case (.restoreImage, true): String(localized: "macOS from an IPSW File", bundle: .module)
-        case (.installationMedia, _), (.cloudImage, _): choice.template.title
+        case (.installationMedia, _), (.cloudImage, _), (.androidImage, _): choice.template.title
         case (.diskImage, _): String(localized: "Linux from a Disk Image", bundle: .module)
         case (.installerDisc, _): String(localized: "Linux from an ISO File", bundle: .module)
         case (.otherApp, _): String(localized: "From Another App", bundle: .module)
@@ -189,6 +189,8 @@ public enum CreatorWords {
             return String(localized: "Installs from a restore image you downloaded.", bundle: .module)
         case (.installationMedia, _):
             return String(localized: "Installs from Microsoft’s ISO file.", bundle: .module)
+        case (.androidImage, _):
+            return String(localized: "Starts from the zip of a public Android build.", bundle: .module)
         case (.diskImage, _):
             return String(localized: "Starts an arm64 cloud image in qcow2, RAW or ASIF.", bundle: .module)
         case (.installerDisc, _):
@@ -533,6 +535,8 @@ public enum CreatorWords {
             String(
                 localized: "Choose at most \(maximum) layouts, or one that types ASCII, as US joins them.",
                 bundle: .module)
+        case .accountNotForSystem:
+            String(localized: "Android has no account that OSMates makes.", bundle: .module)
         case .localeNotForSystem:
             String(localized: "These settings are for machines OSMates sets up from an image.", bundle: .module)
         case .localeNeedsSetUp:
@@ -557,6 +561,13 @@ public enum CreatorWords {
                 localized: "The image’s disk is \(Formats.size(size)), so the machine’s disk takes that size.",
                 bundle: .module)
         }
+    }
+
+    // Its own boot data vouches for it, not who built it (ADR-0298).
+    static func androidImage(_ image: AndroidImage) -> String {
+        String(
+            localized: "Matches its own verified boot data. Android \(image.version), build \(image.build).",
+            bundle: .module)
     }
 
     static func windowsMedia(_ media: WindowsMedia, size: UInt64) -> String {

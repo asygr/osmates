@@ -29,7 +29,7 @@ extension ServiceError: EncodedCases {
         case otherBuild, serviceUnreachable, machineInUse, auditUnavailable, remoteUnavailable, remoteTokenRefused
         case deviceNotAllowed, remoteViewUnavailable
         case macOSMachineLimit, editionRequired
-        case installationMediaRefused
+        case installationMediaRefused, androidImageRefused, androidUpdateRefused
         case notTypeable, restoreImageRefused, volumeFilled, suspensionNotRestored, hardwareModelUnsupported
         case rosettaNotOnThisMachine, rosettaNeededBySavedMemory, importRefused, machineRequestRefused
         case secureBootNeedsSignedLoader
@@ -176,6 +176,8 @@ extension ServiceError: EncodedCases {
         case .macOSMachineLimit: .macOSMachineLimit
         case .editionRequired: .editionRequired
         case .installationMediaRefused: .installationMediaRefused
+        case .androidImageRefused: .androidImageRefused
+        case .androidUpdateRefused: .androidUpdateRefused
         case .notTypeable: .notTypeable
         case .restoreImageRefused: .restoreImageRefused
         case .volumeFilled: .volumeFilled

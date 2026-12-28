@@ -217,6 +217,9 @@ public enum ServiceError: Error, Codable, Hashable, Sendable {
     // A handed file that cannot install its system, found after its copy, which the creation discards (ADR-0104), or
     // before anything was recorded, without a creation (ADR-0115).
     case installationMediaRefused(creation: String?, file: String, WindowsMediaProblem)
+    case androidImageRefused(creation: String?, AndroidImageProblem)
+    // The update holds an older Android than the machine runs, or its image is the one the machine has.
+    case androidUpdateRefused(machine: String, AndroidUpdateProblem)
     // Nothing of the text was typed; with the machine whose password it was (ADR-0115, ADR-0125).
     case notTypeable(TypingRefusal, signingInTo: String? = nil)
     case restoreImageRefused(creation: String, file: String, RestoreImageProblem)
@@ -1677,6 +1680,10 @@ extension ServiceError: CustomStringConvertible {
             Self.fileRefused(problem, in: words)
         case .installationMediaRefused(let creation, let file, let problem):
             problem.explanation(file: file, creation: creation, in: words)
+        case .androidImageRefused(let creation, let problem):
+            problem.explanation(creation: creation, in: words)
+        case .androidUpdateRefused(let machine, let problem):
+            problem.explanation(machine: machine, in: words)
         case .notTypeable(let refusal, nil):
             Self.notTyped(refusal, in: words)
         // OSMates cannot type the password there, and macOS gives no way to change the login window's layout from

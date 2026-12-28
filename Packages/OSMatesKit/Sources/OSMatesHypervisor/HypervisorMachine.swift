@@ -2,6 +2,7 @@ import CryptoKit
 import Darwin
 import Foundation
 import Hypervisor
+import OSMatesAndroidDisks
 import OSMatesApplication
 import OSMatesDomain
 import OSMatesGPU
@@ -94,6 +95,8 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     private var virtioConsole: VirtioConsole?
     // An Android machine's devices in place of a PC's.
     private let android: AndroidBoard?
+    // Off in a trial, which brings its own board and settings.
+    private let writesAndroidSettings: Bool
     private var androidServices: AndroidServices?
     private var entropy: VirtioEntropy?
     // Takes back the memory a Linux guest no longer uses (ADR-0294).
@@ -171,6 +174,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     ) throws {
         self.spec = spec
         self.android = android ?? (spec.guestSystem == .android ? AndroidBoard() : nil)
+        writesAndroidSettings = android == nil && spec.guestSystem == .android
         self.tpmSeal = tpmSeal
         handedChanges = changes
         self.diskChangeFiles = diskChangeFiles
@@ -374,7 +378,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         genericEvents = events
         self.supply = supply
         let functions = try makeFunctions(
-            graphics: graphics, screenRate: screenRate,
+            graphics: graphics, screenRate: screenRate, isColdStart: !restoring,
             setLine: { line, level in hv_gic_set_spi(firstSPI + line, level) },
             sendMessage: { address, data in hv_gic_send_msi(address, data) })
         let pci = PCIHost(devices: functions)
@@ -413,7 +417,8 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
 
     // Everything on the PCI bus, by slot; calls nothing of Hypervisor.framework.
     func makeFunctions(
-        graphics: EngineGraphics?, screenRate: Int?, setLine: @escaping @Sendable (UInt32, Bool) -> Void,
+        graphics: EngineGraphics?, screenRate: Int?, isColdStart: Bool = false,
+        setLine: @escaping @Sendable (UInt32, Bool) -> Void,
         sendMessage: @escaping @Sendable (UInt64, UInt32) -> Void
     ) throws -> [Int: any PCIFunction & StatefulDevice] {
         let legacyLines = PCILegacyLines(drive: setLine)
@@ -486,6 +491,16 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
                 if !disk.readOnly, let mark = tracker?.marking(disk.image) {
                     TrackedBlockStorage(file, mark: mark)
                 } else { file }
+            if writesAndroidSettings, isColdStart {
+                // Its settings as they are at each cold start: a clone's serial number, a new size or density.
+                if index == 1 {
+                    try AndroidDisks.configureInstance(
+                        storage, configuration: AndroidBootConfiguration(settings: .init(spec: spec)),
+                        signer: .testKey())
+                } else if index == 2 {
+                    try AndroidDisks.partitionData(storage)
+                }
+            }
             let serial = "OSMATES\(index + 1)"
             let stalled: @Sendable (String) -> Void = { [weak self] path in
                 self?.holdForStorage(path, reason: .volumeFull(path: path))

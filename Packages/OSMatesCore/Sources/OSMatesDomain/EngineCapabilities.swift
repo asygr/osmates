@@ -16,6 +16,13 @@ public enum MachineCapability: String, Codable, Hashable, Sendable, CaseIterable
     case nestedVirtualization
 }
 
+extension GuestOperatingSystem {
+    // Android's people are inside it: OSMates makes no account and signs in to none.
+    public var hasAccount: Bool { self != .android }
+    // Shared folders are the guest agent's to mount.
+    public var takesSharedFolders: Bool { hasGuestAgent }
+}
+
 extension VirtualMachineEngineKind {
     public static func standard(for system: GuestOperatingSystem) -> VirtualMachineEngineKind {
         switch system {

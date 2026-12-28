@@ -361,6 +361,7 @@ public actor VirtualMachineSupervisor {
     var roamJobs: [VirtualMachineID: JobID] = [:]
     // Machines whose firmware a job updates, from its refusals to its last stop (ADR-0172).
     var updatingFirmware: [VirtualMachineID: JobID] = [:]
+    var updatingAndroid: [VirtualMachineID: JobID] = [:]
     // Each running machine's views, counted from the open's start (ADR-0174 point 1).
     private var remoteViews: [VirtualMachineID: [UUID: RemoteViewSlot]] = [:]
     private var viewersSequence: UInt64 = 0
@@ -3312,12 +3313,16 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     private func isBusy(_ id: VirtualMachineID) -> Bool {
         compacting[id] != nil || growing[id] != nil || reverting.contains(id) || deleting.contains(id)
             || workspaceWork[id] != nil || moving[id] != nil || updatingFirmware[id] != nil
+            || updatingAndroid[id] != nil
     }
 
     // `job` passes its own firmware update's mark, for the snapshot, starts and stops it makes.
     func refuseWhileBusy(_ id: VirtualMachineID, name: String, except job: JobID? = nil) throws {
         if let updating = updatingFirmware[id], updating != job {
             throw ServiceError.firmwareUpdate(machine: name, .updating(job: updating))
+        }
+        if let updating = updatingAndroid[id], updating != job {
+            throw ServiceError.androidUpdateRefused(machine: name, .updating)
         }
         if let job = compacting[id] {
             throw ServiceError.diskBeingCompacted(name, job: job)

@@ -498,7 +498,8 @@ extension VirtualMachineSupervisor {
         var failed = (try? await library.creations().first { $0.id == creation.id }) ?? creation
         let refusesTheFile =
             switch error as? ServiceError {
-            case .installationMediaRefused?, .restoreImageRefused?: failed.installationFile != nil
+            case .installationMediaRefused?, .restoreImageRefused?, .androidImageRefused?:
+                failed.installationFile != nil
             default: false
             }
         if refusesTheFile {
@@ -533,6 +534,10 @@ extension VirtualMachineSupervisor {
         if template.source == .diskImage {
             defer { try? media?.handle.close() }
             return try await library.finishLinuxCreation(creation, media: media, progress: progress)
+        }
+        if template.source == .androidImage {
+            defer { try? media?.handle.close() }
+            return try await library.finishAndroidCreation(creation, media: media, progress: progress)
         }
         if let media {
             // The descriptor goes once the file is staged, so that the volume it is on can be ejected. Linux from an
@@ -638,7 +643,8 @@ extension VirtualMachineSupervisor {
             // The creation boots nothing: nuageinit sets the guest up at its first start (ADR-0207).
             return try await library.finishFreeBSDCreation(creation, progress: progress)
         case .android:
-            throw ServiceError.invalidInput("OSMates cannot create Android machines.")
+            // Made from its image above.
+            throw ServiceError.invalidSpecification("\(template.title) has no other source.")
         }
     }
 

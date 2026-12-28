@@ -113,6 +113,7 @@ extension VirtualMachineSupervisor {
             partitionGrowth: current.partitionGrowth, windowsDrivers: current.windowsDrivers)
         // The build in the firmware.fd the snapshot holds (ADR-0172).
         snapshot.firmware = firmware ?? current.firmware
+        snapshot.android = current.source.flatMap { $0.android == nil ? nil : $0 }
         var screen: Data?
         if isActive(machine.id) {
             // The worker takes a person's pause into the snapshot and refuses the host's hold (ADR-0048).

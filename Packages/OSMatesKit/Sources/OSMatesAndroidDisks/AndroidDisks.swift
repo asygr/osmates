@@ -5,17 +5,17 @@ import OSMatesDomain
 // The three disks of an Android machine, each one raw image with a partition table, in this order: the image's
 // partitions, whose boot slots start alike and which an update replaces; the ones the host writes for this machine; and
 // the person's data. The bootloader reads the first two, and Android finds each partition by its name (ADR-0296).
-enum AndroidDisks {
+public enum AndroidDisks {
     // The parts of the image, by the partition they fill.
-    static let slotted = [
+    public static let slotted = [
         "boot", "init_boot", "pvmfw", "vbmeta", "vbmeta_system", "vbmeta_system_dlkm", "vbmeta_vendor_dlkm",
         "vendor_boot",
     ]
     // libavb reads this much of a metadata partition.
-    static let metadataSize: UInt64 = 64 << 10
+    public static let metadataSize: UInt64 = 64 << 10
 
     // No file of these may exist. The holes of the sparse images stay holes.
-    static func writeSystem(images: URL, to url: URL) throws {
+    public static func writeSystem(images: URL, to url: URL) throws {
         func image(_ name: String) -> URL { images.appending(path: "\(name).img") }
         var partitions: [PartitionedImage.Partition] = []
         for name in slotted {
@@ -32,55 +32,47 @@ enum AndroidDisks {
         try PartitionedImage(partitions: partitions.sorted { $0.name < $1.name }).write(to: url)
     }
 
-    // Blank: the image's fstab lets Android format both at its first start.
-    static func writeData(size: UInt64, to url: URL) throws {
+    // Blank: the image's fstab lets Android format both at its first start. The file takes `size`, whole MiB of it.
+    public static func writeData(size: UInt64, to url: URL) throws {
+        let metadata: UInt64 = 64 << 20
+        // The first MiB and the last hold the partition tables.
+        guard size % (1 << 20) == 0, size > metadata + 2 << 20 else { throw PartitionedImage.Failure.badPartitions }
         try PartitionedImage(partitions: [
-            .init(name: "metadata", content: .blank, minimumSize: 64 << 20),
-            .init(name: "userdata", content: .blank, minimumSize: size),
-        ]).write(to: url)
-    }
-
-    static func writeInstance(configuration: AndroidBootConfiguration, signer: AndroidVerifiedBoot, to url: URL) throws
-    {
-        func salt() -> Data { Data((0..<32).map { _ in UInt8.random(in: .min ... .max) }) }
-        let metadata = try signer.chain([
-            .init(partition: "uboot_env", rollbackIndexLocation: 1),
-            .init(partition: "bootconfig", rollbackIndexLocation: 2),
-        ])
-        let environment = try signer.partition(configuration.environment(), name: "uboot_env", salt: salt())
-        let bootconfig = try signer.partition(configuration.bootconfig(), name: "bootconfig", salt: salt())
-        try PartitionedImage(partitions: [
-            .init(name: "uboot_env", content: .data(environment)),
-            .init(name: "vbmeta", content: .data(metadata), minimumSize: metadataSize),
-            .init(name: "frp", content: .blank, minimumSize: 1 << 20),
-            .init(name: "bootconfig", content: .data(bootconfig)),
+            .init(name: "metadata", content: .blank, minimumSize: metadata),
+            .init(name: "userdata", content: .blank, minimumSize: size - metadata - 2 << 20),
         ]).write(to: url)
     }
 }
 
 // A raw disk image with a GUID partition table (UEFI 2.10, 5.3) and what its partitions start with.
-struct PartitionedImage {
-    enum Content {
+public struct PartitionedImage {
+    public enum Content {
         case blank
         case data(Data)
         // Raw, or an Android sparse image, whose skipped blocks stay holes.
         case file(URL)
     }
 
-    struct Partition {
-        var name: String
-        var content: Content
-        var minimumSize: UInt64 = 0
+    public struct Partition {
+        public var name: String
+        public var content: Content
+        public var minimumSize: UInt64
+
+        public init(name: String, content: Content, minimumSize: UInt64 = 0) {
+            self.name = name
+            self.content = content
+            self.minimumSize = minimumSize
+        }
     }
 
-    enum Failure: Error, Equatable {
+    public enum Failure: Error, Equatable {
         case badPartitions
         case cannot(String, String)
         case badSparseImage(String)
     }
 
     // Linux filesystem data.
-    static let type = UUID(
+    public static let type = UUID(
         uuid: (0x0F, 0xC6, 0x3D, 0xAF, 0x84, 0x83, 0x47, 0x72, 0x8E, 0x79, 0x3D, 0x69, 0xD8, 0x47, 0x7D, 0xE4))
     private static let sector: UInt64 = 512
     private static let alignment: UInt64 = 1 << 20
@@ -89,9 +81,16 @@ struct PartitionedImage {
     // The array's sectors and the header's.
     private static let tableSectors = UInt64(entryCount * entrySize) / sector + 1
 
-    let partitions: [Partition]
+    public let partitions: [Partition]
+    // Names the disk, by an empty name, and each partition.
+    private let identifier: (String) -> UUID
 
-    func write(to url: URL) throws {
+    public init(partitions: [Partition], identifier: @escaping (String) -> UUID = { _ in UUID() }) {
+        self.partitions = partitions
+        self.identifier = identifier
+    }
+
+    public func write(to url: URL) throws {
         guard partitions.count <= Self.entryCount, partitions.allSatisfy({ (1...35).contains($0.name.utf16.count) })
         else {
             throw Failure.badPartitions
@@ -105,7 +104,7 @@ struct PartitionedImage {
         var starts: [UInt64] = []
         for partition in partitions {
             let size = Self.aligned(max(try Self.size(of: partition.content), partition.minimumSize, 1), to: 4096)
-            entries += Self.entry(partition.name, first: next / Self.sector, last: (next + size) / Self.sector - 1)
+            entries += entry(partition.name, first: next / Self.sector, last: (next + size) / Self.sector - 1)
             starts.append(next)
             next = Self.aligned(next + size, to: Self.alignment)
         }
@@ -118,7 +117,7 @@ struct PartitionedImage {
         for (partition, start) in zip(partitions, starts) {
             try Self.write(partition.content, to: output, at: start)
         }
-        let disk = UUID()
+        let disk = identifier("")
         func header(primary: Bool) -> [UInt8] {
             Self.header(sectors: sectors, disk: disk, isPrimary: primary, entriesChecksum: CRC32.checksum(entries))
         }
@@ -133,17 +132,17 @@ struct PartitionedImage {
         (value + unit - 1) / unit * unit
     }
 
-    private static func entry(_ name: String, first: UInt64, last: UInt64) -> [UInt8] {
-        let text = name.utf16.flatMap { AML.bytes($0) }
-        return type.mixedEndianBytes + UUID().mixedEndianBytes + AML.bytes(first) + AML.bytes(last)
-            + AML.bytes(UInt64(0)) + text + [UInt8](repeating: 0, count: 72 - text.count)
+    private func entry(_ name: String, first: UInt64, last: UInt64) -> [UInt8] {
+        let text = name.utf16.flatMap { littleEndian($0) }
+        return Self.type.mixedEndianBytes + identifier(name).mixedEndianBytes + littleEndian(first) + littleEndian(last)
+            + littleEndian(UInt64(0)) + text + [UInt8](repeating: 0, count: 72 - text.count)
     }
 
     private static func protectiveRecord(sectors: UInt64) -> [UInt8] {
         var block = [UInt8](repeating: 0, count: Int(sector))
         let size = UInt32(min(sectors - 1, UInt64(UInt32.max)))
         block.replaceSubrange(
-            446..<462, with: [0, 0, 2, 0, 0xEE, 0xFF, 0xFF, 0xFF] + AML.bytes(UInt32(1)) + AML.bytes(size))
+            446..<462, with: [0, 0, 2, 0, 0xEE, 0xFF, 0xFF, 0xFF] + littleEndian(UInt32(1)) + littleEndian(size))
         block.replaceSubrange(510..<512, with: [0x55, 0xAA])
         return block
     }
@@ -151,12 +150,13 @@ struct PartitionedImage {
     private static func header(sectors: UInt64, disk: UUID, isPrimary: Bool, entriesChecksum: UInt32) -> [UInt8] {
         let (first, last) = (UInt64(1), sectors - 1)
         let array = isPrimary ? 2 : sectors - tableSectors
-        var fields = Array("EFI PART".utf8) + AML.bytes(UInt32(0x1_0000)) + AML.bytes(UInt32(92))
-        fields += AML.bytes(UInt64(0)) + AML.bytes(isPrimary ? first : last) + AML.bytes(isPrimary ? last : first)
-        fields += AML.bytes(1 + tableSectors) + AML.bytes(sectors - tableSectors - 1) + disk.mixedEndianBytes
-        fields += AML.bytes(array) + AML.bytes(UInt32(entryCount)) + AML.bytes(UInt32(entrySize))
-        fields += AML.bytes(entriesChecksum)
-        fields.replaceSubrange(16..<20, with: AML.bytes(CRC32.checksum(fields)))
+        var fields = Array("EFI PART".utf8) + littleEndian(UInt32(0x1_0000)) + littleEndian(UInt32(92))
+        fields +=
+            littleEndian(UInt64(0)) + littleEndian(isPrimary ? first : last) + littleEndian(isPrimary ? last : first)
+        fields += littleEndian(1 + tableSectors) + littleEndian(sectors - tableSectors - 1) + disk.mixedEndianBytes
+        fields += littleEndian(array) + littleEndian(UInt32(entryCount)) + littleEndian(UInt32(entrySize))
+        fields += littleEndian(entriesChecksum)
+        fields.replaceSubrange(16..<20, with: littleEndian(CRC32.checksum(fields)))
         return fields + [UInt8](repeating: 0, count: Int(sector) - fields.count)
     }
 
@@ -356,4 +356,8 @@ struct AndroidSparseImage {
     private static func read32(_ bytes: [UInt8], _ offset: Int) -> UInt32 {
         UInt32(read16(bytes, offset)) | UInt32(read16(bytes, offset + 2)) << 16
     }
+}
+
+private func littleEndian<Value: FixedWidthInteger>(_ value: Value) -> [UInt8] {
+    withUnsafeBytes(of: value.littleEndian, Array.init)
 }

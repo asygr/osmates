@@ -64,7 +64,7 @@ implement the ports, and executable entry points connect them. Package targets m
 | Accelerated graphics | | `OSMatesGPU`, `OSMatesScanout`, `OSMatesVirgl`, `OSMatesVirglBridge` |
 | Device support | | `OSMatesTPM`, `OSMatesFUSE`, `OSMatesAccessories`, `OSMatesSecurityKey`, `OSMatesPrinting` |
 | Networking | `OSMatesVmnet` | `OSMatesEgress`, `OSMatesCredentialProxy`, `OSMatesHTTP` |
-| Bundles and images | `OSMatesStorage` | `OSMatesImages` |
+| Bundles and images | `OSMatesStorage` | `OSMatesImages`, `OSMatesAndroidDisks` |
 | Host and guest services | `OSMatesPlatform`, `OSMatesProcess`, `OSMatesSSH` | `OSMatesGuestAgent` |
 | Agent tools and API | `OSMatesMCP`, `OSMatesClients`, `OSMatesAPI` | `OSMatesACP` |
 | Presentation | `OSMatesVision` | `OSMatesPresentation`, `OSMatesInterface`, `OSMatesLanguageModel` |
@@ -715,6 +715,8 @@ Images provides `ImageCache`, `ImageUnpacker` and `RestoreImages` for acquiring 
 depends on Application, Domain and Process, and on swift-asn1 and swift-certificates for a Linux loader's signatures.
 Downloads, signature checks, image conversion and bounded image parsers live here, `Authenticode` among them, which
 names the db certificates a loader's signatures reach ([ADR-0167](adr/0167-secure-boot-for-signed-linux-loaders.md));
+an Android zip becomes one checked system disk
+([ADR-0298](adr/0298-an-android-image-is-checked-against-its-own-boot-data.md));
 the daemon composes the child-process boundaries. Cache entries can be shared by multiple creations, while each
 resulting machine gets its own disk. The cache asks for its folder at each use that begins while nothing else uses
 it: the folder the person chose, which Application's `ImageCacheLocation` finds again on its own volume and moves as a
@@ -726,6 +728,12 @@ over URLSession for template pushes and pulls, with Docker's token and Basic sig
 registry on this Mac ([ADR-0186](adr/0186-templates-through-oci-registries.md)). `S3Client` speaks S3 over
 URLSession for roaming stores, signed with Signature Version 4, never past a redirect, and plain HTTP only to this Mac
 ([ADR-0260](adr/0260-one-machine-on-several-macs.md)).
+
+### `OSMatesAndroidDisks`
+
+AndroidDisks writes the partition tables and images of an Android machine's disks, over Domain alone. Images makes the
+system disk with it in `osmatesd`, and Hypervisor the settings disk and the data disk's partitions in the worker
+([ADR-0299](adr/0299-an-android-machine-has-three-disks-and-is-updated-from-a-zip.md)).
 
 ### `OSMatesFUSE`
 

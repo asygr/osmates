@@ -108,3 +108,11 @@ struct AndroidBootConfiguration {
         return Data(AML.bytes(CRC32.checksum(padded)) + padded)
     }
 }
+
+extension AndroidBootConfiguration.Settings {
+    init(spec: VirtualMachineSpec) {
+        self.init(
+            serialNumber: MachineIdentity(machine: spec.id).serial(of: "android"), memorySize: spec.memorySize,
+            density: spec.display?.pixelsPerInch ?? 320)
+    }
+}

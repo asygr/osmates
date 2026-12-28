@@ -56,7 +56,8 @@ extension ServedProblem {
         case .invalidMachineName, .machineRequestRefused, .settingOutOfRange, .notTypeable: .invalidRequest
         case .unknownImage: .noSuchSystem
         case .imageUnavailable, .imageChanged, .restoreImageRefused: .imageUnavailable
-        case .installationFileNeeded, .installationMediaRefused: .creationNeedsMac
+        case .installationFileNeeded, .installationMediaRefused, .androidImageRefused: .creationNeedsMac
+        case .androidUpdateRefused: .invalidRequest
         case .tpmChoiceRequired: .newTPMNeeded
         case .snapshotNameInUse: .snapshotNameInUse
         case .noSuchSnapshot, .ambiguousSnapshot: .noSuchSnapshot

@@ -57,6 +57,8 @@ date: 2026-12-28
 - Bluetooth has no controller. Its app stops and starts every 25 seconds until Bluetooth is turned off in Android.
 - The scanout keeps its size when Android turns the screen. The guest names the rotation on its kernel console.
 - An OEM lock change lasts across a suspend, but not across a power off.
+- A cold start writes the settings disk again and copies `frp` as it is, so factory reset protection and Android's
+  "allow OEM unlock" switch are kept, and a clone carries them. That is what the code does; no guest has shown it yet.
 - U-Boot is under GPL-2.0, so a release that carries it has to offer its source.
 - Messages that explain a missing guest agent still name FreeBSD. They need their own words before a person can have an
   Android machine.

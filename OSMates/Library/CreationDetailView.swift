@@ -86,6 +86,7 @@ enum ChosenFiles {
         case .iso: iso
         case .ipsw: ipsw
         case .diskImage: .data
+        case .androidImage: .zip
         case .machine: .item
         }
     }

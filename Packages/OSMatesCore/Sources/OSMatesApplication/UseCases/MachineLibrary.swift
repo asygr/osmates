@@ -992,6 +992,7 @@ public actor MachineLibrary {
             if await store.snapshotHoldsFirmware(snapshot.id, of: source.id) {
                 clone.firmware = snapshot.firmware
             }
+            if let android = snapshot.android { clone.takeAndroid(android) }
             // The guest's drivers are the snapshot's (ADR-0114).
             clone.windowsDrivers = snapshot.windowsDrivers
             clone.windowsDriversUndone = nil
@@ -1439,6 +1440,9 @@ public actor MachineLibrary {
         guard let current = try await machines().first(where: { $0.id == machine.id }) else {
             throw ServiceError.noSuchMachine(machine.name)
         }
+        guard current.operatingSystem != .android else {
+            throw ServiceError.diskNotGrowable(current.name, .notOnAndroid)
+        }
         let kind: DiskGrowth.Kind
         do {
             kind = try DiskGrowth.validate(current: current.diskSize, requested: size)
@@ -1634,6 +1638,8 @@ public actor MachineLibrary {
         } catch let problem as WindowsMediaProblem {
             throw problem
         } catch let problem as RestoreImageProblem {
+            throw problem
+        } catch let problem as AndroidImageProblem {
             throw problem
         } catch let error as CancellationError {
             throw error

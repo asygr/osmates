@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesAndroidDisks
 import OSMatesApplication
 import OSMatesDomain
 import Synchronization
@@ -27,6 +28,7 @@ public actor ImageCache: ImageProvider {
     private let unpacker: ImageUnpacker
     // Runs as the unpacker does: osmatesd's child, or in the process for a test.
     private let windowsMediaReader: WindowsMediaReader
+    private let androidImageReader: AndroidImageReader
     // The fetch of each cache entry, which creations of one image share.
     private var fetches: [URL: SharedFetch] = [:]
     // The names of the partial files fetches write now.
@@ -45,11 +47,21 @@ public actor ImageCache: ImageProvider {
         folder: @escaping @Sendable () -> URL, configuration: URLSessionConfiguration = .ephemeral,
         unpacker: ImageUnpacker
     ) {
+        self.init(
+            folder: folder, configuration: configuration, unpacker: unpacker,
+            androidImageReader: AndroidImageReader(unpacker))
+    }
+
+    init(
+        folder: @escaping @Sendable () -> URL, configuration: URLSessionConfiguration = .ephemeral,
+        unpacker: ImageUnpacker, androidImageReader: AndroidImageReader
+    ) {
         locate = folder
         place = Mutex(folder())
         self.configuration = configuration
         self.unpacker = unpacker
         windowsMediaReader = WindowsMediaReader(unpacker)
+        self.androidImageReader = androidImageReader
     }
 
     // MARK: - Uses and moves (ADR-0068)
@@ -514,7 +526,7 @@ public actor ImageCache: ImageProvider {
 
     public func isCached(_ digest: FileDigest) async -> Bool {
         relocate()
-        return cachedImage(at: entry(digest)) != nil
+        return cachedImage(at: entry(digest)) != nil || cachedAndroid(digest) != nil
     }
 
     public func downloadedPart(of digest: FileDigest) async -> UInt64 {
@@ -623,6 +635,97 @@ public actor ImageCache: ImageProvider {
             }
         }
         return try existing(entry)
+    }
+
+    // MARK: - Android images (ADR-0298)
+
+    public func androidImage(of file: HandedFile) async throws -> AndroidImageReading {
+        do {
+            return try await androidImageReader.read(file.handle)
+        } catch let error as ImageError {
+            throw serviceError(error)
+        }
+    }
+
+    // Apart from the disk images of the same digest, whose unpacker does not take a zip.
+    private func androidEntry(_ digest: FileDigest) -> URL {
+        directory.appending(
+            path: "\(MachineTemplate.androidID)-\(digest.algorithm.rawValue)-\(digest.hex)",
+            directoryHint: .isDirectory)
+    }
+
+    private func cachedAndroid(_ digest: FileDigest) -> AndroidSystemDisk? {
+        let entry = androidEntry(digest)
+        let disk = entry.appending(path: Self.diskName)
+        guard let data = try? Data(contentsOf: entry.appending(path: Self.recordName)),
+            let record = try? JSONDecoder().decode(CacheRecord.self, from: data), let image = record.android,
+            let size = record.virtualSize, FileManager.default.fileExists(atPath: disk.path)
+        else { return nil }
+        return AndroidSystemDisk(url: disk, digest: digest, size: size, image: image)
+    }
+
+    public func androidSystem(
+        file: HandedFile?, name: String, digest: FileDigest?, limit: UInt64, progress: @escaping ImageProgress
+    ) async throws -> AndroidSystemDisk {
+        try await using {
+            if let digest, let cached = cachedAndroid(digest) { return cached }
+            guard let file else { throw DiskImageFileNeeded(file: name) }
+            do {
+                return try await handedAndroid(file, limit: limit, progress: progress)
+            } catch let error as ImageError {
+                throw serviceError(error)
+            }
+        }
+    }
+
+    // Hashed, then checked and unpacked, through its descriptor only, and refused if it changed between.
+    private func handedAndroid(_ file: HandedFile, limit: UInt64, progress: @escaping ImageProgress) async throws
+        -> AndroidSystemDisk
+    {
+        let before = try FileIdentity(file.handle.fileDescriptor)
+        progress(.verifying)
+        let digest = try await Self.sha256(file.handle, size: before.size)
+        if let cached = cachedAndroid(digest) { return cached }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try await shared(androidEntry(digest), progress: progress) { report in
+            guard await self.cachedAndroid(digest) == nil else { return }
+            try await self.unpackAndroid(file, before: before, digest: digest, limit: limit, progress: report)
+        }
+        guard let made = cachedAndroid(digest) else {
+            throw ImageError.unpackerFailed("the cache entry of \(file.name) is incomplete")
+        }
+        return made
+    }
+
+    private func unpackAndroid(
+        _ file: HandedFile, before: FileIdentity, digest: FileDigest, limit: UInt64, progress: @escaping ImageProgress
+    ) async throws {
+        let entry = androidEntry(digest)
+        let staging = directory.appending(path: "\(entry.lastPathComponent).unpacking", directoryHint: .isDirectory)
+        let parts = staging.appending(path: "parts", directoryHint: .isDirectory)
+        try? FileManager.default.removeItem(at: staging)
+        try FileManager.default.createDirectory(at: parts, withIntermediateDirectories: true)
+        progress(.unpacking)
+        do {
+            // Half for the zip's parts and half for the disk made of them.
+            let image = try await androidImageReader.unpack(file.handle, into: parts, limit: limit / 2).result()
+            guard try FileIdentity(file.handle.fileDescriptor) == before else {
+                throw ImageError.fileChanged(file.name)
+            }
+            let disk = staging.appending(path: Self.diskName)
+            try await onThreadOfItsOwn { try AndroidDisks.writeSystem(images: parts, to: disk) }
+            try FileManager.default.removeItem(at: parts)
+            try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: disk.path)
+            let record = CacheRecord(
+                image: MachineTemplate.androidID, url: nil, name: file.name, digest: digest, downloadedAt: .now,
+                format: .raw, virtualSize: Self.size(of: disk), android: image)
+            try JSONEncoder().encode(record).write(to: staging.appending(path: Self.recordName))
+            try? FileManager.default.removeItem(at: entry)
+            try FileManager.default.moveItem(at: staging, to: entry)
+        } catch {
+            try? FileManager.default.removeItem(at: staging)
+            throw error
+        }
     }
 
     // SHA-256 through pread, off the actor, stopping at a cancel.
@@ -918,4 +1021,5 @@ private struct CacheRecord: Codable {
     var virtualSize: UInt64?
     var bootLoader: String?
     var loaderSigners: [String]?
+    var android: AndroidImage?
 }

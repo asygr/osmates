@@ -125,6 +125,8 @@ extension ServedStep {
         case .moveMachine: .movedToVolume
         case .roam: .movedThroughStore
         case .sendMachine: .movedToMac
+        // A paired device hands over no file.
+        case .updateAndroid: nil
         // About no machine that is there.
         case .moveImageCache, .pullTemplate: nil
         }

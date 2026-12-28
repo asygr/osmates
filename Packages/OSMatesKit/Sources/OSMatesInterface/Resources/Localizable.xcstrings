@@ -356,6 +356,22 @@
         }
       }
     },
+    "%@ already runs Android build %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ already runs Android build %2$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ đã chạy Android bản dựng %2$@."
+          }
+        }
+      }
+    },
     "%@ are deleted." : {
       "localizations" : {
         "vi" : {
@@ -372,6 +388,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@” thuộc về agent hoặc chương trình đã khởi động máy ảo và bị xóa khi công việc đó kết thúc."
+          }
+        }
+      }
+    },
+    "%@ does not match the verified boot data: it was changed or is damaged." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ không khớp với dữ liệu khởi động đã xác minh: tệp đã bị thay đổi hoặc bị hỏng."
+          }
+        }
+      }
+    },
+    "%@ does not run Android from a public build." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ không chạy Android từ một bản dựng công khai."
           }
         }
       }
@@ -402,12 +438,62 @@
         }
       }
     },
+    "%@ is damaged." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bị hỏng."
+          }
+        }
+      }
+    },
+    "%@ is larger than OSMates takes." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ lớn hơn mức OSMates nhận."
+          }
+        }
+      }
+    },
+    "%@ is not a zip archive." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ không phải là tệp zip."
+          }
+        }
+      }
+    },
     "%@ is not temporary, so it is kept already." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@” không phải là máy ảo tạm thời nên vốn đã được giữ lại."
+          }
+        }
+      }
+    },
+    "%@ is on, and its Android is replaced while it is off." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ đang bật, mà Android của máy chỉ được thay khi máy đã tắt."
+          }
+        }
+      }
+    },
+    "%@ is signed with another key than the public test key of Android's virtual devices." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ được ký bằng khóa khác với khóa thử nghiệm công khai của các thiết bị ảo Android."
           }
         }
       }
@@ -449,6 +535,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ Trình ảo hóa OSMates có tính năng này."
+          }
+        }
+      }
+    },
+    "%@ turns Android's verified boot off." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tắt tính năng khởi động đã xác minh của Android."
           }
         }
       }
@@ -8505,6 +8601,16 @@
         }
       }
     },
+    "A file in the zip archive does not match its checksum." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một tệp trong tệp zip không khớp với mã kiểm tra của nó."
+          }
+        }
+      }
+    },
     "A Jinja template" : {
       "localizations" : {
         "vi" : {
@@ -10301,6 +10407,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Địa chỉ trong máy ảo"
+          }
+        }
+      }
+    },
+    "Android does not grow its data into a larger disk. Create a machine with the size you need." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android không mở rộng dữ liệu sang ổ đĩa lớn hơn. Tạo máy ảo với kích cỡ bạn cần."
+          }
+        }
+      }
+    },
+    "Android has no account that OSMates makes." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android không có tài khoản nào do OSMates tạo."
+          }
+        }
+      }
+    },
+    "Android has no account that OSMates makes: leave out the user name, password and SSH keys." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android không có tài khoản nào do OSMates tạo: bỏ trống tên người dùng, mật khẩu và khóa SSH."
+          }
+        }
+      }
+    },
+    "Android starts from the zip of a public Android build." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android khởi động từ tệp zip của một bản dựng Android công khai."
           }
         }
       }
@@ -13347,6 +13493,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thay đổi đối với tệp trong thư mục dùng chung và những gì đã gửi qua mạng thì vẫn còn."
+          }
+        }
+      }
+    },
+    "Choose the zip of a newer build." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn tệp zip của một bản dựng mới hơn."
+          }
+        }
+      }
+    },
+    "Choose the zip of a newer build. An older Android can't open this machine's data." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn tệp zip của một bản dựng mới hơn. Android cũ hơn không thể mở dữ liệu của máy ảo này."
           }
         }
       }
@@ -17764,6 +17930,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tải về"
+          }
+        }
+      }
+    },
+    "Download %@ from the public build page of the Android Open Source Project." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tải về %@ từ trang bản dựng công khai của Android Open Source Project."
           }
         }
       }
@@ -24878,6 +25054,38 @@
         }
       }
     },
+    "Matches its own verified boot data. Android %@, build %@, security patch %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Matches its own verified boot data. Android %1$@, build %2$@, security patch %3$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khớp với dữ liệu khởi động đã xác minh của chính nó. Android %1$@, bản dựng %2$@, bản vá bảo mật %3$@."
+          }
+        }
+      }
+    },
+    "Matches its own verified boot data. Android %@, build %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Matches its own verified boot data. Android %1$@, build %2$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khớp với dữ liệu khởi động đã xác minh của chính nó. Android %1$@, bản dựng %2$@."
+          }
+        }
+      }
+    },
     "Newest" : {
       "comment" : "The newest macOS, in a pop-up of versions",
       "localizations" : {
@@ -24895,6 +25103,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mới nhất (%@)"
+          }
+        }
+      }
+    },
+    "Only an Android machine is updated from a zip." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ máy ảo Android mới được cập nhật từ tệp zip."
           }
         }
       }
@@ -24925,6 +25143,264 @@
         }
       }
     },
+    "OSMates is updating the Android of %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates đang cập nhật Android của %@."
+          }
+        }
+      }
+    },
+    "OSMates offers no nested virtualization for Android machines." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates không hỗ trợ ảo hóa lồng nhau cho máy ảo Android."
+          }
+        }
+      }
+    },
+    "Public Android Builds" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các bản dựng Android công khai"
+          }
+        }
+      }
+    },
+    "Shut it down, then update it again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tắt máy rồi cập nhật lại."
+          }
+        }
+      }
+    },
+    "Starts from the zip of a public Android build." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khởi động từ tệp zip của một bản dựng Android công khai."
+          }
+        }
+      }
+    },
+    "The file holds Android %@, and %@ runs Android %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The file holds Android %1$@, and %2$@ runs Android %3$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp này chứa Android %1$@, còn %2$@ chạy Android %3$@."
+          }
+        }
+      }
+    },
+    "The file holds Android %@, which this version of OSMates does not know." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp này chứa Android %@, phiên bản mà OSMates này chưa biết."
+          }
+        }
+      }
+    },
+    "The file is a %@ build of Android. OSMates runs the userdebug build." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp này là bản dựng %@ của Android. OSMates chạy bản dựng userdebug."
+          }
+        }
+      }
+    },
+    "The file is an Android image for %@. OSMates runs %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The file is an Android image for %1$@. OSMates runs %2$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp này là ảnh Android cho %1$@. OSMates chạy %2$@."
+          }
+        }
+      }
+    },
+    "The file is not a complete Android image: it has no %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp này không phải là ảnh Android đầy đủ: thiếu %@."
+          }
+        }
+      }
+    },
+    "The file is not a zip archive." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp này không phải là tệp zip."
+          }
+        }
+      }
+    },
+    "The file mixes parts of different Android builds." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp này trộn các phần của nhiều bản dựng Android khác nhau."
+          }
+        }
+      }
+    },
+    "The file's security patch is %@, and %@ has %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The file's security patch is %1$@, and %2$@ has %3$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản vá bảo mật của tệp là %1$@, còn %2$@ có %3$@."
+          }
+        }
+      }
+    },
+    "The verified boot data does not name the image's Android version, build and security patch." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu khởi động đã xác minh không nêu phiên bản Android, bản dựng và bản vá bảo mật của ảnh."
+          }
+        }
+      }
+    },
+    "The verified boot data of %@ does not match its signature." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu khởi động đã xác minh của %@ không khớp với chữ ký của nó."
+          }
+        }
+      }
+    },
+    "The verified boot data of %@ is damaged." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu khởi động đã xác minh của %@ bị hỏng."
+          }
+        }
+      }
+    },
+    "The verified boot data of %@ is not signed." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu khởi động đã xác minh của %@ không được ký."
+          }
+        }
+      }
+    },
+    "The verified boot data says nothing of %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu khởi động đã xác minh không nhắc đến %@."
+          }
+        }
+      }
+    },
+    "The verified boot data says nothing of the %@ partition." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu khởi động đã xác minh không nhắc đến phân vùng %@."
+          }
+        }
+      }
+    },
+    "The zip archive ends early. Its download may not have finished." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp zip bị cụt. Có thể tệp chưa tải về xong."
+          }
+        }
+      }
+    },
+    "The zip archive holds more than an Android image does." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp zip chứa nhiều hơn một ảnh Android."
+          }
+        }
+      }
+    },
+    "The zip archive is damaged." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp zip bị hỏng."
+          }
+        }
+      }
+    },
+    "The zip archive is encrypted, split or compressed in a way OSMates does not read." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp zip được mã hóa, chia nhỏ hoặc nén theo cách OSMates không đọc được."
+          }
+        }
+      }
+    },
+    "The zip archive names a file outside its own folder." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp zip trỏ đến một tệp nằm ngoài thư mục của nó."
+          }
+        }
+      }
+    },
     "This Mac doesn’t install or run macOS %lld, which needs macOS 26.6 or later. Update this Mac, or choose macOS 26 in Other Systems." : {
       "localizations" : {
         "vi" : {
@@ -24941,6 +25417,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Phiên bản này hỏi các mục này trong Trợ lý thiết lập."
+          }
+        }
+      }
+    },
+    "Update Android" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cập nhật Android"
           }
         }
       }
@@ -48435,6 +48921,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vulkan tắt đến khi khởi động lại"
+          }
+        }
+      }
+    },
+    "Wait until it ends." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đợi đến khi xong."
           }
         }
       }

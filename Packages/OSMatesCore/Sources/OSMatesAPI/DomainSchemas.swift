@@ -228,6 +228,18 @@ func known<Value>(_ value: Value?, file: StaticString = #fileID, line: UInt = #l
     return value
 }
 
+extension AndroidImage: SchemaDescribed {
+    public static func schema(in types: TypeSchema) -> JSONSchema {
+        .object(
+            ["version": .string, "build": .string, "buildID": .string, "securityPatch": .string, "pageSize": .integer],
+            required: ["version", "build", "buildID", "securityPatch"])
+    }
+
+    public static var schemaPlaceholder: AndroidImage {
+        AndroidImage(version: "17", build: "1", buildID: "1", securityPatch: "2026-12-05", pageSize: nil)
+    }
+}
+
 // Its content as base64, and whether it came compressed; its kind is read from the content.
 extension GuestUserData: SchemaDescribed {
     public static func schema(in types: TypeSchema) throws -> JSONSchema {

@@ -26,6 +26,9 @@ public enum MachineSource: String, Codable, Hashable, Sendable, CaseIterable {
     case otherApp
     // An arm64 ISO the person installs from by hand in the machine's window, in its DVD drive by its path (ADR-0204).
     case installerDisc
+    // The zip of a public Android build the person hands over, from which the image cache makes the system disk
+    // (ADR-0298).
+    case androidImage
 }
 
 // What a machine can be made from, with what a new one gets and what it needs at least (ADR-0047).
@@ -93,7 +96,7 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
     }
 
     public var needsInstallationFile: Bool {
-        source == .installationMedia
+        source == .installationMedia || source == .androidImage
     }
 
     // The machine starts with the person's ISO in its DVD drive, opened by its path (ADR-0204).
@@ -232,7 +235,7 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
         let cloudImages = images.filter { !$0.isInstaller && $0.system == .linux }.map(cloudImage)
         return cloudImages + desktopTemplates(images: images) + agentTemplates(images: images)
             + installerTemplates(images: images) + freeBSDTemplates(images: images) + [
-                linuxImage, linuxISO, macOS, macOSXcode, windows, windowsImport, linuxImport, macOSImport,
+                linuxImage, linuxISO, macOS, macOSXcode, windows, android, windowsImport, linuxImport, macOSImport,
             ]
     }
 
@@ -484,6 +487,17 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
             diskSize: WindowsInstallation.minimumDiskSize),
         display: DisplaySpec(width: 2880, height: 1800, scale: 2), downloadSize: 0, unpackedSize: 0,
         installedSize: 24 << 30)
+
+    // Google's virtual device for arm64, with no guest agent. 4.2 GiB of memory in the trial, of which Android takes
+    // what it is given; the system disk holds 3.2 GiB of its 8, and the zip's parts as much again while it is made.
+    public static let androidID = "android"
+
+    public static let android = MachineTemplate(
+        id: androidID, title: "Android", system: .android, engine: .hypervisor, source: .androidImage,
+        defaults: MachineResources(cpuCount: 4, memorySize: 4 << 30, diskSize: 32 << 30),
+        minimums: MachineResources(cpuCount: 2, memorySize: 4 << 30, diskSize: 8 << 30),
+        display: DisplaySpec(width: 720, height: 1280), downloadSize: 0, unpackedSize: 7 << 30,
+        installedSize: 1 << 30)
 
     // What a request names to import another app's machine: osmatesd takes the template of the system its survey
     // finds, one of `imports` (ADR-0147 point 1).

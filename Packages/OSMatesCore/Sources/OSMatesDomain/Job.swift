@@ -77,6 +77,8 @@ public enum JobRequest: Codable, Hashable, Sendable {
     // Saves a stopped Windows machine, then puts Debian's newest EDK2 in its firmware.fd between a BitLocker suspend
     // and resume, or without asking Windows (ADR-0172).
     case updateFirmware(machine: String, withoutAgent: Bool)
+    // Replaces a stopped Android machine's system with the one in the zip handed over, after a snapshot (ADR-0299).
+    case updateAndroid(machine: String, file: String)
     // The image cache's images to a folder of the person's, or back to the default folder (ADR-0068).
     case moveImageCache(ImageCacheMoveRequest)
     // A template to an OCI registry, and an image from one as a new template (ADR-0186).
@@ -117,6 +119,7 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .moveMachine: .moveMachine
         case .updateMacOS: .updateMacOS
         case .updateFirmware: .updateFirmware
+        case .updateAndroid: .updateAndroid
         case .moveImageCache: .moveImageCache
         case .pushTemplate: .pushTemplate
         case .pullTemplate: .pullTemplate
@@ -179,6 +182,7 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .updateMacOS(let machine, nil, true): "Save \(machine), then update its macOS"
         case .updateFirmware(let machine, false): "Save \(machine), then update its firmware"
         case .updateFirmware(let machine, true): "Save \(machine), then update its firmware without asking Windows"
+        case .updateAndroid(let machine, let file): "Save \(machine), then update its Android from \(file)"
         case .moveImageCache(let request): "Move the image cache to \(request.folder ?? "its default folder")"
         case .pushTemplate(let request): "Push \(request.template) to \(request.reference.tagged)"
         case .pullTemplate(let request):
@@ -214,6 +218,7 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .moveMachine(let request): request.machine
         case .updateMacOS(let machine, _, _): machine
         case .updateFirmware(let machine, _): machine
+        case .updateAndroid(let machine, _): machine
         // No machine's: no agent reads it, and no machine's events name it.
         case .moveImageCache: ""
         case .pushTemplate(let request): request.template
@@ -266,6 +271,7 @@ public enum JobKind: String, Codable, Hashable, Sendable, CaseIterable {
     case moveMachine = "move"
     case updateMacOS = "update-macos"
     case updateFirmware = "update-firmware"
+    case updateAndroid = "update-android"
     case moveImageCache = "move-image-cache"
     case pushTemplate = "template-push"
     case pullTemplate = "template-pull"

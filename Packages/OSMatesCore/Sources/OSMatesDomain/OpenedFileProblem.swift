@@ -51,6 +51,7 @@ public enum OpenedFileProblem: Codable, Hashable, Sendable {
         case .ipsw: "\(file) is not an IPSW file."
         case .diskImage: "\(file) is not a disk image."
         case .machine: "\(file) is not a machine's folder or disk."
+        case .androidImage: "\(file) is not a zip archive."
         }
     }
 
@@ -59,6 +60,7 @@ public enum OpenedFileProblem: Codable, Hashable, Sendable {
         case .iso: "Windows installs from Microsoft's ISO image of Windows 11 for Arm."
         case .ipsw: "macOS installs from an IPSW file."
         case .diskImage: "A Linux disk image is a qcow2, RAW or ASIF file."
+        case .androidImage: "Android starts from the zip of a public Android build."
         case .machine: "From Another App takes the machine's folder or one of its disk files."
         }
     }

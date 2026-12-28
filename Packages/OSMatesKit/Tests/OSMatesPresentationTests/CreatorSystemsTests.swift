@@ -18,7 +18,8 @@ import Testing
         #expect(
             model.systems.map(\.id) == [
                 "Ubuntu", "Debian", "Fedora", "Omarchy", "CentOS Stream", "openSUSE Leap", "freebsd-15.1",
-                "linux-file", "macos", "macos-file", "windows", "import",
+                "linux-file", "macos", "macos-file", "windows", "android",
+                "import",
             ])
         let choices = Dictionary(uniqueKeysWithValues: model.systems.map { ($0.id, $0.choices.map(\.id)) })
         #expect(choices["Ubuntu"] == ["ubuntu-26.04-desktop", "ubuntu-26.04", "ubuntu-26.04-server-iso"])
@@ -27,7 +28,7 @@ import Testing
         #expect(Set(model.systems.flatMap(\.choices)) == Set(model.choices), "no choice is lost")
         #expect(
             CreatorSystem.Group.allCases.map { group in model.systems.filter { $0.group == group }.map(\.id).count }
-                == [7, 1, 2, 2])
+                == [7, 1, 2, 3])
     }
 
     @Test func opensWithTheFirstSystemsForm() async throws {

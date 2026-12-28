@@ -99,12 +99,17 @@ let package = Package(
         .target(
             name: "OSMatesImages",
             dependencies: [
-                core,
+                core, "OSMatesAndroidDisks",
                 .product(name: "X509", package: "swift-certificates"),
                 .product(name: "SwiftASN1", package: "swift-asn1"),
             ]),
         .target(name: "OSMatesGuestAgent", dependencies: [core]),
-        .target(name: "OSMatesHypervisor", dependencies: [core, "OSMatesGPU", "OSMatesScanout", "OSMatesTPM"]),
+        // An Android machine's disks: osmatesd makes them from a checked image, and the worker signs the one that holds
+        // the machine's settings (ADR-0296).
+        .target(name: "OSMatesAndroidDisks", dependencies: [core]),
+        .target(
+            name: "OSMatesHypervisor",
+            dependencies: [core, "OSMatesAndroidDisks", "OSMatesGPU", "OSMatesScanout", "OSMatesTPM"]),
         .target(name: "OSMatesFUSE", dependencies: [core]),
         .target(name: "OSMatesAccessories", dependencies: [core]),
         .target(name: "OSMatesTPM", dependencies: [core, "CLibTPMS"]),
@@ -216,7 +221,10 @@ let package = Package(
         // Boots an Android image for virtual machines on the engine, outside the app. As the state probe, it builds in
         // Debug and is signed ad hoc.
         .executableTarget(
-            name: "OSMatesAndroidProbe", dependencies: ["OSMatesEgress", "OSMatesHypervisor", core],
+            name: "OSMatesAndroidProbe",
+            dependencies: [
+                "OSMatesAndroidDisks", "OSMatesEgress", "OSMatesHypervisor", "OSMatesImages", "OSMatesTesting", core,
+            ],
             exclude: ["OSMatesAndroidProbe.entitlements"]),
         // osmatesd's unpacker child, which ImageUnpackerTests run as its parent does (ADR-0090).
         .executableTarget(name: "OSMatesUnpackerProbe", dependencies: ["OSMatesImages"]),
@@ -248,7 +256,7 @@ let package = Package(
         .testTarget(
             name: "OSMatesImagesTests",
             dependencies: [
-                core, "OSMatesImages", "OSMatesHypervisor", "OSMatesExpectations", "OSMatesTesting",
+                core, "OSMatesAndroidDisks", "OSMatesImages", "OSMatesExpectations", "OSMatesTesting",
                 "OSMatesUnpackerProbe",
                 .product(name: "SwiftASN1", package: "swift-asn1"),
             ],
@@ -260,7 +268,8 @@ let package = Package(
         .testTarget(
             name: "OSMatesHypervisorTests",
             dependencies: [
-                "OSMatesHypervisor", "OSMatesExpectations", "OSMatesGPU", "OSMatesScanout", "OSMatesTesting",
+                "OSMatesAndroidDisks", "OSMatesHypervisor", "OSMatesExpectations", "OSMatesGPU", "OSMatesScanout",
+                "OSMatesTesting",
             ]),
         .testTarget(name: "OSMatesAccessoriesTests", dependencies: [core, "OSMatesAccessories"]),
         // The renderer's tests load ANGLE from Frameworks.

@@ -33,6 +33,7 @@ public final class MachineCreatorModel {
             case .restoreImage: takesFile ? .ipsw : nil
             case .installationMedia, .installerDisc: .iso
             case .diskImage: .diskImage
+            case .androidImage: .androidImage
             case .otherApp: .machine
             case .cloudImage: nil
             }
@@ -353,7 +354,7 @@ public final class MachineCreatorModel {
             // templates (ADR-0162).
             case .cloudImage where template.becomesTemplate:
                 []
-            case .cloudImage, .installationMedia, .diskImage, .installerDisc:
+            case .cloudImage, .installationMedia, .diskImage, .installerDisc, .androidImage:
                 [Choice(template: template, takesFile: template.needsInstallationFile || template.needsDisc)]
             // One choice for every system, carried by the first import template: the survey says which template the
             // import takes (ADR-0147 point 1).
@@ -890,6 +891,10 @@ public final class MachineCreatorModel {
         formFileKind == .iso && template?.system == .windows && windowsMedia == nil
     }
 
+    public var offersAndroidBuilds: Bool {
+        formFileKind == .androidImage && fileInfo == nil
+    }
+
     public var isImport: Bool {
         template?.source == .otherApp
     }
@@ -961,7 +966,7 @@ public final class MachineCreatorModel {
         request.display = display
         request.volume = volume
         request.macOSVersion = takesMacOSVersion ? macOSVersion : nil
-        request.user = user.isEmpty ? nil : user
+        request.user = user.isEmpty || !template.system.hasAccount ? nil : user
         request.authorizedKeys = template.takesAuthorizedKeys ? authorizedKeys : []
         request.password = takesPassword && !password.isEmpty ? password : nil
         request.enablesRemoteLogin = template.system == .macOS && enablesRemoteLogin
@@ -984,7 +989,7 @@ public final class MachineCreatorModel {
         let folders = shares.compactMap { share in
             share.folder.map { SharedFolder(name: share.name, folder: $0, readOnly: share.readOnly) }
         }
-        request.shares = folders.isEmpty ? nil : folders
+        request.shares = folders.isEmpty || !template.system.takesSharedFolders ? nil : folders
         request.secureBoot = request.template(from: template).takesSecureBoot && offersSecureBoot ? secureBoot : nil
         if template.system == .macOS, setsUpMacOS {
             let locale = LocaleChoices(
@@ -1642,7 +1647,11 @@ public final class MachineCreatorModel {
             fillWindows()
         case .failure(let error):
             installationFile = nil
-            failure = error
+            if case ServiceError.androidImageRefused = error {
+                fileRowRefusal = Explanation(error)
+            } else {
+                failure = error
+            }
         }
         isInspecting = false
         refresh()

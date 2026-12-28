@@ -67,9 +67,13 @@ struct CreatorSettings: View {
         if creator.template?.system == .linux, creator.template?.takesLocale == true {
             LinuxSection(creator: creator)
         }
-        AccountSection(creator: creator, isAlone: isAlone, choosesKey: $choosesKey)
+        if creator.template?.system.hasAccount == true {
+            AccountSection(creator: creator, isAlone: isAlone, choosesKey: $choosesKey)
+        }
         NetworkAccessChoiceSection(creator: creator)
-        SharesChoiceSection(creator: creator)
+        if creator.template?.system.takesSharedFolders == true {
+            SharesChoiceSection(creator: creator)
+        }
         StorageSection(creator: creator)
         if creator.template?.takesEngineChoice == true {
             EngineSection(creator: creator)

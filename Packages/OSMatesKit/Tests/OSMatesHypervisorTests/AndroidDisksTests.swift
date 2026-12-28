@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import OSMatesAndroidDisks
 import OSMatesDomain
 import OSMatesTesting
 import Security
@@ -129,9 +130,71 @@ import Testing
             ])
         #expect(names[1] == ["uboot_env", "vbmeta", "frp", "bootconfig"])
         #expect(names[2] == ["metadata", "userdata"])
-        #expect(tables[2].0.partitions.map(\.blocks) == [64 << 11, 96 << 11])
+        #expect(tables[2].0.partitions.map(\.blocks) == [64 << 11, 30 << 11])
+        #expect(tables[2].1.count == 96 << 20 && tables[1].1.count == Int(MachineBundle.androidInstanceSize))
         let allocated = try disks[2].resourceValues(forKeys: [.fileAllocatedSizeKey]).fileAllocatedSize
         #expect((allocated ?? .max) < 32 << 20, "Android formats what is blank")
+    }
+
+    // A blank disk before the first start, then a clone's or a changed machine's: Android's own partition stays.
+    @Test func writesTheMachinesSettingsAtAStart() throws {
+        let disk = folder.appending(path: "instance.img")
+        try Data(count: Int(MachineBundle.androidInstanceSize)).write(to: disk)
+        let signer = try AndroidVerifiedBoot.testKey()
+        func configure(_ serial: String) throws -> Int {
+            let writes = Locked(0)
+            let storage = TrackedBlockStorage(try FileBlockStorage(url: disk, readOnly: false)) { range in
+                writes.withLock { $0 += range.count }
+            }
+            defer { storage.close() }
+            try AndroidDisks.configureInstance(storage, configuration: configuration(serial: serial), signer: signer)
+            return writes.value
+        }
+        #expect(try configure("ONE") > 0)
+        let (table, first) = try table(of: disk)
+        let protection = try #require(table.partitions.first { name($0, in: table) == "frp" })
+        let kept = Int(protection.first) * 512
+        #expect(kept == AndroidDisks.resetProtection.lowerBound && protection.blocks == 1 << 11)
+        // The guest's bytes, here with a sparse image's magic number first.
+        let written =
+            Data([0x3A, 0xFF, 0x26, 0xED]) + Data((4..<1 << 20).map { UInt8(truncatingIfNeeded: $0 / 251 + 1) })
+        let file = try FileHandle(forUpdating: disk)
+        try file.seek(toOffset: UInt64(kept))
+        try file.write(contentsOf: written)
+        try file.close()
+        #expect(try configure("ONE") == 0, "the same settings change nothing")
+        #expect(try configure("TWO") > 0)
+        let second = try Data(contentsOf: disk)
+        #expect(Data(second[AndroidDisks.resetProtection]) == written)
+        #expect(first.range(of: Data("serialno=ONE".utf8)) != nil && second.range(of: Data("serialno=TWO".utf8)) != nil)
+        #expect(second.range(of: Data("serialno=ONE".utf8)) == nil)
+    }
+
+    @Test func partitionsABlankDataDiskOnce() throws {
+        let disk = folder.appending(path: "data.img")
+        #expect(FileManager.default.createFile(atPath: disk.path, contents: nil) && truncate(disk.path, 96 << 20) == 0)
+        func partition() throws -> Int {
+            let writes = Locked(0)
+            let storage = TrackedBlockStorage(try FileBlockStorage(url: disk, readOnly: false)) { range in
+                writes.withLock { $0 += range.count }
+            }
+            defer { storage.close() }
+            try AndroidDisks.partitionData(storage)
+            return writes.value
+        }
+        #expect(try partition() == 2 << 20)
+        let (table, _) = try table(of: disk)
+        #expect(table.partitions.map { name($0, in: table) } == ["metadata", "userdata"])
+        #expect(try partition() == 0, "what Android wrote stays")
+    }
+
+    @Test func signsWithTheKeyItsImagesAreSignedWith() throws {
+        let blob = try AndroidVerifiedBoot.testKey().chain([.init(partition: "uboot_env", rollbackIndexLocation: 1)])
+        let auxiliary = Data(blob[(256 + Self.big(blob, 12, 8))...])
+        let key = auxiliary[Self.big(blob, 64, 8)...].prefix(Self.big(blob, 72, 8))
+        #expect(
+            Data(SHA256.hash(data: key)).map { String(format: "%02x", $0) }.joined()
+                == "7728e30f50bfa5cea165f473175a08803f6a8346642b5aa10913e9d9e6defef6")
     }
 
     @Test func keepsAFileThatIsThere() throws {

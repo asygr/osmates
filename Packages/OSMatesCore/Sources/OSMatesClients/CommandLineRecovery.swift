@@ -145,6 +145,7 @@ public enum CommandLineRecovery {
         case .ipsw: "--ipsw"
         case .diskImage: "--image"
         case .machine: "--path"
+        case .androidImage: "--android-image"
         }
     }
 

@@ -203,7 +203,8 @@ let librarySettings = DefaultsLibrarySettings()
 // A library on another volume that comes back takes the backup setting of now (ADR-0159).
 let store = FileMachineStore(
     sshConfiguration: sshConfiguration, guestAgent: guestAgents[.linux], windowsGuestAgent: guestAgents[.windows],
-    windowsDrivers: windowsDrivers, backsUpMachines: { [librarySettings] in librarySettings.backsUpMachines })
+    windowsDrivers: windowsDrivers, androidBootloader: resources.appending(path: "AndroidFirmware/u-boot.bin"),
+    backsUpMachines: { [librarySettings] in librarySettings.backsUpMachines })
 // A handed machine folder takes up to 1,024 descriptors, which its import child inherits (ADR-0117).
 HandedFiles.raiseOpenFileLimit()
 // Each machine's egress log, by its identifier, which outlives the machine until a purge (ADR-0086).

@@ -139,7 +139,7 @@ extension TeamMacReport {
                 source: .catalog, catalogImage: matches(template.id, Pattern.catalogImage) ? template.id : nil)
         case .restoreImage: return Origin(source: .restoreImage)
         case .installationMedia, .installerDisc: return Origin(source: .disc)
-        case .diskImage, .otherApp: return Origin(source: .import)
+        case .diskImage, .otherApp, .androidImage: return Origin(source: .import)
         }
     }
 

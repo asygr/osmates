@@ -128,6 +128,7 @@ import Testing
         #expect(names["opensuse-leap-16.0-iso"] == "openSUSE Leap")
         #expect(names["omarchy"] == "Omarchy")
         #expect(names["freebsd-15.1"] == "FreeBSD")
+        #expect(names["android"] == "Android")
         #expect(names["linux-iso"] == "Linux")
         #expect(names["agent-linux"] == "agent-linux")
         for (id, name) in names {

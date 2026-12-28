@@ -331,6 +331,14 @@ public actor JobQueue {
                 try await service.updateFirmware(
                     named: machine, withoutAgent: withoutAgent, job: id,
                     progress: { await progress(JobProgress($0)) }))
+        case .updateAndroid(let machine, _):
+            defer { media?.closeAll() }
+            guard let file = media?.file else { throw ServiceError.invalidInput("An Android update takes its zip.") }
+            return .machine(
+                MachineDetails(
+                    try await service.updateAndroid(named: machine, from: file, job: id) {
+                        await progress(JobProgress(message: $0))
+                    }))
         case .moveImageCache(let request):
             return .imageCacheMoved(try await moveImageCache(request, job: id, progress: progress))
         case .pushTemplate(let request):
@@ -819,6 +827,11 @@ extension JobQueue: JobService {
             guard media?.file != nil else {
                 media?.closeAll()
                 throw ServiceError.invalidInput("An export writes into one file the client opened.")
+            }
+        case .updateAndroid:
+            guard media?.file != nil else {
+                media?.closeAll()
+                throw ServiceError.invalidInput("An Android update takes its zip.")
             }
         default:
             guard media == nil else { throw ServiceError.invalidInput("Only a creation takes an installation file.") }

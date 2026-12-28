@@ -294,6 +294,9 @@ public struct AgentOperation: Hashable, Sendable {
         // It suspends BitLocker in the guest for a start, which puts the drive's key in the clear (ADR-0172).
         case .updateFirmware:
             throw AgentOperationError.personOnly("Updating a machine's firmware")
+        // Its file is one the person chose on the Mac, which a client hands over.
+        case .updateAndroid:
+            throw AgentOperationError.personOnly("Updating Android")
         // The images later machines start from stay where the person put them (ADR-0068).
         case .moveImageCache:
             throw AgentOperationError.personOnly("Moving the image cache")

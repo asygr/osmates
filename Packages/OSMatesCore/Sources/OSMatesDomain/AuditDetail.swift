@@ -484,6 +484,7 @@ public enum AuditDetail {
         case .updateMacOS(_, let label, let install):
             ["install": AuditValue(install)].merging(label.map { ["label": AuditValue($0)] } ?? [:]) { _, new in new }
         case .updateFirmware(_, let withoutAgent): ["withoutAgent": AuditValue(withoutAgent)]
+        case .updateAndroid(_, let file): ["file": AuditValue(file)]
         case .moveImageCache(let request): ["folder": AuditValue(request.folder ?? "default")]
         // The credential's user alone, never its secret.
         case .pushTemplate(let request):
@@ -502,7 +503,8 @@ public enum AuditDetail {
         case .execute, .run, .createMachine, .resumeCreation, .clipboard, .pushTemplate, .pullTemplate: false
         case .cloneMachine, .deleteMachine, .startMachine, .suspend, .snapshot, .revert, .transfer, .compactDisk,
             .growDisk, .workspacePush, .workspaceDiff, .exportDisk, .moveMachine, .updateMacOS, .updateFirmware,
-            .moveImageCache, .roam, .sendMachine, .startFromDisk, .shutDown, .restart, .forceStop, .deleteSnapshot,
+            .updateAndroid, .moveImageCache, .roam, .sendMachine, .startFromDisk, .shutDown, .restart, .forceStop,
+            .deleteSnapshot,
             .undoSession, .signIn:
             true
         }

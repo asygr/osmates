@@ -39,6 +39,8 @@ public struct SnapshotRecord: Codable, Hashable, Sendable, Identifiable {
     public var discController: Bool?
     // The firmware build whose firmware.fd the snapshot holds, which its revert and a clone of it take (ADR-0172).
     public var firmware: FirmwareRecord?
+    // The Android image its system disk holds, which its revert and a clone of it take (ADR-0299).
+    public var android: ImageSource?
 
     public init(
         id: UUID = UUID(), name: String, createdAt: Date = .now, includesMemory: Bool, hostBuild: String? = nil,

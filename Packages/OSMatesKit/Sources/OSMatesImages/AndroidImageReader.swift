@@ -30,6 +30,14 @@ public struct AndroidImageReader: Sendable {
         self.init(mode: .process(executable), allow: allow)
     }
 
+    // As the unpacker runs: osmatesd's child, or in the process for a test.
+    init(_ unpacker: ImageUnpacker) {
+        switch unpacker.mode {
+        case .process(let executable): self.init(mode: .process(executable), allow: unpacker.allow)
+        case .inProcess: self.init(mode: .inProcess(trusting: AndroidBootData.testKey))
+        }
+    }
+
     init(mode: Mode, allow: @escaping @Sendable () async throws -> Void = {}) {
         self.mode = mode
         self.allow = allow
