@@ -279,6 +279,7 @@ import Testing
         Call(
             tool: "vm_push", arguments: ["vm": "alpine", "host_path": "relative", "guest_path": "/tmp/x"],
             succeeds: false),
+        Call(tool: "vm_install_app", arguments: ["vm": "alpine", "host_paths": ["relative"]], succeeds: false),
         Call(
             tool: "vm_pull", arguments: ["vm": "alpine", "guest_path": "/etc/hostname", "host_path": "relative"],
             succeeds: false),

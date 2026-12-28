@@ -97,8 +97,16 @@ public enum LinuxInputDevices {
 // The Linux key code of a key, from the usage the engine's USB keyboard reports for it, by Linux's own table of the
 // Keyboard/Keypad page, hid_keyboard in drivers/hid/hid-input.c, so that a guest gets each key as from a USB keyboard.
 public enum LinuxKeyCodes {
+    // KEY_APPSELECT, above the buttons.
+    public static let applicationSwitch: UInt16 = 580
+
     public static func code(of key: Key) -> UInt16 {
-        UInt16(usages[Int(KeyboardUsage.of(key))])
+        switch key {
+        case .androidBack: 158
+        case .androidHome: 172
+        case .androidRecents: applicationSwitch
+        default: UInt16(usages[Int(KeyboardUsage.of(key))])
+        }
     }
 
     public static func code(ofUsage usage: UInt8) -> UInt16? {

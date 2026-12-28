@@ -1,20 +1,21 @@
 import Foundation
 import OSMatesDomain
 
-// Folders (ADR-0032) and the clipboard's files (ADR-0045) move this way. The guest's helper ends with the transfer;
-// a followed one is released once the agent answers (ADR-0071).
+// Folders (ADR-0032), the clipboard's files (ADR-0045) and Android's APK files move this way. The guest's helper ends
+// with the transfer; a followed one is released once the agent answers (ADR-0071).
 public enum GuestArchiveStream {
-    // `failure` begins the error when the guest's tar does not take the archive. Returns the bytes sent.
+    // `failure` begins the error when the guest's program does not take the archive. Returns the bytes sent.
     public static func send(
         _ archive: any HostByteSource, to channel: some GuestProcessChannel, failure: String,
         progress: (UInt64) async -> Void
     ) async throws -> UInt64 {
         var sent: UInt64 = 0
         let exit: GuestProcessState
-        let errors: Data
+        let said: Data
         do {
-            (errors, exit) = try await channel.killingOnCancel {
+            (said, exit) = try await channel.killingOnCancel {
                 async let complaints = collect(.standardError, of: channel)
+                async let output = collect(.standardOutput, of: channel)
                 try await channel.sendInput {
                     try Task.checkCancellation()
                     guard let data = try await archive.read(upTo: GuestFile.maximumChunk) else { return nil }
@@ -22,7 +23,9 @@ public enum GuestArchiveStream {
                     await progress(sent)
                     return data
                 }
-                return (try await complaints, try await channel.waitForExit())
+                // Android's package manager gives its reason on either.
+                let said = try await (complaints, output)
+                return (said.0.isEmpty ? said.1 : said.0, try await channel.waitForExit())
             }
             // A guest that stopped reading leaves the Mac's tar with a write error, which says less than the guest.
             if exit.exitCode == 0 {
@@ -37,7 +40,7 @@ public enum GuestArchiveStream {
             throw error
         }
         guard exit.exitCode == 0 else {
-            throw ServiceError.guestRequestFailed("\(failure): \(String(decoding: errors, as: UTF8.self))")
+            throw ServiceError.guestRequestFailed("\(failure): \(String(decoding: said, as: UTF8.self))")
         }
         return sent
     }

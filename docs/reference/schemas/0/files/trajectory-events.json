@@ -127,7 +127,10 @@
         "lang2",
         "kana-mode",
         "convert",
-        "non-convert"
+        "non-convert",
+        "android-back",
+        "android-home",
+        "android-recents"
       ],
       "type": "string"
     },

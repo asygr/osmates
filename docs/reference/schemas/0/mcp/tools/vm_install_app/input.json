@@ -1,0 +1,30 @@
+{
+  "$id": "https://osmates.com/schemas/0/mcp/tools/vm_install_app/input.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "host_paths": {
+      "items": {
+        "description": "An absolute path of an APK file on this Mac.",
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "vm": {
+      "description": "Name, host name or ID.",
+      "type": "string"
+    },
+    "wait_seconds": {
+      "description": "Seconds to wait before answering with a job; default 20.",
+      "maximum": 30,
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "vm",
+    "host_paths"
+  ],
+  "type": "object"
+}

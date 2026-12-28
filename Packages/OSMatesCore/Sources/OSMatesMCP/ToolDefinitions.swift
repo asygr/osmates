@@ -176,16 +176,17 @@ extension VirtualMachineToolbox {
         MCPTool(
             name: "vm_create", title: "Create a virtual machine",
             description: """
-                Creates a virtual machine from an image: a Linux image such as debian-13, an arm64 Linux disk image by \
-                https URL with checksum or by path, macos for the newest macOS this Mac runs, another release or an \
-                IPSW file, or windows for Windows 11 from an ISO image. ubuntu-26.04-desktop (GNOME), \
-                debian-13-desktop (Xfce), omarchy (Hyprland) and fedora-44-workstation-iso (GNOME) are desktops that \
-                sign in by themselves and need a password. Other images ending in -iso install from the distribution's \
-                official ISO; linux-iso is the person's to install by hand. Resources left out take the image's \
-                defaults. The first machine from an image downloads it; macos downloads tens of GB, installs for \
-                minutes and boots once to set up its account, agent, locale and U.S. keyboard; windows installs for \
-                about 20 minutes. start starts it once made, waiting for a place. An interrupted creation, which \
-                vm_list shows, goes on with resume or goes with vm_delete.
+                Creates a virtual machine from an image: a Linux image such as debian-13, an arm64 Linux disk image \
+                by https URL with checksum or by path, macos for the newest macOS this Mac runs, another release or \
+                an IPSW file, windows for Windows 11 from an ISO image, or android from the zip of a public Android \
+                build for Cuttlefish on arm64. ubuntu-26.04-desktop (GNOME), debian-13-desktop (Xfce), omarchy \
+                (Hyprland) and fedora-44-workstation-iso (GNOME) are desktops that sign in by themselves and need a \
+                password. Other images ending in -iso install from the distribution's official ISO; linux-iso is the \
+                person's to install by hand. Resources left out take the image's defaults. The first machine from an \
+                image downloads it; macos downloads tens of GB, installs for minutes and boots once to set up its \
+                account, agent, locale and U.S. keyboard; windows installs for about 20 minutes. start starts it \
+                once made, waiting for a place. An interrupted creation, which vm_list shows, goes on with resume or \
+                goes with vm_delete.
                 """,
             inputSchema: object(
                 [
@@ -208,7 +209,7 @@ extension VirtualMachineToolbox {
                             + " linux: hashed, never kept; required for a desktop; SSH takes keys only."),
                     "installation_media": string(
                         "windows: the path of Microsoft's Windows 11 multi-edition ISO for Arm64. macos: an IPSW "
-                            + "file instead of a download. With resume: the file again."),
+                            + "instead of a download. android: the build's zip. With resume: the file again."),
                     "macos_version": string(
                         "macos: a release instead of the newest, such as 26.6.2; a wrong one's error lists them."),
                     "edition": string(
@@ -676,6 +677,22 @@ extension VirtualMachineToolbox {
                     "owner": string("The guest account that owns what is copied; default root."),
                     "wait_seconds": waitSeconds,
                 ], required: ["vm", "host_path", "guest_path"]),
+            annotations: annotations(readOnly: false, destructive: true), supportsTasks: true),
+        MCPTool(
+            name: "vm_install_app", title: "Install an Android app",
+            description: """
+                Installs one app in a running Android machine from its APK files on this Mac, as a job with progress. \
+                A split app needs its base and every split it uses in the same call. A version already installed is \
+                replaced and keeps its data. When Android refuses the app, the error is Android's own reason.
+                """,
+            inputSchema: object(
+                [
+                    "vm": vm,
+                    "host_paths": [
+                        "type": "array", "items": string("An absolute path of an APK file on this Mac."), "minItems": 1,
+                    ],
+                    "wait_seconds": waitSeconds,
+                ], required: ["vm", "host_paths"]),
             annotations: annotations(readOnly: false, destructive: true), supportsTasks: true),
         MCPTool(
             name: "vm_pull", title: "Copy from a virtual machine to the Mac",

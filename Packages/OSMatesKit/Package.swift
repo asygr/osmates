@@ -21,6 +21,8 @@ let package = Package(
         .library(name: "OSMatesLanguageModel", targets: ["OSMatesLanguageModel"]),
         .library(name: "OSMatesImages", targets: ["OSMatesImages"]),
         .library(name: "OSMatesGuestAgent", targets: ["OSMatesGuestAgent"]),
+        // The guest channel of an Android machine, adbd's own protocol, which only the worker links.
+        .library(name: "OSMatesADB", targets: ["OSMatesADB"]),
         .library(name: "OSMatesHypervisor", targets: ["OSMatesHypervisor"]),
         .library(name: "OSMatesFUSE", targets: ["OSMatesFUSE"]),
         // AccessoryAccess, the USB devices the person gives OSMates, which only the worker follows (ADR-0191).
@@ -104,6 +106,7 @@ let package = Package(
                 .product(name: "SwiftASN1", package: "swift-asn1"),
             ]),
         .target(name: "OSMatesGuestAgent", dependencies: [core]),
+        .target(name: "OSMatesADB", dependencies: [core]),
         // An Android machine's disks: osmatesd makes them from a checked image, and the worker signs the one that holds
         // the machine's settings (ADR-0296).
         .target(name: "OSMatesAndroidDisks", dependencies: [core]),
@@ -324,6 +327,9 @@ let package = Package(
         .testTarget(
             name: "OSMatesGuestAgentTests",
             dependencies: [core, "OSMatesGuestAgent", "OSMatesExpectations", "OSMatesTesting"]),
+        .testTarget(
+            name: "OSMatesADBTests",
+            dependencies: [core, "OSMatesADB", "OSMatesExpectations", "OSMatesTesting"]),
         .testTarget(name: "OSMatesTestingTests", dependencies: ["OSMatesTesting", "OSMatesExpectations"]),
         .testTarget(
             name: "OSMatesAPITests",

@@ -2159,17 +2159,17 @@ public actor VirtualMachineRunner {
 
     // One step at a time connects, updates an agent of another build and hands out the connection (ADR-0040).
     func startConnectStep() {
-        guard connectStep == nil, let machine, hasGuestAgent else { return }
+        guard connectStep == nil, let machine, answersRequests else { return }
         connectStep = Task { await runConnectStep(on: machine) }
     }
 
-    // A guest whose system has no build of the agent is never asked (ADR-0207).
-    var hasGuestAgent: Bool {
-        assignment?.spec.guestSystem?.hasGuestAgent ?? true
+    // A guest whose system has nothing to answer is never asked (ADR-0207).
+    var answersRequests: Bool {
+        assignment?.spec.guestSystem?.answersRequests ?? true
     }
 
     func refuseWithoutGuestAgent() throws {
-        guard hasGuestAgent else { throw ServiceError.guestAgentUnavailable(.noGuestAgent(.anything)) }
+        guard answersRequests else { throw ServiceError.guestAgentUnavailable(.noGuestAgent(.anything)) }
     }
 
     private func runConnectStep(on machine: any RunningMachine) async {
@@ -2210,6 +2210,10 @@ public actor VirtualMachineRunner {
         agentAnsweredInRun = true
         publish { $0.isInRecovery = false }
         let identity = connection.identity
+        // Android's adbd is the image's own, so it has no build to compare and nothing to update.
+        if assignment?.spec.guestSystem == .android {
+            return await handOut(connection, identity)
+        }
         let package: GuestAgentPackage
         switch packageToInstall(for: identity) {
         case .success(let found):

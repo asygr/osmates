@@ -613,6 +613,11 @@ extension GuestOperatingSystem {
         self != .freeBSD && self != .android
     }
 
+    // Whether anything in the guest answers the agent's requests: OSMates' agent, or Android's adbd.
+    public var answersRequests: Bool {
+        self != .freeBSD
+    }
+
     // TCP ports the network never reaches, whatever the policy: Android's adbd on 5555 gives anyone who connects a shell
     // (ADR-0296).
     public var closedPorts: Set<UInt16> {
@@ -636,7 +641,7 @@ public enum NoGuestAgentError: String, Error, Codable, Hashable, Sendable, Worde
 
     public func description(in words: Wording) -> String {
         switch self {
-        case .shares: words("Shared folders need OSMates' guest agent, which FreeBSD machines run without.")
+        case .shares: words("Shared folders need OSMates' guest agent, which FreeBSD and Android machines run without.")
         case .forwards: words("Port forwards need OSMates' guest agent, which FreeBSD machines run without.")
         case .anything: GuestOperatingSystem.noGuestAgentReason(in: words)
         case .watchdog:

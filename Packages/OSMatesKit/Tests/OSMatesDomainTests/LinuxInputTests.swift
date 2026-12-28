@@ -43,6 +43,8 @@ import Testing
         .f13: ("KEY_F13", 183), .f14: ("KEY_F14", 184), .f15: ("KEY_F15", 185), .f16: ("KEY_F16", 186),
         .f17: ("KEY_F17", 187), .f18: ("KEY_F18", 188), .f19: ("KEY_F19", 189), .f20: ("KEY_F20", 190),
         .f21: ("KEY_F21", 191), .f22: ("KEY_F22", 192), .f23: ("KEY_F23", 193), .f24: ("KEY_F24", 194),
+        .androidBack: ("KEY_BACK", 158), .androidHome: ("KEY_HOMEPAGE", 172),
+        .androidRecents: ("KEY_APPSELECT", 580),
     ]
 
     @Test func everyKeyHasTheCodeLinuxGivesItsUSBUsage() {
@@ -50,7 +52,9 @@ import Testing
         for key in Key.allCases {
             guard let expected = Self.header[key] else { continue }
             #expect(LinuxKeyCodes.code(of: key) == expected.code, "\(key): \(expected.name)")
-            #expect(LinuxInputDevices.keyCodes.contains(LinuxKeyCodes.code(of: key)), "\(key) is a key of the keyboard")
+            #expect(
+                LinuxInputDevices.keyCodes.contains(expected.code) || key == .androidRecents,
+                "\(key) is a key of the guest agent's keyboard")
         }
         #expect(Set(Key.allCases.map(LinuxKeyCodes.code(of:))).count == Key.allCases.count, "no two keys share one")
     }

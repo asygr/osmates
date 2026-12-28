@@ -1,0 +1,47 @@
+{
+  "$id": "https://osmates.com/schemas/0/mcp/tools/vm_install_app/output.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "properties": {
+        "job": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "running"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "job",
+        "state"
+      ],
+      "title": "running",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files": {
+          "type": "integer"
+        },
+        "job": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bytes",
+        "files",
+        "job"
+      ],
+      "title": "installedApp",
+      "type": "object"
+    }
+  ],
+  "type": "object"
+}

@@ -97,7 +97,7 @@
       "type": "string"
     },
     "installation_media": {
-      "description": "windows: the path of Microsoft's Windows 11 multi-edition ISO for Arm64. macos: an IPSW file instead of a download. With resume: the file again.",
+      "description": "windows: the path of Microsoft's Windows 11 multi-edition ISO for Arm64. macos: an IPSW instead of a download. android: the build's zip. With resume: the file again.",
       "type": "string"
     },
     "keyboard": {

@@ -34,6 +34,7 @@
 		1B0000000000000000000129 /* OSMatesVirgl in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000129 /* OSMatesVirgl */; };
 		1B0000000000000000000014 /* OSMatesVirtualization in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000014 /* OSMatesVirtualization */; };
 		1B0000000000000000000060 /* OSMatesEgress in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000060 /* OSMatesEgress */; };
+		1B0000000000000000000370 /* OSMatesADB in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000370 /* OSMatesADB */; };
 		1B0000000000000000000017 /* OSMatesGuestAgent in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000017 /* OSMatesGuestAgent */; };
 		1B0000000000000000000018 /* OSMatesHypervisor in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000018 /* OSMatesHypervisor */; };
 		1B0000000000000000000019 /* OSMatesFUSE in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000019 /* OSMatesFUSE */; };
@@ -604,6 +605,7 @@
 			files = (
 				1B0000000000000000002191 /* OSMatesCore in Frameworks */,
 				1B0000000000000000000014 /* OSMatesVirtualization in Frameworks */,
+				1B0000000000000000000370 /* OSMatesADB in Frameworks */,
 				1B0000000000000000000017 /* OSMatesGuestAgent in Frameworks */,
 				1B0000000000000000000018 /* OSMatesHypervisor in Frameworks */,
 				1B0000000000000000000019 /* OSMatesFUSE in Frameworks */,
@@ -933,6 +935,7 @@
 			packageProductDependencies = (
 				1A0000000000000000002191 /* OSMatesCore */,
 				1A0000000000000000000014 /* OSMatesVirtualization */,
+				1A0000000000000000000370 /* OSMatesADB */,
 				1A0000000000000000000017 /* OSMatesGuestAgent */,
 				1A0000000000000000000018 /* OSMatesHypervisor */,
 				1A0000000000000000000019 /* OSMatesFUSE */,
@@ -2941,6 +2944,10 @@
 		1A0000000000000000000014 /* OSMatesVirtualization */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = OSMatesVirtualization;
+		};
+		1A0000000000000000000370 /* OSMatesADB */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OSMatesADB;
 		};
 		1A0000000000000000000017 /* OSMatesGuestAgent */ = {
 			isa = XCSwiftPackageProductDependency;

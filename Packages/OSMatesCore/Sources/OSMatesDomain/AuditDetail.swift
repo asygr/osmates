@@ -470,6 +470,7 @@ public enum AuditDetail {
         case .run(let request): run(request)
         case .transfer(let request): transfer(request)
         case .clipboard(let request): clipboardTransfer(request)
+        case .installApp(_, let files): ["paths": .texts(files)]
         case .compactDisk: [:]
         case .growDisk(_, let size): ["size": AuditValue(size)]
         case .workspacePush(_, let workspace, let replace):
@@ -504,8 +505,7 @@ public enum AuditDetail {
         case .cloneMachine, .deleteMachine, .startMachine, .suspend, .snapshot, .revert, .transfer, .compactDisk,
             .growDisk, .workspacePush, .workspaceDiff, .exportDisk, .moveMachine, .updateMacOS, .updateFirmware,
             .updateAndroid, .moveImageCache, .roam, .sendMachine, .startFromDisk, .shutDown, .restart, .forceStop,
-            .deleteSnapshot,
-            .undoSession, .signIn:
+            .deleteSnapshot, .undoSession, .signIn, .installApp:
             true
         }
     }
@@ -550,6 +550,7 @@ public enum AuditDetail {
             ]) { _, new in new }
         case .transfer(let transfer): transferResult(transfer)
         case .clipboard(let copy): ["bytes": AuditValue(copy.bytes), "items": AuditValue(copy.paths.count)]
+        case .installedApp(let app): ["bytes": AuditValue(app.bytes), "files": AuditValue(app.files)]
         case .compaction: [:]
         case .diskGrowth: [:]
         case .workspace: [:]

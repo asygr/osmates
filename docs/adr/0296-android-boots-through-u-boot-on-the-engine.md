@@ -69,7 +69,8 @@ date: 2026-12-28
   suspends and restores.
 - There is no shared clipboard. Android's own monitor for emulators runs with `androidboot.qemu=1`, but the image's
   SELinux policy denies it a virtio socket, and it tries again ten times a second.
-- Bluetooth has no controller. Its app stops and starts every 25 seconds until Bluetooth is turned off in Android.
+- Bluetooth has no controller. Its app stops and starts every 25 seconds until Bluetooth is off, so OSMates turns it off
+  once ([ADR-0297](0297-androids-adbd-is-the-guest-channel.md)).
 - The scanout keeps its size when Android turns the screen. The guest names the rotation on its kernel console.
 - Turning location off stops new places, and Android keeps the last one until it restarts. A guest started without a
   place makes one up: its GNSS service reports 37.422, -122.084, in Mountain View, California (`MockLocation.cpp`). The
@@ -88,8 +89,6 @@ date: 2026-12-28
 - A cold start writes the settings disk again and copies `frp` as it is, so factory reset protection and Android's
   "allow OEM unlock" switch are kept, and a clone carries them. That is what the code does; no guest has shown it yet.
 - U-Boot is under GPL-2.0, so a release that carries it has to offer its source.
-- Messages that explain a missing guest agent still name FreeBSD. They need their own words before a person can have an
-  Android machine.
 
 ## Alternatives
 

@@ -567,7 +567,7 @@ extension MachineRequest {
         }
         if let forwards, !forwards.isEmpty {
             check(.forwards) {
-                guard template.system.hasGuestAgent else { throw NoGuestAgentError.forwards }
+                guard template.system.answersRequests else { throw NoGuestAgentError.forwards }
                 try PortForward.validate(forwards)
             }
         }

@@ -1,10 +1,12 @@
 import Foundation
 import OSMatesDomain
 
-// A keyboard of every key Linux numbers below the buttons, whose lights the guest sets (VIRTIO 1.3, 5.8).
+// A keyboard of every key Linux numbers below the buttons and Android's recent apps, whose lights the guest sets
+// (VIRTIO 1.3, 5.8).
 final class VirtioKeyboard: VirtioInput, @unchecked Sendable {
     // EV_REP with REP_DELAY and REP_PERIOD: the guest repeats a held key itself.
     private static let repeatType: UInt16 = 0x14
+    private static let keyCodes = Array(LinuxInputDevices.keyCodes) + [LinuxKeyCodes.applicationSwitch]
     private static let lightCodes: ClosedRange<UInt16> = 0...2
 
     private var told: Set<UInt16> = []
@@ -20,14 +22,14 @@ final class VirtioKeyboard: VirtioInput, @unchecked Sendable {
             description: Description(
                 name: "OSMates Keyboard", serial: "keyboard/0", identifier: DeviceIdentifiers.keyboard,
                 codes: [
-                    LinuxInputEvent.keyType: Array(LinuxInputDevices.keyCodes),
+                    LinuxInputEvent.keyType: Self.keyCodes,
                     LinuxInputEvent.ledType: Array(Self.lightCodes), Self.repeatType: [0, 1],
                 ]), powerManaged: powerManaged, interruptLine: interruptLine, sendMessage: sendMessage)
     }
 
     func set(_ code: UInt16, isDown: Bool) {
         deviceLock.withLock {
-            guard isDriverReady, LinuxInputDevices.keyCodes.contains(code) else { return }
+            guard isDriverReady, Self.keyCodes.contains(code) else { return }
             if isDown { now.insert(code) } else { now.remove(code) }
             follow()
         }
@@ -77,7 +79,7 @@ final class VirtioKeyboard: VirtioInput, @unchecked Sendable {
 
     override func restore(contents: Contents) throws {
         guard case .keyboard(let saved) = contents else { throw mismatch() }
-        guard saved.told.allSatisfy(LinuxInputDevices.keyCodes.contains),
+        guard saved.told.allSatisfy(Self.keyCodes.contains),
             saved.lights.allSatisfy(Self.lightCodes.contains)
         else { throw invalid("holds a key or a light it does not have") }
         told = saved.told

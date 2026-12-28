@@ -617,8 +617,10 @@ public struct DiagnosticsCollector: Sendable {
                 sections.append("== \(query.about), newest \(query.count) ==\n" + text(result))
             }
             return sections.joined(separator: "\n")
-        case .freeBSD, .android:
+        case .freeBSD:
             return GuestOperatingSystem.noGuestAgentReason
+        case .android:
+            return "Android machines run no guest agent of OSMates', so there is no log of one."
         }
     }
 

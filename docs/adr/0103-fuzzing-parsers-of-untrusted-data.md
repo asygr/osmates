@@ -392,3 +392,6 @@ Tools on this platform:
 - Point 7 is amended on 2026-12-28: `OSMatesImagesTests` has `zip`, a handed archive's records, whose entries must be
   as long as they say, and `android-image`, an Android image's verified boot data, signed again after each change, and
   its sparse images, which write nothing past their size.
+- Point 7 is amended by [ADR-0297](0297-androids-adbd-is-the-guest-channel.md) on 2026-12-28: `OSMatesADBTests` has
+  `adb-messages`, adbd's packets in pieces with the shell's streams in them, `adb-answers`, its greeting, sync's file
+  status and what Android's programs print, and `ui-dump`, the XML of `uiautomator dump`.

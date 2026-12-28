@@ -303,5 +303,6 @@ and 0137 to 0140 were never used.
 | 0294 | [Memory a Linux guest no longer uses goes back to the Mac while it runs](0294-idle-memory-of-a-linux-guest-goes-back.md) | accepted |
 | 0295 | [Touchscreens, a keyboard and sound over virtio, for machines that take no USB ones](0295-touch-keyboard-and-sound-over-virtio.md) | accepted |
 | 0296 | [Android boots through its own U-Boot on the engine, with Cuttlefish's devices](0296-android-boots-through-u-boot-on-the-engine.md) | accepted |
+| 0297 | [Android's own adbd answers the guest tools, over the virtio socket](0297-androids-adbd-is-the-guest-channel.md) | accepted |
 | 0298 | [An Android image is checked against its own verified boot data, and U-Boot is built from a fork](0298-an-android-image-is-checked-against-its-own-boot-data.md) | accepted |
 | 0299 | [An Android machine has three disks in the bundle's own names, and an update replaces the first](0299-an-android-machine-has-three-disks-and-is-updated-from-a-zip.md) | accepted |

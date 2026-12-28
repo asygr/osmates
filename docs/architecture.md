@@ -65,7 +65,7 @@ implement the ports, and executable entry points connect them. Package targets m
 | Device support | | `OSMatesTPM`, `OSMatesFUSE`, `OSMatesAccessories`, `OSMatesSecurityKey`, `OSMatesPrinting` |
 | Networking | `OSMatesVmnet` | `OSMatesEgress`, `OSMatesCredentialProxy`, `OSMatesHTTP` |
 | Bundles and images | `OSMatesStorage` | `OSMatesImages`, `OSMatesAndroidDisks` |
-| Host and guest services | `OSMatesPlatform`, `OSMatesProcess`, `OSMatesSSH` | `OSMatesGuestAgent` |
+| Host and guest services | `OSMatesPlatform`, `OSMatesProcess`, `OSMatesSSH` | `OSMatesGuestAgent`, `OSMatesADB` |
 | Agent tools and API | `OSMatesMCP`, `OSMatesClients`, `OSMatesAPI` | `OSMatesACP` |
 | Presentation | `OSMatesVision` | `OSMatesPresentation`, `OSMatesInterface`, `OSMatesLanguageModel` |
 | App windows and launchers | | `OSMatesSeamlessWire`, `OSMatesSeamlessHost`, `OSMatesLaunchers` |
@@ -849,6 +849,15 @@ behind the `GuestInputChannel` port, and `GuestInputLights` reads the keyboard's
 ([ADR-0175](adr/0175-accelerated-linux-input-through-the-agent.md)). `GuestDNSConnection` opens the DNS connection
 with `dns/open` behind the `GuestDNSChannel` port, and `GuestDNSFrames` reads the agent's queries and closes it on
 anything else ([ADR-0015](adr/0015-linux-machines-from-cloud-images.md)).
+
+### `OSMatesADB`
+
+ADB is the guest channel of an Android machine: a client of the adb protocol over one connection to the image's own
+adbd, with nothing of OSMates in the guest. `ADBConnection` carries the streams within bounds, `ADBShellReader` and
+`ADBSync` read shell v2 and file status, and `UIDump` reads `uiautomator`'s XML. `AndroidGuest` puts Application's
+`GuestAgent` port on them and answers that a feature is unavailable where Android has none. It depends on Application
+and Domain, and only the worker links it, which picks it by the machine's system
+([ADR-0297](adr/0297-androids-adbd-is-the-guest-channel.md)).
 
 ### `OSMatesVision`
 
