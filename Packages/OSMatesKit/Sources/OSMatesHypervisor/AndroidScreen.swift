@@ -173,4 +173,5 @@ final class TurnedDisplay: PresentedDisplay {
     var isDrawn: Bool { panel.isDrawn }
     var frameCount: Int { panel.frameCount }
     var pictureCount: Int { panel.pictureCount }
+    var turns: Bool { true }
 }

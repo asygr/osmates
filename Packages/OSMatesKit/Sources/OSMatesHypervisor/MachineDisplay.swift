@@ -30,6 +30,8 @@ protocol PresentedDisplay: AnyObject, Sendable {
     func read(maxPixelSize: Int) async -> CGImage?
     // An accelerated GPU's scanout, which the window presents through Metal; nil for a framebuffer the host has.
     var scanoutSource: (any ScanoutSource)? { get }
+    // Whether its guest may turn it on its side.
+    var turns: Bool { get }
 }
 
 extension PresentedDisplay {
@@ -38,6 +40,7 @@ extension PresentedDisplay {
     func read(maxPixelSize: Int) async -> CGImage? { await read() }
     var scanoutSource: (any ScanoutSource)? { nil }
     var pictureCount: Int { frameCount }
+    var turns: Bool { false }
 }
 
 extension VirtioGPU: PresentedDisplay {}
@@ -394,9 +397,9 @@ final class MachineDisplay: Sendable {
 
     // `change` goes in the same hold as the size.
     private func takeSize(width: Int, height: Int, isDrawn: Bool, along change: (inout State) -> Void = { _ in }) {
-        let (handler, isNew) = state.withLock { state -> ((@Sendable (Int, Int) -> Void)?, Bool) in
+        let (handler, isNew, turns) = state.withLock { state -> ((@Sendable (Int, Int) -> Void)?, Bool, Bool) in
             change(&state)
-            guard isDrawn || state.lastSize == nil else { return (nil, false) }
+            guard isDrawn || state.lastSize == nil else { return (nil, false, false) }
             state.lastSize = (width, height)
             state.lostScanout = nil
             if state.showsGPU {
@@ -404,12 +407,13 @@ final class MachineDisplay: Sendable {
             }
             let isNew = state.reportedSize.map { $0 != (width, height) } ?? true
             state.reportedSize = (width, height)
-            return (state.sizeChanged, isNew)
+            return (state.sizeChanged, isNew, state.gpu?.turns == true)
         }
         guard isNew else { return }
         // A turned screen has the rule's sides the other way round.
         let rule = DisplaySpec.engineLargest
-        guard rule.contains(width: width, height: height) || rule.contains(width: height, height: width) else {
+        guard rule.contains(width: width, height: height) || turns && rule.contains(width: height, height: width)
+        else {
             Self.logger.fault("The guest's display driver shows \(width) x \(height), outside the display rule")
             return
         }
