@@ -1,5 +1,6 @@
 import AppKit
 import CryptoKit
+import OSMatesADB
 import OSMatesAccessories
 import OSMatesApplication
 import OSMatesContracts
@@ -287,7 +288,12 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                 camera: CameraHosts.make(machine: id, logger: logger),
                 makeSecurityKey: SecurityKeys.maker(questions: securityKeyQuestions),
                 nestedVirtualization: HypervisorNestedVirtualization(), linearTextures: MetalLinearTextures(),
-                fastestScreenRate: fastestScreenRate, diskChangeFiles: FileDiskChangeFiles()),
+                fastestScreenRate: fastestScreenRate, diskChangeFiles: FileDiskChangeFiles(),
+                androidGuest: HypervisorEngine.GuestAgentEndpoint(
+                    port: AndroidGuest.port,
+                    connect: { connection, frozenTime in
+                        try await AndroidGuest.connect(over: connection, frozenTime: frozenTime)
+                    })),
         ])
         let guestAgents = Result { try GuestAgentPackages.load(from: resources) }.mapError { error in
             ServiceError.guestAgentUnavailable("The app's guest agents cannot be read: \(error)")

@@ -821,7 +821,7 @@ struct TunnelCalls: Sendable {
 }
 
 // At most `limit` callers inside at once; the others wait in order.
-final class Turnstile: Sendable {
+public final class Turnstile: Sendable {
     private struct State {
         var inside = 0
         var waiters: [CheckedContinuation<Void, Never>] = []
@@ -830,11 +830,11 @@ final class Turnstile: Sendable {
     private let limit: Int
     private let state = Mutex(State())
 
-    init(_ limit: Int) {
+    public init(_ limit: Int) {
         self.limit = limit
     }
 
-    func through<Result>(_ body: () async throws -> Result) async rethrows -> Result {
+    public func through<Result>(_ body: () async throws -> Result) async rethrows -> Result {
         await enter()
         defer { leave() }
         return try await body()

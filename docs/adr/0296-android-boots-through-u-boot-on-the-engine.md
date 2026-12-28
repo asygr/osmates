@@ -55,13 +55,12 @@ date: 2026-12-28
   suspends and restores.
 - There is no shared clipboard. Android's own monitor for emulators runs with `androidboot.qemu=1`, but the image's
   SELinux policy denies it a virtio socket, and it tries again ten times a second.
-- Bluetooth has no controller. Its app stops and starts every 25 seconds until Bluetooth is turned off in Android.
+- Bluetooth has no controller. Its app stops and starts every 25 seconds until Bluetooth is off, so OSMates turns it off
+  once ([ADR-0297](0297-androids-adbd-is-the-guest-channel.md)).
 - The scanout keeps its size when Android turns the screen. The guest names the rotation on its kernel console.
 - An OEM lock change lasts across a suspend, but not across a power off.
 - U-Boot is under GPL-2.0. A release that ships the binary has to offer its source; one that downloads it does not
   hand it out.
-- Messages that explain a missing guest agent still name FreeBSD. They need their own words before a person can have an
-  Android machine.
 
 ## Alternatives
 

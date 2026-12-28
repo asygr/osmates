@@ -216,9 +216,12 @@ extension VirtualMachineRunner {
                     "The guest agent connected again at \(Self.clock(connectedAt)): it or the guest restarted, \(fate)"
             }
             let fate =
-                isLinux
-                ? "and systemd ends its programs with it, \(program) included."
-                : "so \(program) may still run, but no agent follows it."
+                switch assignment?.spec.guestSystem {
+                case .linux: "and systemd ends its programs with it, \(program) included."
+                // adbd ends a program with the connection it was started on.
+                case .android: "which ended \(program)."
+                default: "so \(program) may still run, but no agent follows it."
+                }
             return "The guest agent connected again at \(Self.clock(connectedAt)): it restarted, \(fate)"
         }
         return "The guest agent no longer holds \(program)."
@@ -278,7 +281,7 @@ extension VirtualMachineRunner {
         refused: (String) -> ServiceError, refusingHostHolds: Bool = false
     ) async throws -> (agent: any GuestAgent, identity: GuestAgentIdentity)? {
         guard let machine else { throw ServiceError.workerNotReady(machineName) }
-        guard hasGuestAgent else { throw refused(GuestOperatingSystem.noGuestAgentReason) }
+        guard answersRequests else { throw refused(GuestOperatingSystem.noGuestAgentReason) }
         let deadline = guestNow + wait
         let steps = finishedConnectSteps
         while true {

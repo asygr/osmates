@@ -2879,10 +2879,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             throw ServiceError.invalidInput("\"\(GuestText.printable(user))\" is not an account name.")
         }
         // Its account takes the person's keys at its first boot; OSMates' key and the host key pin need the agent.
-        guard machine.operatingSystem.hasGuestAgent else {
-            throw ServiceError.sshUnavailable(
-                .ssh(.freeBSD(machine.name, user: machine.account.user)))
-        }
+        try Self.refuseSSHWithoutAgent(machine)
         try refuseWhileBusy(machine.id, name: machine.name)
         switch records[machine.id]?.status.state {
         case .starting?, .running?, .paused?:
@@ -2985,14 +2982,19 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     // A phone waits for an answer, so it is asked to come again instead of a minute's wait for cloud-init.
     private static let deviceSSH = SSHAccess.Timing(hostKeyWait: .seconds(15), pinsWhileSettingUp: false)
 
+    private static func refuseSSHWithoutAgent(_ machine: MachineConfiguration) throws {
+        switch machine.operatingSystem {
+        case .freeBSD: throw ServiceError.sshUnavailable(.ssh(.freeBSD(machine.name, user: machine.account.user)))
+        case .android: throw ServiceError.sshUnavailable(.ssh(.android(machine.name)))
+        case .linux, .macOS, .windows: break
+        }
+    }
+
     private func sshMachine(_ id: VirtualMachineID, as user: String?) async throws -> MachineConfiguration {
         guard let machine = try await lookUp(id.description).0 else {
             throw ServiceError.noSuchMachine(id.description)
         }
-        guard machine.operatingSystem.hasGuestAgent else {
-            throw ServiceError.sshUnavailable(
-                .ssh(.freeBSD(machine.name, user: machine.account.user)))
-        }
+        try Self.refuseSSHWithoutAgent(machine)
         if let user, !Self.isAccountName(user) {
             throw ServiceError.sshUnavailable(.ssh(.noAccount(user: GuestText.printable(user), machine: machine.name)))
         }
