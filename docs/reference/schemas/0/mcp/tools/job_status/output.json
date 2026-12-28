@@ -646,8 +646,7 @@
         "linux",
         "macOS",
         "windows",
-        "freeBSD",
-        "android"
+        "freeBSD"
       ],
       "type": "string"
     },
@@ -5553,27 +5552,6 @@
         "status"
       ],
       "title": "signedIn",
-      "type": "object"
-    },
-    {
-      "properties": {
-        "bytes": {
-          "minimum": 0,
-          "type": "integer"
-        },
-        "files": {
-          "type": "integer"
-        },
-        "job": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "bytes",
-        "files",
-        "job"
-      ],
-      "title": "installedApp",
       "type": "object"
     }
   ],

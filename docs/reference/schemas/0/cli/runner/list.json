@@ -152,8 +152,7 @@
         "linux",
         "macOS",
         "windows",
-        "freeBSD",
-        "android"
+        "freeBSD"
       ],
       "type": "string"
     }

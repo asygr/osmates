@@ -1276,11 +1276,6 @@
         "output": "schemas/0/mcp/tools/vm_info/output.json"
       },
       {
-        "input": "schemas/0/mcp/tools/vm_install_app/input.json",
-        "name": "vm_install_app",
-        "output": "schemas/0/mcp/tools/vm_install_app/output.json"
-      },
-      {
         "input": "schemas/0/mcp/tools/vm_list/input.json",
         "name": "vm_list",
         "output": "schemas/0/mcp/tools/vm_list/output.json"
