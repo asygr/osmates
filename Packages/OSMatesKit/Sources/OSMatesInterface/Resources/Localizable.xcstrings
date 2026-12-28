@@ -13527,6 +13527,16 @@
         }
       }
     },
+    "Choose the zip of a newer build. To go back after an update, revert to the snapshot from before it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn tệp zip của một bản dựng mới hơn. Để quay lại sau khi cập nhật, hãy khôi phục về snapshot trước lần cập nhật đó."
+          }
+        }
+      }
+    },
     "CLI" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -25209,6 +25219,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Khởi động từ tệp zip của một bản dựng Android công khai."
+          }
+        }
+      }
+    },
+    "The file holds Android build %@, and %@ runs the newer build %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The file holds Android build %1$@, and %2$@ runs the newer build %3$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp này chứa Android bản dựng %1$@, còn %2$@ chạy bản dựng mới hơn %3$@."
           }
         }
       }

@@ -271,7 +271,7 @@ import Testing
                 let kind: ProblemKind =
                     switch problem {
                     case .running, .updating: .temporary
-                    case .notAndroid, .sameBuild, .olderVersion, .olderSecurityPatch: .wrongInput
+                    case .notAndroid, .sameBuild, .olderVersion, .olderSecurityPatch, .olderBuild: .wrongInput
                     }
                 #expect(error.explanation.kind == kind, "\(problem)")
                 continue
