@@ -74,6 +74,10 @@ final class AndroidRun: Sendable {
     }
 
     func run(restoring: Bool) async throws {
+        // The worker's own, without which macOS holds a background process back (ADR-0053).
+        let activity = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical], reason: "Runs a virtual machine")
+        defer { ProcessInfo.processInfo.endActivity(activity) }
         let commands = logs.appending(path: "commands")
         unlink(commands.path)
         guard mkfifo(commands.path, 0o600) == 0 else { throw ProbeError.usage(String(cString: strerror(errno))) }
