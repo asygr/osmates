@@ -1064,6 +1064,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             let saved = suspensions?.held(at: SuspensionFiles(url: folder))?.suspension
             savedSound = saved?.frameworkSound
             spec.discController = saved?.discController
+            spec.cameraDevice = saved?.cameraDevice == true
         }
         return try await launch(spec, installation: nil, savedSound: savedSound)
     }

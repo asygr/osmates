@@ -2,7 +2,8 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// The machine's camera and the Mac's camera that feeds it, which apply at once (ADR-0198).
+// The machine's camera and the Mac's camera that feeds it, which apply at once (ADR-0198). Only a start gives an Android
+// machine its camera (ADR-0296).
 struct CameraSection: View {
     let model: MachineSettingsModel
 
@@ -16,9 +17,15 @@ struct CameraSection: View {
                     set: { on in Task { await model.setCamera(on) } })
             ) {
                 Text(MachineSettingsItem.camera.title)
-                Text(
-                    "A USB camera in Windows and Linux that shows what the Mac’s camera sees. macOS asks once whether OSMates may use the camera.",
-                    bundle: .module)
+                if model.configuration?.operatingSystem == .android {
+                    Text(
+                        "A camera in Android that shows what the Mac’s camera sees, from the machine’s next start. Turned off, it shows black at once. macOS asks once whether OSMates may use the camera.",
+                        bundle: .module)
+                } else {
+                    Text(
+                        "A USB camera in Windows and Linux that shows what the Mac’s camera sees. macOS asks once whether OSMates may use the camera.",
+                        bundle: .module)
+                }
             }
             .disabled(model.configuration == nil || model.applying.contains(.camera))
             .accessibilityIdentifier("settings.camera")

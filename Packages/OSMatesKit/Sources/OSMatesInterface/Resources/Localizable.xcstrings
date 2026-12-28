@@ -8847,6 +8847,16 @@
         }
       }
     },
+    "A camera in Android that shows what the Mac’s camera sees, from the machine’s next start. Turned off, it shows black at once. macOS asks once whether OSMates may use the camera." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera trong Android, hiển thị những gì camera của máy Mac thấy, từ lần khởi động sau của máy ảo. Khi tắt, camera chỉ còn màu đen ngay lập tức. macOS hỏi một lần xem OSMates có được dùng camera không."
+          }
+        }
+      }
+    },
     "A camera is named by its name or unique ID: 1 to 256 bytes without control characters, or default." : {
       "localizations" : {
         "vi" : {
@@ -30274,22 +30284,22 @@
         }
       }
     },
-    "Only Windows and Linux machines on the OSMates engine have a camera." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chỉ máy ảo Windows và Linux trên trình ảo hóa OSMates có camera."
-          }
-        }
-      }
-    },
     "Only Windows and macOS guests take files dragged across their window." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chỉ máy ảo Windows và macOS nhận tệp được kéo vào cửa sổ."
+          }
+        }
+      }
+    },
+    "Only Windows, Linux and Android machines on the OSMates engine have a camera." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ máy ảo Windows, Linux và Android trên trình ảo hóa OSMates có camera."
           }
         }
       }
@@ -42293,6 +42303,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy ảo"
+          }
+        }
+      }
+    },
+    "The machine gets the camera the next time it starts" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo có camera từ lần khởi động sau"
           }
         }
       }

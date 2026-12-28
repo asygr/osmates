@@ -37,6 +37,9 @@ public struct SnapshotRecord: Codable, Hashable, Sendable, Identifiable {
     public var disc: URL?
     // Nil only where it does not apply: without memory, on the engine, or without drives (ADR-0152).
     public var discController: Bool?
+    // Whether the Android run its memory was saved from had its camera's device, which its restore has too; nil had none
+    // (ADR-0296).
+    public var cameraDevice: Bool?
     // The firmware build whose firmware.fd the snapshot holds, which its revert and a clone of it take (ADR-0172).
     public var firmware: FirmwareRecord?
 

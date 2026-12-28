@@ -108,9 +108,11 @@ enum V4L2 {
     static let planeSize = 64
     static let mostPlanes = 8
 
-    // The camera's sizes and rates are the USB camera's (ADR-0198), and Motion JPEG its only format: Android's camera
-    // service takes no YUY2.
-    static let frames: [UVCFrame] = UVCFormats.all.first { $0.format == .mjpeg }?.frames ?? []
+    // The USB camera's sizes and rates (ADR-0198) that Android's camera service keeps, in Motion JPEG, as it takes no
+    // YUY2. It asks for each size and rate twice while the rest of Android starts, and a scan that ends late can stop
+    // that start (ADR-0296).
+    static let frames: [UVCFrame] = (UVCFormats.all.first { $0.format == .mjpeg }?.frames ?? [])
+        .filter { $0.width * $0.height <= 640 * 480 }
 
     // Frames a second at an interval of UVC's 100 ns units.
     static func rate(_ interval: UInt32) -> Int {

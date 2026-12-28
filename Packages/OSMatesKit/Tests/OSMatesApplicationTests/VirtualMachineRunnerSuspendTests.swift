@@ -81,6 +81,25 @@ import Testing
         #expect(suspensions.suspensions[place.url]?.guestTools == false)
     }
 
+    // What the run started with, not what the setting says by then (ADR-0296).
+    @Test(arguments: [true, false]) func recordsWhetherAnAndroidRunHadItsCamera(had: Bool) async throws {
+        var spec = self.spec
+        spec.boot = .firmware(
+            FirmwareBoot(
+                code: URL(filePath: "/firmware/code.fd"), variables: URL(filePath: "/machine/nvram.bin"),
+                processor: .standard))
+        spec.guestSystem = .android
+        spec.camera = CameraSettings(on: had)
+        let (runner, _, run, _) = try await running(spec)
+        try await runner.apply(.camera(!had))
+
+        let suspension = try await runner.suspend(keepingWindow: false)
+        await run.value
+
+        #expect(suspension.cameraDevice == (had ? true : nil))
+        #expect(suspensions.suspensions[place.url]?.cameraDevice == (had ? true : nil))
+    }
+
     var recordingMac: VirtualMachineSpec {
         var spec = spec
         spec.boot = .macOS(MacOSBoot(hardwareModel: URL(filePath: "/hw"), auxiliaryStorage: URL(filePath: "/aux")))

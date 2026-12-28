@@ -434,8 +434,8 @@ extension VirtualMachineSupervisor {
             snapshotName: drivers.snapshot.name)
     }
 
-    // A suspended machine resumes as it was saved: its seed stays, and its network, tools share, Rosetta and sound as the
-    // save had them (ADR-0064, ADR-0093 point 13, ADR-0134, ADR-0144 point 8).
+    // A suspended machine resumes as it was saved: its seed stays, and its network, tools share, Rosetta, sound and
+    // Android camera as the save had them (ADR-0064, ADR-0093 point 13, ADR-0134, ADR-0144 point 8, ADR-0296).
     private func start(
         _ machine: MachineConfiguration, _ plan: StartPlan, options: StartOptions, marked: AfterUpdate?,
         savedFirst: String?, drivers: WindowsDriverPass?, firmwareUpdate: JobID? = nil
@@ -466,6 +466,7 @@ extension VirtualMachineSupervisor {
             }
             spec.rosetta = suspension.rosetta
             spec.discController = suspension.discController
+            spec.cameraDevice = suspension.cameraDevice == true
             return try await launch(
                 spec, installation: nil, lock: library.machineLock(of: machine.id), opensWindow: options.opensWindow,
                 startNote: "Resumed from memory saved \(suspension.savedAt.formatted(.iso8601)).", afterUpdate: marked,

@@ -55,9 +55,13 @@ date: 2026-12-28
     device alone and passes over a USB one. It is written from the protocol's document and header, and does what that
     service needs: one stream of Motion JPEG, at the sizes and rates of
     [ADR-0198](0198-usb-camera-on-the-engine.md), in eight buffers behind a BAR. Its frames, the setting and the rule
-    for agents are ADR-0198's too. The device is always there, so the setting works while Android runs: off, the picture
-    is black and the Mac's camera stays closed.
-12. **The 2D GPU takes blob resources in the guest's memory**, on Android machines alone
+    for agents are ADR-0198's too.
+12. **A run has the camera's device only when it starts with the camera on**, which is not the default. The image's
+    camera service can stop Android's start when it finds a camera (see Consequences), and a camera that came later
+    would run into the same fault. Turned on, the camera is there from the next start. Turned off, the picture is black
+    and the Mac's camera closed at once, and the device goes at the next start. Saved memory records whether its run had
+    the device, and restores with the same devices whatever the setting says by then.
+13. **The 2D GPU takes blob resources in the guest's memory**, on Android machines alone
     (`VIRTIO_GPU_F_RESOURCE_BLOB`; VIRTIO 1.3, 5.7.6.8). Android's composer writes RGBA. Linux tells the GPU that every
     plain resource is BGRX, so red and blue came out swapped. For a blob, `SET_SCANOUT_BLOB` names the framebuffer's
     own format. The device copies what a scanout shows from the guest's pages at each flush. A blob that no scanout
@@ -79,9 +83,9 @@ date: 2026-12-28
 - An app sees one camera, on the back. The device's one V4L2 control, `LENS_FACING`, says so, as the service leaves out
   one that says external. An app that asks for a front camera finds none.
 - The camera's pictures are at most 640x480, a limit of the image. Its camera service reads
-  `/vendor/etc/external_camera_config.xml`, which the image doesn't have, and then takes 30 frames a second up to
-  640x480, 7.5 up to 1280x720 and 5 up to 1920x1080 (`ExternalCameraUtils.cpp`). It drops the camera's modes above
-  640x480, which run at 15 and 30.
+  `/vendor/etc/external_camera_config.xml`, which the image doesn't have, and then takes larger pictures only at
+  7.5 frames a second or fewer (`ExternalCameraUtils.cpp`). The device offers what the service keeps, 640x480 and
+  640x360 at 30 and 15.
 - The same missing file sets the sensor's orientation to 0, and the service asks the device for none. On an upright
   phone the image's own camera app stretches the picture. Apps that reckon with the orientation draw it right.
 - An OEM lock change lasts across a suspend, but not across a power off.

@@ -183,7 +183,7 @@ enum VirtioMediaFuzz {
         ioctl(&android, .getControls, [0, 1])
         ioctl(&android, .enumerateFormats, [0, 1])
         ioctl(&android, .enumerateFrameSizes, [0, V4L2.motionJPEG])
-        ioctl(&android, .enumerateFrameIntervals, [0, V4L2.motionJPEG, 1280, 720])
+        ioctl(&android, .enumerateFrameIntervals, [0, V4L2.motionJPEG, 640, 480])
         ioctl(&android, .setFormat, [1, 0, 640, 480, V4L2.motionJPEG])
         ioctl(&android, .setParameters, [1, 0, 0, 1, 30])
         ioctl(&android, .requestBuffers, [4, 1, 1])

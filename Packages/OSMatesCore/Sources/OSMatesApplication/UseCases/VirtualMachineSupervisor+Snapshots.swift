@@ -130,6 +130,7 @@ extension VirtualMachineSupervisor {
             snapshot.rosetta = includingMemory ? records[machine.id]?.spec.rosetta : nil
             snapshot.frameworkSound = includingMemory ? records[machine.id]?.spec.frameworkSound : nil
             snapshot.discController = includingMemory ? records[machine.id]?.spec.discController : nil
+            snapshot.cameraDevice = includingMemory && records[machine.id]?.spec.hasAndroidCamera == true ? true : nil
             do {
                 let taken = try await control.snapshot(
                     into: library.stagedSnapshot(snapshot, of: machine), includingMemory: includingMemory)
@@ -170,6 +171,7 @@ extension VirtualMachineSupervisor {
                     snapshot.networkPath = suspension.networkPath
                     snapshot.disc = machine.disc
                     snapshot.discController = suspension.discController
+                    snapshot.cameraDevice = suspension.cameraDevice
                 } else {
                     // A record that cannot be read does not say whether the agent flushed the disks.
                     snapshot.isCrashConsistent = held.suspension?.flushed != true
@@ -348,6 +350,7 @@ extension VirtualMachineSupervisor {
             }
             spec.rosetta = target.rosetta
             spec.discController = target.discController
+            spec.cameraDevice = target.cameraDevice == true
             spec.savedNetworkPath = target.networkPath
             status = try await launch(
                 spec, installation: nil, lock: lock, opensWindow: run?.opensWindow ?? true,

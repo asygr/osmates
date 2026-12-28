@@ -36,7 +36,7 @@ final class MachineCamera: CameraFrameSource, @unchecked Sendable {
 
     // Without `perform`, the Mac's camera starts and stops on a queue of the camera's own, which also ticks.
     init(
-        settings: CameraSettings, host: HypervisorEngine.CameraHost?,
+        settings: CameraSettings, isInGuest: Bool = true, host: HypervisorEngine.CameraHost?,
         report: @escaping @Sendable (MachineEvent) -> Void,
         now: @escaping @Sendable () -> Duration = MachineSound.uptime,
         perform: (@Sendable (@escaping @Sendable () -> Void) -> Void)? = nil
@@ -53,7 +53,7 @@ final class MachineCamera: CameraFrameSource, @unchecked Sendable {
             self.perform = { work in queue.async(execute: work) }
             self.queue = queue
         }
-        policy = CameraPolicy(setting: settings.on, access: host?.access() ?? .undetermined)
+        policy = CameraPolicy(setting: settings.on, access: host?.access() ?? .undetermined, isInGuest: isInGuest)
         if host == nil {
             policy.setHasCamera(false)
         }
