@@ -82,6 +82,12 @@ date: 2026-12-28
   `ro.boot.audio.tinyalsa.simulate_input` is set.
 - An app sees one camera, on the back. The device's one V4L2 control, `LENS_FACING`, says so, as the service leaves out
   one that says external. An app that asks for a front camera finds none.
+- With the camera on, Android's start can hang for about three and a half minutes. The image's camera provider reports
+  a new camera to `cameraserver` while it holds a lock, and `cameraserver` at once asks it a question that needs the
+  same lock (`addExternalCamera` and `getConcurrentCameraIds`, `ExternalCameraProvider.cpp`). It does so only if
+  `cameraserver` arrives before the provider has looked at the camera. Android's watchdog then restarts the system.
+- That hang came in 2 of 52 starts with the device there. The engine cannot rule it out. Its 30 answers to the
+  provider take 0.2 ms together, and `cameraserver` arrived 6 to 228 ms after the provider started.
 - The camera's pictures are at most 640x480, a limit of the image. Its camera service reads
   `/vendor/etc/external_camera_config.xml`, which the image doesn't have, and then takes larger pictures only at
   7.5 frames a second or fewer (`ExternalCameraUtils.cpp`). The device offers what the service keeps, 640x480 and
