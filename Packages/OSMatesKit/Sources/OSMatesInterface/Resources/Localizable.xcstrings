@@ -17954,6 +17954,16 @@
         }
       }
     },
+    "Download %@ of the newest build on the public build page of the Android Open Source Project." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tải về %@ của bản dựng mới nhất trên trang bản dựng công khai của Android Open Source Project."
+          }
+        }
+      }
+    },
     "Download Ahead" : {
       "localizations" : {
         "vi" : {
@@ -25311,6 +25321,16 @@
         }
       }
     },
+    "The verified boot data names the %@ partition, which OSMates does not check." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu khởi động đã xác minh nêu phân vùng %@ mà OSMates không kiểm tra."
+          }
+        }
+      }
+    },
     "The verified boot data of %@ does not match its signature." : {
       "localizations" : {
         "vi" : {
@@ -25407,6 +25427,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tệp zip trỏ đến một tệp nằm ngoài thư mục của nó."
+          }
+        }
+      }
+    },
+    "This Android build is older than OSMates runs. Its security patch is %@, and the oldest OSMates takes is %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This Android build is older than OSMates runs. Its security patch is %1$@, and the oldest OSMates takes is %2$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản dựng Android này cũ hơn các bản OSMates chạy được. Bản vá bảo mật của nó là %1$@, còn bản cũ nhất OSMates nhận là %2$@."
           }
         }
       }

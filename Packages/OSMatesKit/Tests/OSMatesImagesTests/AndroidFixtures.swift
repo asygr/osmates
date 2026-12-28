@@ -20,11 +20,17 @@ struct AndroidFixture {
     var hashed: [AndroidImage.Partition] = [.pvmfw, .vendorBoot]
     var hashtrees = AndroidImageReader.hashtrees
     var extraProperties: [(String, String)] = []
+    // More of vbmeta_system's descriptors.
+    var systemDescriptors: [Data] = []
 
     static let publishedZip = ProcessInfo.processInfo.environment["OSMATES_ANDROID_IMAGE_ZIP"]
 
     // The images of an unchanged fixture, made and signed once.
     static let whole = AndroidFixture().images()
+    // A build from before the partition: neither the zip nor its boot data has it.
+    static let withoutFirmware = AndroidFixture(build: "17000000", hashed: [.vendorBoot]).images().filter {
+        $0.key != .pvmfw
+    }
     static let trusted = AndroidSigner()
     // The same key laid out with another precomputed number, which makes it another to the reader.
     static let other = trusted.laidOutAnew()
@@ -96,7 +102,7 @@ struct AndroidFixture {
                 AndroidDescriptor.property(
                     "com.android.build.system.fingerprint", fingerprint(product: "generic_system")),
                 AndroidDescriptor.property("com.android.build.system.security_patch", securityPatch),
-            ] + tree(["product", "system", "system_ext"])
+            ] + tree(["product", "system", "system_ext"]) + systemDescriptors
         for (partition, descriptors) in [
             (AndroidImage.Partition.vbmeta, root), (.vbmetaSystem, system), (.vbmetaSystemDLKM, tree(["system_dlkm"])),
             (.vbmetaVendorDLKM, tree(["vendor_dlkm"])),
@@ -106,11 +112,11 @@ struct AndroidFixture {
         return images
     }
 
-    static func zip(_ images: [AndroidImage.Partition: Data]) -> Data {
+    static func zip(_ images: [AndroidImage.Partition: Data], deflated: Bool = true) -> Data {
         ZIPFixture(
             files: [ZIPFixture.File("android-info.txt", Data("config=phone\n".utf8))]
                 + AndroidImage.Partition.allCases.compactMap { partition in
-                    images[partition].map { ZIPFixture.File(partition.fileName, $0) }
+                    images[partition].map { ZIPFixture.File(partition.fileName, $0, deflated: deflated) }
                 }
         ).data()
     }

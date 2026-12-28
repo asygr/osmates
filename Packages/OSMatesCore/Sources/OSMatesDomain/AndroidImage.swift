@@ -6,6 +6,9 @@ public struct AndroidImage: Codable, Hashable, Sendable {
     public static let product = "aosp_cf_arm64_only_phone"
     // The Android versions OSMates knows, by the name the boot data gives, with their API levels.
     public static let apiLevels = ["17": 37]
+    // The security patch of the oldest build that was started here: the boot configuration names parts that older ones
+    // call something else (ADR-0298).
+    public static let oldestSecurityPatch = "2026-12-05"
 
     public var version: String
     public var build: String
@@ -25,8 +28,8 @@ public struct AndroidImage: Codable, Hashable, Sendable {
 
     public var apiLevel: Int? { Self.apiLevels[version] }
 
-    // The images of a zip that a machine needs, in the order they are checked: each is vouched for by one before it.
-    // A machine's userdata starts blank.
+    // The images of a zip that a machine's disk can hold, in the order they are checked: each is vouched for by one
+    // before it. A machine's userdata starts blank.
     public enum Partition: String, Codable, Hashable, Sendable, CaseIterable {
         case vbmeta
         case vbmetaSystem = "vbmeta_system"
@@ -39,6 +42,9 @@ public struct AndroidImage: Codable, Hashable, Sendable {
         case `super`
 
         public var fileName: String { "\(rawValue).img" }
+
+        // What every start reads. The others are needed only when the boot data names them.
+        public static let required: Set<Self> = [.vbmeta, .boot, .initBoot, .vendorBoot, .super]
     }
 
     public init(from decoder: any Decoder) throws {
@@ -112,6 +118,8 @@ public enum AndroidImageProblem: Codable, Hashable, Sendable, Error {
     case verificationOff(AndroidImage.Partition)
     // Nothing the signatures cover names it.
     case notCovered(AndroidImage.Partition)
+    // The signatures cover a partition OSMates would neither check nor write.
+    case notChecked(String)
     // The hashtrees the guest checks `super` with, by the partition inside it.
     case noHashtree(String)
     case changed(AndroidImage.Partition)
@@ -119,12 +127,15 @@ public enum AndroidImageProblem: Codable, Hashable, Sendable, Error {
     case otherProduct(String)
     case otherBuildType(String)
     case unknownVersion(String)
+    // By its security patch.
+    case tooOld(String)
     case missingFact
 
     // The child's line is checked again: its text goes into a sentence.
     var isPlain: Bool {
         switch self {
-        case .noHashtree(let name), .otherProduct(let name), .otherBuildType(let name), .unknownVersion(let name):
+        case .notChecked(let name), .noHashtree(let name), .otherProduct(let name), .otherBuildType(let name),
+            .unknownVersion(let name), .tooOld(let name):
             AndroidImage.isPlain(name)
         default: true
         }
@@ -160,6 +171,8 @@ extension AndroidImageProblem: Worded {
             words("\(partition.fileName) turns Android's verified boot off.")
         case .notCovered(let partition):
             words("The verified boot data says nothing of \(partition.fileName).")
+        case .notChecked(let name):
+            words("The verified boot data names the \(name) partition, which OSMates does not check.")
         case .noHashtree(let name): words("The verified boot data says nothing of the \(name) partition.")
         case .changed(let partition):
             words("\(partition.fileName) does not match the verified boot data: it was changed or is damaged.")
@@ -170,6 +183,12 @@ extension AndroidImageProblem: Worded {
             words("The file is a \(type) build of Android. OSMates runs the userdebug build.")
         case .unknownVersion(let version):
             words("The file holds Android \(version), which this version of OSMates does not know.")
+        case .tooOld(let patch):
+            words(
+                """
+                This Android build is older than OSMates runs. Its security patch is \(patch), and the oldest OSMates \
+                takes is \(AndroidImage.oldestSecurityPatch).
+                """)
         case .missingFact:
             words("The verified boot data does not name the image's Android version, build and security patch.")
         }
@@ -177,14 +196,24 @@ extension AndroidImageProblem: Worded {
 
     // With the creation that waits for another file, when one does.
     public func explanation(creation: String?, in words: Wording = .english) -> Explanation {
-        words.explanation(
-            stating: HostText(host: description(in: words)),
+        let problem = HostText(host: description(in: words))
+        let actions: [RecoveryAction] =
+            [.openPage(.androidBuilds)] + (creation.map { [.resumeCreation(name: $0, file: .androidImage)] } ?? [])
+        if case .tooOld = self {
+            return words.explanation(
+                stating: problem,
+                suggestion: """
+                    Download \(AndroidImage.archiveName) of the newest build on the public build page of the Android \
+                    Open Source Project.
+                    """,
+                actions: actions, kind: .wrongInput)
+        }
+        return words.explanation(
+            stating: problem,
             suggestion: """
                 Download \(AndroidImage.archiveName) from the public build page of the Android Open Source Project.
                 """,
-            actions: [.openPage(.androidBuilds)]
-                + (creation.map { [.resumeCreation(name: $0, file: .androidImage)] } ?? []),
-            kind: .wrongInput)
+            actions: actions, kind: .wrongInput)
     }
 }
 

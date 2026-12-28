@@ -708,17 +708,17 @@ public actor ImageCache: ImageProvider {
         progress(.unpacking)
         do {
             // Half for the zip's parts and half for the disk made of them.
-            let image = try await androidImageReader.unpack(file.handle, into: parts, limit: limit / 2).result()
+            let unpacked = try await androidImageReader.unpack(file.handle, into: parts, limit: limit / 2)
             guard try FileIdentity(file.handle.fileDescriptor) == before else {
                 throw ImageError.fileChanged(file.name)
             }
             let disk = staging.appending(path: Self.diskName)
-            try await onThreadOfItsOwn { try AndroidDisks.writeSystem(images: parts, to: disk) }
+            try await onThreadOfItsOwn { try AndroidDisks.writeSystem(unpacked.partitions, images: parts, to: disk) }
             try FileManager.default.removeItem(at: parts)
             try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: disk.path)
             let record = CacheRecord(
                 image: MachineTemplate.androidID, url: nil, name: file.name, digest: digest, downloadedAt: .now,
-                format: .raw, virtualSize: Self.size(of: disk), android: image)
+                format: .raw, virtualSize: Self.size(of: disk), android: unpacked.image)
             try JSONEncoder().encode(record).write(to: staging.appending(path: Self.recordName))
             try? FileManager.default.removeItem(at: entry)
             try FileManager.default.moveItem(at: staging, to: entry)

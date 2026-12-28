@@ -6,29 +6,20 @@ import OSMatesDomain
 // partitions, whose boot slots start alike and which an update replaces; the ones the host writes for this machine; and
 // the person's data. The bootloader reads the first two, and Android finds each partition by its name (ADR-0296).
 public enum AndroidDisks {
-    // The parts of the image, by the partition they fill.
-    public static let slotted = [
-        "boot", "init_boot", "pvmfw", "vbmeta", "vbmeta_system", "vbmeta_system_dlkm", "vbmeta_vendor_dlkm",
-        "vendor_boot",
-    ]
     // libavb reads this much of a metadata partition.
     public static let metadataSize: UInt64 = 64 << 10
 
-    // No file of these may exist. The holes of the sparse images stay holes.
-    public static func writeSystem(images: URL, to url: URL) throws {
-        func image(_ name: String) -> URL { images.appending(path: "\(name).img") }
-        var partitions: [PartitionedImage.Partition] = []
-        for name in slotted {
-            let content = PartitionedImage.Content.file(image(name))
-            let minimum = name.hasPrefix("vbmeta") ? metadataSize : 0
-            for slot in ["_a", "_b"] {
-                partitions.append(.init(name: name + slot, content: content, minimumSize: minimum))
+    // The partitions the image's reader named, each from its file in `images`. `url` may not exist. The holes of the
+    // sparse images stay holes.
+    public static func writeSystem(_ checked: Set<AndroidImage.Partition>, images: URL, to url: URL) throws {
+        var partitions = [PartitionedImage.Partition(name: "misc", content: .blank, minimumSize: 1 << 20)]
+        for partition in checked {
+            let content = PartitionedImage.Content.file(images.appending(path: partition.fileName))
+            let minimum = partition.rawValue.hasPrefix("vbmeta") ? metadataSize : 0
+            for slot in partition == .super ? [""] : ["_a", "_b"] {
+                partitions.append(.init(name: partition.rawValue + slot, content: content, minimumSize: minimum))
             }
         }
-        partitions += [
-            .init(name: "misc", content: .blank, minimumSize: 1 << 20),
-            .init(name: "super", content: .file(image("super"))),
-        ]
         try PartitionedImage(partitions: partitions.sorted { $0.name < $1.name }).write(to: url)
     }
 
