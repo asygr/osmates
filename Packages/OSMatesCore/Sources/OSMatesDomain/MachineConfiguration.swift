@@ -683,6 +683,8 @@ public struct ImageSource: Codable, Hashable, Sendable {
     public var linuxLocale: LinuxLocale?
     // What the image of an Android machine's system disk says of itself, which an update replaces (ADR-0298).
     public var android: AndroidImage?
+    // The snapshot saved before that update, until Android has started once since (ADR-0299).
+    public var androidSavedAs: UUID?
     // The Mac's Xcode that the template for Xcode work copied in (ADR-0179).
     public var xcode: XcodeApp?
 

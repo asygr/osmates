@@ -99,6 +99,23 @@ import Testing
         #expect(clone.source == machine.source)
     }
 
+    @Test func namesTheSnapshotBeforeAnUpdateUntilAndroidStarts() async throws {
+        _ = try await create()
+        await world.images.setAndroid(image(build: "17999998"))
+        _ = try await update()
+        await world.images.setAndroid(image(build: "17999999"))
+        // The first update never started, so the way back is still the snapshot before it.
+        let updated = try await update()
+        let spec = try await world.library.startSpec(for: updated)
+        #expect(spec.snapshotBeforeUpdate == "Before Android 17, build 17999998")
+
+        _ = try await world.run(updated)
+        try await world.supervisor.record(.signedIn(user: "Owner"), for: updated.id)
+        let started = try await world.library.machine(named: "phone")
+        #expect(started.source?.androidSavedAs == nil)
+        #expect(try await world.library.startSpec(for: started).snapshotBeforeUpdate == nil)
+    }
+
     @Test func refusesAnOlderAndroidAndTheSameOne() async throws {
         let machine = try await create()
         let refusals: [(AndroidImage, AndroidUpdateProblem)] = [

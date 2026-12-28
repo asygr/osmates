@@ -28,7 +28,10 @@ date: 2026-12-28
    that disk is blank. `osmatesd` makes both files empty and links no engine.
 4. **`osmates vm update-android` replaces `disk-2.img`** of a machine that is off, after a snapshot. The same build, an
    older version and an older security patch are refused, since an older Android can't read the data. The disk is
-   replaced before `config.json` says so, so an interrupted update is run again.
+   replaced before `config.json` says so, so an interrupted update is run again. `config.json` keeps the snapshot's ID
+   until Android has started once: a build can drop a part the machine's boot configuration names, and then its screen
+   restarts forever while `adbd` answers. Once a start has taken ten minutes, the window and `osmates vm info` say that
+   it hasn't finished, and name that snapshot. OSMates doesn't revert by itself, since the update may not be the cause.
 5. **A snapshot records the image** its `disk-2.img` holds. A revert and a clone of the snapshot take the record with
    the disk.
 6. **No account.** A user name, a password, SSH keys, shared folders, a locale and user-data are refused for Android,

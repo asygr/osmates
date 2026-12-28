@@ -245,8 +245,37 @@ public enum MachineWindowWords {
     public static let recorded = String(localized: "Recorded", bundle: .module)
     public static let recordedHelp = String(localized: "This session is recorded", bundle: .module)
 
+    public struct Warning: Hashable, Sendable {
+        public var sentence: String
+        public var offersSnapshots: Bool
+    }
+
+    // What the row under the toolbar says while the machine is on.
+    public static func warning(_ report: MachineReport) -> Warning? {
+        guard !report.state.isFinal else { return nil }
+        if let shortfall = report.memoryShortfall {
+            return Warning(sentence: memoryShort(shortfall), offersSnapshots: true)
+        }
+        return report.unfinishedStart.map {
+            Warning(sentence: startUnfinished($0), offersSnapshots: $0.snapshotBeforeUpdate != nil)
+        }
+    }
+
+    private static func startUnfinished(_ start: UnfinishedStart) -> String {
+        guard let snapshot = start.snapshotBeforeUpdate else {
+            return String(
+                localized:
+                    "Android hasn’t finished starting. If it stays like this, force it to stop and start it again.",
+                bundle: .module)
+        }
+        return String(
+            localized:
+                "Android hasn’t finished starting since its update. The snapshot “\(snapshot)” is from before the update.",
+            bundle: .module)
+    }
+
     // A macOS guest that an update inside it left less than half of the machine's memory (ADR-0177).
-    public static func memoryShort(_ shortfall: MacOSMemoryShortfall) -> String {
+    static func memoryShort(_ shortfall: MacOSMemoryShortfall) -> String {
         let usable = Formats.size(shortfall.usable)
         let configured = Formats.size(shortfall.configured)
         return String(

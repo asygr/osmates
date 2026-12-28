@@ -30,6 +30,8 @@ public actor VirtualMachineRunner {
         public var displayShownWithin: Duration
         // How long the window says the guest was asked to shut down, which it may decline (ADR-0048).
         public var shutDownRequestShown: Duration
+        // Past a start with the camera on, which can take four minutes (ADR-0296).
+        public var androidStartShown: Duration
         // How long a snapshot holds a running machine before the window and the machine's state say so, and how long
         // a shutdown waits for one before the guest's grace starts (ADR-0053).
         public var snapshotShownAfter: Duration
@@ -129,6 +131,7 @@ public actor VirtualMachineRunner {
             unresponsiveAfter: Duration = .seconds(30), agentUpdateWait: Duration = .seconds(180),
             pasteWait: Duration = .seconds(10), displayGuestStep: Duration = .seconds(10),
             displayShownWithin: Duration = .seconds(5), shutDownRequestShown: Duration = .seconds(120),
+            androidStartShown: Duration = .seconds(10 * 60),
             snapshotShownAfter: Duration = .seconds(1), snapshotWait: Duration = VirtualMachineRunner.snapshotWait,
             shutdownWatch: Duration = .seconds(20), windowsShutdownStall: Duration = .seconds(10 * 60),
             windowsShutdownCap: Duration = .seconds(2 * 60 * 60), waitDetailEvery: Duration = .seconds(60),
@@ -174,6 +177,7 @@ public actor VirtualMachineRunner {
             self.displayGuestStep = displayGuestStep
             self.displayShownWithin = displayShownWithin
             self.shutDownRequestShown = shutDownRequestShown
+            self.androidStartShown = androidStartShown
             self.snapshotShownAfter = snapshotShownAfter
             self.snapshotWait = snapshotWait
             self.shutdownWatch = shutdownWatch
@@ -490,6 +494,9 @@ public actor VirtualMachineRunner {
     // When the agent last answered and the guest last wrote, without the host's holds (ADR-0071).
     var quiet = GuestQuiet(startedAt: .now)
     private var notedSilentStart = false
+    // Since when Android has been starting, and what is said once that takes too long.
+    private var androidStartsSince: SuspendingClock.Instant = .now
+    private var unfinishedStart: UnfinishedStart?
     // The heartbeats of the connection `heartbeatConnection`, and when the one that waits for its reply went out.
     private var heartbeats: Task<Void, Never>?
     private var heartbeatConnection = 0
@@ -766,6 +773,7 @@ public actor VirtualMachineRunner {
             restarts.machineStarted(at: .now)
             quiet.started(at: guestNow)
             notedSilentStart = false
+            androidStartsSince = guestNow
             if isPoweredOff, !isForcingStop {
                 await forceStop()
             }
@@ -854,6 +862,8 @@ public actor VirtualMachineRunner {
                     // The machine maps the pointer by its own guess until the next agent reports (ADR-0226).
                     displayLayout.source = .device
                     displayLayout.layout = nil
+                    // A start that restarts over and over is still the first one.
+                    if observation.session?.user != nil { androidStartsSince = guestNow }
                     // The first session after it says loginScreen or signedIn, which osmatesd waits for.
                     observation.session = nil
                     restartedAt = .now
@@ -991,7 +1001,7 @@ public actor VirtualMachineRunner {
         guard !isShuttingDown else { return }
         await forEachResizing { await $0.guestResumed() }
         clockFellBehind()
-        await report(.running, detail: shutDownDetail)
+        await report(.running, detail: runningDetail)
         startClockStep()
         resumeReadinessCheck()
         await takeUpHeldDisplay()
@@ -1490,6 +1500,7 @@ public actor VirtualMachineRunner {
             report.shutdownWait = wait
             report.isShutDownUnanswered = request == .unanswered
             report.shutDownObstacle = obstacle
+            report.unfinishedStart = unfinishedStart
         }
         // osmatesd hears of the stop with the videos' files whole, and without a read of the machine that ended.
         if state.isFinal {
@@ -1571,17 +1582,18 @@ public actor VirtualMachineRunner {
         shownShutDownRequest == .unanswered && unansweredNotice != nil ? shutDownObstacle : nil
     }
 
-    var shutDownDetail: FailureReason? {
+    var runningDetail: FailureReason? {
         if shutDownRequest != nil { return FailureReason(Self.shutDownRequested) }
-        return unansweredNotice == nil ? nil : FailureReason(Self.shutDownUnanswered(because: shutDownObstacle))
+        if unansweredNotice != nil { return FailureReason(Self.shutDownUnanswered(because: shutDownObstacle)) }
+        return unfinishedStart.map { FailureReason($0.description) }
     }
 
-    // The state as it is, for a change in the person's Shut Down alone.
-    private func reportShutDownRequest() async {
+    // The state as it is, for a change in the person's Shut Down or in Android's start alone.
+    private func reportAgain() async {
         if let pauseReason {
             await report(.paused, detail: .hold(pauseReason))
         } else {
-            await report(.running, detail: shutDownDetail)
+            await report(.running, detail: runningDetail)
         }
     }
 
@@ -1617,7 +1629,7 @@ public actor VirtualMachineRunner {
             try await ask(machine)
         } catch {
             if wasUnanswered, !isShuttingDown {
-                await reportShutDownRequest()
+                await reportAgain()
             }
             throw error
         }
@@ -1626,7 +1638,7 @@ public actor VirtualMachineRunner {
         forgetUnansweredNotice()
         shutDownRequest = Task { [weak self] in await self?.followShutDownRequest() }
         isAboutToAsk = false
-        await reportShutDownRequest()
+        await reportAgain()
     }
 
     private func ask(_ machine: any RunningMachine) async throws {
@@ -1684,13 +1696,13 @@ public actor VirtualMachineRunner {
             await self?.endUnansweredNotice()
         }
         log(Self.shutDownUnanswered(because: obstacle))
-        await reportShutDownRequest()
+        await reportAgain()
     }
 
     private func endUnansweredNotice() async {
         unansweredNotice = nil
         guard state == .running || state == .paused, shutDownRequest == nil else { return }
-        await reportShutDownRequest()
+        await reportAgain()
     }
 
     // The window's Force Stop and osmatesd's power-off, as from a power cut. Virtualization's machine refuses a stop
@@ -2510,6 +2522,7 @@ public actor VirtualMachineRunner {
             observation.reportedUnresponsive = false
             return
         }
+        await noteUnfinishedStart()
         switch agent {
         case .ready(let agent, let identity) where agent.isConnected:
             beat(agent, identity)
@@ -2549,6 +2562,22 @@ public actor VirtualMachineRunner {
         log(
             "The guest wrote nothing to its disks and its agent never answered \(timing.guestAgentWait.spoken) after "
                 + "the start, with Secure Boot \(secureBoot).")
+    }
+
+    // adbd answers long before Android has started, and also when it never does.
+    private func noteUnfinishedStart() async {
+        guard unfinishedStart == nil, observation.session?.user == nil, let spec = assignment?.spec,
+            spec.guestSystem == .android, guestTime(since: androidStartsSince) >= timing.androidStartShown
+        else { return }
+        unfinishedStart = UnfinishedStart(snapshotBeforeUpdate: spec.snapshotBeforeUpdate)
+        await reportAgain()
+    }
+
+    private func noteFinishedStart() async {
+        assignment?.spec.snapshotBeforeUpdate = nil
+        guard unfinishedStart != nil else { return }
+        unfinishedStart = nil
+        await reportAgain()
     }
 
     // One heartbeat waits for its reply at a time, up to `heartbeatReplyDeadline`, and the next goes once it ended, so
@@ -2610,6 +2639,7 @@ public actor VirtualMachineRunner {
         observation.reportedUnresponsive = false
         let previous = observation.session
         observation.session = session
+        if session.user != nil, assignment?.spec.guestSystem == .android { await noteFinishedStart() }
         for event in Self.changes(from: previous, to: session) {
             await record(event)
             await follow(event)

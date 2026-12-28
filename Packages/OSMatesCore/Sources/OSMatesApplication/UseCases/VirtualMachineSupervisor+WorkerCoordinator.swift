@@ -570,6 +570,13 @@ extension VirtualMachineSupervisor: WorkerCoordinator {
             try? await library.recordWindowsDrivers(WindowsDriverRecord(report), of: id)
             endTurn(turn)
         }
+        if case .signedIn = event, record.spec.snapshotBeforeUpdate != nil {
+            records[id]?.spec.snapshotBeforeUpdate = nil
+            let turn = Turn(machine: id, kind: .settings)
+            await waitForTurn(turn)
+            try? await library.recordAndroidStarted(id)
+            endTurn(turn)
+        }
         // Only a change osmatesd recorded is one: a spec file's machine starts again from its file.
         if case .gpuPages(let fourKiB) = event {
             let turn = Turn(machine: id, kind: .settings)

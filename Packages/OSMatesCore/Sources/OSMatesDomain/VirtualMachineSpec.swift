@@ -89,6 +89,8 @@ public struct VirtualMachineSpec: Codable, Hashable, Sendable, Identifiable {
     public var basicDisplay: Bool?
     // The app's Windows driver set the worker installs once the agent answers, after the snapshot named (ADR-0114).
     public var windowsDriverPass: WindowsDriverPass?
+    // The snapshot osmatesd saved before an Android update that no start has finished since (ADR-0299).
+    public var snapshotBeforeUpdate: String?
     // Rosetta for Linux's share, for a Linux guest of Virtualization.framework; a spec file may leave it out, which is
     // none (ADR-0134).
     public var rosetta: Bool?

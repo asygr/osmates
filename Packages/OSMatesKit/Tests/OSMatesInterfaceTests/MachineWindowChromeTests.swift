@@ -88,6 +88,18 @@ import Testing
             subtitle(MachineReport(state: .running), transfer: "Copying from the guest") == "Copying from the guest")
     }
 
+    @Test func aStartThatDoesNotFinishOffersTheSnapshotOfItsUpdateAlone() {
+        var report = MachineReport(state: .running)
+        #expect(MachineWindowWords.warning(report) == nil)
+        report.unfinishedStart = UnfinishedStart()
+        #expect(MachineWindowWords.warning(report)?.offersSnapshots == false)
+        report.unfinishedStart?.snapshotBeforeUpdate = "Before Android 17"
+        #expect(MachineWindowWords.warning(report)?.offersSnapshots == true)
+        #expect(MachineWindowWords.warning(report)?.sentence.contains("“Before Android 17”") == true)
+        report.state = .stopped
+        #expect(MachineWindowWords.warning(report) == nil)
+    }
+
     @Test func theAnnouncementAndTheHelpTagSayWhatStaysWithTheMac() {
         #expect(
             MachineWindowWords.announcement(.keyboard, releasesWithChord: true, staysWithMac: .systemShortcuts)

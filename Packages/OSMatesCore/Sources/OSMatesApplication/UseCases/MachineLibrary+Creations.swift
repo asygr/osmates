@@ -344,14 +344,16 @@ extension MachineLibrary {
     }
 
     // The disk before its record: an update that ends between the two is done again.
-    public func updateAndroid(of machine: MachineConfiguration, to system: AndroidSystemDisk, named name: String)
-        async throws -> MachineConfiguration
-    {
+    public func updateAndroid(
+        of machine: MachineConfiguration, to system: AndroidSystemDisk, named name: String, savedAs snapshot: UUID
+    ) async throws -> MachineConfiguration {
         try await storing { try await store.replaceAndroidSystem(of: machine.id, with: system.url) }
         guard var current = try await machines().first(where: { $0.id == machine.id }) else {
             throw ServiceError.noSuchMachine(machine.name)
         }
         current.takeAndroid(Self.source(of: system, named: name))
+        // After two updates without a start, the snapshot of the Android that did start.
+        current.source?.androidSavedAs = machine.source?.androidSavedAs ?? snapshot
         try await storing { [current] in try await store.update(current) }
         return current
     }

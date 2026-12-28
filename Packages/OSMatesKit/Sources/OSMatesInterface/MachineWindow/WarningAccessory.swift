@@ -3,16 +3,16 @@ import OSMatesApplication
 import OSMatesDomain
 import OSMatesPresentation
 
-// Under the toolbar while a macOS guest can use less than half of the machine's memory, as its agent says, with Show
-// Snapshots, where the revert is (ADR-0177). The sentence wraps rather than truncates; fullScreenMinHeight keeps it in
-// full screen.
+// Under the toolbar while the guest has a problem that a revert may end, with Show Snapshots: a macOS guest that can
+// use less than half of the machine's memory (ADR-0177), or an Android that hasn't finished starting (ADR-0299). The
+// sentence wraps rather than truncates; fullScreenMinHeight keeps it in full screen.
 @MainActor
-public final class MemoryAccessory: NSTitlebarAccessoryViewController {
+public final class WarningAccessory: NSTitlebarAccessoryViewController {
     private let row = NSStackView()
     private let symbol = NSImageView()
     private let sentence = NSTextField(wrappingLabelWithString: "")
     private let snapshots = NSButton()
-    public private(set) var shortfall: MacOSMemoryShortfall?
+    public private(set) var warning: MachineWindowWords.Warning?
 
     // One line beside a default-size button, the height AppKit gives a bottom accessory.
     private static let height: CGFloat = 36
@@ -31,7 +31,7 @@ public final class MemoryAccessory: NSTitlebarAccessoryViewController {
         snapshots.target = target
         snapshots.action = #selector(MachineWindowActions.showSnapshots(_:))
         snapshots.setContentCompressionResistancePriority(.required, for: .horizontal)
-        snapshots.setAccessibilityIdentifier("memory.snapshots")
+        snapshots.setAccessibilityIdentifier("warning.snapshots")
         row.setViews([symbol, sentence, snapshots], in: .leading)
         row.orientation = .horizontal
         row.alignment = .centerY
@@ -41,7 +41,7 @@ public final class MemoryAccessory: NSTitlebarAccessoryViewController {
         row.frame = NSRect(x: 0, y: 0, width: 600, height: Self.height)
         row.setAccessibilityElement(true)
         row.setAccessibilityRole(.group)
-        row.setAccessibilityIdentifier("memory.accessory")
+        row.setAccessibilityIdentifier("warning.accessory")
         view = row
     }
 
@@ -50,9 +50,10 @@ public final class MemoryAccessory: NSTitlebarAccessoryViewController {
         nil
     }
 
-    public func show(_ shortfall: MacOSMemoryShortfall) {
-        self.shortfall = shortfall
-        sentence.stringValue = MachineWindowWords.memoryShort(shortfall)
+    public func show(_ warning: MachineWindowWords.Warning) {
+        self.warning = warning
+        sentence.stringValue = warning.sentence
+        snapshots.isHidden = !warning.offersSnapshots
         row.setAccessibilityLabel(sentence.stringValue)
         view.needsLayout = true
     }
@@ -60,7 +61,8 @@ public final class MemoryAccessory: NSTitlebarAccessoryViewController {
     // The sentence takes the width the symbol and the button leave, in as many lines as it needs.
     public override func viewDidLayout() {
         super.viewDidLayout()
-        let others = symbol.fittingSize.width + snapshots.fittingSize.width + row.spacing * 2
+        let button = snapshots.isHidden ? 0 : snapshots.fittingSize.width + row.spacing
+        let others = symbol.fittingSize.width + row.spacing + button
         let width = max(40, (row.bounds.width - row.edgeInsets.left - row.edgeInsets.right - others).rounded(.down))
         if abs(sentence.preferredMaxLayoutWidth - width) >= 1 {
             sentence.preferredMaxLayoutWidth = width

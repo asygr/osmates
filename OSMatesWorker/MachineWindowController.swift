@@ -52,8 +52,8 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     // While an agent drives the machine (ADR-0077 point 12), and its pointer over the display (ADR-0085).
     private var controlAccessory: ControlAccessory?
     private var viewedAccessory: ViewedAccessory?
-    // While a macOS guest can use less than half of the machine's memory (ADR-0177).
-    private var memoryAccessory: MemoryAccessory?
+    // While the guest has a problem that a revert may end (ADR-0177, ADR-0299).
+    private var warningAccessory: WarningAccessory?
     var agentPointer: AgentPointerOverlay? {
         didSet { followAgentPointer() }
     }
@@ -278,7 +278,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         followPage()
         followControl(container == nil ? nil : report.control)
         followViewers(report.viewers)
-        followMemory(report.state.isFinal ? nil : report.memoryShortfall)
+        followWarning(MachineWindowWords.warning(report))
         machineWindow.toolbar?.validateVisibleItems()
     }
 
@@ -305,24 +305,24 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
     }
 
-    private func followMemory(_ shortfall: MacOSMemoryShortfall?) {
-        guard let shortfall else {
-            if let accessory = memoryAccessory,
+    private func followWarning(_ warning: MachineWindowWords.Warning?) {
+        guard let warning else {
+            if let accessory = warningAccessory,
                 let index = machineWindow.titlebarAccessoryViewControllers.firstIndex(of: accessory)
             {
                 keepingContentSize { machineWindow.removeTitlebarAccessoryViewController(at: index) }
             }
-            memoryAccessory = nil
+            warningAccessory = nil
             return
         }
-        if let accessory = memoryAccessory {
-            if accessory.shortfall != shortfall {
-                keepingContentSize { accessory.show(shortfall) }
+        if let accessory = warningAccessory {
+            if accessory.warning != warning {
+                keepingContentSize { accessory.show(warning) }
             }
         } else {
-            let accessory = MemoryAccessory(target: self)
-            accessory.show(shortfall)
-            memoryAccessory = accessory
+            let accessory = WarningAccessory(target: self)
+            accessory.show(warning)
+            warningAccessory = accessory
             keepingContentSize { machineWindow.addTitlebarAccessoryViewController(accessory) }
         }
     }

@@ -1016,6 +1016,8 @@ extension VirtualMachineToolbox {
                         ? "\(guest: user)'s screen is locked"
                         : "\(guest: user) is signed in"
                             + (session.isLocked == nil ? " (the guest cannot tell whether the screen is locked)" : "")
+                } else if system == .android {
+                    "Android is still starting"
                 } else {
                     "nobody is signed in, and no login screen shows yet"
                 }

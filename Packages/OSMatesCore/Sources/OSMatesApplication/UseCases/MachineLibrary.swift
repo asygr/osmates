@@ -300,7 +300,12 @@ public actor MachineLibrary {
 
     // With a Windows machine's VM generation. Never provisioning: the creation's set-up boot used it (ADR-0080).
     public func startSpec(for machine: MachineConfiguration) async throws -> VirtualMachineSpec {
-        spec(for: try await withGeneration(withImageSize(machine)))
+        var spec = spec(for: try await withGeneration(withImageSize(machine)))
+        // One the person deleted, or left behind with a clone's source, isn't named.
+        if let saved = machine.source?.androidSavedAs {
+            spec.snapshotBeforeUpdate = try? await snapshots(of: machine).first { $0.id == saved }?.name
+        }
+        return spec
     }
 
     // A growth cut before the image grew never happened; one cut after it happened, and the guest is asked for it
@@ -1497,6 +1502,13 @@ public actor MachineLibrary {
         guard var current = try await machines().first(where: { $0.id == id }) else { return }
         current.windowsDrivers = record
         current.windowsDriversUndone = nil
+        try await storing { [current] in try await store.update(current) }
+    }
+
+    public func recordAndroidStarted(_ id: VirtualMachineID) async throws {
+        guard var current = try await machines().first(where: { $0.id == id }), current.source?.androidSavedAs != nil
+        else { return }
+        current.source?.androidSavedAs = nil
         try await storing { [current] in try await store.update(current) }
     }
 
