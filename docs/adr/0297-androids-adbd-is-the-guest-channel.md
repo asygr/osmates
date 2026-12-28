@@ -40,8 +40,9 @@ date: 2026-12-28
    after a pause, a snapshot and a sleep of the Mac, as other guests' clocks are. After a restore Android's clock was
    behind by the time the machine was suspended.
 10. **Shut Down runs `svc power shutdown`**, Android's own shutdown. On an Android 17 image it kept a setting written
-    just before it in five tries of five. `reboot -p`, which goes straight to init, lost it in two of three. The
-    engine cuts the power only after the machine's grace.
+    just before it in five tries of five. `reboot -p`, which goes straight to init, lost it in two of three. Android
+    refuses the command until it has started, so before that a process in the guest waits for the start and then
+    sends it. The engine cuts the power only after the machine's grace, also when Android never finishes starting.
 11. **Back, Home and recent apps are keys** of the virtio keyboard: `android-back`, `android-home` and `android-recents`
     are `KEY_BACK`, `KEY_HOMEPAGE` and `KEY_APPSELECT`, which Android's generic key layout maps. They go in order with
     other input and need no adbd. Another machine's keyboard refuses them.

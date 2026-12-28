@@ -263,9 +263,15 @@ public final class AndroidGuest: GuestAgent, GuestAgentUpdater {
     }
 
     // Through Android's own shutdown: `reboot -p` goes to init and loses settings written just before.
+    // Android refuses it until it has started, longer than the runner waits for a yes, so a process there waits instead.
     public func powerOff() async throws {
         do {
-            _ = try await shell.succeed("svc power shutdown")
+            _ = try await shell.succeed(
+                """
+                [ "$(getprop sys.boot_completed)" = 1 ] && exec svc power shutdown
+                setsid sh -c 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done; svc power shutdown' \
+                    </dev/null >/dev/null 2>&1 &
+                """)
         } catch  where !connection.isConnected {
             // It went down before the command said so.
         }

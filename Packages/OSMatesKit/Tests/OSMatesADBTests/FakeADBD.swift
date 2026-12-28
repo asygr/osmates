@@ -282,6 +282,7 @@ enum MacShell {
             esac
 
             """,
+            "setsid": "#!/usr/bin/perl\nuse POSIX;\nPOSIX::setsid();\nexec @ARGV;\n",
             "stat": "#!/bin/sh\nexec /usr/bin/stat -L -f %z \"$4\"\n",
             "dd": """
             #!/usr/bin/perl

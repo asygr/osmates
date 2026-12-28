@@ -182,6 +182,9 @@ extension VirtualMachineToolbox {
         ISO in a minute or two after the download; both sign in the same way.
         - Image `freebsd-15.1` is FreeBSD on the OSMates engine, without a guest agent: `vm_exec`, files and the \
         clipboard refuse it, so drive its console with the screen and input tools.
+        - In an Android machine `vm_exec` and files work as Android's `shell` user, never as root: `pm` and `am` manage \
+        apps, `logcat -d` prints the log, and `/sdcard` and `/data/local/tmp` take files. `vm_install_app` installs \
+        APK files. Its clipboard is out of reach, and `type_text` types US characters alone.
         - A creation that was interrupted goes on with `vm_create` and `resume`, or goes with `vm_delete`.
         - `vm_import` brings in a Windows 11 for Arm, Linux for Arm or macOS machine another Mac app made, which asks \
         the person for its path; `check` first says what stays behind and the preparation the person runs in the old \
@@ -236,20 +239,21 @@ extension VirtualMachineToolbox {
         one cmd's `start` opens; PowerShell's `Start-Process` does not keep it.
 
         ## Driving a desktop
-        - Read the controls first. In Windows, macOS and a Linux desktop, `screen_elements` lists the window with the \
-        focus as controls with roles, names, values, refs and boxes, which is exacter than pixels for buttons, \
-        fields, lists and menus; `element_action` invokes, toggles, expands, selects, sets a value or focuses one by \
-        its ref, without keys or clicks. A Linux element has no box in a GTK 4 app or on a Wayland desktop other \
-        than Hyprland, KDE Plasma 6 or the GNOME of image `ubuntu-26.04-desktop`: act on it by ref, or click what \
-        `screen_text` finds. Refs are new at every read; read again after the window changes, with `since` the last \
-        `readId` to list only what was added, removed or changed, whose unchanged elements keep their refs. A ref \
-        also lapses when the guest agent connects again, after 10 minutes with no element request, or once 4096 \
-        newer refs push it out. A window out of reach, elevated in Windows or another user's in macOS, lists as \
-        denied and a hung one as unresponsive, without their controls. Read \
-        `mode` `interactive` to act, and `skeleton` to find a region, then read it with `scope` `element` and its \
-        ref. A full read of a large window can come cut at 32 KiB, without a `readId`. macOS asks a person once per \
-        machine to allow OSMates Agent, and clones keep it; until then the call fails saying so, and you leave \
-        macOS's request on the screen to the person.
+        - Read the controls first. In Windows, macOS, a Linux desktop and Android, `screen_elements` lists the window \
+        with the focus as controls with roles, names, values, refs and boxes, which is exacter than pixels for \
+        buttons, fields, lists and menus; `element_action` invokes, toggles, expands, selects, sets a value or \
+        focuses one by its ref, without keys or clicks. In Android it taps the element, so it only invokes, toggles \
+        and focuses: type a value with `type_text` and scroll with `input_actions`. A Linux element has no box in a \
+        GTK 4 app or on a Wayland desktop other than Hyprland, KDE Plasma 6 or the GNOME of image \
+        `ubuntu-26.04-desktop`: act on it by ref, or click what `screen_text` finds. Refs are new at every read; read \
+        again after the window changes, with `since` the last `readId` to list only what was added, removed or \
+        changed, whose unchanged elements keep their refs. A ref also lapses when the guest agent connects again, \
+        after 10 minutes with no element request, or once 4096 newer refs push it out. A window out of reach, \
+        elevated in Windows or another user's in macOS, lists as denied and a hung one as unresponsive, without their \
+        controls. Read `mode` `interactive` to act, and `skeleton` to find a region, then read it with `scope` \
+        `element` and its ref. A full read of a large window can come cut at 32 KiB, without a `readId`. macOS asks a \
+        person once per machine to allow OSMates Agent, and clones keep it; until then the call fails saying so, and \
+        you leave macOS's request on the screen to the person.
         - Use the pointer, through `input_actions`, for drag and drop, drawing on a canvas, a game, and scrolling a \
         very long list to an item the controls do not list yet. Then check the result with `screen_capture`: the \
         result of a drag says only whether the screen changed, not where the item went.
