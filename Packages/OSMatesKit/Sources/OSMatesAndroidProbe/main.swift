@@ -7,8 +7,9 @@
 //        osmates-android-probe run <machine> <logs> [restore] [display=WxH] [network=shared|hostOnly] [open-bridge-port]
 // `prepare` writes a new machine folder: the bootloader's flash and the three disks; `configure` writes the machine's
 // own disk again. `run` prints what happens and reads commands, one a line, from <logs>/commands:
-//        shot <name> | tap <x> <y> | swipe <x> <y> <x> <y> | type <text> | shell <command> | install <apk> |
-//        port <vsock port> | forward <TCP port> | hold | go | stats | suspend | stop
+//        shot <name> | tap <x> <y> | swipe <x> <y> <x> <y> | type <text> | key <name> | shell <command> | install <apk> |
+//        port <vsock port> | forward <TCP port> | bridge <socket> | hold | go | stats | suspend | stop
+// `bridge` lets another program reach adbd at a Unix socket, as AndroidGuestLiveTests do.
 import Darwin
 import Foundation
 import OSMatesApplication
