@@ -892,7 +892,6 @@ public final class MachineSettingsModel {
         await enqueue(.setting(.clipboard(sharing)), field: .clipboard)
     }
 
-    // Windows and macOS guests take files dragged across their window; absent is on (ADR-0043, ADR-0243).
     public var offersDragAndDrop: Bool {
         configuration.map { DragAndDrop.takesFiles($0.operatingSystem) } == true
     }
