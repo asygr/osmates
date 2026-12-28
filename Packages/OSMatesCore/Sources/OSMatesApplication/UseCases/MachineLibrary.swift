@@ -36,6 +36,7 @@ public actor MachineLibrary {
     private var backupSwitch: Task<Void, Never>?
     private var bundlesStaging: [UUID: Task<Void, Never>] = [:]
     let defaultUser: String
+    let passwordRounds: Int
     // The Mac user's ID, which new Linux machines' accounts get, so that they own the Mac user's files in a share
     // (ADR-0082).
     let hostUserID: UInt32?
@@ -94,6 +95,7 @@ public actor MachineLibrary {
         macAccountPolicy: (any MacAccountPolicy)? = nil,
         catalog: [GuestImage] = GuestImage.catalog,
         offersAndroid: Bool = GuestOperatingSystem.offersAndroid,
+        passwordRounds: Int? = nil,
         host: HostCapacity,
         defaultUser: String,
         sshCommand: URL,
@@ -138,6 +140,7 @@ public actor MachineLibrary {
         self.macAccountPolicy = macAccountPolicy
         self.catalog = catalog
         templates = MachineTemplate.catalog(images: catalog, offersAndroid: offersAndroid)
+        self.passwordRounds = passwordRounds ?? LinuxPassword.rounds
         self.host = host
         self.defaultUser = defaultUser
     }
