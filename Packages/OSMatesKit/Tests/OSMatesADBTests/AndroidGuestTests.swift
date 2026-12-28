@@ -399,6 +399,26 @@ import Testing
         }
     }
 
+    @Test func aPowerOffWhileAndroidStartsIsTakenAndWaitsThere() async throws {
+        let folder = try Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (booted, off) = (folder.appending(path: "booted"), folder.appending(path: "off"))
+        let (guest, _) = try await Self.connect {
+            MacShell.service(
+                $0.replacing("getprop sys.boot_completed", with: "cat \(booted.path) 2>/dev/null")
+                    .replacing("svc power shutdown", with: "touch \(off.path)"))
+        }
+        try await guest.powerOff()
+        try await Task.sleep(for: .milliseconds(1500))
+        #expect(!FileManager.default.fileExists(atPath: off.path))
+        try Data("1\n".utf8).write(to: booted)
+        while !FileManager.default.fileExists(atPath: off.path) { try await Task.sleep(for: .milliseconds(20)) }
+
+        try FileManager.default.removeItem(at: off)
+        try await guest.powerOff()
+        #expect(FileManager.default.fileExists(atPath: off.path))
+    }
+
     @Test func aTunnelThatIsQuietAfterTheMacsEndCloses() async throws {
         let ended = Mutex(false)
         let (handle, _) = FakeADBD.start { _ in
