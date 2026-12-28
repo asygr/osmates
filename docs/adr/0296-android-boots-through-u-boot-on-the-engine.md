@@ -19,8 +19,8 @@ date: 2026-12-28
 
 ## Decision
 
-1. **U-Boot is the firmware**, in the engine's code flash, as Cuttlefish starts by default. It does verified boot, slots,
-   recovery and bootconfig, so the engine has no Android loader of its own and no file of the image changes.
+1. **U-Boot is the firmware**, in the engine's code flash, as Cuttlefish starts by default. It does verified boot,
+   slots, recovery and bootconfig, so the engine has no Android loader of its own and no file of the image changes.
 2. **Three disks**, sparse GPT files on virtio block devices (VIRTIO 1.3, 5.2), as Cuttlefish's are. `system` holds the
    image's partitions and `misc`, and an update replaces it. `instance` holds what the host writes for one machine: the
    bootloader's environment, the `bootconfig` partition with its own signed `vbmeta`, and `frp`. `data` holds
@@ -47,6 +47,9 @@ date: 2026-12-28
 9. **Nothing offers it yet.** No template, command or window makes an Android machine. `OSMatesAndroidProbe`, a
    development tool, makes the disks and runs the machine. The remote API and the reports have no word for Android, so
    they name no system for it or leave the machine out.
+10. **A place that stays put, off by default.** The GNSS service writes `CMD_GET_LOCATION` on `/dev/gnss1`, and the
+    host answers with one line, as AOSP's `FixLocationParser` reads it. The Mac's own location is not used: it needs
+    the location entitlement and a usage text in the worker, and the person's yes.
 
 ## Consequences
 
@@ -56,6 +59,11 @@ date: 2026-12-28
   SELinux policy denies it a virtio socket, and it tries again ten times a second.
 - Bluetooth has no controller. Its app stops and starts every 25 seconds until Bluetooth is turned off in Android.
 - The scanout keeps its size when Android turns the screen. The guest names the rotation on its kernel console.
+- Turning location off stops new places, and Android keeps the last one until it restarts. A guest started without a
+  place makes one up: its GNSS service reports 37.422, -122.084, in Mountain View, California (`MockLocation.cpp`). The
+  setting's text may only say that the Mac's location is not shared.
+- The microphone needs no value of its own in the bootconfig. The image's audio service reads the sound card unless
+  `ro.boot.audio.tinyalsa.simulate_input` is set.
 - An OEM lock change lasts across a suspend, but not across a power off.
 - U-Boot is under GPL-2.0, so a release that carries it has to offer its source.
 - Messages that explain a missing guest agent still name FreeBSD. They need their own words before a person can have an

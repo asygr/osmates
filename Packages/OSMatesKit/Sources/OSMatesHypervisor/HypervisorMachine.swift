@@ -645,7 +645,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
 
     private func consolePorts(of board: AndroidBoard) -> [VirtioConsole.Output] {
         let services = AndroidServices(
-            lock: board.lock,
+            lock: board.lock, location: board.location,
             reply: { [weak self] port, bytes in self?.virtioConsole?.receive(bytes, onPort: port.rawValue) },
             report: { [weak self] port, bytes in self?.virtioConsole?.offer(bytes, onPort: port.rawValue) })
         androidServices = services
@@ -1771,6 +1771,11 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
 
     public func soundStatus() async -> SoundStatus? {
         sound.status()
+    }
+
+    // Where an Android machine says it is (ADR-0296).
+    func setLocation(_ place: AndroidLocation?) {
+        androidServices?.set(place)
     }
 
     // MARK: - Security key (ADR-0199)

@@ -236,21 +236,29 @@ final class AndroidServices: Resettable, Sendable {
 
     private let lock: AndroidOemLock
     private let sensors: AndroidSensors
+    private let location: AndroidLocationService
     private let services: [AndroidConsole: AndroidService]
 
     init(
-        lock settings: AndroidOemLock.Settings, reply: @escaping @Sendable (AndroidConsole, Data) -> Void,
+        lock settings: AndroidOemLock.Settings, location place: AndroidLocation? = nil,
+        reply: @escaping @Sendable (AndroidConsole, Data) -> Void,
         report: @escaping @Sendable (AndroidConsole, Data) -> Void
     ) {
         lock = AndroidOemLock(settings: settings)
         sensors = AndroidSensors { report(.sensorsData, $0) }
+        location = AndroidLocationService(place: place) { report(.location, $0) }
         services = [
             .oemLock: lock.service { reply(.oemLock, $0) },
             .sensorsControl: sensors.service { reply(.sensorsControl, $0) },
         ]
     }
 
+    func set(_ place: AndroidLocation?) {
+        location.set(place)
+    }
+
     func output(of port: AndroidConsole) -> VirtioConsole.Output? {
+        if port == .location { return { [location] bytes in location.read(bytes) } }
         guard let service = services[port] else { return nil }
         return { bytes in service.read(bytes) }
     }
@@ -258,6 +266,7 @@ final class AndroidServices: Resettable, Sendable {
     // The device stays locked or unlocked; its sensor service asks again.
     func reset() {
         sensors.stop()
+        location.reset()
         for service in services.values {
             service.reset()
         }
@@ -281,6 +290,7 @@ struct AndroidBoard: Sendable {
     // The bytes the guest writes on a port; one without is dropped.
     var outputs: [AndroidConsole: VirtioConsole.Output] = [:]
     var lock = AndroidOemLock.Settings()
+    var location: AndroidLocation?
     // Cards whose link is down, before the machine's own. The image renames its first card for a modem, and gives the
     // second to no app: its connectivity overlay calls that network restricted.
     var spareNetworkCards = ["02:4f:53:4d:00:01", "02:4f:53:4d:00:02"].compactMap { MACAddress($0) }

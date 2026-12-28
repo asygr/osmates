@@ -1547,8 +1547,9 @@ These input surfaces have no fuzz target. The list includes features not yet imp
 - **Remote API formats**: pairing links in `OSMatesRemoteProtocol`, which no program of the Mac reads.
 - **Android machines** ([ADR-0296](adr/0296-android-boots-through-u-boot-on-the-engine.md)), which nothing in the app
   makes yet: virtio-blk requests (`VirtioBlock.swift`), the control messages of a console with several ports
-  (`VirtioConsole.swift`), the OEM lock's and the sensors' requests (`AndroidConsole.swift`), and a downloaded image's
-  sparse files (`AndroidDisks.swift`). Each needs a target before the app offers Android.
+  (`VirtioConsole.swift`), the OEM lock's and the sensors' requests (`AndroidConsole.swift`), the location's command
+  (`AndroidLocation.swift`), and a downloaded image's sparse files (`AndroidDisks.swift`). Each needs a target before
+  the app offers Android.
 
 ## Residual risks
 
