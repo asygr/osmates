@@ -324,10 +324,10 @@ func axis(_ code: UInt16, _ value: Int32) -> LinuxInputEvent { .absolute(code, v
         #expect(String(decoding: guest.configuration(1), as: UTF8.self) == "OSMates Keyboard")
         #expect(guest.configuration(0x10) == [], "no property")
         let keys = guest.configuration(0x11, 1)
-        for code: Int in [1, 30, 114, 115, 116, 158, 172, 248] {
+        for code: Int in [1, 30, 114, 115, 116, 158, 172, 248, 580] {
             #expect(keys[code / 8] & 1 << (code % 8) != 0, "\(code)")
         }
-        #expect(keys[0] & 1 == 0 && keys.count == 32)
+        #expect(keys[0] & 1 == 0 && keys.count == 73)
         #expect(guest.configuration(0x11, 0x11) == [0b111], "Num Lock, Caps Lock and Scroll Lock")
         #expect(guest.configuration(0x11, 0x14) == [0b11], "the guest repeats keys")
         #expect(guest.configuration(0x12, 0) == [], "no axis")

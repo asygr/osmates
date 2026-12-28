@@ -96,6 +96,12 @@ import Testing
         #expect(input.pointer == DisplayPoint(x: 10, y: 20))
     }
 
+    @Test func androidsButtonsAreKeys() async throws {
+        let buttons = [Key.androidBack, .androidHome, .androidRecents]
+        try await input().perform(buttons.map { .press(Keystroke($0)) }, sizes: Self.sizes)
+        #expect(keys() == ["158 down", "158 up", "172 down", "172 up", "580 down", "580 up"])
+    }
+
     @Test func aRightClickIsALongPress() async throws {
         let longest = Mutex(Duration.zero)
         let input = TouchInput(screens: screens.map(\.device), keyboard: keyboard.device) { pause in

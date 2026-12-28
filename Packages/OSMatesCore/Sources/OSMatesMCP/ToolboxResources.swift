@@ -144,9 +144,9 @@ extension VirtualMachineToolbox {
         ask the person in a sheet on the Mac; you get a link to it, or a text, and the same call again finds the same \
         question. Only the person answers, in OSMates. After Don't Allow OSMates does not ask again for 10 minutes. \
         `vm_list` says what you may do with each machine.
-        - Copies between the Mac and a machine (`vm_push`, `vm_pull`, `vm_run`'s copies), host files such as \
-        installation media, and deleting a machine you did not make ask each time, unless the person allowed copies \
-        in that folder. `vm_forward` asks the person for each request that adds a forward. A machine's shared folders \
+        - Copies between the Mac and a machine (`vm_push`, `vm_install_app`, `vm_pull`, `vm_run`'s copies), host files \
+        such as installation media, and deleting a machine you did not make ask each time, unless the person allowed \
+        copies in that folder. `vm_forward` asks the person for each request that adds a forward. A machine's shared folders \
         are part of the question, since programs and keys in the guest reach them. Running a program as an account \
         OSMates made counts as an administrator's.
         - One session drives a machine at a time. A change takes the machine's lease when it is free and each of your \
@@ -281,7 +281,9 @@ extension VirtualMachineToolbox {
         - `type_text` types on the guest's keyboard layout at about 40 characters a second, at most 30 seconds of \
         typing a call; `auto` pastes what that layout cannot type, and `method` `paste` handles any characters and \
         longer text. Write a long text to a file instead. On Windows, a letter or digit held with ctrl, alt or the \
-        Windows key goes to that letter on the guest's layout; other key names are US positions.
+        Windows key goes to that letter on the guest's layout; other key names are US positions. On Android the keys \
+        `android-back`, `android-home` and `android-recents` are the system's own buttons; `back` is Backspace there \
+        too.
         - Enter a Windows product key only when the user gives one for vm_create; never run slmgr or changepk, or \
         change a key, yourself. A clone of a Windows machine is another PC to Windows and needs its own license.
         - A Windows machine's first cold start after an OSMates update with a new set of Windows drivers installs \
