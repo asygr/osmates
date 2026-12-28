@@ -69,6 +69,15 @@ import Testing
         #expect(driver.offeredFeatures & 0b111 == 0, "no size, ports or emergency write")
     }
 
+    // FEATURES_OK does not stick for such a driver, which sets DRIVER_OK all the same.
+    @Test func aDriverThatClaimsPortsTheDeviceNeverOfferedGetsNone() {
+        driver.start(features: VirtioPCIFunction.version1 | VirtioConsole.multiport, queueSizes: [16, 16])
+        #expect(driver.common(0x14, width: 1) == 7, "DRIVER_OK without FEATURES_OK")
+        #expect(device.negotiatedFeatures == VirtioPCIFunction.version1)
+        send("still here")
+        #expect(transmitted.withLock { String(decoding: $0, as: UTF8.self) } == "still here")
+    }
+
     // Linux's hvc console spins until each write comes back, so it comes back on the notifying thread.
     @Test func passesOnWhatTheGuestWritesAtOnce() {
         start()

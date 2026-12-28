@@ -245,12 +245,15 @@ import Testing
         #expect(try colors() == Array(repeating: Self.blue, count: 8))
     }
 
-    @Test func aDriverWithoutTheFeatureGetsNoBlobs() {
+    // Not taken, or claimed of a device that never offered it.
+    @Test(arguments: [true, false]) func aDriverWithoutTheFeatureGetsNoBlobs(offered: Bool) {
         let driver = VirtioDriver()
-        let gpu = Self.device(on: driver)
+        let gpu = Self.device(on: driver, blobs: offered)
         driver.attach(gpu)
-        #expect(driver.offeredFeatures & VirtioGPU.blobFeature != 0)
-        driver.start(features: VirtioPCIFunction.version1 | VirtioGPU.edidFeature, queueSizes: [16, 16])
+        #expect((driver.offeredFeatures & VirtioGPU.blobFeature != 0) == offered)
+        driver.start(
+            features: VirtioPCIFunction.version1 | VirtioGPU.edidFeature | (offered ? 0 : VirtioGPU.blobFeature),
+            queueSizes: [16, 16])
         let page = driver.allocate(32)
         let request =
             VirtioGPURequests.header(0x010C) + VirtioGPURequests.words(1, 1, 2, 1)

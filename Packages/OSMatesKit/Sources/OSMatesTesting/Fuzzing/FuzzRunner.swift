@@ -38,6 +38,7 @@ public enum FuzzRunner {
     // One input in the test process, as OSMATES_FUZZ_REPLAY asks, under `make fuzz`'s limit for one input.
     public static func replay(_ target: FuzzTarget, file: URL) throws {
         let bytes = [UInt8](try Data(contentsOf: file))
+        target.prepare()
         let watchdog = FuzzWatchdog(
             target: target.name, seconds: FuzzCampaign.inputSeconds(of: target, fuzzing: true), marker: nil)
         watchdog.start()
@@ -166,6 +167,7 @@ final class FuzzSession: Sendable {
     }
 
     func fuzz() {
+        target.prepare()
         watchdog.start()
         switch campaign.engine {
         case .libfuzzer: LibFuzzerDriver.run(self)

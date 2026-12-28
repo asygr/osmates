@@ -103,46 +103,50 @@ enum AndroidImageFuzz {
         }
     }
 
-    static let target = FuzzTarget(
-        name: "android-image", maximumSize: 2048,
-        words: [0, 1, 2, 4, 8, 12, 28, 32, 64, 256, 4096, 65_536, UInt64(UInt32.max), UInt64.max],
-        tokens: ["AVB0", "AVBf", "sha256", "boot", "pvmfw"].map { Array($0.utf8) } + [
-            [0xC1, 0xCA], [0xC2, 0xCA], [0xC3, 0xCA],
-        ],
-        seeds: seeds
-    ) { bytes in
-        var input = FuzzInput(bytes)
-        let key = AndroidFixture.trusted
-        switch input.choice(4) {
-        case 0:
-            var descriptors = descriptors
-            input.patch(&descriptors, regions: [0..<descriptors.count])
-            let image = key.metadata(Data(descriptors))
-            _ = try? AndroidBootData(of: .vbmeta, in: image, hasFooter: false, trusting: key.digest)
-        case 1:
-            var image = boot
-            let start = AndroidFixture().content(.boot).count
-            input.patch(&image, regions: [start..<start + 256, image.count - 64..<image.count])
-            _ = try? AndroidBootData(of: .boot, in: Data(image), hasFooter: true, trusting: key.digest)
-        case 2:
-            var image = sparse
-            input.patch(&image, regions: [0..<28, 0..<image.count])
-            var rest = Data(image)[...]
-            let source = ByteSource { count in
-                defer { rest = rest.dropFirst(count) }
-                return rest.isEmpty ? nil : Data(rest.prefix(count))
-            }
-            guard let reader = try? AndroidSparseReader(source, largest: largest) else { return }
-            guard reader.size <= largest else { fatalError("android-image: a sparse image past its bound") }
-            try? reader.expand { data, offset in
-                guard offset + UInt64(data.count) <= reader.size else {
-                    fatalError("android-image: a write past the sparse image")
+    static let target: FuzzTarget = {
+        var target = FuzzTarget(
+            name: "android-image", maximumSize: 2048,
+            words: [0, 1, 2, 4, 8, 12, 28, 32, 64, 256, 4096, 65_536, UInt64(UInt32.max), UInt64.max],
+            tokens: ["AVB0", "AVBf", "sha256", "boot", "pvmfw"].map { Array($0.utf8) } + [
+                [0xC1, 0xCA], [0xC2, 0xCA], [0xC3, 0xCA],
+            ],
+            seeds: seeds
+        ) { bytes in
+            var input = FuzzInput(bytes)
+            let key = AndroidFixture.trusted
+            switch input.choice(4) {
+            case 0:
+                var descriptors = descriptors
+                input.patch(&descriptors, regions: [0..<descriptors.count])
+                let image = key.metadata(Data(descriptors))
+                _ = try? AndroidBootData(of: .vbmeta, in: image, hasFooter: false, trusting: key.digest)
+            case 1:
+                var image = boot
+                let start = AndroidFixture().content(.boot).count
+                input.patch(&image, regions: [start..<start + 256, image.count - 64..<image.count])
+                _ = try? AndroidBootData(of: .boot, in: Data(image), hasFooter: true, trusting: key.digest)
+            case 2:
+                var image = sparse
+                input.patch(&image, regions: [0..<28, 0..<image.count])
+                var rest = Data(image)[...]
+                let source = ByteSource { count in
+                    defer { rest = rest.dropFirst(count) }
+                    return rest.isEmpty ? nil : Data(rest.prefix(count))
                 }
+                guard let reader = try? AndroidSparseReader(source, largest: largest) else { return }
+                guard reader.size <= largest else { fatalError("android-image: a sparse image past its bound") }
+                try? reader.expand { data, offset in
+                    guard offset + UInt64(data.count) <= reader.size else {
+                        fatalError("android-image: a write past the sparse image")
+                    }
+                }
+            default:
+                readBuild(&input)
             }
-        default:
-            readBuild(&input)
         }
-    }
+        target.prepare = { _ = (AndroidFixture.trusted, boot, builds) }
+        return target
+    }()
 
     static var seeds: [FuzzSeed] {
         ["descriptors", "footer", "sparse"].enumerated().map { index, label in
