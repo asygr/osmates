@@ -8,6 +8,7 @@ struct ProbeOptions {
     var opensBridgePort = false
     var display = DisplaySpec(width: 720, height: 1280)
     var density = 320
+    var recordedBuild: String?
     var properties: [String: String] = [:]
 
     init(_ words: some Sequence<String>) throws {
@@ -24,6 +25,7 @@ struct ProbeOptions {
                 let size = value.split(separator: "x").compactMap { Int($0) }
                 guard size.count == 2 else { throw ProbeError.usage(word) }
                 display = DisplaySpec(width: size[0], height: size[1])
+            case "recorded-build": recordedBuild = value
             case "density":
                 guard let number = Int(value) else { throw ProbeError.usage(word) }
                 density = number

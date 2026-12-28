@@ -1,4 +1,6 @@
 import Foundation
+import OSMatesAndroidDisks
+import OSMatesDomain
 
 @testable import OSMatesHypervisor
 
@@ -8,11 +10,15 @@ struct MachineFolder {
     static let dataSize: UInt64 = 16 << 30
 
     let url: URL
+    // A machine a library made (LibraryTrial.swift), whose disks have other names.
+    var bundle: MachineBundle? {
+        url.pathExtension == MachineBundle.pathExtension ? MachineBundle(url: url) : nil
+    }
 
     var firmware: URL { url.appending(path: "firmware.fd") }
     var variables: URL { url.appending(path: "nvram.bin") }
-    var system: URL { url.appending(path: "system.img") }
-    var instance: URL { url.appending(path: "instance.img") }
+    var system: URL { bundle?.dataDisk(2) ?? url.appending(path: "system.img") }
+    var instance: URL { bundle?.dataDisk(3) ?? url.appending(path: "instance.img") }
     var data: URL { url.appending(path: "disk.img") }
     var saved: URL { url.appending(path: "saved") }
 

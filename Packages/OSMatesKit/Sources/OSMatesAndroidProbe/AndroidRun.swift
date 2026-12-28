@@ -24,8 +24,8 @@ final class AndroidRun: Sendable {
         self.folder = folder
         self.logs = logs
         try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
-        let boot = FirmwareBoot(code: folder.firmware, variables: folder.variables, processor: .standard)
-        let spec = VirtualMachineSpec(
+        var boot = FirmwareBoot(code: folder.firmware, variables: folder.variables, processor: .standard)
+        var spec = VirtualMachineSpec(
             id: Self.id,
             name: "android", cpuCount: MachineFolder.cpuCount, memorySize: MachineFolder.memorySize,
             boot: .firmware(boot),
@@ -39,11 +39,17 @@ final class AndroidRun: Sendable {
                     macAddress: ProbeNetwork.macAddress)
             },
             display: options.display, serialConsoleLog: logs.appending(path: "uart.log"), guestSystem: .android)
+        if let bundle = folder.bundle {
+            let (network, log) = (spec.network, spec.serialConsoleLog)
+            spec = try await LibraryTrial.spec(of: bundle)
+            guard case .firmware(let own) = spec.boot else { throw ProbeError.usage("the machine has no firmware") }
+            (boot, spec.network, spec.serialConsoleLog) = (own, network, log)
+        }
         try spec.validate()
         let ports = options.opensBridgePort ? [] : GuestOperatingSystem.android.closedPorts
         let network: ProbeNetwork? =
             if let mode = options.network {
-                try await ProbeNetwork(mode: mode, machine: Self.id, closing: ports)
+                try await ProbeNetwork(mode: mode, machine: spec.id, closing: ports)
             } else { nil }
         self.network = network
         let started = started
@@ -65,7 +71,8 @@ final class AndroidRun: Sendable {
             network: network.map { network in .init(link: network.link, rebind: { _ in network.link }) },
             serialPortID: DeviceIdentifiers.serialPort, consoleLogs: uart,
             engineRevision: "android-probe", macOS: HostMacOS(ProcessInfo.processInfo.operatingSystemVersion),
-            android: board)
+            // Without a board of the probe's, the engine writes the settings disk as it does in the worker.
+            android: folder.bundle == nil ? board : nil)
     }
 
     func run(restoring: Bool) async throws {
