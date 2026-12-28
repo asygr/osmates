@@ -100,12 +100,13 @@ import Testing
     @Test(arguments: ScreenTurn.allCases) func thePictureAndThePointsTurnTheSameWay(_ turn: ScreenTurn) throws {
         let panel = (width: 3, height: 5)
         let pixels: [UInt8] = (0..<panel.width * panel.height).flatMap { [UInt8($0), 0, 0, 0xFF] }
+        let provider = try #require(CGDataProvider(data: Data(pixels) as CFData))
         let image = try #require(
             CGImage(
                 width: panel.width, height: panel.height, bitsPerComponent: 8, bitsPerPixel: 32,
                 bytesPerRow: panel.width * 4, space: CGColorSpaceCreateDeviceRGB(),
                 bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
-                provider: try #require(CGDataProvider(data: Data(pixels) as CFData)), decode: nil,
+                provider: provider, decode: nil,
                 shouldInterpolate: false, intent: .defaultIntent))
         let upright = try #require(AndroidScreen.upright(image, from: turn))
         let size = turn.turned(panel)
