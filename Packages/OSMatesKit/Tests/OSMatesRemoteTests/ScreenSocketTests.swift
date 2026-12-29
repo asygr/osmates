@@ -329,6 +329,21 @@ import Testing
         await listener.close()
     }
 
+    @Test func whatTheViewerSendsToAWorkerThatWentIsNoFaultOfTheViewer() throws {
+        let channel = EmbeddedChannel()
+        channel.connect(to: try SocketAddress(ipAddress: "127.0.0.1", port: 1), promise: nil)
+        let worker = FakeViewChannel()
+        let socket = ScreenSocket(channel: channel, worker: worker)
+        try channel.pipeline.syncOperations.addHandler(ScreenSocketHandler(socket))
+        worker.viewerLeavesUnread()
+        try channel.writeInbound(WebSocketFrame(fin: true, opcode: .binary, data: ByteBuffer(bytes: [0x45, 1])))
+        while let frame = try channel.readOutbound(as: WebSocketFrame.self) { #expect(frame.opcode == .ping) }
+        socket.end(.machineStopped)
+        var close = try #require(try channel.readOutbound(as: WebSocketFrame.self))
+        #expect(close.data.readInteger() == ScreenClose.machineStopped.rawValue)
+        channel.embeddedEventLoop.advanceTime(by: .seconds(2))
+    }
+
     @Test func aViewerThatClosesEndsTheWorkersSide() async throws {
         let listener = try await listen()
         let (client, worker) = try await opened(listener)
