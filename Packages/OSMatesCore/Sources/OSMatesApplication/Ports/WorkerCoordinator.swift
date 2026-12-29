@@ -41,6 +41,8 @@ public protocol WorkerCoordinator: Sendable {
         async throws
     // Starts the render server of a run with 3D, which ends with `worker` at the latest (ADR-0254).
     func startRenderServer(worker: Int32, for id: VirtualMachineID) async throws -> LaunchedRenderServer
+    // Starts the network of a VPN Compatible run, which ends with `worker` at the latest (ADR-0300).
+    func startNetworkHelper(worker: Int32, for id: VirtualMachineID) async throws -> LaunchedNetworkHelper
     // The 32-byte tpmKey of the machine of its current worker `worker` (ADR-0260 point 16).
     func tpmKey(worker: Int32, for id: VirtualMachineID) async throws -> Data
     // The marks a run on the engine of a roaming machine goes on from, nil where it marks none (ADR-0260 point 18).

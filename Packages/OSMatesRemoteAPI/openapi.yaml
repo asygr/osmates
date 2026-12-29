@@ -2964,7 +2964,7 @@ components:
         kind:
           anyOf:
             - type: string
-              enum: [sharedWithMac, network, hostOnlyNetwork, everything, allowedSites, nothing]
+              enum: [sharedWithMac, vpnCompatible, network, hostOnlyNetwork, everything, allowedSites, nothing]
             - type: string
         name: { type: string, description: A network's own. }
         title: { type: string, description: "The Mac's words, for a kind the client doesn't know." }

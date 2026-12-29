@@ -820,8 +820,8 @@
                 "valueName": "mac-port[:[guest-address:]guest-port][/udp]"
               },
               {
-                "abstract": "nat, shared:<name> or host-only:<name>. Default: nat.",
-                "discussion": "Machines on a shared network reach each other, this Mac and the internet; on a host-only network, each other and this Mac. It counts from the machine's first start: the creation itself runs on nat.",
+                "abstract": "nat, vpn-compatible, shared:<name> or host-only:<name>. Default: nat.",
+                "discussion": "vpn-compatible is for a Mac whose VPN cuts machines off: connections go out as this Mac's own, slower, and this Mac can't reach the machine at its address. Machines on a shared network reach each other, this Mac and the internet; on a host-only network, each other and this Mac. It counts from the machine's first start: the creation itself runs on nat, or on vpn-compatible when that is the network.",
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "option",
@@ -2522,8 +2522,8 @@
                 "valueName": "memory"
               },
               {
-                "abstract": "nat, shared:<name> or host-only:<name>.",
-                "discussion": "Machines on a shared network reach each other, this Mac and the internet. On a host-only network, they reach each other and this Mac only. A name is one kind, and a name another machine uses with the other kind is refused. The machine keeps its MAC address. When osmatesd restarts, machines on either kind lose their connection for a few seconds and get new addresses. When the route this Mac takes to the internet changes, as a VPN turns on or off, machines on a shared network lose their connection for a few seconds and keep their addresses.",
+                "abstract": "nat, vpn-compatible, shared:<name> or host-only:<name>.",
+                "discussion": "vpn-compatible is for a Mac whose VPN cuts machines off: connections go out as this Mac's own, slower, and this Mac can't reach the machine at its address. Machines on a shared network reach each other, this Mac and the internet. On a host-only network, they reach each other and this Mac only. A name is one kind, and a name another machine uses with the other kind is refused. The machine keeps its MAC address. When osmatesd restarts, machines on either kind lose their connection for a few seconds and get new addresses. When the route this Mac takes to the internet changes, as a VPN turns on or off, machines on a shared network lose their connection for a few seconds and keep their addresses.",
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "option",

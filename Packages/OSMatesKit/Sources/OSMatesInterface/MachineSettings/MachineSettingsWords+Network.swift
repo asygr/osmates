@@ -4,15 +4,20 @@ import OSMatesPresentation
 
 // The Network, Sharing, Snapshots and Agents panes' words.
 extension MachineSettingsWords {
-    static func reach(of mode: NetworkSpec.Mode?) -> String {
-        switch mode {
-        case nil:
+    static func reach(of kind: MachineSettingsModel.NetworkKind) -> String {
+        switch kind {
+        case .nat:
             String(
                 localized: "It reaches the internet through this Mac, and this Mac reaches it at its address.",
                 bundle: .module)
-        case .shared?:
+        case .vpnCompatible:
+            String(
+                localized:
+                    "For when a VPN on this Mac cuts the machine off: its connections go out as this Mac’s own. They are slower, and this Mac can’t reach the machine at its address.",
+                bundle: .module)
+        case .named(.shared):
             String(localized: "Machines on it reach each other, this Mac and the internet.", bundle: .module)
-        case .hostOnly?:
+        case .named(.hostOnly):
             String(localized: "Machines on it reach each other and this Mac, not the internet.", bundle: .module)
         }
     }

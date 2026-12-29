@@ -105,6 +105,10 @@ import Testing
                 "OSMates.app/Contents/Helpers/OSMatesWorker.app/Contents/Helpers/RenderServer.app/Contents",
                 workerMinimum
             ),
+            (
+                "OSMates.app/Contents/Helpers/OSMatesWorker.app/Contents/Helpers/NetworkHelper.app/Contents",
+                workerMinimum
+            ),
         ] {
             let contents = folder.appending(path: path)
             try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)

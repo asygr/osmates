@@ -81,7 +81,7 @@ extension VirtualMachineRunner {
         switch attachment {
         case .nat?: true
         case .vmnet(let spec, .worker, _)?: spec.followsUplink
-        case .vmnet(_, .daemon, _)?, nil: false
+        case .vpnCompatible?, .vmnet(_, .daemon, _)?, nil: false
         }
     }
 

@@ -583,8 +583,8 @@ public struct EgressStatus: Codable, Hashable, Sendable {
     public var run: EgressRunState?
     // An allowlist on a run whose network is off waits for a restart by OSMates.
     public var restartNeeded: Bool
-    // A Virtualization.framework run, whose path its policy picks again at the next start; an engine run is filtered
-    // on every start.
+    // `EgressPath.followsPolicy`: the policy picks the path again at the next start; other runs are filtered on every
+    // start.
     public var pathFollowsPolicy: Bool
     // Flows and names since the run began; zero on a direct run, whose frames never reach OSMates.
     public var allowed: Int

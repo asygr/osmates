@@ -2,7 +2,6 @@ import Darwin
 import Foundation
 import OSMatesApplication
 import OSMatesDomain
-import Security
 import os
 
 // virglrenderer's render server, which runs each Venus context's Vulkan driver, and each Direct3D context's, in a
@@ -65,19 +64,8 @@ public struct RenderServer: Equatable, Sendable {
 
     // macOS confines each program by its own signature, and starts one without the entitlement unconfined.
     public var isConfined: Bool {
-        Self.claims(executable, ["com.apple.security.app-sandbox", "com.apple.security.inherit"])
-            && slots.allSatisfy { Self.claims($0, ["com.apple.security.app-sandbox"]) }
-    }
-
-    private static func claims(_ program: URL, _ entitlements: [String]) -> Bool {
-        var code: SecStaticCode?
-        var information: CFDictionary?
-        guard SecStaticCodeCreateWithPath(program as CFURL, [], &code) == errSecSuccess, let code,
-            SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &information)
-                == errSecSuccess,
-            let claimed = (information as? [CFString: Any])?[kSecCodeInfoEntitlementsDict] as? [String: Any]
-        else { return false }
-        return entitlements.allSatisfy { claimed[$0] as? Bool == true }
+        ConfinedProgram.claims(executable, ["com.apple.security.app-sandbox", "com.apple.security.inherit"])
+            && slots.allSatisfy { ConfinedProgram.claims($0, ["com.apple.security.app-sandbox"]) }
     }
 
     // In a process group of its own, which its contexts' processes start in.
@@ -99,7 +87,7 @@ public struct RenderServer: Equatable, Sendable {
         Self.logger.notice(
             "The render server of slot \(slot + 1, privacy: .public) runs as process \(pid, privacy: .public)")
         return LaunchedRenderServer(
-            identifier: RenderServerIdentifier(process: pid, startedAt: startedAt), socket: socket)
+            identifier: HelperProcess(process: pid, startedAt: startedAt), socket: socket)
     }
 
     // Removes what the slot's container holds, from inside its sandbox, as no other program may enter it.
@@ -119,55 +107,24 @@ public struct RenderServer: Equatable, Sendable {
     }
 
     private func spawn(_ program: URL, _ arguments: [String], key: String?, inheriting socket: Int32?) throws -> pid_t {
-        var actions: posix_spawn_file_actions_t?
-        posix_spawn_file_actions_init(&actions)
-        defer { posix_spawn_file_actions_destroy(&actions) }
-        // The server logs to the system log; only its socket goes across.
-        posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0)
-        posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, "/dev/null", O_WRONLY, 0)
-        posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0)
-        if let socket {
-            posix_spawn_file_actions_addinherit_np(&actions, socket)
+        do {
+            // The server logs to the system log; only its socket goes across.
+            return try ConfinedProgram.spawn(
+                program, arguments, environment: environment(key: key), descriptors: socket.map { [$0: $0] } ?? [:])
+        } catch {
+            throw RenderServerError.spawn(error.code.rawValue)
         }
-        posix_spawn_file_actions_addchdir(&actions, "/")
-        var attributes: posix_spawnattr_t?
-        posix_spawnattr_init(&attributes)
-        defer { posix_spawnattr_destroy(&attributes) }
-        posix_spawnattr_setflags(
-            &attributes,
-            Int16(POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK))
-        posix_spawnattr_setpgroup(&attributes, 0)
-        var everySignal = sigset_t()
-        sigfillset(&everySignal)
-        posix_spawnattr_setsigdefault(&attributes, &everySignal)
-        var noSignal = sigset_t()
-        sigemptyset(&noSignal)
-        posix_spawnattr_setsigmask(&attributes, &noSignal)
-        let environment = environment(key: key).sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
-        var pid: pid_t = 0
-        let result = withCStrings([program.path] + arguments) { argv in
-            withCStrings(environment) { envp in
-                posix_spawn(&pid, program.path, &actions, &attributes, argv, envp)
-            }
-        }
-        guard result == 0 else { throw RenderServerError.spawn(result) }
-        return pid
     }
 
     // On a thread of its own: a process source gets no event for a server that is exiting as the source is registered.
     private static func reap(_ server: pid_t) {
-        Thread.detachNewThread {
-            var status: Int32 = 0
-            while waitpid(server, &status, 0) < 0 {
-                guard errno == EINTR else { return }
-            }
-            logger.notice("Render server \(server, privacy: .public) exited, \(describe(status), privacy: .public)")
+        ConfinedProgram.reap(server) { status in
+            logger.notice("Render server \(server, privacy: .public) exited, \(status, privacy: .public)")
         }
     }
 
     static func describe(_ status: Int32) -> String {
-        let signal = status & 0x7F
-        return signal == 0 ? "status \((status >> 8) & 0xFF)" : "signal \(signal)"
+        ConfinedProgram.describe(status)
     }
 }
 
@@ -220,7 +177,7 @@ public struct BundledRenderServerLauncher: RenderServerLauncher {
 
     // By their programs' names: the group's number may be another program's once the server ended, and an update moves
     // the bundle of one that runs.
-    public func end(_ launched: RenderServerIdentifier) {
+    public func end(_ launched: HelperProcess) {
         let group = ProcessStart.group(launched.process)
         if let leader = group[launched.process], leader != launched.startedAt { return }
         let programs = ([server.executable] + server.slots).map(\.lastPathComponent)
@@ -229,7 +186,7 @@ public struct BundledRenderServerLauncher: RenderServerLauncher {
         }
     }
 
-    private static func isRunning(_ server: RenderServerIdentifier) -> Bool {
+    private static func isRunning(_ server: HelperProcess) -> Bool {
         ProcessStart.isRunning(server.process, startedAt: server.startedAt)
     }
 
@@ -238,15 +195,4 @@ public struct BundledRenderServerLauncher: RenderServerLauncher {
         let length = proc_name(process, &name, UInt32(name.count))
         return String(decoding: name.prefix(Int(max(length, 0))).map(UInt8.init(bitPattern:)), as: UTF8.self)
     }
-}
-
-// The strings as a NULL-terminated array of C strings for the length of `body`.
-private func withCStrings<T>(_ strings: [String], _ body: ([UnsafeMutablePointer<CChar>?]) -> T) -> T {
-    let pointers = strings.map { strdup($0) } + [nil]
-    defer {
-        for pointer in pointers {
-            free(pointer)
-        }
-    }
-    return body(pointers)
 }

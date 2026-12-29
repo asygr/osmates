@@ -62,13 +62,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "OSMates connects ssh in your terminal and editor to your machines, and connects to the Macs you pair with this one."
+            "value" : "OSMates connects ssh in your terminal and editor to your machines, connects to the Macs you pair with this one, and carries the connections of VPN Compatible machines to devices on your network."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OSMates kết nối ssh trong Terminal và trình soạn thảo của bạn với các máy ảo, và kết nối với các máy Mac bạn ghép đôi với máy này."
+            "value" : "OSMates kết nối ssh trong Terminal và trình soạn thảo của bạn với các máy ảo, kết nối với các máy Mac bạn ghép đôi với máy này, và chuyển kết nối của các máy ảo dùng mạng Tương thích VPN tới thiết bị trong mạng của bạn."
           }
         }
       }

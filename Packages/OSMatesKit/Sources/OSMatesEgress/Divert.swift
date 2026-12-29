@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import OSMatesApplication
 import OSMatesDomain
 import Synchronization
 
@@ -46,13 +47,37 @@ struct UpstreamConnector: Sendable {
         })
 }
 
-// A listener a family on the Mac's address of the port's network, which takes only the connections its filter
-// diverted, and hands each to the DNS stream or the HTTP relay.
+// The listeners of a network whose TCP/IP stack is not the Mac's, in the program that has it (ADR-0300).
+public struct DivertedStreams: Sendable {
+    // Takes what to call with each listener's port and family, and with each connection a listener took.
+    public var start:
+        @Sendable (
+            _ listening: @escaping @Sendable (_ port: UInt16, _ ipv6: Bool) -> Void,
+            _ accepted: @escaping @Sendable (any HostStream) -> Void
+        ) -> Void
+    public var stop: @Sendable () -> Void
+
+    public init(
+        start:
+            @escaping @Sendable (
+                _ listening: @escaping @Sendable (_ port: UInt16, _ ipv6: Bool) -> Void,
+                _ accepted: @escaping @Sendable (any HostStream) -> Void
+            ) -> Void,
+        stop: @escaping @Sendable () -> Void
+    ) {
+        self.start = start
+        self.stop = stop
+    }
+}
+
+// A listener a family on the Mac's address of the port's network, or the ones its own stack has, which takes only the
+// connections its filter diverted, and hands each to the DNS stream or the HTTP relay.
 final class DivertListeners: @unchecked Sendable {
     private weak var filter: EgressFilter?
     private let generation: Int
     private let queue = DispatchQueue(label: "com.osmates.egress.divert")
     private let listeners: [NWListener]
+    private let streams: DivertedStreams?
     // On `queue` only, as every handler's end is.
     private var connections: [ObjectIdentifier: any DivertedConnection] = [:]
     private(set) var isStopped = false
@@ -77,6 +102,7 @@ final class DivertListeners: @unchecked Sendable {
         }
         guard !listeners.isEmpty else { return nil }
         self.listeners = listeners.map(\.0)
+        streams = nil
         for (listener, ipv6) in listeners {
             listener.stateUpdateHandler = { [weak self, weak listener] state in
                 guard let self, case .ready = state, let port = listener?.port?.rawValue else { return }
@@ -87,9 +113,23 @@ final class DivertListeners: @unchecked Sendable {
         }
     }
 
+    init(filter: EgressFilter, streams: DivertedStreams, generation: Int) {
+        self.filter = filter
+        self.generation = generation
+        self.streams = streams
+        listeners = []
+        streams.start(
+            { [weak filter] port, ipv6 in filter?.listenerReady(port: port, ipv6: ipv6, generation: generation) },
+            { [weak self] stream in
+                guard let self else { return stream.close(reset: true) }
+                self.queue.async { self.accept(stream) }
+            })
+    }
+
     // The listeners close, and every connection they took ends at once, before this returns.
     func stop() {
         for listener in listeners { listener.cancel() }
+        streams?.stop()
         queue.sync {
             isStopped = true
             let open = connections.values
@@ -99,26 +139,34 @@ final class DivertListeners: @unchecked Sendable {
     }
 
     private func accept(_ connection: NWConnection) {
-        guard !isStopped, let filter, case .hostPort(let host, let port) = connection.endpoint,
-            let address = IPAddress(Self.text(of: host)),
-            let entry = filter.divertEntry(guest: HostAddress(address), port: port.rawValue)
-        else {
-            connection.forceCancel()
-            return
+        guard case .hostPort(let host, let port) = connection.endpoint, let address = IPAddress(Self.text(of: host))
+        else { return connection.forceCancel() }
+        accept(connection, from: HostAddress(address), port: port.rawValue)
+    }
+
+    private func accept(_ stream: any HostStream) {
+        let guest = HostAddress(stream.peer.address)
+        let port = stream.peer.port
+        let connection = HandedConnection(stream) { [weak filter] in filter?.resetDiverted(guest: guest, port: port) }
+        accept(connection, from: guest, port: port)
+    }
+
+    private func accept(_ connection: any GuestConnection, from guest: HostAddress, port: UInt16) {
+        guard !isStopped, let filter, let entry = filter.divertEntry(guest: guest, port: port) else {
+            return connection.end(reset: true)
         }
-        let guest = HostAddress(address)
         let handler: any DivertedConnection
         switch entry.kind {
         case .dns:
             handler = DNSStream(connection: connection, filter: filter) { [weak self] id in self?.forget(id) }
         case .http:
             handler = HTTPRelay(
-                connection: connection, entry: entry, guest: guest, guestPort: port.rawValue, filter: filter,
+                connection: connection, entry: entry, guest: guest, guestPort: port, filter: filter,
                 connector: .guarded
             ) { [weak self] id in self?.forget(id) }
         case .credential:
             handler = CredentialRelay(
-                connection: connection, entry: entry, guest: guest, guestPort: port.rawValue, filter: filter,
+                connection: connection, entry: entry, guest: guest, guestPort: port, filter: filter,
                 connector: .guarded
             ) { [weak self] id in self?.forget(id) }
         case .revocation:
@@ -156,14 +204,14 @@ protocol DivertedConnection: AnyObject {
 final class DNSStream: DivertedConnection, @unchecked Sendable {
     static let idle = DispatchTimeInterval.seconds(10)
 
-    private let connection: NWConnection
+    private let connection: any GuestConnection
     private weak var filter: EgressFilter?
     private let ended: @Sendable (ObjectIdentifier) -> Void
     private var buffer: [UInt8] = []
     private var queue: DispatchQueue?
     private var idleTimer: DispatchWorkItem?
 
-    init(connection: NWConnection, filter: EgressFilter, ended: @escaping @Sendable (ObjectIdentifier) -> Void) {
+    init(connection: any GuestConnection, filter: EgressFilter, ended: @escaping @Sendable (ObjectIdentifier) -> Void) {
         self.connection = connection
         self.filter = filter
         self.ended = ended
@@ -171,24 +219,18 @@ final class DNSStream: DivertedConnection, @unchecked Sendable {
 
     func start(on queue: DispatchQueue) {
         self.queue = queue
-        connection.stateUpdateHandler = { [weak self] state in
-            switch state {
-            case .failed, .cancelled: self?.end()
-            default: break
-            }
-        }
-        connection.start(queue: queue)
+        connection.begin(on: queue) { [weak self] in self?.end() }
         receive()
     }
 
     private func receive() {
         armIdle()
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 65535) { [weak self] data, _, isComplete, error in
+        connection.receive(upTo: 65535) { [weak self] data, isComplete, error in
             guard let self else { return }
             if let data { self.buffer += data }
             self.answerWhole()
             if isComplete || error != nil {
-                self.connection.cancel()
+                self.connection.end(reset: false)
             } else {
                 self.receive()
             }
@@ -203,21 +245,21 @@ final class DNSStream: DivertedConnection, @unchecked Sendable {
             buffer.removeFirst(2 + length)
             filter?.answerStream(message) { [connection] answer in
                 let framed = [UInt8(answer.count >> 8 & 0xFF), UInt8(answer.count & 0xFF)] + answer
-                connection.send(content: Data(framed), completion: .idempotent)
+                connection.send(Data(framed)) { _ in }
             }
         }
     }
 
     private func armIdle() {
         idleTimer?.cancel()
-        let item = DispatchWorkItem { [weak self] in self?.connection.cancel() }
+        let item = DispatchWorkItem { [weak self] in self?.connection.end(reset: false) }
         idleTimer = item
         queue?.asyncAfter(deadline: .now() + Self.idle, execute: item)
     }
 
     func cancel() {
         idleTimer?.cancel()
-        connection.forceCancel()
+        connection.end(reset: true)
     }
 
     private func end() {
@@ -230,7 +272,7 @@ final class DNSStream: DivertedConnection, @unchecked Sendable {
 // upstream connection to the address the guest asked opens only after the first passes, and responses come back
 // untouched. A refusal resets both ways.
 final class HTTPRelay: DivertedConnection, @unchecked Sendable {
-    private let guestConnection: NWConnection
+    private let guestConnection: any GuestConnection
     private var upstream: NWConnection?
     private let entry: DivertEntry
     private let guest: HostAddress
@@ -251,7 +293,8 @@ final class HTTPRelay: DivertedConnection, @unchecked Sendable {
     private var guestFinished = false
 
     init(
-        connection: NWConnection, entry: DivertEntry, guest: HostAddress, guestPort: UInt16, filter: EgressFilter,
+        connection: any GuestConnection, entry: DivertEntry, guest: HostAddress, guestPort: UInt16,
+        filter: EgressFilter,
         connector: UpstreamConnector, ended: @escaping @Sendable (ObjectIdentifier) -> Void
     ) {
         guestConnection = connection
@@ -265,13 +308,7 @@ final class HTTPRelay: DivertedConnection, @unchecked Sendable {
 
     func start(on queue: DispatchQueue) {
         self.queue = queue
-        guestConnection.stateUpdateHandler = { [weak self] state in
-            switch state {
-            case .failed, .cancelled: self?.end(reset: false)
-            default: break
-            }
-        }
-        guestConnection.start(queue: queue)
+        guestConnection.begin(on: queue) { [weak self] in self?.end(reset: false) }
         // Refused before the guest's first byte is read.
         guard connector.permits(entry.remote) else { return end(reset: true) }
         readGuest()
@@ -279,8 +316,7 @@ final class HTTPRelay: DivertedConnection, @unchecked Sendable {
 
     private func readGuest() {
         readingGuest = true
-        guestConnection.receive(minimumIncompleteLength: 1, maximumLength: 65536) {
-            [weak self] data, _, isComplete, error in
+        guestConnection.receive(upTo: 65536) { [weak self] data, isComplete, error in
             guard let self, !self.isEnded else { return }
             self.readingGuest = false
             if let data, !data.isEmpty {
@@ -359,23 +395,17 @@ final class HTTPRelay: DivertedConnection, @unchecked Sendable {
             guard let self, !self.isEnded else { return }
             guard error == nil else { return self.end(reset: true) }
             guard let data, !data.isEmpty else {
-                return isComplete ? self.finishGuest() : self.readUpstream(connection)
+                return isComplete ? self.guestConnection.finish() : self.readUpstream(connection)
             }
-            self.guestConnection.send(
-                content: data,
-                completion: .contentProcessed { [weak self] _ in
-                    guard let self, !self.isEnded else { return }
-                    if isComplete {
-                        self.finishGuest()
-                    } else {
-                        self.readUpstream(connection)
-                    }
-                })
+            self.guestConnection.send(data) { [weak self] _ in
+                guard let self, !self.isEnded else { return }
+                if isComplete {
+                    self.guestConnection.finish()
+                } else {
+                    self.readUpstream(connection)
+                }
+            }
         }
-    }
-
-    private func finishGuest() {
-        guestConnection.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .idempotent)
     }
 
     func cancel() {
@@ -385,13 +415,8 @@ final class HTTPRelay: DivertedConnection, @unchecked Sendable {
     private func end(reset: Bool) {
         guard !isEnded else { return }
         isEnded = true
-        if reset {
-            guestConnection.forceCancel()
-            upstream?.forceCancel()
-        } else {
-            guestConnection.cancel()
-            upstream?.cancel()
-        }
+        guestConnection.end(reset: reset)
+        upstream?.end(reset: reset)
         ended(ObjectIdentifier(self))
     }
 }

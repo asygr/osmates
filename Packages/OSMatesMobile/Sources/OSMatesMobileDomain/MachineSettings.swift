@@ -19,7 +19,7 @@ public struct Setting<Value: Hashable & Sendable>: Hashable, Sendable {
 
 public struct Choice: Hashable, Sendable, Identifiable {
     public enum Kind: Hashable, Sendable {
-        case sharedWithMac, network, hostOnlyNetwork
+        case sharedWithMac, vpnCompatible, network, hostOnlyNetwork
         case everything, allowedSites, nothing
         case other
     }

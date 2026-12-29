@@ -51,6 +51,7 @@ DAEMON_LAUNCHER=Helpers/osmatesd
 LAUNCHER_TEMPLATE="Helpers/OSMates App.app"
 LAUNCHER_PROGRAM="$LAUNCHER_TEMPLATE/Contents/MacOS/OSMates App"
 RENDER_SERVER=Helpers/OSMatesWorker.app/Contents/Helpers/RenderServer.app
+NETWORK_HELPER=Helpers/OSMatesWorker.app/Contents/Helpers/NetworkHelper.app
 # macOS launches an app that claims associated domains only with a profile that allows them (ADR-0212).
 APP_PROFILE="OSMates Developer ID"
 APP_ID=com.osmates.OSMates
@@ -671,7 +672,7 @@ version_later() {
     return 1
 }
 
-# The floor in the app's plist and each helper app's, the worker's, its render server's and the launcher template's:
+# The floor in the app's plist and each helper app's, the worker's, its two helpers' and the launcher template's:
 # LaunchServices refuses the app on an earlier macOS and names the version, so no OSMates code has to (ADR-0106). No
 # program or library of the app's needs a later macOS, none OSMates builds has an Intel slice, as macOS 26 runs on Intel
 # Macs too, and the frameworks macOS 27 added load weakly, so that a Mac on the floor launches each one and its code
@@ -680,7 +681,7 @@ check_minimum_macos() {
     local app="$1" target file minimum command path plist
     target="$(deployment_target)"
     for plist in "$app/Contents/Info.plist" "$app/Contents/Helpers/"*.app/Contents/Info.plist \
-        "$app/Contents/$RENDER_SERVER/Contents/Info.plist"; do
+        "$app/Contents/$RENDER_SERVER/Contents/Info.plist" "$app/Contents/$NETWORK_HELPER/Contents/Info.plist"; do
         plist_is "$plist" LSMinimumSystemVersion "$target"
     done
     while IFS= read -r file; do
@@ -1000,6 +1001,15 @@ check_render_server() {
     done
 }
 
+check_network_helper() {
+    local program="$1/Contents/$NETWORK_HELPER/Contents/MacOS/osmates-net" claims
+    local want='{"com.apple.security.app-sandbox":true,"com.apple.security.network.client":true,"com.apple.security.network.server":true}'
+    claims="$(entitlements_of "$program" arm64)" && [[ -n "$claims" ]] ||
+        die "osmates-net has no entitlements, so macOS would not confine it"
+    claims="$(jq -cS . <<<"$claims")" || die "osmates-net has entitlements jq cannot read"
+    [[ "$claims" == "$want" ]] || die "osmates-net claims $claims, not $want (ADR-0300)"
+}
+
 # Only the app sends reports; the app carrying the module shows that the name survives the build (ADR-0126 point 2).
 # `14OSMatesReports` starts the module's mangled and Objective-C class names, which the Info.plist key the app reads,
 # OSMatesReportsURL, cannot match.
@@ -1137,6 +1147,7 @@ verify_app() {
     check_launcher_template "$app"
     check_daemon_launcher "$app"
     [[ -n "$DRY_RUN" ]] || check_render_server "$app"
+    [[ -n "$DRY_RUN" ]] || check_network_helper "$app"
     check_reports_reach "$app"
     check_remote_reach "$app"
     check_debug_switches "$app"

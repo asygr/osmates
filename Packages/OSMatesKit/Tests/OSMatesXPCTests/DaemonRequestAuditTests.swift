@@ -77,7 +77,8 @@ import Testing
             worker: 7, machine: id),
         .credentialRoutes(gateway: IPAddress("192.168.64.1")!, worker: 7, machine: id),
         .admitCredentialFlow(sourcePort: 51_000, host: CredentialHost(name: "api.github.com"), worker: 7, machine: id),
-        .startRenderServer(worker: 7, machine: id), .tpmKey(worker: 7, machine: id),
+        .startRenderServer(worker: 7, machine: id), .startNetworkHelper(worker: 7, machine: id),
+        .tpmKey(worker: 7, machine: id),
         .diskChanges(worker: 7, machine: id), .reportSetUp(MacOSLocale.NotSet(), worker: 7, machine: id),
         .launcherApps(
             machine: id,
@@ -244,7 +245,7 @@ import Testing
             .writePreparationDisc,
             .offeredChecksum, .storageEstimate, .events, .job, .jobOutput, .listJobs, .checkIn, .rejoin, .report,
             .reportProgress, .reportStep, .reportSetUp, .record, .guestAsks, .credentialRoutes, .admitCredentialFlow,
-            .startRenderServer, .tpmKey, .diskChanges,
+            .startRenderServer, .startNetworkHelper, .tpmKey, .diskChanges,
             .launcherApps, .launcherIcon, .openLauncher, .openAgentSession, .machineAccess, .approvals,
             .waitForApproval, .permissions, .bringBackStatus, .auditRecords, .auditMachines, .verifyAudit, .recordings,
             .recordingIndex, .daemonLog, .notices, .handleNotice, .remoteHello, .remoteHelperState,
@@ -269,7 +270,7 @@ import Testing
 
     @Test func coversEveryRequest() {
         let names = Set(Self.samples.map { Mirror(reflecting: $0).children.first?.label ?? "\($0)" })
-        #expect(names.count == Self.samples.count && Self.samples.count == 179, "every request but guest, once")
+        #expect(names.count == Self.samples.count && Self.samples.count == 180, "every request but guest, once")
         #expect(Set(Self.guests.map(AuditDetail.guestOp)).count == 25)
     }
 

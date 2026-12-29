@@ -1,0 +1,24 @@
+{
+  "name": "GoPacket",
+  "supplier": "Organization: Google LLC",
+  "version": "v1.1.19",
+  "homepage": "https://github.com/google/gopacket",
+  "source": {
+    "url": "https://proxy.golang.org/github.com/google/gopacket/@v/v1.1.19.zip"
+  },
+  "files": {
+    "LICENSE": "8025b28cd71e0a486b173d4a29a05478c003d197a907f99b61a05e181e90b92d"
+  },
+  "purl": "pkg:golang/github.com/google/gopacket",
+  "license": "BSD-3-Clause",
+  "copyright": "Copyright (c) 2012 Google, Inc. All rights reserved; Copyright (c) 2009-2011 Andreas Krennmair. All rights reserved",
+  "notices": [
+    "LICENSE"
+  ],
+  "usage": [
+    "inOSMates"
+  ],
+  "binaryTargets": [
+    "osmates-net"
+  ]
+}

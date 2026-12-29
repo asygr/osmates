@@ -16,6 +16,7 @@ import Testing
     let identities = FakeCodeIdentity()
     let files = FakeHostFileSystem()
     let renderServers = FakeRenderServerLauncher()
+    let networkHelpers = FakeNetworkHelperLauncher()
     let library: MachineLibrary
     let access: AgentAccess
     let supervisor: VirtualMachineSupervisor
@@ -30,7 +31,8 @@ import Testing
         supervisor = VirtualMachineSupervisor(
             networks: FakeNetworkProvider(), launcher: FakeWorkerLauncher(), library: library,
             hostNetwork: FakeHostNetwork(), processes: processes,
-            access: access, processIdentifier: 1, version: "1", renderServers: renderServers)
+            access: access, processIdentifier: 1, version: "1", renderServers: renderServers,
+            networkHelpers: networkHelpers)
         queue = JobQueue(service: supervisor, output: FakeJobOutputStore(), host: files)
     }
 
@@ -94,12 +96,37 @@ import Testing
             return (reply, try MessageEnvelope.socket(from: attachment))
         }
         let (reply, socket) = try await start()
-        #expect(reply == .renderServer(RenderServerIdentifier(process: 1001, startedAt: 1)))
+        #expect(reply == .renderServer(HelperProcess(process: 1001, startedAt: 1)))
         let server = try #require(renderServers.sockets.first)
         try socket.write(contentsOf: Data("init".utf8))
         #expect(try server.read(upToCount: 4) == Data("init".utf8))
         try socket.close()
         #expect(try server.read(upToCount: 1)?.isEmpty != false, "the worker's was the last copy")
+    }
+
+    @Test func handsAWorkerItsNetworkHelpersOnlySockets() async throws {
+        let machine = try await supervisor.createMachine(
+            MachineRequest(name: "dev", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30))
+        _ = try await supervisor.change(.network(.vpnCompatible), of: "dev")
+        _ = try await supervisor.startMachine(named: "dev")
+        let worker = FakeWorkerLauncher.firstWorker
+        _ = try await supervisor.checkIn(machine.id, worker: worker, control: FakeMachineControl())
+        let peer = peer(.worker)
+        func start() async throws -> (DaemonReply, [FileHandle]) {
+            let (reply, attachment) = await router.respond(
+                to: .success((.startNetworkHelper(worker: worker, machine: machine.id), nil)), from: peer,
+                isFirst: peer.receive())
+            return (reply, try MessageEnvelope.sockets(2, from: attachment))
+        }
+        let (reply, sockets) = try await start()
+        #expect(reply == .networkHelper(HelperProcess(process: 2001, startedAt: 1)))
+        let program = try #require(networkHelpers.programs.first)
+        for (own, its) in zip(sockets, [program.frames, program.handover]) {
+            try own.write(contentsOf: Data("init".utf8))
+            #expect(try its.read(upToCount: 4) == Data("init".utf8))
+        }
+        for own in sockets { try own.close() }
+        #expect(try program.handover.read(upToCount: 1)?.isEmpty != false, "the worker's was the last copy")
     }
 
     // A guest may run code in its worker, which can name another machine's worker pid: the key goes only on the
@@ -144,7 +171,9 @@ import Testing
             .credentialRoutes(gateway: try #require(IPAddress("fd00::1")), worker: 7, machine: VirtualMachineID()),
             .admitCredentialFlow(
                 sourcePort: 1, host: CredentialHost(name: "api.github.com"), worker: 7, machine: VirtualMachineID()),
-            .startRenderServer(worker: 7, machine: VirtualMachineID()), .tpmKey(worker: 7, machine: VirtualMachineID()),
+            .startRenderServer(worker: 7, machine: VirtualMachineID()),
+            .startNetworkHelper(worker: 7, machine: VirtualMachineID()),
+            .tpmKey(worker: 7, machine: VirtualMachineID()),
             .diskChanges(worker: 7, machine: VirtualMachineID()),
             .launcherApps(machine: VirtualMachineID(), list: GuestAppList(digest: "d", apps: [])),
             .launcherIcon(machine: VirtualMachineID(), icon: "i", pixels: Data()),

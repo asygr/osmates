@@ -1,0 +1,24 @@
+{
+  "name": "dns",
+  "supplier": "Person: Miek Gieben",
+  "version": "v1.1.74",
+  "homepage": "https://github.com/miekg/dns",
+  "source": {
+    "url": "https://proxy.golang.org/github.com/miekg/dns/@v/v1.1.74.zip"
+  },
+  "files": {
+    "LICENSE": "f200ff9bad73385db2ed81e23ee2c1fe069eb5776e17fae4ee85ad0a9e1361a5"
+  },
+  "purl": "pkg:golang/github.com/miekg/dns",
+  "license": "BSD-3-Clause",
+  "copyright": "Copyright (c) 2009, The Go Authors. Extensions copyright (c) 2011, Miek Gieben",
+  "notices": [
+    "LICENSE"
+  ],
+  "usage": [
+    "inOSMates"
+  ],
+  "binaryTargets": [
+    "osmates-net"
+  ]
+}

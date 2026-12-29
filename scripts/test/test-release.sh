@@ -446,6 +446,7 @@ floor_in() {
     for plist in "$minimum/Contents/Info.plist" "$minimum/Contents/Helpers/osmatesd.app/Contents/Info.plist" \
         "$minimum/Contents/Helpers/OSMatesWorker.app/Contents/Info.plist" \
         "$minimum/Contents/Helpers/OSMatesWorker.app/Contents/Helpers/RenderServer.app/Contents/Info.plist" \
+        "$minimum/Contents/Helpers/OSMatesWorker.app/Contents/Helpers/NetworkHelper.app/Contents/Info.plist" \
         "$minimum/Contents/Helpers/OSMates App.app/Contents/Info.plist"; do
         mkdir -p "$(dirname "$plist")"
         plutil -create xml1 "$plist"
@@ -1162,6 +1163,19 @@ cp "$WORK/server.json" "$WORK/virgl_render_server.json"
 cp "$WORK/server.json" "$WORK/slot-7.json"
 refuses "slot-7 claims {\"com.apple.security.app-sandbox\":true,\"com.apple.security.inherit\":true}, not" "" "" confined
 cp "$WORK/slot-1.json" "$WORK/slot-7.json"
+
+networked() {
+    entitlements_of() { cat "$WORK/$(basename "$1").json" 2>/dev/null; }
+    check_network_helper "$WORK/Any.app"
+}
+refuses "osmates-net has no entitlements, so macOS would not confine it" "" "" networked
+plutil -convert json -o "$WORK/osmates-net.json" "$ROOT/Configs/NetworkHelper/NetworkHelper.entitlements"
+takes "" "" networked
+cp "$WORK/osmates-net.json" "$WORK/committed.json"
+for change in 'del(."com.apple.security.app-sandbox")' '. + {"com.apple.security.get-task-allow": true}'; do
+    jq "$change" "$WORK/committed.json" >"$WORK/osmates-net.json"
+    refuses "osmates-net claims " "" "" networked
+done
 plutil -insert OSMatesTeam -string D7HJ5TFYCU "$launcher_info"
 takes "" "" launched
 

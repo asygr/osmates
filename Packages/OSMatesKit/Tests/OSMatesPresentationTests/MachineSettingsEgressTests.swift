@@ -56,6 +56,14 @@ extension MachineSettingsModelTests {
         #expect(!running.offersRestart && !running.asksBeforeLimiting(to: .allowlist))
     }
 
+    @Test func saysNothingOfTheRelayOnAVPNCompatibleNetwork() async throws {
+        var machine = try await machine()
+        machine.network = .vpnCompatible(macAddress: .randomLocallyAdministered())
+        try await store.update(machine)
+        let stopped = try await model(machine)
+        #expect(stopped.egressNotes == [.reachesAtStart(.allButLoopback)] && !stopped.relaysWhenLimited)
+    }
+
     @Test func theNotesFollowTheRunNotThePolicy() async throws {
         let machine = try await machine()
         #expect(try await model(machine).egressNotes.last == .reachesAtStart(.kernel))

@@ -1,0 +1,26 @@
+{
+  "name": "golang.org/x/time",
+  "supplier": "Organization: The Go Authors",
+  "version": "v0.15.0",
+  "homepage": "https://pkg.go.dev/golang.org/x/time",
+  "source": {
+    "url": "https://proxy.golang.org/golang.org/x/time/@v/v0.15.0.zip"
+  },
+  "files": {
+    "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+    "PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+  },
+  "purl": "pkg:golang/golang.org/x/time",
+  "license": "BSD-3-Clause",
+  "copyright": "Copyright 2009 The Go Authors",
+  "notices": [
+    "LICENSE",
+    "PATENTS"
+  ],
+  "usage": [
+    "inOSMates"
+  ],
+  "binaryTargets": [
+    "osmates-net"
+  ]
+}

@@ -52,8 +52,8 @@ vulnerability.
   machine shares, parses a few of a guest's outputs, each with its row in [Parsers](#parsers), such as the workspace
   stream, host keys, a recorded program's output and a macOS guest's update list. A trap there costs the requests and
   jobs in flight, and the machines go on.
-- Sandbox: App Sandbox for the render server and its contexts' processes, with no exception to it, so a guest that
-  takes one over has no network, none of the person's documents and none of the worker's privacy grants, and can start
+- Sandbox: App Sandbox for the network helper, with the network, and for the render server and its contexts' processes, with no exception to it, so a guest that
+  takes one of these over has no network, none of the person's documents and none of the worker's privacy grants, and can start
   no program. The sandbox leaves it the login keychain's encrypted file, among what ADR-0254 lists. Where the sandbox
   can't start, neither does 3D ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)). None for the worker
   ([ADR-0091](adr/0091-quitting-a-machine-asks-first.md)). Both run with the hardened runtime and no exception to it:
@@ -130,6 +130,7 @@ side:
 | `osmatesd --login`, the login job | the person | as `osmatesd` | no guest bytes: its own session record and the library's `config.json` files, which `osmatesd` wrote ([ADR-0123](adr/0123-machine-start-at-login.md)) | that login's start of the machines set to start at login | the person's account |
 | `OSMatesWorker.app` | the person | hardened runtime, Enhanced Security's runtime protections, `com.apple.security.hypervisor`, `com.apple.security.virtualization`, `com.apple.security.device.audio-input`, `com.apple.security.device.camera` and `com.apple.developer.accessory-access.usb` ([ADR-0191](adr/0191-usb-devices-of-the-mac-in-virtualization-machines.md)); no App Sandbox ([ADR-0091](adr/0091-quitting-a-machine-asks-first.md)) | on the engine, everything the guest writes to its devices; the agent's frames and replies; frames from the network; the frames, DNS, TLS ClientHellos and HTTP requests its egress filter reads, of every engine machine and of a Virtualization.framework run that started limited ([ADR-0086](adr/0086-worker-enforces-network-egress-policy.md)); FUSE requests; an MCP client's clipboard PNG; the descriptors and strings of the USB devices the person gave OSMates and, on the engine, their answers to the guest's requests ([ADR-0192](adr/0192-usb-devices-of-the-mac-on-the-engine.md)) | its machine, stopped as a pulled plug would; `osmatesd` marks it failed; other machines go on | the person's account, with the hypervisor entitlement; exclusive access to every USB device the person gave OSMates, security keys among them; the Secure Enclave keys of its machine's own security key ([ADR-0199](adr/0199-fido-security-key-on-the-engine.md)) |
 | `virgl_render_server`, the render server of Venus and Direct3D and its contexts' processes, and `slot-1` to `slot-16`, which start it | the person; `osmatesd` starts the server through the slot of the machine's worker, so that it has none of the worker's privacy grants ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md) point 9, [ADR-0255](adr/0255-render-server-slots-and-limits.md)), and the server starts the others | hardened runtime; App Sandbox with no exception to it, in a container for each slot that the server and its contexts' processes inherit, from a bundle of their own whose entitlements `osmatesd` and the worker read first ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md), [ADR-0255](adr/0255-render-server-slots-and-limits.md)); no Enhanced Security; a context's process can start no program, has at most 8192 descriptors of the quarter of the Mac's its server's contexts share, and writes no file past 1 GiB; its own variables of environment and its socket alone, through posix_spawn with `POSIX_SPAWN_CLOEXEC_DEFAULT`, in a process group the worker ends | a guest's Vulkan commands and shaders, which Venus decodes and KosmicKrisp compiles for Metal; for a Windows guest with 3D, on by default, the guest's Direct3D calls and shaders, which the Direct3D renderer decodes and DXMT runs and compiles for Metal; and the worker's requests | that context's Vulkan or Direct3D programs, or with the server every such context until the machine starts again; the machine goes on with OpenGL | what App Sandbox leaves: the files in `~/Library/Keychains` but the data protection keychain's, to read and to write, securityd by its items' access lists, windows on the screen, the pasteboard, opening a URL or an app, the GPU's driver and Metal's compiler service, and its slot's container and caches, 4 GiB at most, which only its own machine's contexts read; none of the person's documents, no network, no microphone or camera, no Accessibility, no signal outside its own server's processes |
+| `osmates-net`, the network helper of a VPN Compatible machine | the person; `osmatesd` starts it for the machine's checked-in worker ([ADR-0300](adr/0300-vpn-compatible-network.md)) | hardened runtime; App Sandbox with the network client and server entitlements, which `osmatesd` reads first | every packet the guest sends that the egress filter lets through, and what the services it connects to answer, in gVisor's TCP/IP stack and gvisor-tap-vsock's DHCP and DNS servers, all Go | that machine's connections; the worker gets a new helper | a program with the Mac's network and none of the person's files |
 | `com.apple.Virtualization.VirtualMachine` | the person | Apple's XPC service | a Virtualization.framework machine's device traffic | its machine | Apple's to answer |
 | `osmates`, `osmates mcp`, `osmates agent` | the person | hardened runtime, Enhanced Security's runtime protections | an MCP client's messages and user-data; an agent's `osmates agent` arguments and JSON; the person's own commands; the environment and scripts GitLab Runner gives `osmates runner gitlab`, whose job numbers alone name a clone ([ADR-0184](adr/0184-ci-jobs-in-throwaway-clones.md)); a recording's index; the logs and console text diagnostics collects; an activation file `osmates account import` reads up to 16 KiB and hands to `osmatesd` ([ADR-0212](adr/0212-account-sign-in-and-entitlements.md)) | that command, or that agent's session | the person's account |
 | a launcher, `~/Applications/OSMates/<machine>/<app>.app` | the person; LaunchServices starts it from the Dock, Spotlight or the Apps view, or `osmatesd` from the worker's request, when its app's window shows ([ADR-0249](adr/0249-windows-apps-in-mac-windows.md)) | hardened runtime, Enhanced Security's runtime protections, signed ad hoc on the Mac by `osmatesd` from a copy of `OSMates App.app`, which links only system frameworks, `OSMatesSeamlessWire` and `OSMatesSeamlessHost`, never `OSMatesCore.framework` | the worker's messages: its app's windows' places and titles, IOSurfaces of the display, the guest's cursor, key answers; `osmatesd`'s answer | its app's Mac windows; the guest app runs on, and the worker shows its windows again when the launcher is opened | the person's account, and its one machine's display and input in the apps-only view, as the person's command line has them |
@@ -484,16 +485,18 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
 
 ### Network to the worker
 
-- What crosses: Ethernet frames from the networks a machine is on. On the engine, vmnet hands them to the worker,
+- What crosses: Ethernet frames from the networks a machine is on. On the engine, vmnet or the network helper of a VPN
+  Compatible machine ([ADR-0300](adr/0300-vpn-compatible-network.md)) hands them to the worker,
   which puts them in virtio-net's receive buffers and reads the offload headers of what the guest sends
   ([ADR-0042](adr/0042-virtio-net.md)). Virtualization.framework's network is Apple's on the direct path.
 - What the egress filter reads ([ADR-0086](adr/0086-worker-enforces-network-egress-policy.md)): every frame of an engine machine, and of a
-  Virtualization.framework run whose policy limited it at its start, through `VZFileHandleNetworkDeviceAttachment`;
+  Virtualization.framework run whose policy limited it at its start or whose network is VPN Compatible, through
+  `VZFileHandleNetworkDeviceAttachment`;
   both ways, the frames' link, IP, TCP, UDP, ICMP, ARP, neighbor discovery and DHCP headers; from the guest, DNS
   queries, a TLS ClientHello's SNI on 443 and HTTP request heads on 80; from the network, DNS answers from the
   gateway's proxy and dnssd's records.
 - Entry points: `OSMatesVmnet`, `VirtioNet.swift`, `EthernetFrames.swift`, `OSMatesEgress` (`Frames.swift`,
-  `DNSMessage.swift`, `TLSHold.swift`, `HTTPRequestStream.swift`, `LinkGuard.swift`), `FrameSocketPair.swift`.
+  `DNSMessage.swift`, `TLSHold.swift`, `HTTPRequestStream.swift`, `LinkGuard.swift`), `FrameSocketPair.swift`, `HelperNetwork.swift`.
 - Process: the worker, on virtio-net's queue, the socket pair's pump threads and the filter's queue.
 - A crash costs the machine.
 - Code execution runs as the person, with the hypervisor entitlement.
@@ -510,6 +513,11 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   ([ADR-0153](adr/0153-guest-isolation-from-host-loopback.md)). TCP to
   port 5555 of an Android machine is dropped in every mode, from the Mac and other machines too, since the image's adbd
   gives anyone a shell ([ADR-0296](adr/0296-android-boots-through-u-boot-on-the-engine.md)).
+- The network helper ([ADR-0300](adr/0300-vpn-compatible-network.md)): it connects wherever a frame the filter passed
+  asks, so the filter alone keeps a guest from the Mac's own addresses. A guest that takes it over is past the filter:
+  it has the Mac's network, loopback included, and what App Sandbox leaves of the Mac. The helper is Go, which checks its
+  memory accesses, and the worker takes 20-byte messages and connected sockets from it, matched to flows the filter
+  diverted.
 - Credential flows ([ADR-0160](adr/0160-proxy-credentials.md)): while a machine has grants, the filter diverts a SYN to
   an address its own DNS answered for a granted host and port, refuses UDP there with ICMP port unreachable so that
   HTTP/3 can't pass the proxy, and the worker's relay reads the guest's ClientHello, at most 16 KiB. A hello to a

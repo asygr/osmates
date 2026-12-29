@@ -19422,6 +19422,16 @@
         }
       }
     },
+    "For when a VPN on this Mac cuts the machine off: its connections go out as this Mac’s own. They are slower, and this Mac can’t reach the machine at its address." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dùng khi VPN trên máy Mac này làm máy ảo mất mạng: các kết nối của máy ảo đi ra như của chính máy Mac này. Tốc độ chậm hơn và máy Mac này không truy cập được máy ảo tại địa chỉ của máy ảo."
+          }
+        }
+      }
+    },
     "For Your Agents" : {
       "localizations" : {
         "vi" : {
@@ -48762,6 +48772,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VPN"
+          }
+        }
+      }
+    },
+    "VPN Compatible" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tương thích VPN"
           }
         }
       }

@@ -226,7 +226,8 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
     // MARK: - Ports
 
     // The guest's side of a new link through the filter to `upstream`. Its read joins the filter as the monitor's do.
-    public func port(network: Network, upstream: FrameLink) -> MadePort {
+    // `streams` are the listeners of a network with a stack of its own; without them they are on the Mac's address.
+    public func port(network: Network, upstream: FrameLink, streams: DivertedStreams? = nil) -> MadePort {
         updateHostAddresses(network.hostRead)
         let port = Port(filter: self, upstream: upstream)
         let link = FrameLink(
@@ -235,11 +236,11 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
             read: { buffers in port.toGuest(buffers) },
             onReadable: { handler in port.onReadable(handler) },
             stop: { port.stop() })
-        return MadePort(link: link) { [weak self] in self?.activate(port, network: network) }
+        return MadePort(link: link) { [weak self] in self?.activate(port, network: network, streams: streams) }
     }
 
     // A join that waited past the run's end can still activate its port (ADR-0086 decision 7).
-    private func activate(_ port: Port, network: Network) {
+    private func activate(_ port: Port, network: Network, streams: DivertedStreams?) {
         let generation = withStateNow { state, now -> Int? in
             guard !state.stopped else { return nil }
             state.generation += 1
@@ -272,7 +273,9 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
         if let gateway = network.gateway.map(IPAddress.ipv4) ?? network.gatewayIPv6.map(IPAddress.ipv6) {
             gatewayContinuation.yield(gateway)
         }
-        let made = makeListeners?(self, network, generation)
+        let made =
+            streams.map { DivertListeners(filter: self, streams: $0, generation: generation) }
+            ?? makeListeners?(self, network, generation)
         let replaced = listeners.withLock { listeners -> DivertListeners? in
             guard !listeners.stopped, generation > listeners.generation else { return made }
             defer { listeners = (made, generation, false) }
@@ -960,6 +963,22 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
     }
 
     var generation: Int { state.withLock { $0.generation } }
+
+    // Ends the guest's side of a diverted connection at once.
+    func resetDiverted(guest: HostAddress, port: UInt16) {
+        let port = state.withLock { state -> Port? in
+            guard let entry = state.diverts[DivertKey(guest: guest, port: port)] else { return nil }
+            let key = FlowKey(
+                protocolNumber: IPProtocol.tcp, guest: guest, guestPort: port, remote: entry.remote,
+                remotePort: entry.remotePort, remoteIsMac: entry.remoteIsMac)
+            guard let flow = state.flows[key], let resets = resets(of: key, flow, guardian: state.guardian) else {
+                return nil
+            }
+            queueToGuest(&state, [resets.toGuest])
+            return state.port.port
+        }
+        port?.notifyReadable()
+    }
 
     // Where a connection the listener accepted was going, while its flow is diverted.
     func divertEntry(guest: HostAddress, port: UInt16) -> DivertEntry? {

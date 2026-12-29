@@ -52,7 +52,7 @@ public struct ServedSettings: Codable, Hashable, Sendable {
     public struct Choice: Codable, Hashable, Sendable {
         public struct Option: Codable, Hashable, Sendable {
             public enum Kind: String, Codable, Hashable, Sendable, CaseIterable {
-                case sharedWithMac, network, hostOnlyNetwork
+                case sharedWithMac, vpnCompatible, network, hostOnlyNetwork
                 case everything, allowedSites, nothing
             }
 

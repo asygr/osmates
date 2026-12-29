@@ -108,6 +108,17 @@ public final class XPCWorkerCoordinator: WorkerCoordinator, ForeignWorkerLink, L
             identifier: server, socket: try MessageEnvelope.socket(from: response.attachment?.object))
     }
 
+    public func startNetworkHelper(worker: Int32, for id: VirtualMachineID) async throws -> LaunchedNetworkHelper {
+        let response = try await connection.send(.startNetworkHelper(worker: worker, machine: id))
+        switch response.reply {
+        case .networkHelper(let process):
+            let sockets = try MessageEnvelope.sockets(2, from: response.attachment?.object)
+            return LaunchedNetworkHelper(process: process, frames: sockets[0], handover: sockets[1])
+        case .failure(let error): throw error
+        default: throw XPCTransportError.unexpectedReply("startNetworkHelper")
+        }
+    }
+
     public func tpmKey(worker: Int32, for id: VirtualMachineID) async throws -> Data {
         switch try await connection.send(.tpmKey(worker: worker, machine: id)).reply {
         case .tpmKey(let key): return key

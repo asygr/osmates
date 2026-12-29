@@ -58,6 +58,7 @@ extension Choice {
     var title: String {
         switch kind {
         case .sharedWithMac: String(localized: "Shared With the Mac", comment: "A machine’s network")
+        case .vpnCompatible: String(localized: "VPN Compatible", comment: "A machine’s network")
         case .hostOnlyNetwork: String(localized: "\(name), Without the Internet", comment: "A network’s name")
         case .everything: String(localized: "Everything", comment: "What of the internet a machine reaches")
         case .allowedSites: String(localized: "Allowed Sites", comment: "What of the internet a machine reaches")

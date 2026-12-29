@@ -623,8 +623,10 @@ extension VirtualMachineSupervisor {
             return status
         }
         guard let policy = configuration?.egressPolicy ?? record.map({ $0.spec.egressPolicy }) else { return nil }
-        let engine = configuration?.engine ?? record?.spec.boot.engine
-        return EgressStatus(policy: policy, pathFollowsPolicy: engine == .virtualization)
+        let follows =
+            configuration.map { EgressPath.followsPolicy(engine: $0.engine, network: $0.network) }
+            ?? record.map { EgressPath.followsPolicy(engine: $0.spec.boot.engine, network: $0.spec.network) }
+        return EgressStatus(policy: policy, pathFollowsPolicy: follows ?? false)
     }
 
     public func screenshot(of id: VirtualMachineID, display: Int) async throws -> Screenshot {
