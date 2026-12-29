@@ -245,8 +245,9 @@ final class ScreenSocketHandler: ChannelInboundHandler {
         tell(.received(message, at: now))
     }
 
+    // A worker that went gives its reason, or its silence, through the messages it left.
     private func tell(_ link: ScreenLink) {
-        if !writer.put(link.encoded) { socket.end(.malformed) }
+        if !writer.put(link.encoded), !socket.worker.isClosed { socket.end(.malformed) }
     }
 
     // Two pings can't be told apart by time alone, so each carries its number.
