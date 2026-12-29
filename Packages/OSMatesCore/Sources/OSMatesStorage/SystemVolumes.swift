@@ -28,8 +28,15 @@ public struct SystemVolumes: HostVolumes {
         return Self.volume(at: URL(filePath: root.path, directoryHint: .isDirectory))
     }
 
+    // A UDF or ISO 9660 volume has no UUID, and takes no machine: its mount point tells it apart while attached.
+    static func id(uuid: String?, format: String?, root: URL) -> String? {
+        if let uuid { return uuid }
+        return format?.lowercased() == MachineVolume.apfs ? nil : root.path
+    }
+
     private static func volume(at root: URL) -> HostVolume? {
-        guard let values = try? root.resourceValues(forKeys: Set(keys)), let id = values.volumeUUIDString else {
+        guard let values = try? root.resourceValues(forKeys: Set(keys)) else { return nil }
+        guard let id = Self.id(uuid: values.volumeUUIDString, format: values.volumeTypeName, root: root) else {
             return nil
         }
         return HostVolume(

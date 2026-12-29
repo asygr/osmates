@@ -1,10 +1,11 @@
 import Foundation
 import OSMatesApplication
 import OSMatesDomain
-import OSMatesStorage
 import OSMatesTesting
 import Synchronization
 import Testing
+
+@testable import OSMatesStorage
 
 extension FileMachineStoreTests {
     // Volumes of their own, one shared by the suite, which its tests take one at a time; a test that needs another
@@ -130,6 +131,35 @@ extension FileMachineStoreTests {
                 }
                 let plan = try await store.growthPlan(of: id, to: 2 << 20, system: .linux)
                 #expect(plan.macOS == nil && plan.current == 1 << 20)
+            }
+        }
+
+        // Listed by its mount point, which a record could not find again.
+        @Test func aVolumeWithoutAUUIDTakesNoMachine() async throws {
+            try await AttachedVolume.attach(in: fixture.root, fileSystem: .udf) { attached in
+                let volume = try #require(SystemVolumes().volume(holding: attached.mountPoint))
+                #expect(volume.id == volume.url.path && volume.format == "udf")
+                let volumes = FakeHostVolumes(startup: fixture.root)
+                volumes.add(volume)
+                let store = FileMachineStore(
+                    library: fixture.root.appending(path: "Machines", directoryHint: .isDirectory),
+                    sshConfiguration: fixture.root.appending(path: "SSH/config"), volumes: volumes)
+                let refused = VolumeProblem.volume(.notAPFS, volume: volume.name, format: "udf")
+
+                #expect(await store.volumes().first { $0.id == volume.id }?.refusal == .notAPFS)
+                await #expect(throws: refused) { try await store.libraryVolume(on: volume.id) }
+                #expect(throws: refused) { try store.folders.library(on: volume.id, making: true) }
+                let folder = attached.mountPoint.appending(path: MachineVolume.libraryFolderName)
+                #expect(!FileManager.default.fileExists(atPath: folder.path))
+            }
+        }
+
+        @Test(arguments: ["apfs", "APFS", "udf", "cd9660", "exfat", "ntfs", "smbfs", nil] as [String?])
+        func aMountPointIsNeverTheIDOfAVolumeThatTakesMachines(_ format: String?) {
+            let root = URL(filePath: "/Volumes/Disc", directoryHint: .isDirectory)
+            #expect(SystemVolumes.id(uuid: "U", format: format, root: root) == "U")
+            if let id = SystemVolumes.id(uuid: nil, format: format, root: root) {
+                #expect(HostVolume(url: root, id: id, name: "Disc", format: format).refusal != nil)
             }
         }
 
