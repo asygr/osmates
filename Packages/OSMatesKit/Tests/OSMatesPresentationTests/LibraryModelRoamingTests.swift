@@ -291,6 +291,32 @@ extension LibraryModelTests {
         running.cancel()
     }
 
+    @Test(arguments: [
+        (MachineVolumeActionsTests.drive, true), (MachineVolumeActionsTests.disc, false),
+    ])
+    func theSheetMovesOnlyToAVolumeThatTakesMachines(_ volume: MachineVolume, _ takes: Bool) async throws {
+        let roaming = ScriptedRoamingService()
+        var parked = Self.away(.parked)
+        parked.machine = nil
+        parked.storedName = "Windows 11"
+        roaming.answer(.status(machine: nil), with: .machines([parked]))
+        await store.addVolume(volume)
+        let jobs = RoamJobs()
+        let model = roamingModel(roaming, jobs: jobs)
+        let running = try await run(model)
+        let sheet = MoveHereModel(library: model)
+        await sheet.load()
+        sheet.selection = "r1"
+
+        sheet.volume = volume.id
+        #expect(sheet.volumes.contains(volume) && sheet.chosenVolume?.isStartup == !takes)
+        await sheet.moveHere { _ in true }
+
+        let target = takes ? volume.id : nil
+        #expect(jobs.started == [.roam(.moveHere(machine: "r1", name: "Windows 11", volume: target, force: nil))])
+        running.cancel()
+    }
+
     // One whose pointer doesn't verify is taken, not moved, and downloads nothing ahead, as osmatesd refuses it.
     @Test func theSheetTakesAMachineWhosePointerDoesntVerify() async throws {
         let roaming = ScriptedRoamingService()

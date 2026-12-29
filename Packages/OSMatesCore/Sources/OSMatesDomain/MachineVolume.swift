@@ -3,7 +3,8 @@ import Foundation
 // A volume that holds, or can hold, a library of machines (ADR-0159). The Mac's startup volume holds the library in
 // Application Support; any other local APFS volume holds one in its `OSMates Machines` folder.
 public struct MachineVolume: Codable, Hashable, Sendable, Identifiable {
-    // The volume's UUID, which stays when it is renamed or attached elsewhere.
+    // The volume's UUID, which stays when it is renamed or attached elsewhere; the mount point of one without a UUID,
+    // which takes no machine.
     public var id: String
     public var name: String
     // The volume of the library in Application Support.
@@ -86,6 +87,18 @@ extension MachineVolume {
         refusal?.reason(volume: name, format: format, in: words)
     }
 
+    // For a list where a refused volume can't be chosen.
+    public func nameWithRefusal(in words: Wording) -> String {
+        switch refusal {
+        case nil: name
+        case .notAPFS where format == nil: words("\(name) (not APFS)")
+        case .notAPFS: words("\(name) (\(Self.spoken(format: format, in: words)), not APFS)")
+        case .readOnly: words("\(name) (read-only)")
+        case .notLocal: words("\(name) (network volume)")
+        case .notAttached: words("\(name) (not attached)")
+        }
+    }
+
     static func spoken(format: String?, in words: Wording = .english) -> String {
         switch format?.lowercased() {
         case nil: words("not APFS")
@@ -93,6 +106,8 @@ extension MachineVolume {
         case "msdos": words("FAT")
         case "exfat": words("ExFAT")
         case "ntfs": words("NTFS")
+        case "udf": words("UDF")
+        case "cd9660": words("ISO 9660")
         case let other?: other
         }
     }

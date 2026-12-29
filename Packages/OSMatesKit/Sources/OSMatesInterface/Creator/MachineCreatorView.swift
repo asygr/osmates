@@ -73,6 +73,7 @@ public struct MachineCreatorView: View {
             }
         }
         .modifier(CreatorFailure(creator: creator))
+        .onVolumesChange { await creator.loadVolumes() }
     }
 
     private var selection: Binding<String?> {
@@ -246,6 +247,7 @@ public struct CreatorSettingsSheet: View {
         CreatorSettings(creator: creator, host: host, isAlone: true)
             .modifier(CreatorFailure(creator: creator))
             .task { await creator.loadSettings() }
+            .onVolumesChange { await creator.loadVolumes() }
             .safeAreaBar(edge: .bottom) {
                 ActionBar {
                     Button(action: done) {

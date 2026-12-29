@@ -10,6 +10,8 @@ import Testing
 @Suite struct MachineVolumeActionsTests {
     static let drive = MachineVolume(
         id: "7A1B2C3D-0000-4000-8000-0000000000E7", name: "Samsung T7", canLeaveTheMac: true)
+    // No UUID, so its mount point is its ID.
+    static let disc = MachineVolume(id: "/Volumes/Disc", name: "Disc", format: "udf", refusal: .notAPFS)
 
     @Test func anOfflineMachineDoesNothingButShowWhatAgentsDid() {
         let condition = MachineCondition(phase: .offline, origin: .library, volume: "Samsung T7")
@@ -104,6 +106,18 @@ import Testing
         #expect(try MachineVolume.named("Backup", in: volumes) == backup, "the attached one")
         #expect(throws: VolumeProblem.noSuchVolume("Data")) { try MachineVolume.named("Data", in: volumes) }
     }
+
+    @Test(
+        arguments: [
+            (VolumeRefusal?.none, "apfs", "T7"), (.notAPFS, "exfat", "T7 (ExFAT, not APFS)"),
+            (.notAPFS, "udf", "T7 (UDF, not APFS)"), (.notAPFS, nil, "T7 (not APFS)"),
+            (.readOnly, "apfs", "T7 (read-only)"), (.notLocal, "smbfs", "T7 (network volume)"),
+            (.notAttached, nil, "T7 (not attached)"),
+        ] as [(VolumeRefusal?, String?, String)])
+    func aRefusedVolumesNameSaysWhy(_ refusal: VolumeRefusal?, _ format: String?, _ name: String) {
+        #expect(
+            MachineVolume(id: "t7", name: "T7", format: format, refusal: refusal).nameWithRefusal(in: .english) == name)
+    }
 }
 
 // The creator's Volume picker reaches the request and the estimate (ADR-0159).
@@ -122,6 +136,28 @@ extension MachineCreatorModelTests {
 
         #expect(model.request?.volume == MachineVolumeActionsTests.drive.id)
         try await observing { model.estimate?.volumeName == "Samsung T7" }
+    }
+
+    @Test func theVolumesFollowDrivesWhileTheFormIsOpen() async throws {
+        let model = try await makeModel()
+        await model.load()
+        try choose("debian-13", in: model)
+        model.name = "dev"
+        #expect(model.volumes.map(\.name) == ["Macintosh HD"])
+
+        await store.addVolume(MachineVolumeActionsTests.drive)
+        await store.addVolume(MachineVolumeActionsTests.disc)
+        await model.loadVolumes()
+        #expect(model.volumes.map(\.name) == ["Macintosh HD", "Samsung T7", "Disc"])
+        model.volume = MachineVolumeActionsTests.disc.id
+        await model.loadVolumes()
+        #expect(model.volume == nil, "no machine can go there")
+
+        model.volume = MachineVolumeActionsTests.drive.id
+        await store.detach(MachineVolumeActionsTests.drive.id)
+        await model.loadVolumes()
+        #expect(model.volumes.map(\.name) == ["Macintosh HD", "Disc"])
+        #expect(model.chosenVolume?.isStartup == true && model.request?.volume == nil)
     }
 
     @Test func aMacOSMachineOnADriveSaysWhatICloudDoes() async throws {
