@@ -175,4 +175,34 @@ import Testing
         #expect(MoveMachineSheet.isCurrent(LibraryFixtures.volumes[1], of: entry))
         #expect(!MoveMachineSheet.isCurrent(twin, of: entry) && MoveMachineSheet.takes(twin, from: entry))
     }
+
+    @Test func theMoveSheetsChoiceFollowsTheDrives() {
+        var entry = LibraryFixtures.movable(.linux)
+        entry.volumeID = "startup"
+        let (startup, drive, stick) = (
+            LibraryFixtures.volumes[0], LibraryFixtures.volumes[1], LibraryFixtures.volumes[2]
+        )
+        let backup = MachineVolume(id: "backup", name: "Backup")
+        func choice(_ picked: String?, _ volumes: [MachineVolume]) -> String? {
+            MoveMachineSheet.choice(picked, in: volumes, from: entry)?.id
+        }
+
+        #expect(choice(nil, [startup, stick]) == "startup", "nowhere to go")
+        #expect(choice(nil, [startup, stick, drive]) == "drive")
+        #expect(choice("backup", [startup, drive, backup]) == "backup")
+        #expect(choice("backup", [startup, drive]) == "drive", "ejected")
+        let disc = MachineVolume(id: "/Volumes/Disc", name: "Disc", format: "udf", refusal: .notAPFS)
+        #expect(choice(disc.id, [startup, disc]) == "startup" && choice(disc.id, [startup, disc, drive]) == "drive")
+    }
+
+    @Test func onlyWithoutADriveToUseIsOneAskedFor() {
+        let (startup, drive, stick) = (
+            LibraryFixtures.volumes[0], LibraryFixtures.volumes[1], LibraryFixtures.volumes[2]
+        )
+        let note = "To use another drive, attach one formatted as APFS."
+
+        #expect(VolumeWords.attachNote([startup]) == note)
+        #expect(VolumeWords.attachNote([startup, stick]) == note)
+        #expect(VolumeWords.attachNote([startup, stick, drive]) == nil)
+    }
 }

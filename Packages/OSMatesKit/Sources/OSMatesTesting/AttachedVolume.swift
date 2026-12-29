@@ -12,6 +12,8 @@ public struct AttachedVolume: Sendable {
         case hfsPlus = "HFS+"
         // Allocates a file's whole size when it is set.
         case exFAT = "ExFAT"
+        // Has no UUID.
+        case udf = "UDF"
     }
 
     public let image: URL

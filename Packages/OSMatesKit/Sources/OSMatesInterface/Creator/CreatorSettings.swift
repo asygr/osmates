@@ -800,16 +800,13 @@ private struct StorageSection: View {
 
     var body: some View {
         Section {
-            // The startup volume is nil, the request's default (ADR-0159).
-            if creator.volumes.count > 1 {
-                Picker(selection: Bindable(creator).volume) {
-                    ForEach(creator.volumes) { volume in
-                        Text(verbatim: volume.name)
-                            .tag(volume.isStartup ? nil : Optional(volume.id))
-                            .selectionDisabled(volume.refusal != nil)
-                    }
-                } label: {
+            if !creator.volumes.isEmpty {
+                VolumePicker(volumes: creator.volumes, selection: volume) {
                     Text("Volume", bundle: .module)
+                    if let note = VolumeWords.attachNote(creator.volumes) {
+                        Text(verbatim: note)
+                            .foregroundStyle(.primary)
+                    }
                 }
                 .accessibilityIdentifier("creator.volume")
                 if let note = creator.volumeNote(in: .app) {
@@ -837,6 +834,15 @@ private struct StorageSection: View {
             }
         } header: {
             Text("Storage", bundle: .module)
+        }
+    }
+
+    // The startup volume is nil, the request's default (ADR-0159).
+    private var volume: Binding<MachineVolume.ID?> {
+        Binding {
+            creator.chosenVolume?.id
+        } set: { id in
+            creator.volume = creator.volumes.first { $0.id == id && !$0.isStartup && $0.refusal == nil }?.id
         }
     }
 }

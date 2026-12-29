@@ -68,14 +68,18 @@ HD", with one UUID, local, writable, `apfs`. `/Volumes` belongs to root and is n
 7. **Volumes.** The listing has `volumes`: the startup volume, every other attached volume Finder shows, and each
    library's volume that is not attached, with the machines on each. A volume takes machines only when it is local,
    writable and APFS, as clones, snapshots and suspensions clone files; another is listed with why: not APFS, with its
-   format, read-only, a network volume, or not attached. `vm volumes` prints them.
+   format, read-only, a network volume, or not attached. A UDF or ISO 9660 volume has no UUID and is listed by its
+   mount point. `vm volumes` prints them. The app's pickers of a volume (the creator's, Move to… and Move Machine
+   Here…) name the attached ones, one that takes no machine disabled with why, and ask for an APFS drive while the
+   startup volume is the only one that takes machines. They and the library follow `NSWorkspace`'s notifications of a
+   volume mounted, unmounted or renamed.
 8. **Creation.** A request's `volume`, a name or a UUID, puts its staging bundle in that volume's library, recorded by
    UUID; none is the startup volume. A name two attached volumes have is refused, and asks for the UUID. The estimate
    and the creation's space check count on that volume the system, a copied file or ISO, and a copy of the unpacked
    image, which a library on another volume than the image cache's cannot clone. The download and the unpacked image
    go to the image cache: the space check counts them against the startup volume when the cache is there, and a
-   cache elsewhere stops its download with its volume's name when it fills (ADR-0104). The creator's form has a
-   Volume picker while another volume is attached, a volume that takes no machine disabled. `vm create --volume`. An
+   cache elsewhere stops its download with its volume's name when it fills (ADR-0104). The creator's form always has
+   its Volume picker, which goes back to the startup volume when the chosen one is ejected. `vm create --volume`. An
    import goes there too, and its conversion's refusal names that volume.
 9. **Move.** `osmates vm move-to <machine> <volume>` (`vm move` moves the pointer), the job `move`, and Move to… in the
    Machine menu and the library's context menu, a sheet with the volumes, the room the copy needs and point 10's

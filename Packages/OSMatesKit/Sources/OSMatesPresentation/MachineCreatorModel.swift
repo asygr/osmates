@@ -379,8 +379,9 @@ public final class MachineCreatorModel {
         // The registries answer while the rest loads.
         async let organization: Void = loadOrganizationImages()
         await loadHostLocale()
-        await loadRestoreImage()
+        // Before Apple's answer, which can take seconds.
         await loadVolumes()
+        await loadRestoreImage()
         for choice in choices where choice.template.source == .cloudImage {
             let template = choice.template
             downloadSizes[template.id] =
