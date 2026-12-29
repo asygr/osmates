@@ -20,8 +20,8 @@ extension RoamingLibraryTests {
         private let landing = Mutex<(reads: Int, write: (@Sendable () -> Void)?)>((0, nil))
         private let staging = Mutex<(@Sendable () -> Void)?>(nil)
 
-        init(_ store: FileMachineStore) {
-            files = FileRoamingBundleFiles(store: store)
+        init(_ store: FileMachineStore, flush: (@Sendable (Int32) -> Int32)? = nil) {
+            files = FileRoamingBundleFiles(store: store, flush: flush)
         }
 
         var diskReads: Int { counts.withLock { $0.disks } }
@@ -151,12 +151,13 @@ extension RoamingLibraryTests {
         }
     }
 
-    func readingPlace(_ name: String, comparesMarksEvery: Int = 1, after stopped: Place? = nil) async throws
-        -> (Place, ReadingFiles)
-    {
+    func readingPlace(
+        _ name: String, comparesMarksEvery: Int = 1, after stopped: Place? = nil,
+        flush: (@Sendable (Int32) -> Int32)? = nil
+    ) async throws -> (Place, ReadingFiles) {
         var kept: ReadingFiles?
         let place = await place(name, comparesMarksEvery: comparesMarksEvery, after: stopped) { store in
-            let files = ReadingFiles(store)
+            let files = ReadingFiles(store, flush: flush)
             kept = files
             return files
         }
