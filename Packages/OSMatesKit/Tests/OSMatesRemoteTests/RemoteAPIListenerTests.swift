@@ -320,7 +320,6 @@ import X509
 
     // MARK: - Limits
 
-    // The time to the first request's end has TLS in it, which takes a busy Mac seconds.
     static var shortLimits: RemoteAPIListener.Limits {
         var limits = RemoteAPIListener.Limits()
         limits.connection.firstRequest = .seconds(4)
@@ -332,7 +331,7 @@ import X509
 
     @Test func aConnectionWithoutAWholeRequestInTimeCloses() async throws {
         let listener = try await listen(state(paired: [phone]), limits: Self.shortLimits)
-        let asking = RemoteAPIClient(listener.port, as: phone)
+        let asking = try await Self.client(listener.port, as: phone)
         #expect(try await asking.get("/hello")?.status == 200)
         let silent = try await LoopbackPeer.connected(to: listener.port)
         let quiet = RemoteAPIClient(listener.port, as: phone)
@@ -374,10 +373,20 @@ import X509
             + "Content-Type: application/octet-stream\r\nContent-Length: \(length)\r\n\r\n"
     }
 
+    // A client whose TLS took less than a second of the time to the first request's end. A busy Mac takes longer than
+    // all of it, and the listener rightly closes such a connection, so the next one tries.
+    static func client(_ port: Int, as identity: DeviceIdentity) async throws -> RemoteAPIClient {
+        while true {
+            let start = ContinuousClock.now
+            let client = RemoteAPIClient(port, as: identity)
+            if try await client.isReady(), ContinuousClock.now - start < .seconds(1) { return client }
+            client.cancel()
+        }
+    }
+
     // A request's head and a byte of its body every 100 ms, until `count` went or the connection ended; gives how many
-    // went. It starts once TLS is up, so the body takes its whole time on the connection.
+    // went.
     static func trickle(_ count: Int, after head: String, to client: RemoteAPIClient) async throws -> Int {
-        try #require(try await client.isReady(), "closed before TLS was up")
         client.send(head)
         var sent = 0
         while sent < count, !client.hasEnded {
@@ -414,7 +423,7 @@ import X509
         let listener = try await listen(
             state(paired: [phone]), limits: Self.shortLimits, service: FixedCalls(admission: .run(UUID())),
             operations: Receiving(received: received))
-        let client = RemoteAPIClient(listener.port, as: phone)
+        let client = try await Self.client(listener.port, as: phone)
         #expect(try await Self.trickle(Self.slowBody, after: Self.upload(Self.slowBody), to: client) == Self.slowBody)
         #expect(try await client.answer()?.problem == "noSuchOperation")
         #expect(received.withLock { $0 } == Self.slowBody)
@@ -441,7 +450,7 @@ import X509
             api: RemoteAPI(
                 service: FixedCalls(), operations: RemoteOperations(service: FixedCalls()), agents: Counting()),
             limits: Self.shortLimits)
-        let client = RemoteAPIClient(listener.port, as: phone)
+        let client = try await Self.client(listener.port, as: phone)
         let head =
             "POST /mcp HTTP/1.1\r\nHost: studio\r\nOSMates-Agent: \(try RemoteAgentsTests.agent())\r\n"
             + "Content-Type: application/json\r\nContent-Length: \(Self.slowBody)\r\n\r\n"
@@ -453,7 +462,7 @@ import X509
     @Test(arguments: ["application/json", "application/octet-stream"])
     func aSlowBodyThatIsNoUploadsClosesInTime(_ type: String) async throws {
         let listener = try await listen(state(window: Self.soon), limits: Self.shortLimits)
-        let client = RemoteAPIClient(listener.port, as: stranger)
+        let client = try await Self.client(listener.port, as: stranger)
         let head =
             "POST /v1/pairings HTTP/1.1\r\nHost: studio\r\nContent-Type: \(type)\r\nContent-Length: 1000\r\n\r\n"
         #expect(try await Self.trickle(100, after: head, to: client) > 0)
@@ -466,7 +475,7 @@ import X509
         let received = Shared(0)
         let listener = try await listen(
             state(removed: [phone]), limits: Self.shortLimits, operations: Receiving(received: received))
-        let client = RemoteAPIClient(listener.port, as: phone)
+        let client = try await Self.client(listener.port, as: phone)
         #expect(try await Self.trickle(100, after: Self.upload(1000), to: client) > 0)
         #expect(try await client.answer()?.problem == "deviceNotPaired")
         #expect(client.hasEnded && received.withLock { $0 } == 0)
