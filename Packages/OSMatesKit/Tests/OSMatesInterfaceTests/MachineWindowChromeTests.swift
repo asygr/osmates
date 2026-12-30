@@ -51,6 +51,9 @@ import Testing
         #expect(subtitle(offline) == "No Network")
         #expect(subtitle(offline, capture: .keyboard) == "Press ⌃⌥ to release the keyboard")
         #expect(
+            subtitle(offline, capture: .keyboard, transfer: "Installed the app")
+                == "Installed the app, Press ⌃⌥ to release the keyboard")
+        #expect(
             subtitle(MachineReport(state: .running), capture: .pointer)
                 == "Keep the mouse still and press ⌃⌥ to release the pointer and keyboard")
     }

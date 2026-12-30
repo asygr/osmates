@@ -325,7 +325,7 @@ struct AndroidGuestLiveTests {
     @Test func bluetoothIsOffAndItsAppStaysUp() async throws {
         let guest = try await Self.connect()
         let noted = try await Self.eventually(within: .seconds(180)) {
-            try await Self.sh(guest, "settings get global osmates_bluetooth_off").0 == "1\n"
+            try await Self.sh(guest, "settings get global osmates_first_start").0 == "1\n"
         }
         #expect(noted)
         #expect(try await Self.sh(guest, "settings get global bluetooth_on").0 == "0\n")

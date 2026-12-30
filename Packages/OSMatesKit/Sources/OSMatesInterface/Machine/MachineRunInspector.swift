@@ -118,7 +118,7 @@ struct DiscSection: View {
 
     var body: some View {
         let entry = facts.entry
-        if entry.isInLibrary, !entry.isCreation {
+        if entry.isInLibrary, !entry.isCreation, entry.system?.isMobile != true {
             Section(String(localized: "Disc", bundle: .module)) {
                 ValueRow(
                     entry.disc.map(DiscFile.name(of:)) ?? String(localized: "None", bundle: .module),
@@ -164,7 +164,7 @@ struct GuestSection: View {
         let agent = entry.state == .running ? facts.info?.agent : nil
         // A library machine's host name is its own; a spec file's run shows the guest's.
         let hostName = entry.isInLibrary ? entry.hostName : agent?.guest?.hostname
-        if hostName != nil || agent != nil {
+        if entry.system?.isMobile != true, hostName != nil || agent != nil {
             Section(String(localized: "Guest", bundle: .module)) {
                 if let hostName {
                     ValueRow(hostName, identifier: "overview.hostName") { Text("Host Name", bundle: .module) }

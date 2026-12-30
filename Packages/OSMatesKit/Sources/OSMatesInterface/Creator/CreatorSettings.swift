@@ -108,14 +108,16 @@ private struct HostNameSection: View {
 
     var body: some View {
         Section {
-            TextField(
-                text: Binding(get: { creator.hostName }, set: { creator.editHostName($0) }),
-                prompt: Text("Lowercase letters, digits and hyphens", bundle: .module)
-            ) {
-                Text("Host Name", bundle: .module)
+            if creator.system?.isMobile != true {
+                TextField(
+                    text: Binding(get: { creator.hostName }, set: { creator.editHostName($0) }),
+                    prompt: Text("Lowercase letters, digits and hyphens", bundle: .module)
+                ) {
+                    Text("Host Name", bundle: .module)
+                }
+                .accessibilityIdentifier("creator.hostName")
+                ProblemLabels(creator.problems(for: .hostName))
             }
-            .accessibilityIdentifier("creator.hostName")
-            ProblemLabels(creator.problems(for: .hostName))
         } header: {
             PageTitle(
                 title: creator.name.isEmpty
@@ -126,11 +128,13 @@ private struct HostNameSection: View {
             .textCase(nil)
             .padding(.bottom, 8)
         } footer: {
-            Text(
-                verbatim: CreatorWords.hostNameFooter(
-                    system: creator.system, hostName: creator.hostName, namesWindowsPC: creator.namesWindowsPC)
-            )
-            .foregroundStyle(.primary)
+            if creator.system?.isMobile != true {
+                Text(
+                    verbatim: CreatorWords.hostNameFooter(
+                        system: creator.system, hostName: creator.hostName, namesWindowsPC: creator.namesWindowsPC)
+                )
+                .foregroundStyle(.primary)
+            }
         }
     }
 }

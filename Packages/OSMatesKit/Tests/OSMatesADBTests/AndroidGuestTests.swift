@@ -366,7 +366,7 @@ import Testing
         }
     }
 
-    @Test func bluetoothIsTurnedOffOnceAfterTheBoot() async throws {
+    @Test func theFirstStartSetsTheTimeZoneAndTurnsBluetoothOffOnce() async throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         // The guest's commands, with `folder` as what it keeps; the second check finds it booted.
@@ -394,7 +394,8 @@ import Testing
             let (guest, connection) = try await Self.connect(services: services)
             _ = await runs.next()
             let lines = try String(contentsOf: folder.appending(path: "asked"), encoding: .utf8).split(separator: "\n")
-            #expect(lines == Array(repeating: "bluetooth_manager disable", count: asked))
+            let once = ["alarm set-timezone \(TimeZone.current.identifier)", "bluetooth_manager disable"]
+            #expect(lines.map(String.init) == Array(repeating: once, count: asked).flatMap(\.self))
             #expect(guest.isConnected)
             connection.updater.close()
             try? FileManager.default.removeItem(at: folder.appending(path: "refuses"))

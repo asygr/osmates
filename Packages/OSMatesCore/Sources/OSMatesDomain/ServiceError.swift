@@ -1030,7 +1030,7 @@ extension ServiceError: CustomStringConvertible {
         case .guestAgentUnavailable(let reason):
             words.said("The guest agent is unavailable: \(words.reason(reason, unknownOrigin: true))")
         case .guestRequestFailed(let reason):
-            words.said("The guest agent could not carry out the request: \(words.guest(reason))")
+            words.said("The guest could not carry out the request: \(words.guest(reason))")
         case .guestAgentBusy(let reason):
             words.waits("The guest agent is busy: \(words.guest(reason))")
         case .noSuchGuestProcess(let process):

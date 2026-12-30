@@ -41983,12 +41983,12 @@
         }
       }
     },
-    "The guest agent could not carry out the request: %@" : {
+    "The guest could not carry out the request: %@" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Phần mềm hỗ trợ trong máy ảo không thực hiện được yêu cầu: %@"
+            "value" : "Máy ảo không thực hiện được yêu cầu: %@"
           }
         }
       }

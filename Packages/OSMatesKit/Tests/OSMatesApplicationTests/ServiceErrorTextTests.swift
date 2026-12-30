@@ -10,7 +10,7 @@ import Testing
     static let quoting: [(ServiceError, String, String)] = [
         (.controlFailed("r"), "r", "The worker could not carry out the request: r"),
         (.guestAgentUnavailable("r"), "r", "The guest agent is unavailable: r"),
-        (.guestRequestFailed("r"), "r", "The guest agent could not carry out the request: r"),
+        (.guestRequestFailed("r"), "r", "The guest could not carry out the request: r"),
         (.guestAgentBusy("r"), "r", "The guest agent is busy: r"),
         (
             .noSuchGuestProcess("p1"), "p1",

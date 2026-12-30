@@ -94,8 +94,7 @@ struct AppInstall: Sendable {
         let output = String(decoding: result.standardOutput, as: UTF8.self)
         guard result.exitCode == 0 else {
             let said = result.standardError.isEmpty ? output : String(decoding: result.standardError, as: UTF8.self)
-            throw ServiceError.guestRequestFailed(
-                "Android did not install the app: \(said.trimmingCharacters(in: .whitespacesAndNewlines))")
+            throw ServiceError.guestRequestFailed(said.trimmingCharacters(in: .whitespacesAndNewlines))
         }
         return output
     }

@@ -134,7 +134,8 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         let fits = !window.setFrameUsingName(frameName)
         // Naming the frame sets it to the saved one again, so it comes before the window takes its display's size.
         window.setFrameAutosaveName(frameName)
-        sizer.open(fittingFirst: fits, keepingSavedSize: false)
+        // A phone's screen has a size of its own, so only the saved frame has the one the person gave its window.
+        sizer.open(fittingFirst: fits, keepingSavedSize: sizer.sizing.keepsShape)
         sizer.showsDisplay = { [weak self] in self?.container != nil && self?.page == nil }
         sizer.screensSettled = { [weak self] in self?.followAgentPointer() }
 

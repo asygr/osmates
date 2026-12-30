@@ -35,9 +35,10 @@ date: 2026-12-28
    closed when it fails. They need the machine's permission and, for an agent, the files' folder, as `vm_push` does.
    Files dropped on the machine's window take the same way: the APK files of one drop are one app, and the others are
    unpacked into Downloads, where a name that is taken gets a number.
-8. **OSMates turns Bluetooth off once.** The machine has no controller, and Bluetooth's app crashes every 25 seconds
-   while it looks for one. The first connection to a booted guest runs `cmd bluetooth_manager disable` and notes it in
-   Android's settings, so Bluetooth that a person turns on later stays on.
+8. **The first start sets the time zone and turns Bluetooth off.** Android takes its zone from a phone network, which
+   the machine lacks, so it takes the Mac's with `cmd alarm set-timezone`. The machine has no Bluetooth controller, and
+   Bluetooth's app crashes every 25 seconds while it looks for one, so `cmd bluetooth_manager disable` turns it off. The
+   first connection to a booted guest does both and notes it in Android's settings, so a person's later choice stays.
 9. **The clock is set through the alarm service**, for which the shell user has the right, at each new connection and
    after a pause, a snapshot and a sleep of the Mac, as other guests' clocks are. After a restore Android's clock was
    behind by the time the machine was suspended.

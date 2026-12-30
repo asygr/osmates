@@ -567,8 +567,11 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         let done = DropWords.done(result)
         windowController?.showDrop(done)
         if let refusal = result.refusal {
-            windowController?.alert(
-                String(localized: "Android didn’t install the app."), Explanation(refusal).shown.description)
+            let reason =
+                if case ServiceError.guestRequestFailed(let said) = refusal { said } else {
+                    Explanation(refusal).shown.description
+                }
+            windowController?.alert(String(localized: "Android didn’t install the app."), reason)
         }
         guard done != nil else { return }
         try? await Task.sleep(for: .seconds(6))

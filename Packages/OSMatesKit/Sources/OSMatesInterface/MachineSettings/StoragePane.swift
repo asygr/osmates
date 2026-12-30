@@ -28,46 +28,48 @@ struct StoragePane: View {
                         Text("On This Mac", bundle: .module)
                     }
                 }
-                ResourceField(Text("New Size", bundle: .module), size: newSize, in: range)
-                    .disabled(growth.availability != .canGrow || growth.isGrowing)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("settings.diskSize")
-                if growth.isGrowing {
-                    LabeledContent {
-                        Button {
-                            Task { await growth.cancel() }
+                if !model.isMobile {
+                    ResourceField(Text("New Size", bundle: .module), size: newSize, in: range)
+                        .disabled(growth.availability != .canGrow || growth.isGrowing)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("settings.diskSize")
+                    if growth.isGrowing {
+                        LabeledContent {
+                            Button {
+                                Task { await growth.cancel() }
+                            } label: {
+                                Text("Cancel", bundle: .module)
+                            }
+                            .disabled(growth.job == nil)
                         } label: {
-                            Text("Cancel", bundle: .module)
-                        }
-                        .disabled(growth.job == nil)
-                    } label: {
-                        ProgressView(value: growth.progress?.fraction) {
-                            if let activity = growth.progress?.activity {
-                                Text(verbatim: activity.text(in: .app).description)
-                            } else {
-                                Text("Growing the Disk…", bundle: .module)
+                            ProgressView(value: growth.progress?.fraction) {
+                                if let activity = growth.progress?.activity {
+                                    Text(verbatim: activity.text(in: .app).description)
+                                } else {
+                                    Text("Growing the Disk…", bundle: .module)
+                                }
                             }
                         }
+                    } else {
+                        Button {
+                            growing = growth.proposedSize
+                        } label: {
+                            Text("Grow Disk…", bundle: .module)
+                        }
+                        .disabled(growth.availability != .canGrow || growth.proposedSize == growth.currentSize)
+                        .accessibilityIdentifier("settings.growDisk")
                     }
-                } else {
-                    Button {
-                        growing = growth.proposedSize
-                    } label: {
-                        Text("Grow Disk…", bundle: .module)
+                    SettingProblem(growth.problem)
+                    if let result = growth.result, !result.askedGuestAgain {
+                        Text("The disk grew to \(Formats.size(result.after)).", bundle: .module)
+                            .accessibilityIdentifier("settings.diskGrew")
                     }
-                    .disabled(growth.availability != .canGrow || growth.proposedSize == growth.currentSize)
-                    .accessibilityIdentifier("settings.growDisk")
-                }
-                SettingProblem(growth.problem)
-                if let result = growth.result, !result.askedGuestAgain {
-                    Text("The disk grew to \(Formats.size(result.after)).", bundle: .module)
-                        .accessibilityIdentifier("settings.diskGrew")
                 }
             } header: {
                 Text(MachineSettingsItem.disk.title)
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
-                    if let note = MachineSettingsWords.storage(growth.availability, of: model.name) {
+                    if !model.isMobile, let note = MachineSettingsWords.storage(growth.availability, of: model.name) {
                         Text(verbatim: note)
                             .accessibilityIdentifier("settings.diskWaits")
                     }

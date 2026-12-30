@@ -103,8 +103,11 @@ struct AgentsPane: View {
                 .foregroundStyle(.primary)
             }
             .settingsItem(.permissions)
-            // Only a library machine holds grants, and a template never changes (ADR-0160 point 4, ADR-0161).
-            if let credentials = model.credentials, let configuration = model.configuration, !configuration.isTemplate {
+            // Only a library machine holds grants, and a template never changes (ADR-0160 point 4, ADR-0161). Android
+            // trusts no authority of the Mac's.
+            if !model.isMobile, let credentials = model.credentials, let configuration = model.configuration,
+                !configuration.isTemplate
+            {
                 CredentialsSection(model: model, credentials: credentials, host: host)
             }
         }

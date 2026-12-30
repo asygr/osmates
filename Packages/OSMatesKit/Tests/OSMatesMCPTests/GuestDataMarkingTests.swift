@@ -167,7 +167,7 @@ import Testing
 
         #expect(result["isError"] == true)
         let error = try #require(result["structuredContent"]?["error"]?["message"]?.stringValue)
-        #expect(error.hasPrefix("The guest agent could not carry out the request: <guest-data>OSMCANARY"))
+        #expect(error.hasPrefix("The guest could not carry out the request: <guest-data>OSMCANARY"))
         #expect(GuestMarkupScan.problems(inResult: try Self.foundation(result)).isEmpty)
     }
 
@@ -609,7 +609,7 @@ import Testing
         let error = try #require(response["error"])
         #expect(error["code"] == -32603)
         let message = try #require(error["message"]?.stringValue)
-        #expect(message.hasPrefix("The guest agent could not carry out the request: <guest-data>OSMCANARY"))
+        #expect(message.hasPrefix("The guest could not carry out the request: <guest-data>OSMCANARY"))
         #expect(GuestMarkupScan.problems(inMessage: message, isError: true).isEmpty, "\(message)")
     }
 }

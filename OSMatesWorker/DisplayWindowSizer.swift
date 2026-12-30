@@ -187,8 +187,11 @@ final class DisplayWindowSizer {
 
     // In or out of full screen, where a feigned screen gives its own size and scale.
     func fullScreenChanged() {
-        if follows, !window.styleMask.contains(.fullScreen) {
-            perform(sizing.leftFullScreen(content: contentSize, screen: screenSize))
+        if !window.styleMask.contains(.fullScreen) {
+            constrain()
+            if follows {
+                perform(sizing.leftFullScreen(content: contentSize, screen: screenSize))
+            }
         }
         guard feignedFullScreen != nil else { return }
         backingChanged()
@@ -268,7 +271,9 @@ final class DisplayWindowSizer {
         change()
     }
 
+    // A shape set in full screen would shrink the frame AppKit gives back on the way out.
     private func constrain() {
+        guard !window.styleMask.contains(.fullScreen) else { return }
         let minimum = sizing.minimumContentSize
         let increments = sizing.resizeIncrements
         window.contentMinSize = NSSize(width: minimum.width, height: minimum.height)

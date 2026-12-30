@@ -6,11 +6,10 @@ import OSMatesPresentation
 // What the machine's window says in its title bar and to VoiceOver: the subtitle, how to release the keyboard, the
 // agent's lease and the display's help (ADR-0048, ADR-0085).
 public enum MachineWindowWords {
-    // Under the title: how to release while the machine holds the keyboard, which full screen keeps on screen too; else
-    // what the machine is busy with or why it does not simply run, else the agent, else how to type in a window the
-    // person has not come to. That a temporary machine is deleted joins it always, and so does a copy to or from the
-    // guest. The network shows only while the window's model has
-    // a notice of it (ADR-0078).
+    // Under the title: a copy to or from the guest first, as a narrow window cuts the rest; then how to release while
+    // the machine holds the keyboard, which full screen keeps on screen too; else what the machine is busy with or why
+    // it does not simply run, else the agent, else how to type in a window the person has not come to. That a temporary
+    // machine is deleted joins it always. The network shows only while the window's model has a notice of it (ADR-0078).
     public static func subtitle(
         _ report: MachineReport, showsNetwork: Bool, capture: CaptureState.Cue?, releasesWithChord: Bool,
         transfer: String?
@@ -25,7 +24,7 @@ public enum MachineWindowWords {
             holds.map { release($0, withChord: releasesWithChord) } ?? status.windowSubtitle ?? agent?.title
             ?? capture.map { release($0, withChord: releasesWithChord) }
         let temporary = status.overlays.contains(.temporary) ? MachineStatus.Overlay.temporary.title : nil
-        return [first, temporary, transfer].compactMap(\.self).formatted(.list(type: .and, width: .narrow))
+        return [transfer, first, temporary].compactMap(\.self).formatted(.list(type: .and, width: .narrow))
     }
 
     public static func release(_ cue: CaptureState.Cue, withChord: Bool) -> String {

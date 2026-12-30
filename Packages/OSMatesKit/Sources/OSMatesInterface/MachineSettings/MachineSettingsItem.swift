@@ -486,7 +486,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
         case .location: model.hasLocation
         case .securityKey: model.hasSecurityKey
         case .guestRequests: model.offersGuestRequests && model.agents != nil
-        case .credentials: model.credentials != nil && model.configuration?.isTemplate == false
+        case .credentials: !model.isMobile && model.credentials != nil && model.configuration?.isTemplate == false
         }
     }
 

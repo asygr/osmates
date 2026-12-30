@@ -34,7 +34,8 @@ public final class AndroidGuest: GuestAgent, GuestAgentUpdater {
 
     public static func connect(
         over handle: FileHandle, replyTimeout: Duration = .seconds(30),
-        frozenTime: @escaping @Sendable () -> Duration = { .zero }, clock: any Clock<Duration> = SuspendingClock()
+        timeZone: TimeZone = .current, frozenTime: @escaping @Sendable () -> Duration = { .zero },
+        clock: any Clock<Duration> = SuspendingClock()
     ) async throws -> GuestAgentConnection {
         let deadline = GuestDeadline(clock: clock, frozenTime: frozenTime)
         let connection = try await ADBConnection.connect(over: handle, within: replyTimeout, on: deadline)
@@ -42,17 +43,21 @@ public final class AndroidGuest: GuestAgent, GuestAgentUpdater {
         let identity = try await guest.identity()
         let shell = guest.shell
         // A failure leaves no note in the guest, so the next connection tries again.
-        Task { try? await shell.succeed(Self.bluetoothOff, within: .seconds(900)) }
+        Task { try? await shell.succeed(Self.firstStart(in: timeZone), within: .seconds(900)) }
         return GuestAgentConnection(identity: identity, agent: guest, updater: guest)
     }
 
-    // The machine has no Bluetooth controller, and Android's app for it crashes every 25 s while Bluetooth is on. Done
-    // once: Android keeps the note with its settings, so a person can turn Bluetooth on again.
-    private static let bluetoothOff = """
-        until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done
-        [ "$(settings get global osmates_bluetooth_off)" = null ] || exit 0
-        cmd bluetooth_manager disable && settings put global osmates_bluetooth_off 1
+    // Without a phone network Android stays in GMT, so it takes the Mac's time zone. The machine has no Bluetooth
+    // controller, and Android's app for it crashes every 25 s while Bluetooth is on. Done once: Android keeps the note
+    // with its settings, so a person can change both.
+    static func firstStart(in timeZone: TimeZone) -> String {
         """
+        until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done
+        [ "$(settings get global osmates_first_start)" = null ] || exit 0
+        cmd alarm set-timezone '\(timeZone.identifier)'
+        cmd bluetooth_manager disable && settings put global osmates_first_start 1
+        """
+    }
 
     private func identity() async throws -> GuestAgentIdentity {
         try await answer(to: "getprop ro.build.version.release && getprop ro.build.fingerprint && uname -m") {
@@ -281,7 +286,8 @@ public final class AndroidGuest: GuestAgent, GuestAgentUpdater {
 
     public func info() async throws -> GuestInfo {
         try await answer(
-            to: "uname -n && getprop ro.build.version.release && uname -r && date +%s.%N && ip -o addr show"
+            to:
+                "uname -n && getprop ro.build.version.release && uname -r && date +%s.%N && ip -o addr show scope global"
         ) { try AndroidAnswers.info($0) }
     }
 
