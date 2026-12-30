@@ -62,10 +62,16 @@ extension MachineSettingsWords {
             })
     }
 
-    static func reachFooter(_ reach: MachineReach, machine: String) -> String {
+    static func reachFooter(_ reach: MachineReach, machine: String, isMobile: Bool) -> String {
         if reach.reachesNothing {
             return String(
                 localized: "“\(machine)” reaches nothing past its disks. Turn each part back on in its pane.",
+                bundle: .module)
+        }
+        if isMobile {
+            return String(
+                localized:
+                    "Isolate turns off drag and drop and port forwards, and blocks the network or keeps its allowed destinations.",
                 bundle: .module)
         }
         return String(

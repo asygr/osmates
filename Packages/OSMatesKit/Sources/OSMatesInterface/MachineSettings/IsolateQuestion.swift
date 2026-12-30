@@ -6,9 +6,11 @@ public enum IsolateQuestion {
     // On `window`, else in a window of its own; nil is Cancel.
     @MainActor
     public static func ask(
-        machine: String, mode: EgressMode, on window: NSWindow?, answer: @escaping (IsolationNetwork?) -> Void
+        machine: String, isMobile: Bool, mode: EgressMode, on window: NSWindow?,
+        answer: @escaping (IsolationNetwork?) -> Void
     ) {
-        let words = ConfirmationWords.isolate(machine: machine, mayKeepAllowlist: mode == .allowlist)
+        let words = ConfirmationWords.isolate(
+            machine: machine, isMobile: isMobile, mayKeepAllowlist: mode == .allowlist)
         let alert = NSAlert()
         alert.alertStyle = .informational
         alert.messageText = words.title

@@ -51,7 +51,7 @@ struct ReachSection: View {
         } header: {
             Text(MachineSettingsItem.reach.title)
         } footer: {
-            Text(verbatim: MachineSettingsWords.reachFooter(reach, machine: model.name))
+            Text(verbatim: MachineSettingsWords.reachFooter(reach, machine: model.name, isMobile: model.isMobile))
                 .foregroundStyle(.secondary)
         }
         .settingsItem(.reach)
@@ -69,7 +69,9 @@ struct ReachSection: View {
 
     private func ask() {
         let model = model
-        IsolateQuestion.ask(machine: model.name, mode: reach.network.mode, on: NSApp.keyWindow) { network in
+        IsolateQuestion.ask(
+            machine: model.name, isMobile: model.isMobile, mode: reach.network.mode, on: NSApp.keyWindow
+        ) { network in
             guard let network else { return }
             Task { await model.isolate(network) }
         }

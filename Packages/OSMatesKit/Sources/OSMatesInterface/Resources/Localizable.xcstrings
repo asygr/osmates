@@ -22005,6 +22005,16 @@
         }
       }
     },
+    "Isolate turns off drag and drop and port forwards, and blocks the network or keeps its allowed destinations." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cô lập sẽ tắt kéo và thả và chuyển tiếp cổng, đồng thời chặn mạng hoặc giữ lại các đích được phép."
+          }
+        }
+      }
+    },
     "Isolate turns off the shared folders, clipboard, drag and drop, printing to this Mac’s printers, USB devices and port forwards, and blocks the network or keeps its allowed destinations." : {
       "localizations" : {
         "vi" : {
@@ -23850,6 +23860,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Các cài đặt được giữ nguyên. Gia hạn không thay đổi bản phát hành này; một bản sau đó, phát hành trong năm cập nhật hiện tại, sẽ bật tính năng."
+          }
+        }
+      }
+    },
+    "Its drag and drop and port forwards turn off, and its network is blocked. You turn each part back on in the machine’s settings." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kéo và thả và chuyển tiếp cổng của máy ảo sẽ tắt và mạng bị chặn. Bạn tự bật lại từng phần trong cài đặt của máy ảo."
+          }
+        }
+      }
+    },
+    "Its drag and drop and port forwards turn off. Isolate also blocks its network, and Keep Allowed Destinations leaves its network as it is. You turn each part back on in the machine’s settings." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kéo và thả và chuyển tiếp cổng của máy ảo sẽ tắt. Cô lập cũng chặn mạng, còn Giữ các đích được phép để mạng như hiện tại. Bạn tự bật lại từng phần trong cài đặt của máy ảo."
           }
         }
       }

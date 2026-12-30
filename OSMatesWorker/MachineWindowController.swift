@@ -1246,7 +1246,10 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     private func askIsolate() {
         let model = model
         show(activating: true)
-        IsolateQuestion.ask(machine: model.name, mode: model.egressMode, on: machineWindow) { [weak self] network in
+        IsolateQuestion.ask(
+            machine: model.name, isMobile: model.traits.isMobile, mode: model.egressMode,
+            on: machineWindow
+        ) { [weak self] network in
             guard let network else { return }
             self?.run(failure: String(localized: "\(model.name) could not be fully isolated")) {
                 try await $0.isolate(network)
