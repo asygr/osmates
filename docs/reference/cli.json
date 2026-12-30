@@ -5524,7 +5524,7 @@
               }
             ],
             "commandName": "type",
-            "discussion": "auto, the default, types what fits within 30 seconds and pastes what the guest's layout can't type. keys types on the guest's layout at about 40 characters a second. paste puts the text on the guest's clipboard and presses the paste shortcut, which works with any layout and character.\n\nkeys refuses text it can't type before that part goes in. Parts typed before it stay typed.\n\nKeyboard layouts in a machine: https://osmates.com/docs/keyboard\n\nExamples:\n$ osmates vm type dev 'hello world'\n$ osmates vm type dev --method paste 'Grüße aus Köln\\n'",
+            "discussion": "auto, the default, types what fits within 30 seconds and pastes what the guest's layout can't type. keys types on the guest's layout at about 40 characters a second. paste puts the text on the guest's clipboard and presses the paste shortcut, which works with any layout and character.\n\nAn app that is busy can drop keys the guest gave it, as Notepad does in Windows 11 after a space. Use paste when every character must arrive.\n\nkeys refuses text it can't type before that part goes in. Parts typed before it stay typed.\n\nKeyboard layouts in a machine: https://osmates.com/docs/keyboard\n\nExamples:\n$ osmates vm type dev 'hello world'\n$ osmates vm type dev --method paste 'Grüße aus Köln\\n'",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",

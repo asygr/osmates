@@ -300,8 +300,10 @@ extension VirtualMachineToolbox {
         display shows a new size, wait until the screen is stable and take a new screenshot before you click.
         - `type_text` types on the guest's keyboard layout at about 40 characters a second, at most 30 seconds of \
         typing a call; `auto` pastes what that layout cannot type, and `method` `paste` handles any characters and \
-        longer text. Write a long text to a file instead. On Windows, a letter or digit held with ctrl, alt or the \
-        Windows key goes to that letter on the guest's layout; other key names are US positions.\(words.keys)
+        longer text. A busy app can drop keys the guest gave it, as Notepad does in Windows 11 after a space: paste, \
+        or set the element's value, when every character must arrive. Write a long text to a file instead. \
+        On Windows, a letter or digit held with ctrl, alt or the Windows key goes to that letter on the guest's \
+        layout; other key names are US positions.\(words.keys)
         - Enter a Windows product key only when the user gives one for vm_create; never run slmgr or changepk, or \
         change a key, yourself. A clone of a Windows machine is another PC to Windows and needs its own license.
         - A Windows machine's first cold start after an OSMates update with a new set of Windows drivers installs \
