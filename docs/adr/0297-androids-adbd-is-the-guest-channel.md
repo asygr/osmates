@@ -52,9 +52,12 @@ date: 2026-12-28
     other input and need no adbd. Another machine's keyboard refuses them. The window's toolbar presses each for a
     moment, so Power turns the screen off and on and never opens Android's power menu.
 12. **The rest answers that Android has no such feature**: the clipboard, which the image's SELinux policy keeps from
-    the shell, shared folders, the agent's network check, the disk's growth, accounts and desktop sessions.
+    the shell, shared folders, the disk's growth, accounts and desktop sessions.
     `GuestOperatingSystem.answersRequests` tells a system with something to answer from FreeBSD, and `hasGuestAgent`
     stays about OSMates' own agent.
+13. **The network check of ADR-0078 uses the shell's tools.** `nc -z` connects to the Mac's name servers. Nothing in the
+    image names Android's own servers or asks one, so `ping` has Android's resolver look up `a.root-servers.net`, and
+    the line with the address it found is the answer. An echo reply isn't needed: the Mac's stealth mode drops it.
 
 ## Consequences
 

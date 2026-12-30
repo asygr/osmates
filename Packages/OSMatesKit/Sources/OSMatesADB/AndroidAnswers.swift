@@ -58,6 +58,26 @@ enum AndroidAnswers {
         return turn
     }
 
+    // "0 connected" or "1 nc: connect: Connection refused", as each ends, and "PING name (address)" for a name found.
+    static func networkCheck(_ output: Data, targets: [String], lookup: Bool) -> NetworkCheck {
+        let lines = String(decoding: output, as: UTF8.self).split(separator: "\n")
+        let probes = targets.enumerated().map { index, target -> NetworkProbe in
+            guard let line = lines.first(where: { $0.hasPrefix("\(index) ") }) else {
+                return NetworkProbe(target: target, outcome: .timedOut)
+            }
+            let words = line.drop { $0 != " " }.dropFirst()
+            if words == "connected" { return NetworkProbe(target: target, outcome: .connected) }
+            let outcome: NetworkProbe.Outcome =
+                words.hasSuffix("refused") ? .refused : words.hasSuffix("Timeout") ? .timedOut : .unreachable
+            let error = GuestText.cut(GuestText.printable(String(words)), maximumBytes: GuestInfo.maximumField).text
+            return NetworkProbe(target: target, outcome: outcome, error: error)
+        }
+        let found = lines.contains { $0.hasPrefix("PING ") }
+        return NetworkCheck(
+            probes: probes,
+            lookups: lookup ? [NameLookup(server: "Android's resolver", outcome: found ? .answered : .timedOut)] : [])
+    }
+
     static func digest(_ output: Data) throws -> GuestFileDigest {
         let words = String(decoding: output, as: UTF8.self).split { $0 == "\n" || $0 == " " }
         guard words.count >= 2, let size = UInt64(words[0]),

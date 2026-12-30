@@ -187,11 +187,12 @@ extension VirtualMachineToolbox {
             lines.append("Its host name is \(host: hostName).")
         }
         if let machine = info.configuration {
+            let account = machine.account.user.isEmpty ? "not known yet" : machine.account.user
             lines.append(
                 HostText(
                     host: "\(machine.operatingSystem.rawValue), \(machine.cpuCount) CPUs, "
-                        + "\(machine.memorySize >> 30) GiB memory, \(machine.diskSize >> 30) GiB disk, account "
-                        + (machine.account.user.isEmpty ? "not known yet" : machine.account.user)
+                        + "\(machine.memorySize >> 30) GiB memory, \(machine.diskSize >> 30) GiB disk"
+                        + (machine.operatingSystem == .android ? "" : ", account \(account)")
                         + (machine.source.map { ", from \($0.location ?? $0.image)" } ?? "") + "."))
             if let imported = machine.imported {
                 lines +=

@@ -306,6 +306,27 @@ public final class AndroidGuest: GuestAgent, GuestAgentUpdater {
         try await answer(to: "cat /proc/net/tcp /proc/net/tcp6", limit: 4 << 20) { AndroidAnswers.listeningPorts($0) }
     }
 
+    // No tool names Android's name servers or asks one, so ping has Android's resolver look a name up. ping's own answer
+    // isn't awaited: a firewall may drop it.
+    public func checkNetwork(_ targets: [String], lookup: Bool, timeout: Duration) async throws -> NetworkCheck {
+        let hosts = try targets.map { target -> (address: IPv4Address, port: UInt16) in
+            let parts = target.split(separator: ":", omittingEmptySubsequences: false)
+            guard parts.count == 2, let address = IPv4Address(String(parts[0])), let port = UInt16(parts[1]), port > 0
+            else { throw ServiceError.invalidGuestRequest("\(target) is not an IPv4 address and a port.") }
+            return (address, port)
+        }
+        let seconds = max(1, Int(timeout.components.seconds))
+        let connects = hosts.enumerated().map { "connect \($0) \($1.address) \($1.port) &" }
+        let script = """
+            connect() { e=$(nc -z -w \(seconds) "$2" "$3" 2>&1 </dev/null) && e=connected; echo "$1 $e"; }
+            \(connects.joined(separator: "\n"))
+            \(lookup ? "timeout \(seconds) ping -c 1 -w 1 a.root-servers.net 2>/dev/null | grep '^PING ' &" : "")
+            wait
+            """
+        return AndroidAnswers.networkCheck(
+            try await shell.succeed(script, within: .seconds(seconds + 5)), targets: targets, lookup: lookup)
+    }
+
     public func sessionState() async throws -> GuestSessionState {
         try await sessionState(within: replyTimeout)
     }
@@ -375,10 +396,6 @@ public final class AndroidGuest: GuestAgent, GuestAgentUpdater {
 extension AndroidGuest {
     public func homeFiles(_ request: HomeFileRequest) async throws -> HomeFileReply {
         throw Self.unavailable("there is no home folder")
-    }
-
-    public func checkNetwork(_ targets: [String], lookup: Bool, timeout: Duration) async throws -> NetworkCheck {
-        throw Self.unavailable("no tool asks the name servers")
     }
 
     public func loginFocus(waiting wait: Duration) async throws -> LoginFocus {

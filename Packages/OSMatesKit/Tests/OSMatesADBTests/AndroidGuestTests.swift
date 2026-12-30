@@ -310,6 +310,39 @@ import Testing
         #expect(ports[1].guest?.endpoint(8081) == "10.0.2.15:8081")
     }
 
+    @Test func theNetworkIsCheckedWithTheShellsTools() async throws {
+        let targets = ["8.8.8.8:53", "1.1.1.1:53", "192.0.2.1:53", "192.0.2.2:53", "192.0.2.3:53"]
+        let (guest, _) = try await Self.connect(
+            services: Self.answering(
+                "connect 4 192.0.2.3 53 &",
+                """
+                1 nc: connect: Connection refused
+                0 connected
+                PING a.root-servers.net (198.41.0.4) 56(84) bytes of data.
+                3 nc: connect: Network is unreachable
+                2 nc: Timeout
+
+                """))
+        let check = try await guest.checkNetwork(targets, lookup: true, timeout: .seconds(3))
+        #expect(check.probes.map(\.target) == targets)
+        #expect(check.probes.map(\.outcome) == [.connected, .refused, .timedOut, .unreachable, .timedOut])
+        #expect(check.lookups.map(\.outcome) == [.answered])
+    }
+
+    @Test func aNameThatIsntFoundIsNoAnswer() async throws {
+        let (guest, _) = try await Self.connect(services: Self.answering("a.root-servers.net", "0 connected\n"))
+        let check = try await guest.checkNetwork(["8.8.8.8:53"], lookup: true, timeout: .seconds(3))
+        #expect(check.probes.map(\.outcome) == [.connected] && check.lookups.map(\.outcome) == [.timedOut])
+    }
+
+    @Test(arguments: ["8.8.8.8", "8.8.8.8:0", "8.8.8.8:53;reboot", "$(reboot):53", "::1:53"])
+    func aTargetThatIsntAnAddressAndPortNeverReachesTheShell(_ target: String) async throws {
+        let (guest, _) = try await Self.connect(services: Self.answering("nc -z", "0 connected\n"))
+        await #expect(throws: ServiceError.self) {
+            _ = try await guest.checkNetwork([target], lookup: false, timeout: .seconds(3))
+        }
+    }
+
     @Test func theClockIsSetThroughTheAlarmService() async throws {
         let (guest, _) = try await Self.connect(services: Self.answering("cmd alarm set-time 1798000000123"))
         try await guest.setClock(to: Date(timeIntervalSince1970: 1_798_000_000.123))
