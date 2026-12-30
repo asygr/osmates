@@ -23,7 +23,7 @@ extension UITestSupport {
             }
             // A scroll moves no column, and only the first pass asks for descriptions.
             if pass == 0 {
-                columns = issues.compactMap(\.element).filter { screen.isColumn($0) }.map(\.frame)
+                columns = issues.compactMap(\.element).filter { screen.isSidebar($0) }.map(\.frame)
             }
             screen.columns = columns
             findings.add(issues, on: screen)
@@ -87,9 +87,10 @@ extension UITestSupport {
                 issue.type == .sufficientElementDescription && element.isUnnamedGroup
                     && (screen.windows.contains(element.frame) || screen.sheets.contains(element.frame))
             },
-            // On macOS 27.0.1 (26A434), NavigationSplitView's sidebar column.
+            // On macOS 27.0.1 (26A434), NavigationSplitView's sidebar column and an inspector.
             { issue, element, screen in
-                issue.type == .sufficientElementDescription && screen.isColumn(element)
+                issue.type == .sufficientElementDescription
+                    && (screen.isSidebar(element) || screen.isInspector(element))
             },
             // On macOS 27.0.1 (26A434), a List's section header or a Table's cell.
             { issue, element, screen in
@@ -99,6 +100,16 @@ extension UITestSupport {
             // On macOS 27.0.1 (26A434), the menu bar.
             { issue, element, _ in
                 issue.type == .sufficientElementDescription && element.type == .touchBar && element.frame.minY == 0
+            },
+            // On macOS 27.0.1 (26A434), the Touch Bar's emoji button while a text field has the focus.
+            { issue, element, _ in
+                [.sufficientElementDescription, .action].contains(issue.type) && element.type == .popUpButton
+                    && element.frame.minY < 0
+            },
+            // On macOS 27.0.1 (26A434), the words of an alert, which AppKit draws.
+            { issue, element, screen in
+                issue.type == .contrast && element.type == .staticText && element.identifier.hasPrefix("_NS:")
+                    && screen.sheets.contains { $0.contains(element.frame) }
             },
             // On macOS 27.0.1 (26A434), a text in a sidebar, active, behind another window or under a sheet.
             { issue, element, screen in
@@ -244,6 +255,10 @@ extension UITestSupport {
                         continue
                     }
                 }
+                // On macOS 27.0.1 (26A434), a plain app's text field with the focus.
+                if issue.element == nil, issue.type == .parentChild {
+                    continue
+                }
                 let key = IssueKey(type: issue.type.rawValue, summary: issue.summary, element: issue.element?.key)
                 if reportedIssues.insert(key).inserted {
                     reported.append(screen.describe(issue))
@@ -316,7 +331,7 @@ extension UITestSupport {
         private mutating func visit(_ node: AuditNode, as placement: Placement) {
             var inner = placement
             switch node.type {
-            case .window:
+            case .window, .dialog:
                 windows.append(node.frame)
                 titles.append((node.frame, node.title))
                 inner.window = node.frame
@@ -396,13 +411,20 @@ extension UITestSupport {
             return (AuditScroll(point: point, deltaY: area.midY - frame.midY, window: placement.topWindow), frame.minY)
         }
 
-        func isColumn(_ frame: CGRect, of window: CGRect) -> Bool {
-            frame.minX == window.minX && frame.minY == window.minY && frame.height == window.height
-                && frame.width < window.width
+        func isSidebar(_ element: AuditedElement) -> Bool {
+            isColumn(element) { $0.minX == $1.minX }
         }
 
-        func isColumn(_ element: AuditedElement) -> Bool {
-            element.isUnnamedGroup && windows.contains { isColumn(element.frame, of: $0) }
+        func isInspector(_ element: AuditedElement) -> Bool {
+            isColumn(element) { $0.maxX == $1.maxX }
+        }
+
+        private func isColumn(_ element: AuditedElement, at side: (CGRect, CGRect) -> Bool) -> Bool {
+            let frame = element.frame
+            return element.isUnnamedGroup
+                && (windows + sheets).contains {
+                    side(frame, $0) && frame.minY == $0.minY && frame.height == $0.height && frame.width < $0.width
+                }
         }
 
         func describe(_ issue: AuditIssue) -> String {

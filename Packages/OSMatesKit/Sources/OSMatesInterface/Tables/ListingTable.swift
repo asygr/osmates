@@ -397,7 +397,7 @@ public final class ListingTable: NSObject {
             return view
         case .progress(let text):
             let view = reused(Self.progressCell) { Self.makeProgressCell() }
-            view.textField?.stringValue = text
+            Self.set(text, of: view)
             view.subviews.compactMap { $0 as? NSProgressIndicator }.first?.startAnimation(nil)
             return view
         }
@@ -426,6 +426,8 @@ public final class ListingTable: NSObject {
     private static func set(_ text: String, of view: NSTableCellView) {
         if let field = view.textField, field.stringValue != text {
             field.stringValue = text
+            // VoiceOver stops at an empty text and says nothing.
+            field.cell?.setAccessibilityElement(!text.isEmpty)
         }
     }
 
@@ -519,6 +521,7 @@ public final class ListingTable: NSObject {
     private static func label(in view: NSTableCellView) -> NSTextField {
         let text = NSTextField(labelWithString: "")
         text.lineBreakMode = .byTruncatingTail
+        text.cell?.setAccessibilityElement(false)
         view.addSubview(text)
         return text
     }

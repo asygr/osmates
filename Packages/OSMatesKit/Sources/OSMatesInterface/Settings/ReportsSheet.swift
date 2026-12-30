@@ -42,6 +42,7 @@ public struct ReportsSheet: View {
                     }
                     .accessibilityIdentifier("reports.tryAgain")
                 }
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("reports.failure")
                 .safeAreaBar(edge: .bottom) { done }
             } else if reports.waitingRows.isEmpty && reports.sentRows.isEmpty {

@@ -180,7 +180,7 @@ final class AccessibilityAuditTests: UITestCase {
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
 
-        SnapshotsUITestSupport.row("clean", in: list).click()
+        SnapshotsUITestSupport.words("clean", in: list).click()
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(app.sheets.textFields["renameSnapshot.name"].waitForExistence(timeout: 5))
         try UITestSupport.audit(app, window: library, surface: "Rename")

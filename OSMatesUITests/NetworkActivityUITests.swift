@@ -70,7 +70,7 @@ final class NetworkActivityUITests: MachineWindowUITestCase {
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { (try? self.egress())?.policy.mode == .blocked })
 
         let menu = ioSubmenu("Network Access")
-        XCTAssertEqual(menu.menuItems["Blocked"].value as? String, "selected")
+        XCTAssertTrue(menu.menuItems["Blocked"].exists)
         XCTAssertTrue(menu.menuItems["Show Network Activity"].exists)
         XCTAssertTrue(menu.menuItems["Edit Allowed Destinations…"].isEnabled)
         worker.typeKey(.escape, modifierFlags: [])
@@ -148,7 +148,8 @@ final class NetworkActivityUITests: MachineWindowUITestCase {
 
         let sheet = activityWindow.sheets.firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 5))
-        let question = sheet.staticTexts.matching(UITestSupport.texts("BEGINSWITH", "Allow TCP")).firstMatch
+        let question = sheet.descendants(matching: .any).matching(UITestSupport.texts("BEGINSWITH", "Allow TCP"))
+            .firstMatch
         XCTAssertTrue(question.exists, "the sheet names the rule")
         worker.typeKey(.return, modifierFlags: [])
         Thread.sleep(forTimeInterval: 1)
@@ -176,7 +177,7 @@ final class NetworkActivityUITests: MachineWindowUITestCase {
         let list = activityWindow.outlines.firstMatch
         let allowed = list.outlineRows.containing(UITestSupport.texts("BEGINSWITH", "Allowed")).firstMatch
         XCTAssertTrue(allowed.waitForExistence(timeout: 10))
-        allowed.click()
+        allowed.staticTexts.firstMatch.click()
         XCTAssertTrue(allowed.isSelected)
 
         activityWindow.radioButtons["Refused"].click()

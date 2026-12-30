@@ -193,7 +193,8 @@ enum UITestSupport {
     static func disclose(in container: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         let triangle = container.disclosureTriangles.firstMatch
         XCTAssertTrue(triangle.waitForExistence(timeout: 10), "the disclosure", file: file, line: line)
-        triangle.click()
+        // Its frame holds the label too, which opens nothing.
+        triangle.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 6, dy: 0)).click()
     }
 
     // XCTest probes hundreds of points around a control out of view, a minute each (ADR-0047 point 16).
@@ -807,6 +808,8 @@ enum UITestSupport {
     // A UDF and ISO 9660 disc of the layout's files, as Microsoft's media is made.
     static func windowsDisc(_ layout: [String: Data], named name: String, in folder: URL) throws -> URL {
         let root = folder.appending(path: "\(name)-root", directoryHint: .isDirectory)
+        // An open panel completes the disc's path to this folder while it is there.
+        defer { try? FileManager.default.removeItem(at: root) }
         for (path, data) in layout {
             let file = root.appending(path: path)
             try FileManager.default.createDirectory(

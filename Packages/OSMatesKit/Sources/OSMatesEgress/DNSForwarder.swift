@@ -313,7 +313,7 @@ struct DNSForwarder: Sendable {
         }
         records.append(
             .dns(
-                asked.text, type: type, decision: .allowed, reason: .rule,
+                asked.text, type: type, decision: .allowed, reason: policy.mode == .open ? .open : .rule,
                 answers: answer.answers.compactMap(address).map(\.description), rule: "reduced", machine: machine))
         records += stripped
         return answer.encoded(limit: limit)

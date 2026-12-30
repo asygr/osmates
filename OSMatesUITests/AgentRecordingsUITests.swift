@@ -210,8 +210,7 @@ final class AgentRecordingsUITests: UITestCase {
         let window = UITestSupport.openAgents(app, section: "activity")
         let table = UITestSupport.activityTable(of: app, timeout: 20)
         let search = window.searchFields.firstMatch
-        search.click()
-        UITestSupport.paste("vm_exec \(name)", into: search)
+        UITestSupport.search("vm_exec \(name)", with: search, in: app)
         let call = table.cells.containing(UITestSupport.texts("==", Self.exec)).firstMatch
         XCTAssertTrue(call.waitForExistence(timeout: 20))
         call.click()

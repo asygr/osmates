@@ -188,14 +188,12 @@ final class NotificationsUITests: UITestCase {
         XCTAssertNotNil(line("withdraw", later))
     }
 
-    // Resume, Delete and the page: Delete stays in the app.
+    // Resume and Delete: Delete stays in the app.
     @MainActor
     func testOnlyNondestructiveLibraryActionsShow() throws {
         let id = VirtualMachineID()
         var explanation = Explanation(problem: "Windows Setup stopped.")
-        explanation.actions = [
-            .resumeCreation(name: "win11", file: nil), .delete(name: "win11"), .openPage(.windowsArm64Download),
-        ]
+        explanation.actions = [.resumeCreation(name: "win11", file: nil), .delete(name: "win11")]
         try launch([
             Step(
                 waitsFor: gate("finder"),
@@ -207,9 +205,9 @@ final class NotificationsUITests: UITestCase {
 
         let stopped = try XCTUnwrap(line("post", .creation(id)))
         XCTAssertEqual(stopped.title, "Creating win11 stopped")
-        XCTAssertEqual(stopped.category, "notice.resume.page")
-        XCTAssertEqual(stopped.actions?.map(\.title), ["Resume", "Open Download Page"])
-        XCTAssertEqual(stopped.actions?.map(\.foreground), [false, false])
+        XCTAssertEqual(stopped.category, "notice.resume")
+        XCTAssertEqual(stopped.actions?.map(\.title), ["Resume"])
+        XCTAssertEqual(stopped.actions?.map(\.foreground), [false])
     }
 
     // Start on a ready notice starts the machine and brings its window forward; a click on a hang shows the window.

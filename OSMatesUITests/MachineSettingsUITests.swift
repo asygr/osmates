@@ -282,8 +282,7 @@ final class MachineSettingsUITests: UITestCase {
                 (try? self.configuration(of: name))??.shares.first?.readOnly == true
             })
         XCTAssertEqual(
-            try configuration(of: name)?.shares.first?.folder.standardizedFileURL.path(percentEncoded: false),
-            folder.standardizedFileURL.path(percentEncoded: false))
+            try configuration(of: name)?.shares.first?.folder.standardizedFileURL.path, folder.standardizedFileURL.path)
 
         let row = window.outlines.matching(NSPredicate(format: "label == %@", "Shared Folders")).firstMatch
             .outlineRows.containing(UITestSupport.texts("==", "src")).firstMatch
@@ -369,7 +368,7 @@ final class MachineSettingsUITests: UITestCase {
 
         size.click()
         app.menuItems["Custom…"].click()
-        let sheet = app.descendants(matching: .any)["settings.customDisplay"].firstMatch
+        let sheet = window.sheets.firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 5))
         let width = sheet.textFields["settings.customDisplay.width"]
         let height = sheet.textFields["settings.customDisplay.height"]

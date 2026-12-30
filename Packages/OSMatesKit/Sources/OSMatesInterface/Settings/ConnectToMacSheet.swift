@@ -98,7 +98,7 @@ public struct ConnectToMacSheet: View {
                 lead: String(localized: "Its machines show under Remote Macs in the library.", bundle: .module),
                 font: .title2
             )
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("connect.kept")
         case .failed(let explanation):
             title()

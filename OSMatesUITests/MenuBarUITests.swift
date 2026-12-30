@@ -60,7 +60,10 @@ final class MenuBarUITests: UITestCase {
     @MainActor
     private func closeMenu() {
         app.typeKey(.escape, modifierFlags: [])
-        app.typeKey(.escape, modifierFlags: [])
+        // With the menu closed, Escape would answer a question's panel.
+        if UITestSupport.statusItem(of: app).menuItems.firstMatch.exists {
+            app.typeKey(.escape, modifierFlags: [])
+        }
     }
 
     // The machine's item in a menu opened now, with its submenu open.
@@ -491,6 +494,8 @@ final class MenuBarUITests: UITestCase {
         UITestSupport.openMenuBarExtra(app)
         app.typeKey(.downArrow, modifierFlags: [])
         app.typeKey(.rightArrow, modifierFlags: [])
+        // Open, Open in Terminal, Pause.
+        app.typeKey(.downArrow, modifierFlags: [])
         app.typeKey(.downArrow, modifierFlags: [])
         app.typeKey(.return, modifierFlags: [])
 

@@ -40,7 +40,8 @@ final class NetworkAccessUITests: UITestCase {
     // macOS 27 shows the rules' Table as an outline.
     @MainActor
     private func ruleRow(_ rule: String, in window: XCUIElement) -> XCUIElement {
-        window.outlines["settings.egress.rules"].outlineRows.containing(UITestSupport.texts("==", rule)).firstMatch
+        // The row's middle, between two columns, is not hittable.
+        window.outlines["settings.egress.rules"].staticTexts.matching(UITestSupport.texts("==", rule)).firstMatch
     }
 
     // Add Destination takes trimmed text it can read and says why it can't; Remove and the Delete key take

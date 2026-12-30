@@ -14,8 +14,9 @@ struct SettingsSplitView<Entry: SettingsIndexEntry, Pane: View>: View {
     @ViewBuilder let pane: (Entry.Pane) -> Pane
 
     var body: some View {
+        @Bindable var navigation = navigation
         NavigationSplitView {
-            SettingsSidebar(panes: panes, search: search, identifier: identifier, searchFocused: $searchFocused)
+            SettingsSidebar(panes: panes, search: search, identifier: identifier)
                 .toolbar(removing: .sidebarToggle)
                 .navigationSplitViewColumnWidth(SettingsWindowSize.sidebar)
         } detail: {
@@ -29,6 +30,15 @@ struct SettingsSplitView<Entry: SettingsIndexEntry, Pane: View>: View {
                     }
                 }
         }
+        // On macOS 27, a field put on the list keeps the list from taking the arrow keys, and Return reaches only an
+        // action inside the field's view.
+        .onSubmit(of: .search) {
+            if let first = search.results(for: navigation.query).first?.items.first {
+                navigation.choose(first, focusing: true)
+            }
+        }
+        .searchable(text: $navigation.query, placement: .sidebar, prompt: Text("Search", bundle: .module))
+        .searchFocused($searchFocused)
         .settingsWindowFrame()
         .focusedSceneValue(\.find, FindAction { searchFocused = true })
         .focusedSceneValue(\.settingsHistory, history)
@@ -91,7 +101,6 @@ struct SettingsSidebar<Entry: SettingsIndexEntry>: View {
     let panes: [Entry.Pane]
     let search: SettingsSearch<Entry>
     let identifier: String
-    let searchFocused: FocusState<Bool>.Binding
 
     var body: some View {
         @Bindable var navigation = navigation
@@ -130,14 +139,6 @@ struct SettingsSidebar<Entry: SettingsIndexEntry>: View {
         } primaryAction: { rows in
             if case .item(let item) = rows.first {
                 navigation.choose(item, focusing: true)
-            }
-        }
-        .searchable(text: $navigation.query, placement: .sidebar, prompt: Text("Search", bundle: .module))
-        .searchFocused(searchFocused)
-        .onSubmit(of: .search) {
-            // The query may be newer than the results the list last drew.
-            if let first = search.results(for: navigation.query).first?.items.first {
-                navigation.choose(first, focusing: true)
             }
         }
     }

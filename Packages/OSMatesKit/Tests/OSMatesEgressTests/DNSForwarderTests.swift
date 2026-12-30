@@ -73,6 +73,7 @@ struct DNSForwarderTests {
         let reply = try DNSMessage.parse(bytes)
         #expect(reply.id == pending.0.id)
         #expect(reply.responseCode == (failed ? 2 : 0))
+        #expect(records.last?.reason == .open)
         #expect(forwarder.resolving == 0 && forwarder.pending.isEmpty)
         #expect(completedAt < start + UInt64(DNSLookupBudget.lookupTimeout / .nanoseconds(1)))
         #expect(DNSLookupBudget.lookupTimeout <= .seconds(10), "the agent's supported maximum")

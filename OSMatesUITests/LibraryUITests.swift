@@ -205,7 +205,7 @@ final class LibraryUITests: UITestCase {
             UITestSupport.waitUntil(timeout: 5) {
                 window.searchFields.firstMatch.placeholderValue == "Search Activity"
             })
-        XCTAssertEqual(app.searchFields.count, 1)
+        XCTAssertEqual(app.searchFields.allElementsBoundByIndex.filter(\.isHittable).count, 1)
         UITestSupport.sidebarRow("recordings", in: app).click()
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 5) {
@@ -227,6 +227,8 @@ final class LibraryUITests: UITestCase {
         app.activate()
         select(name)
 
+        // The screen comes in above the button and moves it down.
+        XCTAssertTrue(app.descendants(matching: .any)["overview.screen"].waitForExistence(timeout: 10))
         app.buttons["overview.showWindow"].click()
 
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { UITestSupport.frontmostProcess() == worker })

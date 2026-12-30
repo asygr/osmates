@@ -70,6 +70,7 @@ public struct NetworkActivityView: View {
         } primaryAction: { ids in
             model.askToAllow(ids.first)
         }
+        .accessibilityLabel(Text("Network Activity", bundle: .module))
         .accessibilityIdentifier("network.activity")
     }
 }

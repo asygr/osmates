@@ -27127,6 +27127,17 @@
         }
       }
     },
+    "Network Activity" : {
+      "comment" : "The list of a machine's connections, for VoiceOver",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoạt động mạng"
+          }
+        }
+      }
+    },
     "Network Blocked" : {
       "localizations" : {
         "vi" : {

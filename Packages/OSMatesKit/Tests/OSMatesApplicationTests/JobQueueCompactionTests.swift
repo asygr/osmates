@@ -36,6 +36,18 @@ extension JobQueueTests {
         #expect(await store.compactions == [machine.id])
     }
 
+    // The app asks by identifier: `osmates job list` and Activity still name the machine.
+    @Test func aJobAskedForByIdentifierNamesItsMachine() async throws {
+        let machine = try await stoppedMachine()
+        let compaction = try await jobs.startJob(.compactDisk(machine: machine.id.description))
+        #expect(compaction.machine == "dev" && compaction.summary == "Compact the disk of dev")
+        _ = try await finished(compaction)
+
+        let clone = try await jobs.startJob(
+            .cloneMachine(CloneRequest(source: machine.id.description, name: "copy")))
+        #expect(clone.machine == "copy", "its own name, not its source's")
+    }
+
     // The machine is free again once the job fails.
     @Test func failsACompaction() async throws {
         _ = try await stoppedMachine()

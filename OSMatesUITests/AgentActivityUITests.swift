@@ -161,8 +161,7 @@ final class AgentActivityUITests: UITestCase {
         problems.click()
         XCTAssertEqual(problems.value as? Int, 1)
         let search = window.searchFields.firstMatch
-        search.click()
-        UITestSupport.paste("refused", into: search)
+        UITestSupport.search("refused", with: search, in: app)
         // Calls 9 and 19 of the Debug trail: an agent's session and a command's.
         let agent = table.cells.containing(UITestSupport.texts("==", "claude-code")).firstMatch
         let command = table.cells.containing(UITestSupport.texts("==", "codex, on the command line")).firstMatch
@@ -197,8 +196,7 @@ final class AgentActivityUITests: UITestCase {
         let problems = window.checkBoxes["agents.activity.problems"]
         problems.click()
         let search = window.searchFields.firstMatch
-        search.click()
-        UITestSupport.paste("vm_info", into: search)
+        UITestSupport.search("vm_info", with: search, in: app)
 
         let row = app.row(name)
         XCTAssertTrue(row.waitForExistence(timeout: 10))
@@ -341,8 +339,7 @@ final class AgentActivityUITests: UITestCase {
             search.typeKey(.delete, modifierFlags: [])
         }
         // The needle is the oldest call: finding it reads every page, so the table holds every row once it clears.
-        search.click()
-        UITestSupport.paste("vm_needle", into: search)
+        UITestSupport.search("vm_needle", with: search, in: app)
         XCTAssertEqual(searchText(), "vm_needle")
         XCTAssertTrue(rows("vm_needle").waitForExistence(timeout: 120), "every page read")
 
@@ -448,8 +445,7 @@ final class AgentActivityUITests: UITestCase {
             XCTAssertLessThan(held ?? .infinity, stall, "the tail held the main thread \(held ?? .infinity) s")
         }
         let tail = try XCTUnwrap(last.map { "tail-\($0)" })
-        search.click()
-        UITestSupport.paste(tail, into: search)
+        UITestSupport.search(tail, with: search, in: app)
         XCTAssertEqual(searchText(), tail)
         XCTAssertTrue(calls.firstMatch.waitForExistence(timeout: 10), "\(tail) in the table")
         clearSearch()

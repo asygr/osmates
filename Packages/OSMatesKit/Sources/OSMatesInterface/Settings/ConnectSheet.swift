@@ -220,10 +220,9 @@ private struct FileChange: View {
             VStack(alignment: .leading, spacing: 4) {
                 title
                 Code(text: lines.joined(separator: "\n"))
+                    .accessibilityIdentifier(identifier)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier(identifier)
         }
     }
 }

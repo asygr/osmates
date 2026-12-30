@@ -13,7 +13,7 @@ struct TeamReportSheet: View {
                 PageTitle(
                     title: TeamReportWords.reportTitle(view), lead: TeamReportWords.reportKind(view), font: .title2
                 )
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("settings.account.teamReport.kind")
                 Text(verbatim: text)
                     .monospaced()

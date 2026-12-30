@@ -46,9 +46,13 @@ extension UITestSupport {
     private static func goTo(
         _ path: String, in panel: XCUIElement, of app: XCUIApplication, file: StaticString, line: UInt
     ) throws {
-        panel.typeKey("g", modifierFlags: [.command, .shift])
         let goTo = app.descendants(matching: .any).matching(identifier: "GoToWindow").firstMatch
-        try require(goTo.waitForExistence(timeout: 5), "Go to Folder", file: file, line: line)
+        // A panel still opening drops the keys.
+        for _ in 0..<3 where !goTo.exists {
+            panel.typeKey("g", modifierFlags: [.command, .shift])
+            _ = goTo.waitForExistence(timeout: 5)
+        }
+        try require(goTo.exists, "Go to Folder", file: file, line: line)
         let field = goTo.descendants(matching: .any).matching(identifier: "PathTextField").firstMatch
         try require(field.waitForExistence(timeout: 5), "Go to Folder's path field", file: file, line: line)
         paste(path, into: field)
@@ -94,6 +98,18 @@ extension UITestSupport {
     }
 
     // Through the pasteboard, which holds the person's items again after.
+    @MainActor
+    static func search(
+        _ text: String, with field: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        field.click()
+        // A toolbar's search field grows out of its button before it takes the keys; until then Command-A is the list's.
+        XCTAssertTrue(
+            waitUntil(timeout: 5) { hasFocus(field, in: app) }, "the search has the focus", file: file, line: line)
+        paste(text, into: field)
+    }
+
     @MainActor
     static func paste(_ text: String, into field: XCUIElement) {
         let pasteboard = NSPasteboard.general

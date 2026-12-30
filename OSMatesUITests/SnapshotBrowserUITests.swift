@@ -55,12 +55,11 @@ final class SnapshotBrowserUITests: UITestCase {
     @MainActor
     func testACrashConsistentSnapshotSaysSoInItsRowAndTheInspector() throws {
         let (_, list) = try snapshotsView()
-        let paused = row("paused", in: list)
         let words = words("paused", in: list)
         XCTAssertTrue(words.label.contains("as after a power cut"), words.label)
         XCTAssertTrue((words.value as? String)?.contains("as after a power cut") == true, "\(words.value ?? "")")
 
-        paused.click()
+        words.click()
 
         let caveat = app.descendants(matching: .any)["snapshots.caveat"]
         XCTAssertTrue(caveat.waitForExistence(timeout: 10))
@@ -92,7 +91,7 @@ final class SnapshotBrowserUITests: UITestCase {
     @MainActor
     func testRevertAsksFirstAndCancelChangesNothing() throws {
         let (name, list) = try snapshotsView()
-        row("clean", in: list).click()
+        words("clean", in: list).click()
         app.buttons["snapshots.revert"].click()
 
         let alert = app.sheets.firstMatch
@@ -110,7 +109,7 @@ final class SnapshotBrowserUITests: UITestCase {
     @MainActor
     func testTheDeleteKeyDeletesTheSnapshotWhileCommandDeleteIsOff() throws {
         let (name, list) = try snapshotsView()
-        row("clean", in: list).click()
+        words("clean", in: list).click()
         let menu = SnapshotsUITestSupport.machineMenu(of: app)
         XCTAssertFalse(menu.menuItems["Delete Machine…"].isEnabled)
         app.typeKey(.escape, modifierFlags: [])
@@ -135,7 +134,7 @@ final class SnapshotBrowserUITests: UITestCase {
     @MainActor
     func testSpaceShowsQuickLookAndItsCopyGoesWhenItCloses() throws {
         let (_, list) = try snapshotsView()
-        row("warm", in: list).click()
+        words("warm", in: list).click()
         app.typeKey(" ", modifierFlags: [])
 
         XCTAssertTrue(app.windows["warm.png"].waitForExistence(timeout: 10))
@@ -150,8 +149,8 @@ final class SnapshotBrowserUITests: UITestCase {
     @MainActor
     func testTheContextMenuActsOnTheClickedRow() throws {
         let (_, list) = try snapshotsView()
-        row("warm", in: list).click()
-        row("clean", in: list).rightClick()
+        words("warm", in: list).click()
+        words("clean", in: list).rightClick()
         app.menuItems["Rename…"].click()
 
         let sheet = app.sheets.firstMatch
@@ -160,7 +159,7 @@ final class SnapshotBrowserUITests: UITestCase {
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
 
-        row("warm", in: list).rightClick()
+        words("warm", in: list).rightClick()
         app.menuItems["Quick Look"].click()
         XCTAssertTrue(app.windows["warm.png"].waitForExistence(timeout: 10))
         app.typeKey(" ", modifierFlags: [])
@@ -169,7 +168,7 @@ final class SnapshotBrowserUITests: UITestCase {
     @MainActor
     func testReturnRenamesInASheetThatRefusesANameInUse() throws {
         let (name, list) = try snapshotsView()
-        row("clean", in: list).click()
+        words("clean", in: list).click()
         app.typeKey(.return, modifierFlags: [])
         let field = app.sheets.textFields["renameSnapshot.name"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -190,7 +189,7 @@ final class SnapshotBrowserUITests: UITestCase {
     @MainActor
     func testKeepInTheRowsMenuKeepsTheSnapshot() throws {
         let (name, list) = try snapshotsView()
-        row("clean", in: list).rightClick()
+        words("clean", in: list).rightClick()
         let keep = app.menuItems["Keep"]
         XCTAssertTrue(keep.waitForExistence(timeout: 5))
 

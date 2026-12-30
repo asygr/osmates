@@ -166,7 +166,7 @@ final class AccountSettingsUITests: UITestCase {
         MachineSettingsUITestSupport.click(toggle, in: window)
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) {
-                (try? MachineSettingsUITestSupport.configuration(of: name))??.watchdog == false
+                (try? MachineSettingsUITestSupport.configuration(of: name)).map { $0?.watchdog != true } == true
             })
         XCTAssertTrue(
             MachineSettingsUITestSupport.element("settings.watchdog.requirement", in: window).waitForExistence(

@@ -31,7 +31,7 @@ public struct DeviceQuestionView: View {
     public var body: some View {
         SheetPage(width: SheetWidth.narrow, isWindow: isWindow) {
             SymbolTitle(symbol: DeviceWords.symbol(question.kind), title: Self.title(of: question), lead: lead)
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("deviceQuestion.title")
             if let digits = question.digits {
                 Text(verbatim: DeviceWords.grouped(digits))
