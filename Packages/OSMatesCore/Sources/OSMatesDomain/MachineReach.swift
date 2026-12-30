@@ -21,6 +21,10 @@ public struct MachineReach: Codable, Hashable, Sendable {
             self.mode = mode
             self.rules = rules
         }
+
+        public init(_ policy: EgressPolicy) {
+            self.init(mode: policy.mode, rules: policy.mode == .allowlist ? policy.rules.count : 0)
+        }
     }
 
     public struct Agent: Codable, Hashable, Sendable {
@@ -68,14 +72,20 @@ public struct MachineReach: Codable, Hashable, Sendable {
         _ machine: some ConfigurableMachine, usbDevices: [USBDeviceKey]?, credentials: [String], agents: [Agent]?
     ) {
         let system = machine.operatingSystem
-        let policy = machine.egress ?? .open
         self.init(
             shares: machine.shares.map { Share(name: $0.name, readOnly: $0.readOnly) },
             clipboard: ClipboardSharing.sharesWithTheMac(system) ? machine.clipboard : nil,
             dragAndDrop: DragAndDrop.takesFiles(system) ? machine.dragAndDrop != false : nil,
             macPrinter: machine.takesMacPrinter ? machine.macPrinter == true : nil,
-            network: Network(mode: policy.mode, rules: policy.mode == .allowlist ? policy.rules.count : 0),
+            network: Network(machine.egress ?? .open),
             credentials: credentials, usbDevices: usbDevices ?? [], forwards: machine.forwards ?? [], agents: agents)
+    }
+
+    // A run has what it was given, which an organization's keys make less than the machine's settings (ADR-0195).
+    public mutating func take(shares served: [ShareStatus]?, clipboard run: ClipboardStatus?, egress: EgressStatus?) {
+        if let served { shares = served.map { Share(name: $0.share.name, readOnly: $0.share.readOnly) } }
+        if clipboard != nil, let run { clipboard = run.sharing }
+        if let egress, egress.run != nil { network = Network(egress.policy) }
     }
 
     // Nothing crosses the machine's boundary but what its network access lets out: what an isolation leaves.

@@ -943,12 +943,20 @@ public final class MachineSettingsModel {
 
     // MARK: - What it reaches (ADR-0243)
 
-    // Credentials and agents as osmatesd said; the rest with the window's changes since.
+    // As osmatesd said, with the parts the window changed since.
     public var reach: MachineReach? {
-        guard let reported = info?.reach, let configuration else { return info?.reach }
-        return MachineReach(
-            configuration, usbDevices: configuration.usbDevices, credentials: reported.credentials,
-            agents: reported.agents)
+        guard var reach = info?.reach, let told = info?.configuration, let configuration else { return info?.reach }
+        let (old, new) = (Self.reach(told), Self.reach(configuration))
+        if new.shares != old.shares { reach.shares = new.shares }
+        if new.clipboard != old.clipboard { reach.clipboard = new.clipboard }
+        if new.dragAndDrop != old.dragAndDrop { reach.dragAndDrop = new.dragAndDrop }
+        if new.macPrinter != old.macPrinter { reach.macPrinter = new.macPrinter }
+        if new.network != old.network { reach.network = new.network }
+        return reach
+    }
+
+    private static func reach(_ configuration: MachineDetails) -> MachineReach {
+        MachineReach(configuration, usbDevices: nil, credentials: [], agents: nil)
     }
 
     public var isIsolating: Bool {
