@@ -73,7 +73,7 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-asn1.git", exact: "1.8.1"),
         .package(url: "https://github.com/apple/swift-crypto.git", exact: "5.4.0"),
         // The HTTP server under the remote API's generated handlers (ADR-0263).
-        .package(url: "https://github.com/hummingbird-project/hummingbird.git", exact: "2.29.0", traits: []),
+        .package(url: "https://github.com/hummingbird-project/hummingbird.git", exact: "2.30.0", traits: []),
         .package(url: "https://github.com/hummingbird-project/swift-openapi-hummingbird.git", exact: "2.1.0"),
         .package(url: "https://github.com/apple/swift-openapi-runtime", exact: "1.13.4"),
         .package(url: "https://github.com/apple/swift-http-types", exact: "1.9.0"),
