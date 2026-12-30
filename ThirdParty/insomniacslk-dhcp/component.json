@@ -1,10 +1,10 @@
 {
   "name": "dhcp",
   "supplier": "Person: Andrea Barberio",
-  "version": "v0.0.0-20240710054256-ddd8a41251c9",
+  "version": "v0.0.0-20261014062924-c6bb46ad3f3a",
   "homepage": "https://github.com/insomniacslk/dhcp",
   "source": {
-    "url": "https://proxy.golang.org/github.com/insomniacslk/dhcp/@v/v0.0.0-20240710054256-ddd8a41251c9.zip"
+    "url": "https://proxy.golang.org/github.com/insomniacslk/dhcp/@v/v0.0.0-20261014062924-c6bb46ad3f3a.zip"
   },
   "files": {
     "LICENSE": "d034f64d0e3a12eec92e6d98ee6a0b1ee36f2a751aa96e9485fdd3a1280a6af1"

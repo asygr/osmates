@@ -2,7 +2,7 @@ module github.com/osmates/osmates/osmates-net
 
 go 1.26.7
 
-toolchain go1.27.3
+toolchain go1.27.5
 
 replace github.com/containers/gvisor-tap-vsock => github.com/osmates/gvisor-tap-vsock v0.9.2-0.20261229230729-d10288a49ed1
 
@@ -17,7 +17,7 @@ require (
 	github.com/google/btree v1.1.2 // indirect
 	github.com/google/gopacket v1.1.19 // indirect
 	github.com/inetaf/tcpproxy v0.0.0-20260515195445-c159a6051109 // indirect
-	github.com/insomniacslk/dhcp v0.0.0-20240710054256-ddd8a41251c9 // indirect
+	github.com/insomniacslk/dhcp v0.0.0-20261014062924-c6bb46ad3f3a // indirect
 	github.com/mdlayher/socket v0.8.0 // indirect
 	github.com/mdlayher/vsock v1.4.0 // indirect
 	github.com/miekg/dns v1.1.74 // indirect
