@@ -356,6 +356,14 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
     `tests/test_neptune_resource.c` covers a Direct3D 11 texture and a Direct3D 12 buffer.
   - `41b67769` server: say why a context's process ended. A failed operation and an exit or signal nobody asked for are
     warnings now, which the system log keeps.
+  - `e3d5c6b5` and `77425679` neptune: keep the guest's order between its rings and its control queue, which the
+    renderer handles on threads of their own.
+    - `e3d5c6b5` keeps a destroyed resource for the rings that have yet to decode what the guest published before the
+      destroy. An unmap that came after it had found nothing, or the next resource by that id, and the app's pixels
+      were lost. `tests/test_neptune_lifetime.c` covers it.
+    - `77425679` opens a shared resource only once the context handled the destroys and imports the proxy sent before,
+      so a reused id no longer names the old texture. `tests/test_neptune_lifetime.c` and `tests/test_proxy_context.c`
+      cover it.
 - Merge requests not carried: !1688 (fences through a pipe where there is no eventfd) is superseded by upstream's
   eventfd emulation (!1727), pipes that a renderer started with `VIRGL_RENDERER_THREAD_SYNC` uses. The worker starts it
   so: vrend's sync thread and the render server make a pipe readable on a fence, and the renderer's thread polls when

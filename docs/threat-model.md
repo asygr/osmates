@@ -182,9 +182,10 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   machines go on.
 - Code execution runs as the person, with the hypervisor entitlement.
 - Host memory a guest can make the worker take: 256 MiB of 2D GPU resources, or the accelerated GPU's
-  `GPULimits`, 2 GiB of resources of which 2 GiB at most mapped into the guest, and a copy of 64 MiB at most for each
-  scanout that shows a blob, 2^16 TRBs a doorbell, a bulk or interrupt
-  transfer in parts of 1 MiB, a control transfer's data of its wLength, 64 KiB at most, an NVMe transfer of 128 KiB,
+  `GPULimits`, 2 GiB of resources, all of which it may map, or 6 GiB of a Windows machine's with at most 4 GiB mapped,
+  the render server's share of either within the memory limit of ADR-0254, and a copy of 64 MiB at most for each
+  scanout that shows a blob, 2^16 TRBs a doorbell, a bulk or interrupt transfer in parts of 1 MiB, a control
+  transfer's data of its wLength, 64 KiB at most, an NVMe transfer of 128 KiB,
   896 judged isochronous TDs of at most 8 TRBs an endpoint, a vsock packet of 64 KiB and 256 KiB of a connection's
   bytes the host has yet to take, on at most 32 connections the host opened. The isochronous thread's work a wake: at most 1024
   TRBs fetched to judge, Link TRBs among them, and 1024 moved, whatever the guest writes, and it wakes at most each
