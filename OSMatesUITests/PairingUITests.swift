@@ -9,7 +9,7 @@ final class PairingUITests: UITestCase {
     private static let testName = "OSMates UI test"
     private var app: XCUIApplication?
     private var other: RemoteUITestSupport.PairingCommand?
-    private var turnedNetworkOn = false
+    private var pairsWithItself = false
 
     override func setUp() async throws {
         let status = try UITestSupport.osmates("remote", "status")
@@ -21,20 +21,20 @@ final class PairingUITests: UITestCase {
         try Self.defaults(
             "write", Self.helperDomain, "OSMATES_REMOTE_TEST_OUTGOING_IDENTITY", "-string", Self.testIdentity)
         try Self.defaults("write", Self.helperDomain, "OSMATES_REMOTE_TEST_OUTGOING_NAME", "-string", Self.testName)
+        pairsWithItself = true
         _ = try UITestSupport.osmates("remote", "set", "network", "on")
-        turnedNetworkOn = true
     }
 
     override func tearDown() async throws {
         other?.end()
+        await app?.terminate()
+        // XCTest tears a skipped test down too, and the pairings are then the person's.
+        guard pairsWithItself else { return }
         _ = try? UITestSupport.osmates("remote", "unpair", Self.testName)
         if let reached = try? RemoteUITestSupport.pairedNames().reached.first {
             _ = try? UITestSupport.osmates("remote", "unpair", reached)
         }
-        if turnedNetworkOn {
-            _ = try? UITestSupport.osmates("remote", "set", "network", "off")
-        }
-        await app?.terminate()
+        _ = try? UITestSupport.osmates("remote", "set", "network", "off")
     }
 
     private static func defaults(_ arguments: String...) throws {
