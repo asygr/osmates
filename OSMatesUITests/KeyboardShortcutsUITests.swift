@@ -81,6 +81,7 @@ final class KeyboardShortcutsUITests: TestGuestWindowUITestCase {
         expect("KEY_LEFTMETA 1", before: "KEY_C 1", since: typesCommandC())
 
         releaseWithTheChord()
+        showToolbar()
         let keysMenu = window.toolbars.menuButtons["Keys"]
         keysMenu.click()
         keysMenu.menuItems["Mac Style"].click()
