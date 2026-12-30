@@ -176,4 +176,8 @@ public actor TailnetService {
         reported = state
         try? await service.reportTailnet(state)
     }
+
+    func reportAgain() async {
+        if let reported { try? await service.reportTailnet(reported) }
+    }
 }
