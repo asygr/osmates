@@ -55,6 +55,24 @@
         }
       }
     },
+    "NSCameraUsageDescription" : {
+      "comment" : "Shown in the question macOS asks before OSMates may use the camera",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A machine sees your Mac’s camera only when you turn its camera on."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo chỉ thấy camera của máy Mac khi bạn bật camera của máy ảo."
+          }
+        }
+      }
+    },
     "NSLocalNetworkUsageDescription" : {
       "comment" : "Shown in the question macOS asks before OSMates may reach the local network",
       "extractionState" : "extracted_with_value",
@@ -69,6 +87,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OSMates kết nối ssh trong Terminal và trình soạn thảo của bạn với các máy ảo, kết nối với các máy Mac bạn ghép đôi với máy này, và chuyển kết nối của các máy ảo dùng mạng Tương thích VPN tới thiết bị trong mạng của bạn."
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "comment" : "Shown in the question macOS asks before OSMates may use the microphone",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A machine records from your Mac’s microphone only when you turn its microphone on."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo chỉ ghi âm từ micrô của máy Mac khi bạn bật micrô của máy ảo."
           }
         }
       }

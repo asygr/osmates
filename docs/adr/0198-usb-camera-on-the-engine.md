@@ -95,9 +95,10 @@ encoder writes baseline JPEGs.
    the guest gets black frames and the camera's light stays off. A new stream or another camera starts the capture
    afresh. A camera that does not start or goes away is unavailable, and is tried again each second while the guest
    streams. The capture starts and stops on the camera's own queue, never on a vCPU or with the controller's lock held.
-10. **Permission.** The worker captures and asks, with `NSCameraUsageDescription` and
-    `com.apple.security.device.camera`; osmatesd and the app never open a camera. macOS is asked once a run, when the
-    person turns the camera on for a running or paused machine or at the first stream of a machine started with it
+10. **Permission.** The worker captures and asks; osmatesd and the app never open a camera. macOS gives the answer to
+    the app that contains the worker, and refuses without a question unless both have
+    `com.apple.security.device.camera`, so both have it and `NSCameraUsageDescription`. macOS is asked once a run, when
+    the person turns the camera on for a running or paused machine or at the first stream of a machine started with it
     on, while macOS has not answered and no agent drives the machine.
 11. **Settings.** `config.json` has `camera` (`on`, `device`); absent is off, and a camera that is off and follows
     macOS's choice is absent. `osmates vm set --[no-]camera --camera-device <name|ID|default>`, Machine Settings >

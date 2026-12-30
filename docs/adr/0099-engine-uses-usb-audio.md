@@ -106,8 +106,9 @@ they are unavailable in Swift: "Swift is not supported for use with audio realti
     of the lease, apart from the settings, before the guest starts or a restored one runs. When the Mac's input does
     not start, the microphone is unavailable and the problem reported once; while the guest captures it is tried again
     a second later each time, and at once when the person turns the microphone off and on. The rules are a pure domain
-    type, `MicrophonePolicy`. The worker holds the microphone, with `com.apple.security.device.audio-input` and
-    `NSMicrophoneUsageDescription`; osmatesd and the app never open it.
+    type, `MicrophonePolicy`. The worker holds the microphone; osmatesd and the app never open it. macOS gives the
+    answer to the app that contains the worker, and refuses without a question unless both have
+    `com.apple.security.device.audio-input`, so both have it and `NSMicrophoneUsageDescription`.
 11. **Mute.** Muted, the Mac hears nothing, but the guest's sound is still taken and measured. Machines an agent
     makes or clones, throwaway runs and the agent-sandbox preset start muted; the person's do not, and the person's
     clones keep their source's.
