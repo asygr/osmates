@@ -320,13 +320,19 @@ struct StorageProblem: View {
 
     var body: some View {
         if creator.isEstimateCurrent, let estimate = creator.estimate {
-            if !estimate.isEnough {
+            if let missing = creator.missingSpace {
+                ProblemLabel(
+                    String(
+                        localized: "Not enough space. Free \(Formats.fileSize(missing)) to create this machine.",
+                        bundle: .module),
+                    severity: .error)
+            } else if creator.mayNotFit {
                 ProblemLabel(
                     String(
                         localized:
-                            "Not enough space. Free \(Formats.fileSize(estimate.needed - estimate.available)) to create this machine.",
+                            "The machine might not fit: its disks can take up to \(Formats.fileSize(estimate.needed)), and \(Formats.fileSize(estimate.available)) is available.",
                         bundle: .module),
-                    severity: .error)
+                    severity: .warning)
             }
         } else if let failure = creator.estimateFailure {
             ProblemLabel(

@@ -379,8 +379,9 @@ public final class MachineCreatorModel {
         // The registries answer while the rest loads.
         async let organization: Void = loadOrganizationImages()
         await loadHostLocale()
-        await loadRestoreImage()
+        // Before Apple's answer, which can take seconds.
         await loadVolumes()
+        await loadRestoreImage()
         for choice in choices where choice.template.source == .cloudImage {
             let template = choice.template
             downloadSizes[template.id] =
@@ -462,7 +463,7 @@ public final class MachineCreatorModel {
 
     // ADR-0132 point 6's sentence, for a macOS machine made on a volume that can leave the Mac.
     public func volumeNote(in words: Wording) -> String? {
-        guard template?.system == .macOS, let chosenVolume, chosenVolume.canLeaveTheMac else { return nil }
+        guard formTemplate?.system == .macOS, let chosenVolume, chosenVolume.canLeaveTheMac else { return nil }
         return MacICloud.moveNote(name: name.isEmpty ? nil : name, to: chosenVolume, in: words)
     }
 
@@ -1471,7 +1472,7 @@ public final class MachineCreatorModel {
         }
         if isImport {
             return step == .configure && !hasErrors && !isCreating && !isInspecting && importSurvey != nil
-                && importRefusal == nil && importIdentity != nil
+                && importRefusal == nil && importIdentity != nil && missingSpace == nil
         }
         return step == .configure && !hasErrors && !isCreating && !isInspecting
             && (choice?.takesFile != true || installationFile != nil)
@@ -1481,6 +1482,18 @@ public final class MachineCreatorModel {
 
     public var isEstimateCurrent: Bool {
         estimate != nil && measured != nil && measured == estimateQuery
+    }
+
+    // What to free before osmatesd takes the machine: an import's certain part, as the rest may be zeros it skips.
+    public var missingSpace: UInt64? {
+        guard isEstimateCurrent, let estimate else { return nil }
+        let needed = importSurvey?.certainRoom(otherDisks: bringsOtherDisks) ?? estimate.needed
+        return needed > estimate.available ? needed - estimate.available : nil
+    }
+
+    // An import that fits only if enough of its disks is zeros.
+    public var mayNotFit: Bool {
+        isEstimateCurrent && missingSpace == nil && estimate?.isEnough == false
     }
 
     // Create waits for the room this form needs.
@@ -1509,7 +1522,7 @@ public final class MachineCreatorModel {
         }
         var found = request.problems(
             template: template, host: host, media: fileInfo?.windows, restoreImage: restoreImage,
-            freeSpace: estimate?.available, taken: taken,
+            freeSpace: isImport ? nil : estimate?.available, taken: taken,
             imageSize: imageInput == .file ? imageInfo?.virtualSize : nil,
             keyboardLayouts: installedLayouts.isEmpty ? nil : installedLayouts,
             accountRefusal: accountRefusal(of: request, template: template))
@@ -1850,6 +1863,13 @@ public final class MachineCreatorModel {
 
     private var estimateQuery: EstimateQuery? {
         guard let template else { return nil }
+        if isImport {
+            guard let importSurvey else { return nil }
+            // The copy of its disks takes the room a handed file's does.
+            let copy = InstallationFileInfo(
+                name: importSurvey.sourceName, size: importSurvey.room(otherDisks: bringsOtherDisks))
+            return EstimateQuery(template: template.id, diskSize: diskSize, file: copy, volume: volume)
+        }
         var query = EstimateQuery(template: template.id, diskSize: diskSize, file: fileInfo, volume: volume)
         query.macOSVersion = macOSRelease?.version
         if template.needsDisc, !copiesDisc {
@@ -1872,8 +1892,7 @@ public final class MachineCreatorModel {
 
     private func scheduleEstimate() {
         estimating?.cancel()
-        // An import's room is checked by osmatesd against what its disk holds (ADR-0117).
-        guard !isImport, let query = estimateQuery else { return }
+        guard let query = estimateQuery else { return }
         if query != measured {
             estimateFailure = nil
         }

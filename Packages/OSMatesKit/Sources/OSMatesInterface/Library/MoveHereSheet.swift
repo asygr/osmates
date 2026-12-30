@@ -141,18 +141,20 @@ public struct MoveHereSheet: View {
                 Text("Name", bundle: .module)
             }
             LabeledContent {
-                Picker(selection: $model.volume) {
-                    ForEach(model.library.volumes.filter(\.isAttached)) { volume in
-                        Text(verbatim: volume.name)
-                            .tag(Optional(volume.id))
-                            .selectionDisabled(volume.refusal != nil)
+                ValueStack {
+                    VolumePicker(
+                        volumes: model.volumes,
+                        selection: Binding(get: { model.chosenVolume?.id }, set: { model.volume = $0 })
+                    ) {
+                        Text("Volume", bundle: .module)
                     }
-                } label: {
-                    Text("Volume", bundle: .module)
+                    .labelsHidden()
+                    .fixedSize()
+                    .accessibilityIdentifier("moveHere.volume")
+                    if let note = VolumeWords.attachNote(model.volumes) {
+                        FormDetail(note)
+                    }
                 }
-                .labelsHidden()
-                .fixedSize()
-                .accessibilityIdentifier("moveHere.volume")
             } label: {
                 Text("Volume", bundle: .module)
             }

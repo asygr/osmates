@@ -316,6 +316,22 @@
         }
       }
     },
+    "%@ (%@, not APFS)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$@, not APFS)"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@, không phải APFS)"
+          }
+        }
+      }
+    },
     "%@ (Display %lld)" : {
       "localizations" : {
         "vi" : {
@@ -332,6 +348,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ (Chỉ đọc)"
+          }
+        }
+      }
+    },
+    "%@ (network volume)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (ổ đĩa mạng)"
+          }
+        }
+      }
+    },
+    "%@ (not APFS)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (không phải APFS)"
+          }
+        }
+      }
+    },
+    "%@ (not attached)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (chưa được gắn)"
           }
         }
       }
@@ -20915,6 +20961,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ISO"
+          }
+        }
+      }
+    },
+    "ISO 9660" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ISO 9660"
           }
         }
       }
@@ -43099,6 +43155,22 @@
         }
       }
     },
+    "The machine might not fit: its disks can take up to %@, and %@ is available." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The machine might not fit: its disks can take up to %1$@, and %2$@ is available."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo có thể không vừa: các ổ đĩa của máy cần tới %1$@, mà chỉ còn trống %2$@."
+          }
+        }
+      }
+    },
     "The machine needs at least %@ of memory." : {
       "localizations" : {
         "vi" : {
@@ -46961,6 +47033,16 @@
         }
       }
     },
+    "To use another drive, attach one formatted as APFS." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Để dùng ổ đĩa khác, hãy gắn một ổ có định dạng APFS."
+          }
+        }
+      }
+    },
     "Today" : {
       "comment" : "The day an action happened",
       "localizations" : {
@@ -47569,6 +47651,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nhập mật khẩu mà “%@” giữ cho máy ảo này"
+          }
+        }
+      }
+    },
+    "UDF" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UDF"
           }
         }
       }

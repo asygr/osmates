@@ -10,7 +10,7 @@ public struct MoveMachineSheet: View {
     private let size: () async -> UInt64?
     private let move: (MachineVolume) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var selection: MachineVolume.ID?
+    @State private var picked: MachineVolume.ID?
     @State private var needed: UInt64?
 
     public init(
@@ -21,7 +21,6 @@ public struct MoveMachineSheet: View {
         self.volumes = volumes.filter(\.isAttached)
         self.size = size
         self.move = move
-        _selection = State(initialValue: Self.firstChoice(in: volumes.filter(\.isAttached), from: entry))
     }
 
     public var body: some View {
@@ -33,13 +32,10 @@ public struct MoveMachineSheet: View {
             Form {
                 LabeledContent {
                     ValueStack {
-                        Picker(selection: $selection) {
-                            ForEach(volumes) { volume in
-                                Text(verbatim: volume.name)
-                                    .tag(Optional(volume.id))
-                                    .selectionDisabled(!Self.takes(volume, from: entry))
-                            }
-                        } label: {
+                        VolumePicker(
+                            volumes: volumes, selection: Binding(get: { chosen?.id }, set: { picked = $0 }),
+                            takes: { Self.takes($0, from: entry) }
+                        ) {
                             Text("To", bundle: .module)
                         }
                         .labelsHidden()
@@ -47,6 +43,9 @@ public struct MoveMachineSheet: View {
                         .accessibilityIdentifier("move.volume")
                         if let chosen, let reason = reason(chosen) {
                             ProblemLabel(reason, severity: .error)
+                        }
+                        if let attach = VolumeWords.attachNote(volumes) {
+                            FormDetail(attach)
                         }
                         if let note {
                             ProblemLabel(note, severity: .warning)
@@ -89,7 +88,7 @@ public struct MoveMachineSheet: View {
     }
 
     private var chosen: MachineVolume? {
-        volumes.first { $0.id == selection }
+        Self.choice(picked, in: volumes, from: entry)
     }
 
     private var note: String? {
@@ -112,8 +111,11 @@ public struct MoveMachineSheet: View {
         volume.refusal == nil && !isCurrent(volume, of: entry)
     }
 
-    // The first volume it can go on, else the one it is on.
-    static func firstChoice(in volumes: [MachineVolume], from entry: LibraryEntry) -> MachineVolume.ID? {
-        volumes.first { takes($0, from: entry) }?.id ?? volumes.first { isCurrent($0, of: entry) }?.id
+    // The volume picked while it's attached, else the first it can go on, else the one it is on.
+    static func choice(_ picked: MachineVolume.ID?, in volumes: [MachineVolume], from entry: LibraryEntry)
+        -> MachineVolume?
+    {
+        let takers = volumes.filter { takes($0, from: entry) }
+        return takers.first { $0.id == picked } ?? takers.first ?? volumes.first { isCurrent($0, of: entry) }
     }
 }

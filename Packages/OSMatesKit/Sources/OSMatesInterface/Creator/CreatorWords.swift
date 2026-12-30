@@ -245,7 +245,8 @@ public enum CreatorWords {
     // What the person, or a draft, changed under Customize… that decides what the machine can reach or where it is.
     @MainActor
     static func customized(_ creator: MachineCreatorModel) -> [String] {
-        guard creator.chosenTemplate == nil, creator.chosenImage == nil, !creator.isImport else { return [] }
+        guard creator.chosenTemplate == nil, creator.chosenImage == nil else { return [] }
+        guard !creator.isImport else { return savedOn(creator).map { [$0] } ?? [] }
         var lines: [String] = []
         switch creator.egressMode {
         case .open: break
@@ -261,13 +262,19 @@ public enum CreatorWords {
         if let engine = creator.engine {
             lines.append(String(localized: "Runs on \(LibraryWords.engine(engine))", bundle: .module))
         }
-        if creator.volume != nil, let volume = creator.chosenVolume {
-            lines.append(String(localized: "Saved on “\(volume.name)”", bundle: .module))
+        if let line = savedOn(creator) {
+            lines.append(line)
         }
         if let userData = creator.userData {
             lines.append(String(localized: "Applies “\(userData.name)” at its first start", bundle: .module))
         }
         return lines
+    }
+
+    @MainActor
+    private static func savedOn(_ creator: MachineCreatorModel) -> String? {
+        guard creator.volume != nil, let volume = creator.chosenVolume else { return nil }
+        return String(localized: "Saved on “\(volume.name)”", bundle: .module)
     }
 
     // A Linux desktop still signs in by itself, and OSMates keeps no Linux password (ADR-0215).

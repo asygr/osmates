@@ -19,6 +19,7 @@ public final class MoveHereModel: Identifiable {
     // For a machine the library doesn't have: the bundle's name and volume.
     public var name = ""
     public var volume: MachineVolume.ID?
+    public var volumes: [MachineVolume] { library.volumes.filter(\.isAttached) }
     // The roamingID of the move or download ahead this sheet started.
     public private(set) var running: String?
     public private(set) var problem: (any Error)?
@@ -27,7 +28,6 @@ public final class MoveHereModel: Identifiable {
 
     public init(library: LibraryModel) {
         self.library = library
-        volume = library.volumes.first { $0.isStartup }?.id
         let selected = library.selectedItem?.configuration?.roamingStatus
         if let selected, library.awayMachines.contains(where: { $0.roamingID == selected.roamingID }) {
             selection = selected.roamingID
@@ -122,8 +122,13 @@ public final class MoveHereModel: Identifiable {
         await library.cancelArrival(running)
     }
 
+    // The startup volume until another is picked, and again once that one is ejected.
+    public var chosenVolume: MachineVolume? {
+        volumes.first { $0.id == volume && $0.refusal == nil } ?? volumes.first(where: \.isStartup)
+    }
+
     private var volumeID: String? {
-        library.volumes.first { $0.id == volume && !$0.isStartup }?.id
+        chosenVolume.flatMap { $0.isStartup ? nil : $0.id }
     }
 
     private func fail(_ error: any Error, _ action: LibraryModel.Action, _ status: RoamingMachineStatus) {
