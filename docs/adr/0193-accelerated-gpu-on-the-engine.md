@@ -399,7 +399,11 @@ date: 2026-11-12
     Automatic snapshots take the disks alone.
   - Memory: with the region, the VM has 4 KiB pages (point 7), whichever driver the guest has.
   - Limits: `GPULimits.windows`, the standard limits with 64 contexts in the render server in place of 32 and 256
-    contexts in place of 64. Every Windows process that draws has a context in the render server: in a guest run with
+    contexts in place of 64, and 4 GiB mapped at once, the whole region, in place of 2, with 2 GiB of other resources
+    beside them. The signed driver takes its place in the region itself, counts on all of it, and never gives back a
+    32 MiB blob while a small buffer lies in it: Notepad passed 2 GiB after about 14 changes of the light or dark theme,
+    from where uploads were refused and its text went wrong, and at 4 GiB 36 changes drew right with 2.7 GiB in use.
+    A higher limit only puts that off. Every Windows process that draws has a context in the render server: in a guest run with
     the signed package and DXMT, the shell alone held about 20, and Paint, Settings and the test programs took the
     render server to 30, each context's process with 7 to 40 MiB on the Mac. A Windows 3D driver makes a VIRGL
     context beside each and one for each GDI device's copies to the screen, so the 64 processes the render server runs

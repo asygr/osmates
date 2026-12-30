@@ -37,11 +37,14 @@ public struct GPULimits: Equatable, Sendable {
 
     // Every Windows process that draws has a Direct3D context, the shell's alone about 20 and a browser's several more,
     // so the render server runs twice Linux's. A Windows 3D driver makes a VIRGL context beside each, and one for each
-    // GDI device's copies to the screen, so its contexts are twice the render server's and as many again.
+    // GDI device's copies to the screen, so its contexts are twice the render server's and as many again. The driver
+    // fills the whole host-visible region and drops the upload a refused blob was for, so the region is the limit.
     public static let windows: GPULimits = {
         var limits = standard
         limits.serverContexts = 2 * standard.serverContexts
         limits.contexts = 4 * limits.serverContexts
+        limits.mappedBytes = Int(hostVisibleSize)
+        limits.resourceBytes = limits.mappedBytes + standard.resourceBytes
         return limits
     }()
 
