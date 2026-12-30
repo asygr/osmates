@@ -474,8 +474,17 @@ final class FilterRig: @unchecked Sendable {
 final class TestClock: @unchecked Sendable {
     private let lock = NSLock()
     private var value: UInt64 = 1_000_000_000_000
+    private var afterRead: @Sendable () -> Void = {}
 
-    var now: UInt64 { lock.withLock { value } }
+    var now: UInt64 {
+        let (now, afterRead) = lock.withLock { (value, afterRead) }
+        afterRead()
+        return now
+    }
+
+    func afterEachRead(_ body: @escaping @Sendable () -> Void) {
+        lock.withLock { afterRead = body }
+    }
 
     func advance(seconds: Double) {
         lock.withLock { value += UInt64(seconds * 1_000_000_000) }

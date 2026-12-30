@@ -182,8 +182,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
     // MARK: - EgressControl
 
     public func apply(_ policy: EgressPolicy) {
-        let now = clock()
-        let resets = state.withLock { state -> [[UInt8]] in
+        let resets = withStateNow { state, now -> [[UInt8]] in
             state.policy = CompiledPolicy(policy)
             return endRefusedFlows(&state, now: now)
         }
@@ -195,8 +194,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
     }
 
     public func status() -> EgressFilterStatus {
-        let now = clock()
-        return state.withLock { state in
+        return withStateNow { state, now in
             EgressFilterStatus(
                 allowed: state.allowed, refused: state.refused, upstreamSilent: state.forwarder.upstreamSilent,
                 isolated: state.unansweredSince.map { now &- $0 > Self.isolationWait } ?? false)
@@ -205,8 +203,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
 
     // A newer read re-decides live flows; an older one changes nothing (ADR-0153 point 7).
     public func updateHostAddresses(_ read: HostAddressRead) {
-        let now = clock()
-        let resets = state.withLock { state -> [[UInt8]] in
+        let resets = withStateNow { state, now -> [[UInt8]] in
             guard read.sequence > state.hostRead.sequence else { return [] }
             let changed = read.interfaces != state.hostRead.interfaces
             state.hostRead = read
@@ -218,6 +215,12 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
             return endRefusedFlows(&state, now: now, policyChanged: false)
         }
         send(resets)
+    }
+
+    // The time is read under the lock: one read before it can be older than what the state already holds, and a flow
+    // seen after `now` would count as idle for centuries.
+    private func withStateNow<Result>(_ body: (inout State, _ now: UInt64) -> sending Result) -> sending Result {
+        state.withLock { state in body(&state, clock()) }
     }
 
     // MARK: - Ports
@@ -237,8 +240,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
 
     // A join that waited past the run's end can still activate its port (ADR-0086 decision 7).
     private func activate(_ port: Port, network: Network) {
-        let now = clock()
-        let generation = state.withLock { state -> Int? in
+        let generation = withStateNow { state, now -> Int? in
             guard !state.stopped else { return nil }
             state.generation += 1
             var network = network
@@ -282,8 +284,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
     // The run's end: every port's flows end, the listeners close with the connections they took, nothing passes, the
     // tables empty, and `records` finishes with the last ones, the refusals of a second not yet over among them.
     public func stop() {
-        let now = clock()
-        let stops = state.withLock { state -> Bool in
+        let stops = withStateNow { state, now -> Bool in
             guard !state.stopped else { return false }
             state.stopped = true
             state.generation += 1
@@ -315,8 +316,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
 
     // A datagram flow to a host the routes now grant ends, so that its next datagram is refused as a new flow's.
     public func setCredentialRoutes(_ routes: CredentialRoutes?, admit: CredentialAdmission?) {
-        let now = clock()
-        state.withLock { state in
+        withStateNow { state, now in
             state.credentials = routes
             state.admit = routes == nil ? nil : admit
             let granted = state.flows.flows.filter { key, flow in
@@ -372,8 +372,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
     }
 
     func fromGuest(_ frames: [UnsafeRawBufferPointer], generation: Int) -> (Batch, Bool) {
-        let now = clock()
-        return state.withLock { state in
+        return withStateNow { state, now in
             var batch = Batch()
             guard state.generation == generation, !state.stopped else { return (batch, false) }
             for (index, frame) in frames.enumerated() {
@@ -487,6 +486,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
             refuse(&state, reason: .notInspectable, parsed: parsed, frame: frame, now: now, injected: &injected)
             return .drop
         }
+        endReplacedFlow(key, ip, &state, now: now)
         if var flow = state.flows[key] {
             flow.lastSeen = now
             let outcome = continueFromGuest(frame, parsed, ip, key: key, &flow, &state, now: now, injected: &injected)
@@ -571,6 +571,16 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
             state.unansweredSince = now
         }
         return .pass
+    }
+
+    // A guest's SYN on a port it used before opens another connection, which is decided anew; the same SYN sent again
+    // does not.
+    private func endReplacedFlow(_ key: FlowKey, _ ip: IPHeader, _ state: inout State, now: UInt64) {
+        guard case .tcp(let tcp) = ip.transport, tcp.flags.contains(.syn), !tcp.flags.contains(.ack),
+            let flow = state.flows[key], flow.isClosed || tcp.sequence &+ 1 != flow.guestNext
+        else { return }
+        state.flows[key] = nil
+        recordEnds([(key, flow)], &state, now: now)
     }
 
     private func continueFromGuest(
@@ -685,9 +695,8 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
     }
 
     private func heldResolved(_ key: FlowKey, name: DomainName, _ resolution: NameResolution) {
-        let now = clock()
         var toRemote: [[UInt8]] = []
-        let (port, notify) = state.withLock { state -> (Port?, Bool) in
+        let (port, notify) = withStateNow { state, now -> (Port?, Bool) in
             guard !state.stopped else { return (nil, false) }
             if case .records(let records) = resolution {
                 state.names.bind(
@@ -778,8 +787,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
         _ query: DNSMessage, _ resolution: NameResolution, guest: HostAddress, guestPort: UInt16, server: HostAddress,
         macs: (guest: MAC, server: MAC)
     ) {
-        let now = clock()
-        let port = state.withLock { state -> Port? in
+        let port = withStateNow { state, now -> Port? in
             guard !state.stopped else { return nil }
             state.forwarder.endResolving()
             let answer = DNSForwarder.answer(
@@ -832,8 +840,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
     private func answerMessage(
         _ message: [UInt8], overTCP: Bool, answer: @escaping @Sendable ([UInt8]?) -> Void
     ) {
-        let now = clock()
-        let local = state.withLock { state -> (DNSMessage?, [UInt8]?) in
+        let local = withStateNow { state, now -> (DNSMessage?, [UInt8]?) in
             guard !state.stopped else { return (nil, nil) }
             guard let query = try? DNSMessage.parse(message), !query.isResponse else {
                 return (nil, DNSMessage.failure(id: DNSMessage.id(of: message) ?? 0, code: 1))
@@ -880,7 +887,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
         let limit = Self.answerLimit(of: query, overTCP: overTCP)
         resolver.resolve(asked, type: query.questions[0].type) { [weak self] resolution in
             guard let self else { return answer(nil) }
-            let bytes = self.state.withLock { state -> [UInt8]? in
+            let bytes = self.withStateNow { state, now -> [UInt8]? in
                 guard !state.stopped else { return nil }
                 state.forwarder.endResolving()
                 return DNSForwarder.answer(
@@ -898,6 +905,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
         rule: String?, name: DomainName?, _ state: inout State, now: UInt64, injected: inout [[UInt8]]
     ) -> Outcome {
         let key = Self.key(ip, fromGuest: true, linkPeer: parsed.destination, macMAC: state.guardian?.macMAC)
+        if let key { endReplacedFlow(key, ip, &state, now: now) }
         if let key, var flow = state.flows[key] {
             flow.lastSeen = now
             let outcome = continueFromGuest(frame, parsed, ip, key: key, &flow, &state, now: now, injected: &injected)
@@ -963,14 +971,13 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
     func checkRequest(
         origin: String, entry: DivertEntry, guest: HostAddress, port: UInt16, answer: @escaping @Sendable (Bool) -> Void
     ) {
-        let now = clock()
         guard let name = try? DomainName(origin) else {
             state.withLock { state in
                 recordRequest(origin, entry, guest: guest, port: port, allowed: false, reason: .nameMismatch, &state)
             }
             return answer(false)
         }
-        let decided = state.withLock { state -> Bool? in
+        let decided = withStateNow { state, now -> Bool? in
             guard !state.stopped else { return false }
             let decided: Bool?
             if state.policy.allowsName(name, transport: .tcp, port: 80) == nil
@@ -991,8 +998,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
         let type = entry.remote.isIPv6 ? DNSMessage.RecordType.aaaa : DNSMessage.RecordType.a
         resolver.resolve(.name(name), type: type) { [weak self] resolution in
             guard let self else { return answer(false) }
-            let now = self.clock()
-            let holds = self.state.withLock { state -> Bool in
+            let holds = self.withStateNow { state, now -> Bool in
                 guard !state.stopped else { return false }
                 if case .records(let records) = resolution {
                     state.names.bind(
@@ -1028,8 +1034,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
                 reason: serverName == nil ? .noServerName : .nameMismatch)
             return answer(false)
         }
-        let now = clock()
-        let decided = state.withLock { state -> Bool? in
+        let decided = withStateNow { state, now -> Bool? in
             guard !state.stopped else { return false }
             let decided: Bool?
             if state.policy.allowsName(name, transport: .tcp, port: entry.remotePort) == nil {
@@ -1048,8 +1053,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
         let type = entry.remote.isIPv6 ? DNSMessage.RecordType.aaaa : DNSMessage.RecordType.a
         resolver.resolve(.name(name), type: type) { [weak self] resolution in
             guard let self else { return answer(false) }
-            let now = self.clock()
-            let holds = self.state.withLock { state -> Bool in
+            let holds = self.withStateNow { state, now -> Bool in
                 guard !state.stopped else { return false }
                 if case .records(let records) = resolution {
                     state.names.bind(
@@ -1106,8 +1110,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
     // MARK: - Frames from the network
 
     func fromNetwork(_ buffers: [UnsafeMutableRawBufferPointer], lengths: [Int], generation: Int) -> [Int] {
-        let now = clock()
-        return state.withLock { state in
+        return withStateNow { state, now in
             guard state.generation == generation, !state.stopped else { return [] }
             var kept: [Int] = []
             for (index, length) in lengths.enumerated() {
@@ -1533,9 +1536,8 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
     // MARK: - Upkeep
 
     private func tick() {
-        let now = clock()
-        let (late, toRemote, port) = state.withLock {
-            state -> ([(DNSForwarder.PendingKey, DNSForwarder.Pending)], [[UInt8]], Port?) in
+        let (late, toRemote, port) = withStateNow {
+            state, now -> ([(DNSForwarder.PendingKey, DNSForwarder.Pending)], [[UInt8]], Port?) in
             let ended = state.flows.expire(at: now, holdWait: UInt64(TLSHold.wait / .nanoseconds(1)))
             var toRemote: [[UInt8]] = []
             var injected: [[UInt8]] = []
@@ -1591,8 +1593,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
     }
 
     private func nextBatch(last: Bool = false, releasingRefusals: Bool = false) -> [EgressRecord] {
-        let now = clock()
-        return state.withLock { state -> [EgressRecord] in
+        return withStateNow { state, now -> [EgressRecord] in
             if releasingRefusals {
                 releaseRefusals(&state)
             }
