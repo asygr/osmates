@@ -148,11 +148,12 @@ enum ADBAnswersFuzz {
         tokens: [
             "STA2", "LST2", "STAT", "device::features=", "shell_v2", "delayed_ack", " inet ", " inet6 ", "/24", " 0A ",
             "0100007F:1F90", "\n", "Physical size: ", "mCurrentRotation=ROTATION_",
+            " connected", "PING ", "nc: Timeout",
         ].map { Array($0.utf8) }, seeds: seeds
     ) { bytes in
         guard let kind = bytes.first else { return }
         let rest = Data(bytes.dropFirst())
-        switch kind % 9 {
+        switch kind % 10 {
         case 0:
             for (id, size) in [("STA2", 72), ("LST2", 72), ("STAT", 16)] where rest.count >= size {
                 _ = try? ADBSync.stat(from: Data(rest.prefix(size)), as: id)
@@ -179,6 +180,12 @@ enum ADBAnswersFuzz {
             guard let panel = try? AndroidAnswers.panel(rest) else { return }
             guard panel.width > 0, panel.height > 0 else { fatalError("adb-answers: a display without sides") }
         case 8: _ = try? AndroidAnswers.screenTurn(rest)
+        case 9:
+            let targets = ["8.8.8.8:53", "1.1.1.1:53"]
+            let check = AndroidAnswers.networkCheck(rest, targets: targets, lookup: true)
+            guard check.probes.map(\.target) == targets, check.lookups.count == 1,
+                check.probes.allSatisfy({ ($0.error ?? "").utf8.count <= GuestInfo.maximumField })
+            else { fatalError("adb-answers: a network check past its bounds") }
         case 5:
             guard AndroidAnswers.listeningPorts(rest).ports.count <= ListeningPorts.maximumListeners else {
                 fatalError("adb-answers: more ports than the bound")
@@ -196,6 +203,10 @@ enum ADBAnswersFuzz {
         FuzzSeed("banner", [1, 1, 0, 0, 1, 0, 0, 16, 0] + Array("device::features=shell_v2,delayed_ack".utf8)),
         FuzzSeed("panel", [7] + Array("Physical size: 1080x2400\n".utf8)),
         FuzzSeed("turn", [8] + Array("mCurrentRotation=ROTATION_90\n".utf8)),
+        FuzzSeed(
+            "network",
+            [9]
+                + Array("1 nc: connect: Connection refused\n0 connected\nPING a.root-servers.net (198.41.0.4)\n".utf8)),
         FuzzSeed("identity", [2] + Array("17\ngeneric/a/b:17/c/1:userdebug/test-keys\naarch64\n".utf8)),
         FuzzSeed(
             "info",
