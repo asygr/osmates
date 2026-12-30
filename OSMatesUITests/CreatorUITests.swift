@@ -138,7 +138,7 @@ final class CreatorUITests: UITestCase {
         CreatorUITestSupport.choose("debian-13", in: app)
         app.buttons["creator.customize"].click()
         XCTAssertTrue(app.buttons["creator.addKey"].waitForExistence(timeout: 5))
-        let rows = sheet.checkBoxes.matching(identifier: "creator.key")
+        let rows = sheet.switches.matching(identifier: "creator.key")
         let before = rows.count
 
         for _ in 0..<2 {
@@ -148,12 +148,12 @@ final class CreatorUITests: UITestCase {
             try UITestSupport.choose(key, in: app)
         }
 
-        let added = sheet.checkBoxes.matching(
-            NSPredicate(format: "identifier == %@ AND label == %@", "creator.key", "ui@osmates"))
+        // On macOS 27 a form's switch has its name in the text beside it.
+        let added = sheet.staticTexts.matching(UITestSupport.texts("==", "ui@osmates"))
         XCTAssertTrue(added.firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(added.count, 1)
         XCTAssertEqual(rows.count, before + 1)
-        XCTAssertEqual(added.firstMatch.value as? Int, 1, "chosen")
+        XCTAssertEqual(rows.element(boundBy: before).value as? Int, 1, "chosen")
         app.buttons["creator.customize.done"].click()
         app.typeKey(.escape, modifierFlags: [])
     }
@@ -174,7 +174,7 @@ final class CreatorUITests: UITestCase {
         XCTAssertEqual(UITestSupport.text(of: field), "6 GB")
         XCTAssertEqual(memory.steppers.firstMatch.value as? String, "6 GB")
         let cpus = CreatorUITestSupport.element("creator.cpus", in: app)
-        XCTAssertTrue((cpus.steppers.firstMatch.value as? String)?.hasSuffix("CPUs") == true)
+        XCTAssertEqual(cpus.steppers.firstMatch.label, "CPUs")
         try UITestSupport.audit(app)
         app.buttons["creator.customize.done"].click()
         XCTAssertTrue(
@@ -192,7 +192,7 @@ final class CreatorUITests: UITestCase {
 
         CreatorUITestSupport.create(machine, in: app)
 
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 600) { UITestSupport.status(of: machine)?.state == .stopped })
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 600) { UITestSupport.status(of: machine)?.state == .running })
     }
 
     @MainActor
@@ -222,7 +222,7 @@ final class CreatorUITests: UITestCase {
 
             CreatorUITestSupport.create(machine, in: app)
             XCTAssertTrue(
-                UITestSupport.waitUntil(timeout: 900) { UITestSupport.status(of: machine)?.state == .stopped }, image)
+                UITestSupport.waitUntil(timeout: 900) { UITestSupport.status(of: machine)?.state == .running }, image)
             XCTAssertEqual(try MachineSettingsUITestSupport.configuration(of: machine)?.engine, .hypervisor, image)
         }
     }
@@ -311,8 +311,11 @@ final class CreatorUITests: UITestCase {
         app.buttons["creator.customize.done"].click()
 
         CreatorUITestSupport.create(machine, in: app)
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 600) { UITestSupport.status(of: machine)?.state == .stopped })
-        try UITestSupport.osmates("vm", "start", machine, "--wait", "agent")
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 600) { UITestSupport.status(of: machine)?.state == .running })
+        XCTAssertTrue(
+            UITestSupport.waitUntil(timeout: 300) {
+                (try? UITestSupport.osmates("vm", "exec", machine, "--", "true")) != nil
+            }, "the agent answers")
         XCTAssertEqual(
             try UITestSupport.osmates("vm", "exec", machine, "--", "cat", "/etc/osmates-ui-test")
                 .trimmingCharacters(in: .whitespacesAndNewlines),
@@ -380,7 +383,7 @@ final class CreatorUITests: UITestCase {
         XCTAssertEqual(kill(daemon, SIGKILL), 0)
         stopped = false
         XCTAssertTrue(app.staticTexts["The machine could not be created"].waitForExistence(timeout: 30))
-        app.buttons["OK"].firstMatch.click()
+        app.sheets.buttons["OK"].firstMatch.click()
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { controls.allSatisfy(\.isEnabled) })
         controls[0].click()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))

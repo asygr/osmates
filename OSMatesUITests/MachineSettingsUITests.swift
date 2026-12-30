@@ -61,6 +61,7 @@ final class MachineSettingsUITests: UITestCase {
         try UITestSupport.createMachine(name)
         try UITestSupport.osmates("vm", "start", name, "--wait", "agent")
         let (_, window) = try settingsWindow(of: name)
+        window.pane("Hardware").click()
 
         let processors = element("settings.processors", in: window).steppers.firstMatch
         XCTAssertTrue(processors.waitForExistence(timeout: 5))
@@ -81,6 +82,7 @@ final class MachineSettingsUITests: UITestCase {
     @MainActor
     func testChangingCPUsWhileStoppedReachesTheMachine() throws {
         let (name, window) = try settingsWindow()
+        window.pane("Hardware").click()
         let processors = element("settings.processors", in: window).steppers.firstMatch
         UITestSupport.reveal(processors, in: window)
         processors.incrementArrows.firstMatch.click()
@@ -97,6 +99,7 @@ final class MachineSettingsUITests: UITestCase {
     @MainActor
     func testMemoryTakesATypedSizeAndSteps() throws {
         let (name, window) = try settingsWindow()
+        window.pane("Hardware").click()
         let memory = element("settings.memory", in: window)
         XCTAssertTrue(memory.waitForExistence(timeout: 5))
         let field = memory.textFields.firstMatch
@@ -165,7 +168,8 @@ final class MachineSettingsUITests: UITestCase {
         XCTAssertFalse(sheet.buttons["Create"].isEnabled, "spaces name no network")
         field.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(sheet.exists, "Return leaves the sheet open")
-        field.typeText("lab  ")
+        // Two spaces would type a period.
+        field.typeText("lab ")
         sheet.buttons["Create"].click()
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) {
@@ -278,7 +282,8 @@ final class MachineSettingsUITests: UITestCase {
                 (try? self.configuration(of: name))??.shares.first?.readOnly == true
             })
         XCTAssertEqual(
-            try configuration(of: name)?.shares.first?.folder.standardizedFileURL, folder.standardizedFileURL)
+            try configuration(of: name)?.shares.first?.folder.standardizedFileURL.path(percentEncoded: false),
+            folder.standardizedFileURL.path(percentEncoded: false))
 
         let row = window.outlines.matching(NSPredicate(format: "label == %@", "Shared Folders")).firstMatch
             .outlineRows.containing(UITestSupport.texts("==", "src")).firstMatch
@@ -446,7 +451,9 @@ final class MachineSettingsUITests: UITestCase {
         recordings.click()
         _ = UITestSupport.library(of: app)
         XCTAssertTrue(
-            UITestSupport.waitUntil(timeout: 10) { UITestSupport.sidebarRow("recordings", in: self.app).isSelected })
+            UITestSupport.waitUntil(timeout: 10) {
+                UITestSupport.isSelected("library.sidebar.recordings", in: self.app)
+            })
 
         let allow = window.buttons["settings.agents.allow"]
         UITestSupport.reveal(allow, in: window)
@@ -467,7 +474,9 @@ final class MachineSettingsUITests: UITestCase {
         MachineSettingsUITestSupport.click(show, in: window)
         _ = UITestSupport.library(of: app)
         XCTAssertTrue(
-            UITestSupport.waitUntil(timeout: 10) { UITestSupport.sidebarRow("permissions", in: self.app).isSelected })
+            UITestSupport.waitUntil(timeout: 10) {
+                UITestSupport.isSelected("library.sidebar.permissions", in: self.app)
+            })
     }
 
     // Programs in This Machine grants the machine's programs snapshots always, which `vm info` and `agents list`
@@ -506,7 +515,7 @@ final class MachineSettingsUITests: UITestCase {
     @MainActor
     func testLoweringKeepWritesOnlyKeep() throws {
         let (name, window) = try settingsWindow()
-        try UITestSupport.osmates("snapshot", "create", name, "base")
+        try UITestSupport.osmates("snapshot", "create", name, "--name", "base")
         for _ in 0..<3 {
             try UITestSupport.osmates("snapshot", "revert", name, "base")
         }
@@ -609,6 +618,7 @@ final class MachineSettingsUITests: UITestCase {
     @MainActor
     func testHardwarePaneTurnsOnRosetta() throws {
         let (name, window) = try settingsWindow()
+        window.pane("Hardware").click()
         let toggle = window.descendants(matching: .any)["settings.rosetta"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         XCTAssertTrue(

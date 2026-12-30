@@ -107,11 +107,10 @@ final class MenuBarUITests: UITestCase {
     private func lines(of name: String) -> [String]? {
         defer { closeMenu() }
         guard let machine = openMachine(name) else { return nil }
-        let id = id(of: name)
-        let status = machine.menuItems["menuBar.status.\(id)"].firstMatch
-        guard status.waitForExistence(timeout: 2) else { return nil }
-        let details = machine.menuItems.matching(identifier: "menuBar.detail.\(id)").allElementsBoundByIndex
-        return ([status] + details).map { $0.title.isEmpty ? $0.label : $0.title }
+        guard machine.menuItems.firstMatch.waitForExistence(timeout: 2) else { return nil }
+        // macOS 27 gives a menu's text no identifier: the lines are the disabled items above the first divider.
+        let lines = machine.menuItems.allElementsBoundByIndex.prefix { !$0.isEnabled && !$0.title.isEmpty }
+        return lines.isEmpty ? nil : lines.map(\.title)
     }
 
     @MainActor
@@ -204,7 +203,8 @@ final class MenuBarUITests: UITestCase {
         choose("shutDown", "Shut Down", on: name)
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 60) { self.state(of: name) == .stopped })
         let menu = UITestSupport.openMenuBarExtra(app)
-        XCTAssertFalse(item("menuBar.machine.\(id(of: name))", title: name, in: menu).waitForExistence(timeout: 2))
+        // The Start submenu lists it from now on.
+        XCTAssertFalse(menu.menus.firstMatch.children(matching: .menuItem)[name].waitForExistence(timeout: 2))
         closeMenu()
     }
 
@@ -429,7 +429,7 @@ final class MenuBarUITests: UITestCase {
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
         XCTAssertTrue(alert.staticTexts["\(name) could not start"].exists)
         XCTAssertTrue(alert.buttons["OK"].exists)
-        XCTAssertTrue(app.row(name).isSelected)
+        XCTAssertTrue(UITestSupport.isSelected("machine.\(name)", in: app))
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "OK is the default")
         XCTAssertEqual(state(of: name), .stopped)

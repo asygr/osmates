@@ -166,6 +166,13 @@ enum UITestSupport {
         app.descendants(matching: .any)["library.sidebar.\(destination)"].firstMatch
     }
 
+    // On macOS 27 the outline's row holds the selection, not the text in it.
+    @MainActor
+    static func isSelected(_ identifier: String, in app: XCUIApplication) -> Bool {
+        app.outlines.outlineRows.containing(.any, identifier: identifier).allElementsBoundByIndex.contains(
+            where: \.isSelected)
+    }
+
     // What the library and its destinations say while the background service is off or doesn't answer.
     static let unavailableTitles = ["Background Service Isn’t Responding", "Background Service Is Off"]
 
@@ -426,7 +433,8 @@ enum UITestSupport {
         let deadline = Date.now.addingTimeInterval(timeout)
         while Date.now < deadline {
             if condition() { return true }
-            Thread.sleep(forTimeInterval: 0.2)
+            // XCUIApplication learns that its app ended from the run loop.
+            RunLoop.current.run(until: .now + 0.2)
         }
         return condition()
     }

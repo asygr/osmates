@@ -147,7 +147,10 @@ final class SettingsUITests: UITestCase {
         XCTAssertTrue(version.waitForExistence(timeout: 10))
         XCTAssertFalse(UITestSupport.text(of: version).isEmpty)
 
-        SettingsUITestSupport.click("settings.service.details", in: app)
+        // On macOS 27 only the triangle opens a disclosure group, not its label.
+        let details = element("settings.service.details")
+        UITestSupport.reveal(details, in: SettingsUITestSupport.window(of: app))
+        details.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 6, dy: 0)).click()
         let process = element("settings.service.process")
         XCTAssertTrue(process.waitForExistence(timeout: 5))
         let pid = UITestSupport.text(of: process)

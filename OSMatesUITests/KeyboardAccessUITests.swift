@@ -576,7 +576,9 @@ final class KeyboardAccessUITests: UITestCase {
         app.typeKey(" ", modifierFlags: [])
 
         XCTAssertTrue(
-            UITestSupport.waitUntil(timeout: 10) { UITestSupport.sidebarRow("recordings", in: self.app).isSelected })
+            UITestSupport.waitUntil(timeout: 10) {
+                UITestSupport.isSelected("library.sidebar.recordings", in: self.app)
+            })
         let steps = app.outlines["agents.recording.steps"]
         XCTAssertTrue(steps.waitForExistence(timeout: 20))
         let selected = steps.outlineRows.matching(NSPredicate(format: "isSelected == true")).firstMatch

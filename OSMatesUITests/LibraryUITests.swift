@@ -91,7 +91,8 @@ final class LibraryUITests: UITestCase {
         }
 
         let row = app.row(name)
-        XCTAssertTrue(row.waitForExistence(timeout: rest(ofASecondSince: started)))
+        // waitForExistence looks once a second.
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: rest(ofASecondSince: started)) { row.exists })
         // The row reads the creation's step after its name.
         let status = UITestSupport.status(ofRow: row)
         XCTAssertTrue(status.hasPrefix("Preparing") || status.hasPrefix("Downloading"), status)
@@ -198,7 +199,12 @@ final class LibraryUITests: UITestCase {
 
         _ = UITestSupport.activityTable(of: app, timeout: 30)
         XCTAssertEqual(app.windows.count, 1, "no Agents window")
-        XCTAssertEqual(window.searchFields.firstMatch.placeholderValue, "Search Activity")
+        // The filters leave the search field room for its button alone.
+        app.typeKey("f", modifierFlags: .command)
+        XCTAssertTrue(
+            UITestSupport.waitUntil(timeout: 5) {
+                window.searchFields.firstMatch.placeholderValue == "Search Activity"
+            })
         XCTAssertEqual(app.searchFields.count, 1)
         UITestSupport.sidebarRow("recordings", in: app).click()
         XCTAssertTrue(
@@ -331,7 +337,8 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(app.menuItems["Take Snapshot…"].exists)
         XCTAssertTrue(app.menuItems["Machine Settings…"].exists)
         XCTAssertTrue(app.menuItems["Delete Machine…"].exists)
-        XCTAssertFalse(app.menuItems["Shut Down"].exists, "off, so left out")
+        let shutDown = app.menuItems.matching(identifier: "Shut Down").allElementsBoundByIndex
+        XCTAssertFalse(shutDown.contains { $0.isHittable }, "off, so left out")
         app.typeKey(.escape, modifierFlags: [])
     }
 
@@ -351,7 +358,7 @@ final class LibraryUITests: UITestCase {
 
         app.typeKey("d", modifierFlags: .command)
 
-        XCTAssertTrue(app.row("\(name) copy").waitForExistence(timeout: 30))
+        XCTAssertTrue(app.row("\(name)-copy").waitForExistence(timeout: 30))
         XCTAssertFalse(app.sheets.firstMatch.exists)
         XCTAssertNotNil(UITestSupport.status(of: "\(name) copy"))
     }

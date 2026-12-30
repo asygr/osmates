@@ -207,7 +207,7 @@ final class AgentActivityUITests: UITestCase {
         menu.click()
         menu.menuItems["Show Agent Activity"].click()
         XCTAssertTrue(
-            UITestSupport.waitUntil(timeout: 10) { UITestSupport.sidebarRow("activity", in: self.app).isSelected })
+            UITestSupport.waitUntil(timeout: 10) { UITestSupport.isSelected("library.sidebar.activity", in: self.app) })
         _ = table()
         XCTAssertEqual(UITestSupport.chosen(in: UITestSupport.activityRange(in: window)), "Last 7 Days")
         XCTAssertEqual(UITestSupport.chosen(in: UITestSupport.activityMachine(in: window)), name)

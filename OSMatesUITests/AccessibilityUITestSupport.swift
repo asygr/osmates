@@ -113,9 +113,9 @@ extension UITestSupport {
                             && window.frame.contains(element.frame) && element.frame.minY < window.frame.minY + 56
                     }
             },
-            // On macOS 27.0.1 (26A434), a menu Picker.
+            // On macOS 27.0.1 (26A434), a menu Picker or a Menu.
             { issue, element, _ in
-                issue.type == .action && element.type == .popUpButton
+                issue.type == .action && [.popUpButton, .menuButton].contains(element.type)
             },
             // On macOS 27.0.1 (26A434), a List's section header in a detail column.
             { issue, element, screen in

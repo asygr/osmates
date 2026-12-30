@@ -36,13 +36,14 @@ final class VirtualizationMenuUITests: TestGuestWindowUITestCase {
         defer { app.terminate() }
         XCTAssertTrue(app.row(other).waitForExistence(timeout: 30))
         app.row(other).click()
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { app.row(other).isSelected })
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { UITestSupport.isSelected("machine.\(other)", in: app) })
 
         worker.activate()
         chooseMachineMenu("Show in Library")
 
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { app.row(self.machineName).isSelected })
-        XCTAssertFalse(app.row(other).isSelected)
+        XCTAssertTrue(
+            UITestSupport.waitUntil(timeout: 10) { UITestSupport.isSelected("machine.\(self.machineName)", in: app) })
+        XCTAssertFalse(UITestSupport.isSelected("machine.\(other)", in: app))
     }
 
     // ⌘R is Start or Resume, never Pause: a released keyboard's ⌘R leaves a running machine alone and resumes a

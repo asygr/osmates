@@ -171,6 +171,7 @@ struct Notice<Actions: View>: View {
                 .accessibilityHidden(true)
         }
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isStaticText)
     }
 }
 

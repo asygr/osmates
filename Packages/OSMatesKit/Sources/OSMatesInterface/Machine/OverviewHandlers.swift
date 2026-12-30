@@ -128,6 +128,8 @@ struct ValueRow<Label: View>: View {
             Text(verbatim: value)
                 .foregroundStyle(.primary)
                 .textSelection(.enabled)
+                // On macOS 27.0.1, VoiceOver keeps reading a selectable text's first value.
+                .id(value)
                 .accessibilityIdentifier(identifier ?? "")
         } label: {
             label

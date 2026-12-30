@@ -245,6 +245,7 @@ private struct RemoteMacRow: View {
             Image(systemName: LibraryWords.symbolName(of: .remoteMac(mac.id)))
         }
         .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel(Text(verbatim: mac.name))
         .accessibilityValue(Text(verbatim: RemoteMacWords.summary(of: mac)))
         .accessibilityIdentifier("library.remoteMac.\(mac.id)")

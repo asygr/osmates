@@ -135,7 +135,8 @@ struct SettingsSidebar<Entry: SettingsIndexEntry>: View {
         .searchable(text: $navigation.query, placement: .sidebar, prompt: Text("Search", bundle: .module))
         .searchFocused(searchFocused)
         .onSubmit(of: .search) {
-            if let first = results.first?.items.first {
+            // The query may be newer than the results the list last drew.
+            if let first = search.results(for: navigation.query).first?.items.first {
                 navigation.choose(first, focusing: true)
             }
         }
