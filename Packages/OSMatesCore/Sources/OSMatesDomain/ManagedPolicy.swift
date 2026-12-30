@@ -484,6 +484,14 @@ public struct ManagedPolicy: Codable, Hashable, Sendable {
         return keys
     }
 
+    // A machine as its next start gets it.
+    public func apply(to machine: inout MachineConfiguration) {
+        if !allows(.allowShares) { machine.shares = [] }
+        if !allows(.allowClipboard) { machine.clipboard = .off }
+        if !allows(.allowDragAndDrop) { machine.dragAndDrop = false }
+        machine.egress = narrowed(machine.egress ?? .open)
+    }
+
     // What a start says of the keys that changed its run.
     public static func startNote(_ keys: [ManagedKey]) -> String? {
         guard !keys.isEmpty else { return nil }

@@ -234,6 +234,10 @@ public actor CloudService: RemoteSessionHolder {
         try? await service.reportCloud(state)
     }
 
+    func reportAgain() async {
+        if let reported { try? await service.reportCloud(reported) }
+    }
+
     // MARK: - Sessions held for the helper
 
     public func keep(open: Set<RemoteSessionID>, detached: [RemoteDetachedSession], sequence: UInt64) async {

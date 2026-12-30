@@ -182,6 +182,27 @@ import Testing
         #expect(control.appliedChanges.count == 2)
     }
 
+    @Test func theReachIsWhatTheKeysLeaveAndWhatTheRunHas() async throws {
+        let machine = try await machine()
+        func reach() async throws -> MachineReach {
+            try #require(try await world.supervisor.info(of: "dev").reach)
+        }
+        #expect(try await reach().shares.map(\.name) == ["src"])
+        let policy = ManagedPolicy(shares: false, clipboard: false, requiredEgress: .blocked)
+        source.set(policy)
+        let stopped = try await reach()
+        #expect(stopped.shares.isEmpty && stopped.clipboard == .off && stopped.network.mode == .blocked)
+
+        source.set(.unmanaged)
+        let control = FakeMachineControl()
+        _ = try await world.run(machine, control: control)
+        control.reportedShares = []
+        control.reportedClipboardStatus = ClipboardStatus(sharing: .off, channel: .off)
+        let running = try await reach()
+        #expect(running.shares.isEmpty && running.clipboard == .off, "keys that went give a run nothing back")
+        #expect(try await stored().shares == [Self.share])
+    }
+
     @Test func followingAnUnmanagedPolicyLeavesRunningMachinesAlone() async throws {
         let machine = try await machine()
         let control = FakeMachineControl()

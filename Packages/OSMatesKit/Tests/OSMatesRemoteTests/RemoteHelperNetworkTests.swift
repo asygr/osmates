@@ -202,6 +202,21 @@ import Testing
         #expect(await waiting == .osmatesdSilent)
     }
 
+    // A new osmatesd starts with This Network off until it hears otherwise.
+    @Test func anOsmatesdThatRestartedHearsThatItListens() async throws {
+        let service = FakeRemoteHelperService(settings: RemoteSettings(network: true))
+        let helper = helper(service, listening: Listening())
+        async let running = helper.run()
+        try await eventually(timeout: .seconds(10)) { devices.reports == [.listening] }
+        service.change { $0.sequence = 40 }
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(devices.reports == [.listening], "the same osmatesd hears it once")
+        service.change { $0.sequence = 0 }
+        try await eventually(timeout: .seconds(10)) { devices.reports == [.listening, .listening] }
+        service.change { $0.settings = RemoteSettings() }
+        #expect(await running == .nothingOn)
+    }
+
     @Test func aDialOsmatesdStoppedWaitingForIsCancelledAndTheHelperExits() async throws {
         let service = FakeRemoteHelperService(settings: RemoteSettings())
         let dial = RemoteDial(to: .requests(studio))
