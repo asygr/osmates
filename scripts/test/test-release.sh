@@ -165,6 +165,13 @@ grep -qx 'OSMATES_DAEMON_ENTITLEMENTS = OSMatesDaemon/OSMatesDaemon.entitlements
     "$(plutil -convert json -o - "$ROOT/OSMatesWorker/OSMatesWorker.entitlements" |
         jq -cS 'del(."com.apple.developer.accessory-access.usb")')" ]] ||
     fail "OSMatesWorkerWithoutUSB.entitlements is not OSMatesWorker.entitlements without USB"
+# macOS looks at the app, not at the worker inside it that asks, and refuses without a question when the app lacks one.
+for file in OSMates/OSMates.entitlements OSMatesWorker/OSMatesWorker.entitlements; do
+    for device in audio-input camera; do
+        [[ "$(plutil -convert json -o - "$ROOT/$file" | jq --arg key "com.apple.security.device.$device" '.[$key]')" == true ]] ||
+            fail "$file lacks com.apple.security.device.$device"
+    done
+done
 # Xcode writes the team's prefix for $(AppIdentifierPrefix) when it signs.
 daemon_groups="$(sed -n "s/^DAEMON_GROUPS='\(.*\)'$/\1/p" "$SCRIPTS/../release/release.sh")"
 [[ "$daemon_groups" == '["D7HJ5TFYCU.com.osmates.OSMates.Daemon"]' ]] ||
