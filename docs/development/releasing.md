@@ -40,17 +40,22 @@ OSMates before the release; the component's `README.md` in [`ThirdParty`](../../
 | Vulkan-Loader | [Security advisories](https://github.com/KhronosGroup/Vulkan-Loader/security/advisories) |
 | Rust's standard library | [Security announcements](https://groups.google.com/g/rustlang-security-announcements) |
 | mingw-w64's runtime, libunwind and compiler-rt, from llvm-mingw | [Releases](https://github.com/mstorsjo/llvm-mingw/releases) |
+| Go's standard library, in `osmates-net` | [Release history](https://go.dev/doc/devel/release) |
+| gVisor | [Security advisories](https://github.com/google/gvisor/security/advisories) |
+| gvisor-tap-vsock | [Releases](https://github.com/containers/gvisor-tap-vsock/releases) |
 | musl | [Releases](https://musl.libc.org/releases.html) |
 | glibc and PipeWire, from Debian trixie | Debian's tracker for [glibc](https://security-tracker.debian.org/tracker/source-package/glibc) and [pipewire](https://security-tracker.debian.org/tracker/source-package/pipewire) |
 | Microsoft's dbx | [Releases](https://github.com/microsoft/secureboot_objects/releases) |
 
-Dependabot opens one pull request a week for each of Swift, the guest agent's crates and the TypeScript SDK
-(`.github/dependabot.yml`). Its Swift one changes only the Xcode project: give `Packages/OSMatesKit/Package.swift` the
-same versions, and `Packages/OSMatesRemoteAPI/Package.swift` and `Packages/OSMatesMobile/Package.swift` those they have,
-run `swift package resolve` in `Packages/OSMatesKit`, `Packages/OSMatesIntegration`, `Packages/OSMatesRemoteAPI` and
-`Packages/OSMatesMobile`, and compare the licenses in `ThirdParty`. `Packages/OSMatesRemoteAPI/Tools` has the
-[OpenAPI generator](https://github.com/apple/swift-openapi-generator/releases) and Yams, which ship nowhere and aren't
-in the project: change them in its manifest, run `swift package update` there, then `make remote-api`.
+Dependabot opens one pull request a week for each of Swift, the guest agent's crates, the Go modules of `osmates-net`
+and the TypeScript SDK (`.github/dependabot.yml`). Its Go one needs the same versions in the `component.json` and
+`README.md` of the modules it changes, which `ComponentManifestTests` checks. Its Swift one changes only the Xcode
+project: give `Packages/OSMatesKit/Package.swift` the same versions, and `Packages/OSMatesRemoteAPI/Package.swift` and
+`Packages/OSMatesMobile/Package.swift` those they have, run `swift package resolve` in `Packages/OSMatesKit`,
+`Packages/OSMatesIntegration`, `Packages/OSMatesRemoteAPI` and `Packages/OSMatesMobile`, and compare the licenses in
+`ThirdParty`. `Packages/OSMatesRemoteAPI/Tools` has the [OpenAPI
+generator](https://github.com/apple/swift-openapi-generator/releases) and Yams, which ship nowhere and aren't in the
+project: change them in its manifest, run `swift package update` there, then `make remote-api`.
 `ComponentManifestTests` checks that every pin the packages share with the project is the project's.
 
 ## macOS releases
