@@ -292,6 +292,17 @@ struct Harness {
         #expect(await harness.client.sent.count == 5)
     }
 
+    @Test(arguments: [("[", "]"), (#"{"a":"#, "}")]) func jsonNestsOnlySoDeep(open: String, close: String) async throws
+    {
+        func nested(_ levels: Int) -> Data {
+            Data((String(repeating: open, count: levels) + "1" + String(repeating: close, count: levels)).utf8)
+        }
+        _ = try JSONDecoder().decode(JSONValue.self, from: nested(JSONValue.deepest))
+        for levels in [JSONValue.deepest + 1, 300, 505] {
+            #expect(throws: DecodingError.self) { try JSONDecoder().decode(JSONValue.self, from: nested(levels)) }
+        }
+    }
+
     @Test func answersInvalidJSONWithAParseError() async throws {
         await harness.server.receive(Data("{not json".utf8))
         try await Task.sleep(for: .milliseconds(20))

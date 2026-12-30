@@ -166,8 +166,10 @@ public actor RemoteHelper {
                 let next = try await withLimit(timing.wait + timing.silence) {
                     try await self.daemon.helperState(after: after, waiting: self.timing.wait)
                 }
+                let restarted = silentSince != nil || next.sequence < sequence
                 silentSince = nil
                 sequence = next.sequence
+                if restarted { await reportAgain() }
                 guard isNeeded(next) else { return await end(.nothingOn) }
                 if let failure = await follow(next) { return await end(failure) }
             } catch is Silent {
@@ -370,6 +372,13 @@ public actor RemoteHelper {
         guard reported != state else { return }
         reported = state
         try? await network.service.reportNetwork(state)
+    }
+
+    // An osmatesd that restarted has heard no state.
+    private func reportAgain() async {
+        if let network, let reported { try? await network.service.reportNetwork(reported) }
+        await tailnet?.reportAgain()
+        await cloud?.reportAgain()
     }
 
     // SIGTERM, from launchd at a logout, an unregister or an update: osmatesd keeps the sessions for the next helper.

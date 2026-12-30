@@ -3,10 +3,18 @@ import OSMatesDomain
 
 // What a machine reaches past its own disks, and the person's switch that cuts it (ADR-0243).
 extension VirtualMachineSupervisor {
-    func reach(of configuration: MachineConfiguration, credentials: [CredentialSummary]?) async -> MachineReach {
-        let granted = (credentials ?? []).filter { $0.grants.contains(where: \.active) }.map(\.name)
+    // Within the organization's keys, and while it runs as its worker answered in `info`.
+    func reach(of configuration: MachineConfiguration, info: MachineInfo) async -> MachineReach {
+        let granted = (info.credentials ?? []).filter { $0.grants.contains(where: \.active) }.map(\.name)
         let agents = await access?.agents(reaching: MachineFacts(configuration)) ?? []
-        return MachineReach(configuration, usbDevices: configuration.usbDevices, credentials: granted, agents: agents)
+        var allowed = configuration
+        if let managed = try? await policy.managedPolicy() { managed.apply(to: &allowed) }
+        var reach = MachineReach(
+            allowed, usbDevices: configuration.usbDevices, credentials: granted, agents: agents)
+        if info.status.state == .running || info.status.state == .paused {
+            reach.take(shares: info.shares, clipboard: info.clipboard, egress: info.egress)
+        }
+        return reach
     }
 
     // The network first, so the guest reaches nothing out while the rest goes (ADR-0243).

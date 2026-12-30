@@ -26,7 +26,8 @@ date: 2026-12-08
 
 ## Decision
 
-1. **The reach.** `MachineReach`, from a library machine's settings: its shares and whether each is read only, its
+1. **The reach.** `MachineReach`, from a library machine's settings within the organization's keys (ADR-0195), and
+   from its worker for the shares, clipboard and network of a machine that runs: its shares and whether each is read only, its
    clipboard where the guest shares one, drag and drop on Windows and macOS, its network access's mode and the
    number of rules of an allowlist, the credentials whose grant is active, the USB devices it remembers, its port
    forwards, and the clients that may act on it with their scopes: the grants that give scopes now and what making it
