@@ -28,6 +28,9 @@ final class DisplayWindowSizer {
     // The size and scale of the screen a Debug worker's TestScreens gives the window in full screen, which it asks for
     // there in place of its own (ADR-0226).
     var feignedFullScreen: (size: DisplayWindowSizing.Size, scale: Int)?
+    // From the end of the way in to the end of the way out: AppKit drops the style mask's full screen earlier, and a
+    // turned screen's limits set in between shrink the window.
+    private var isFullScreen = false
     // Requests the runner has yet to answer.
     private var asking = 0
     // Setting it reports at once, as the window may show its display before the worker sets it (ADR-0245).
@@ -187,8 +190,8 @@ final class DisplayWindowSizer {
 
     // In or out of full screen, where a feigned screen gives its own size and scale.
     func fullScreenChanged() {
-        if !window.styleMask.contains(.fullScreen) {
-            // The window turns before the turned screen's smallest size applies, which AppKit would shrink it to.
+        isFullScreen = window.styleMask.contains(.fullScreen)
+        if !isFullScreen {
             if follows {
                 perform(sizing.leftFullScreen(content: contentSize, screen: screenSize))
             } else {
@@ -257,7 +260,7 @@ final class DisplayWindowSizer {
 
     // Full screen keeps its size. The top left corner stays.
     private func resize(to content: NSSize) {
-        guard !window.styleMask.contains(.fullScreen) else { return }
+        guard !isFullScreen, !window.styleMask.contains(.fullScreen) else { return }
         var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: pointScaled(content)))
         frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
         if let visible = window.screen?.visibleFrame {
@@ -275,7 +278,7 @@ final class DisplayWindowSizer {
 
     // A shape set in full screen would shrink the frame AppKit gives back on the way out.
     private func constrain() {
-        guard !window.styleMask.contains(.fullScreen) else { return }
+        guard !isFullScreen, !window.styleMask.contains(.fullScreen) else { return }
         let minimum = sizing.minimumContentSize
         let increments = sizing.resizeIncrements
         window.contentMinSize = NSSize(width: minimum.width, height: minimum.height)
