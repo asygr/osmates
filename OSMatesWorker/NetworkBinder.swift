@@ -28,6 +28,7 @@ struct NetworkBinder {
     }
 
     let coordinator: XPCWorkerCoordinator
+    let machine: VirtualMachineID
     let filter: EgressFilter
     let hostAddresses: HostAddressMonitor
     let hostNetwork: any HostNetwork
@@ -35,10 +36,11 @@ struct NetworkBinder {
     nonisolated private static let logger = Logger(subsystem: "com.osmates.OSMates", category: "worker")
 
     init(
-        coordinator: XPCWorkerCoordinator, filter: EgressFilter, hostAddresses: HostAddressMonitor,
-        hostNetwork: any HostNetwork
+        coordinator: XPCWorkerCoordinator, machine: VirtualMachineID, filter: EgressFilter,
+        hostAddresses: HostAddressMonitor, hostNetwork: any HostNetwork
     ) {
         self.coordinator = coordinator
+        self.machine = machine
         self.filter = filter
         self.hostAddresses = hostAddresses
         self.hostNetwork = hostNetwork
@@ -51,6 +53,7 @@ struct NetworkBinder {
     func bind(
         _ attachment: NetworkAttachment, lease: NetworkLease?, path: EgressPath
     ) async throws -> VirtualizationEngine.NetworkBinding {
+        if case .vpnCompatible = attachment { return try await helperRelay(for: attachment) }
         let uplink = hostNetwork.uplink()
         if path == .filtered {
             return try await relay(
@@ -67,6 +70,15 @@ struct NetworkBinder {
     // lease, and takes another network only for a new lease of osmatesd's, a new uplink of the Mac's, or when that one
     // starts no interface.
     func link(_ attachment: NetworkAttachment, lease: NetworkLease?) async throws -> HypervisorEngine.NetworkBinding {
+        if case .vpnCompatible = attachment {
+            let addresses = HelperAddresses()
+            let join: @Sendable (NetworkLease?) async throws -> HypervisorEngine.NetworkLink = { [self] _ in
+                let made = try await helperPort(for: attachment, addresses: addresses)
+                made.activate()
+                return Self.engineLink(made.link)
+            }
+            return HypervisorEngine.NetworkBinding(link: try await join(nil), rejoin: join)
+        }
         let networks = JoinedNetwork<VmnetNetwork>(
             make: { [self] lease, uplink in
                 try await network(for: attachment, lease: lease, uplink: uplink, link: .fixedMTU)
@@ -103,10 +115,53 @@ struct NetworkBinder {
             network: Self.filterNetwork(network, for: attachment, hostRead: addresses),
             upstream: Self.link(interface))
         made.activate()
-        let port = made.link
-        return HypervisorEngine.NetworkLink(
+        return Self.engineLink(made.link)
+    }
+
+    private nonisolated static func engineLink(_ port: FrameLink) -> HypervisorEngine.NetworkLink {
+        HypervisorEngine.NetworkLink(
             maximumFrameSize: port.maximumFrameSize, write: port.write, read: port.read, onReadable: port.onReadable,
             stop: port.stop)
+    }
+
+    // The run's addresses, which each helper it gets has, so the filter keeps the guest's lease from one to the next.
+    private final class HelperAddresses: Sendable {}
+
+    // A port of the filter in front of a network helper of its own (ADR-0300), which goes with the port.
+    private func helperPort(for attachment: NetworkAttachment, addresses: HelperAddresses) async throws
+        -> EgressFilter.MadePort
+    {
+        let hostRead = try Self.readHostAddresses(hostAddresses, filter: filter)
+        let network = try await HelperNetwork.start(
+            log: { Self.logger.notice("\($0, privacy: .public)") },
+            launch: { [coordinator, machine] in
+                try await coordinator.startNetworkHelper(worker: getpid(), for: machine)
+            })
+        typealias Addresses = VPNCompatibleNetwork
+        return filter.port(
+            network: EgressFilter.Network(
+                guestMAC: attachment.macAddress, gateway: IPv4Address(Addresses.gateway),
+                subnet: IPv4Subnet(Addresses.subnet), gatewayIPv6: IPv6Address(Addresses.ipv6Gateway),
+                ipv6Prefix: IPRange(Addresses.ipv6Prefix), gatewayMAC: MACAddress(Addresses.gatewayMACAddress),
+                hostRead: hostRead, identity: addresses),
+            upstream: FrameLink(
+                maximumFrameSize: Addresses.maximumFrameSize, write: network.write, read: network.read(into:),
+                onReadable: network.onReadable, stop: network.stop),
+            streams: DivertedStreams(start: network.follow, stop: network.unfollow))
+    }
+
+    @MainActor
+    private func helperRelay(for attachment: NetworkAttachment) async throws -> VirtualizationEngine.NetworkBinding {
+        let addresses = HelperAddresses()
+        let first = try Self.relayParts(try await helperPort(for: attachment, addresses: addresses), network: nil)
+        return VirtualizationEngine.NetworkBinding(
+            attachment: first.attachment, retainedObject: first,
+            reattach: { [self] in
+                guard let made = try? await helperPort(for: attachment, addresses: addresses),
+                    let parts = try? Self.relayParts(made, network: nil)
+                else { return nil }
+                return (parts.attachment, parts)
+            }, cyclesOnRestore: true)
     }
 
     private func network(
@@ -114,7 +169,7 @@ struct NetworkBinder {
     ) async throws -> VmnetNetwork {
         let own: NetworkSpec
         switch attachment {
-        case .nat: own = NetworkSpec(name: "nat")
+        case .nat, .vpnCompatible: own = NetworkSpec(name: "nat")
         case .vmnet(let spec, .worker, _): own = spec
         case .vmnet(let spec, .daemon, _): return try await sharedNetwork(spec, lease: lease)
         }
@@ -125,7 +180,7 @@ struct NetworkBinder {
         switch attachment {
         case .nat: true
         case .vmnet(let spec, .worker, _): spec.followsUplink
-        case .vmnet(_, .daemon, _): false
+        case .vpnCompatible, .vmnet(_, .daemon, _): false
         }
     }
 
@@ -167,6 +222,11 @@ struct NetworkBinder {
         }
         let made = filter.port(
             network: filterNetwork(network, for: attachment, hostRead: addresses), upstream: link(interface))
+        return try relayParts(made, network: network)
+    }
+
+    @MainActor
+    private static func relayParts(_ made: EgressFilter.MadePort, network: VmnetNetwork?) throws -> RelayParts {
         let port = made.link
         let pair: FrameSocketPair
         do {
@@ -207,7 +267,7 @@ struct NetworkBinder {
         let addresses = network.hostAddresses(in: hostRead.interfaces)
         let mode: NetworkSpec.Mode
         switch attachment {
-        case .nat: mode = .shared
+        case .nat, .vpnCompatible: mode = .shared
         case .vmnet(let spec, _, _): mode = spec.mode
         }
         return EgressFilter.Network(
@@ -268,11 +328,11 @@ final class RelayParts: NetworkAttachmentKeeper {
     private let pair: FrameSocketPair
     private let port: FrameLink
     private let activate: @Sendable () -> Void
-    private let network: VmnetNetwork
+    private let network: VmnetNetwork?
 
     init(
         attachment: VZFileHandleNetworkDeviceAttachment, pair: FrameSocketPair, port: FrameLink,
-        activate: @escaping @Sendable () -> Void, network: VmnetNetwork
+        activate: @escaping @Sendable () -> Void, network: VmnetNetwork?
     ) {
         self.attachment = attachment
         self.pair = pair

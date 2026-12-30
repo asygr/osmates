@@ -1422,6 +1422,12 @@
           "type": "string"
         },
         {
+          "enum": [
+            "vpnCompatible"
+          ],
+          "type": "string"
+        },
+        {
           "properties": {
             "shared": {
               "properties": {

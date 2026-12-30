@@ -356,6 +356,13 @@ import Testing
                 name: "win", operatingSystem: .windows, cpuCount: 4, memorySize: 8 << 30, diskSize: 64 << 30,
                 network: .nat(macAddress: .randomLocallyAdministered()), display: DisplaySpec(width: 1600, height: 900),
                 account: GuestAccount(user: "me")))
+        try await store.update(
+            MachineConfiguration(
+                name: "vpn", operatingSystem: .linux, cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30,
+                network: .vpnCompatible(macAddress: .randomLocallyAdministered()),
+                display: DisplaySpec(width: 1600, height: 900), account: GuestAccount(user: "me")))
+        let vpn = try await supervisor.info(of: "vpn", includingSpace: false)
+        #expect(vpn.egress?.pathFollowsPolicy == false && vpn.egress?.macReach(atNextStart: true) == .allButLoopback)
         let engine = try await supervisor.info(of: "win", includingSpace: false)
         #expect(engine.egress?.policy == .open)
         #expect(engine.egress?.pathFollowsPolicy == false, "a Windows machine on OSMates' engine")

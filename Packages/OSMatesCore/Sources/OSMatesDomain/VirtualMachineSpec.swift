@@ -554,7 +554,7 @@ public struct VirtualMachineSpec: Codable, Hashable, Sendable, Identifiable {
 
     // The path a run of this spec takes as it begins from its disk.
     public var egressPathAtStart: EgressPath {
-        EgressPath.atStart(engine: boot.engine, policy: egressPolicy)
+        EgressPath.atStart(engine: boot.engine, policy: egressPolicy, network: network)
     }
 
     // A macOS boot runs macOS whether the spec names it or not, which the keyboard and the window's menus go by.
@@ -764,11 +764,13 @@ public struct DiskSpec: Codable, Hashable, Sendable {
 
 public enum NetworkAttachment: Codable, Hashable, Sendable {
     case nat(macAddress: MACAddress)
+    // The guest's connections are opened again by a program on the Mac, so they go where the Mac's apps' go (ADR-0300).
+    case vpnCompatible(macAddress: MACAddress)
     case vmnet(network: NetworkSpec, ownership: NetworkOwnership, macAddress: MACAddress)
 
     public var macAddress: MACAddress {
         switch self {
-        case .nat(let macAddress), .vmnet(_, _, let macAddress):
+        case .nat(let macAddress), .vpnCompatible(let macAddress), .vmnet(_, _, let macAddress):
             macAddress
         }
     }
@@ -892,12 +894,13 @@ extension VirtualMachineSpecError: Worded {
 
 extension NetworkAttachment: EncodedCases {
     public enum EncodedCase: String, CaseIterable, Hashable, Sendable {
-        case nat, vmnet
+        case nat, vpnCompatible, vmnet
     }
 
     public var encodedCase: EncodedCase {
         switch self {
         case .nat: .nat
+        case .vpnCompatible: .vpnCompatible
         case .vmnet: .vmnet
         }
     }

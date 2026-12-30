@@ -634,6 +634,28 @@ public final class MachineSettingsModel {
         NetworkChoice(configuration?.network)
     }
 
+    public enum NetworkKind: Hashable, Sendable {
+        case nat, vpnCompatible
+        case named(NetworkSpec.Mode)
+    }
+
+    public var networkKind: NetworkKind {
+        switch network {
+        case .nat: .nat
+        case .vpnCompatible: .vpnCompatible
+        case .shared: .named(.shared)
+        case .hostOnly: .named(.hostOnly)
+        }
+    }
+
+    public func setNetwork(_ kind: NetworkKind) async {
+        switch kind {
+        case .nat: await setNetwork(NetworkChoice.nat)
+        case .vpnCompatible: await setNetwork(NetworkChoice.vpnCompatible)
+        case .named(let mode): await setNetwork(network(for: mode))
+        }
+    }
+
     public func setNetwork(_ choice: NetworkChoice) async {
         guard choice != network else { return }
         await enqueue(.setting(.network(choice)), field: .network)
@@ -678,7 +700,11 @@ public final class MachineSettingsModel {
         info?.egress
             ?? EgressStatus(
                 policy: configuration?.egressPolicy ?? .open,
-                pathFollowsPolicy: configuration?.engine == .virtualization)
+                pathFollowsPolicy: pathFollowsPolicy)
+    }
+
+    private var pathFollowsPolicy: Bool {
+        configuration.map { EgressPath.followsPolicy(engine: $0.engine, network: $0.network) } ?? false
     }
 
     // A Virtualization.framework machine that runs on the direct path: an allowlist takes its network off until
@@ -713,10 +739,8 @@ public final class MachineSettingsModel {
         return notes
     }
 
-    // An allowlist on Virtualization.framework relays every packet, at a cost the picker's help tag says.
-    public var relaysWhenLimited: Bool {
-        configuration?.engine == .virtualization
-    }
+    // An allowlist on a run that is direct without one relays every packet, at a cost the picker's help tag says.
+    public var relaysWhenLimited: Bool { pathFollowsPolicy }
 
     // The footer offers a restart: to apply a waiting allowlist, or for full speed after Open.
     public var offersRestart: Bool {

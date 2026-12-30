@@ -1,0 +1,36 @@
+{
+  "name": "gvisor-tap-vsock",
+  "supplier": "Organization: TablePro",
+  "version": "d10288a49ed1f0ef413796649b692d42708f373d",
+  "homepage": "https://github.com/containers/gvisor-tap-vsock",
+  "source": {
+    "url": "https://github.com/osmates/gvisor-tap-vsock/archive/d10288a49ed1f0ef413796649b692d42708f373d.tar.gz",
+    "sha256": "be12d70d4483366c1c1aef7e9da2183c132c72627bfdf0c03abe567be102ebf9"
+  },
+  "fork": {
+    "repository": "https://github.com/osmates/gvisor-tap-vsock",
+    "branch": "osmates",
+    "upstream": {
+      "supplier": "Organization: The Containers Organization",
+      "repository": "https://github.com/containers/gvisor-tap-vsock",
+      "branch": "main",
+      "commit": "00d06b5df4babb61ec164ad1cfc519f61cc8252c",
+      "purl": "pkg:github/containers/gvisor-tap-vsock"
+    }
+  },
+  "files": {
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  "purl": "pkg:github/osmates/gvisor-tap-vsock",
+  "license": "Apache-2.0",
+  "copyright": "Copyright the gvisor-tap-vsock authors",
+  "notices": [
+    "LICENSE"
+  ],
+  "usage": [
+    "inOSMates"
+  ],
+  "binaryTargets": [
+    "osmates-net"
+  ]
+}

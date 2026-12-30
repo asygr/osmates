@@ -10,6 +10,7 @@ import Testing
 // What a Mac's disks are to its index after its osmatesd stopped, or its power went, before any one write of the index
 // and its mark, over the real files: the next move back has each byte of the checkpoint, also one that took its index's
 // chunks and read no disk (ADR-0260 point 18).
+// The disks' stamps alone keep that true as well, so a wrong order of the writes doesn't show here.
 extension RoamingLibraryTests {
     // The bundle's files, which stop their Mac before one write: that one never returns, so nothing after it happens.
     final class StoppingFiles: RoamingBundleFiles {
@@ -27,7 +28,7 @@ extension RoamingLibraryTests {
         private let never = AsyncStream<Void>.makeStream()
 
         init(_ store: FileMachineStore, synced: URL) {
-            files = FileRoamingBundleFiles(store: store)
+            files = FileRoamingBundleFiles(store: store, flush: RoamingLibraryTests.noFlush)
             bundle = { store.bundle(for: $0) }
             self.synced = synced
         }
@@ -179,6 +180,9 @@ extension RoamingLibraryTests {
         try await place.store.update(configuration)
     }
 
+    // A stop's loss is the disks put back as they last synced, so a real flush shows nothing here.
+    static let noFlush: @Sendable (Int32) -> Int32 = { _ in 0 }
+
     @Test(arguments: Writer.allCases, Loss.allCases)
     func aMoveBackHasTheCheckpointWhereverTheIndexStopped(_ writer: Writer, _ loss: Loss) async throws {
         var stop = 0
@@ -198,7 +202,7 @@ extension RoamingLibraryTests {
             return files
         }
         let files = try #require(kept)
-        let (b, bFiles) = try await readingPlace("Air-\(name)")
+        let (b, bFiles) = try await readingPlace("Air-\(name)", flush: Self.noFlush)
         let fake = try await RoamingMachineTests.store(a.mac, b.mac)
         let machine = try await windows("win", on: a).id
         try await addSecondDisk(to: machine, on: a)
@@ -247,7 +251,9 @@ extension RoamingLibraryTests {
         // The guest of an enable that stopped runs on without osmatesd, and is turned off by force.
         if writer == .runningEnable { try guest(a, writes: 7, at: 5, machine) }
         try files.putBackSynced(loss.disks, machine)
-        let back = await place("Studio-\(name)", after: a)
+        let back = await place("Studio-\(name)", after: a) {
+            FileRoamingBundleFiles(store: $0, flush: Self.noFlush)
+        }
         try await Self.force(fake, roamingID, to: b)
         try guest(b, writes: 0, at: 7, machine)
         try guest(b, writes: 4, at: 2, machine)

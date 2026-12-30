@@ -519,10 +519,11 @@ extension MachineSettingChange: CustomStringConvertible {
     }
 }
 
-// A library machine's network: private NAT, or a shared or host-only network osmatesd keeps by name (ADR-0079,
-// ADR-0148).
+// A library machine's network: private NAT, one that opens the guest's connections as the Mac's own (ADR-0300), or a
+// shared or host-only network osmatesd keeps by name (ADR-0079, ADR-0148).
 public enum NetworkChoice: Codable, Hashable, Sendable, CustomStringConvertible {
     case nat
+    case vpnCompatible
     case shared(name: String)
     case hostOnly(name: String)
 
@@ -530,14 +531,19 @@ public enum NetworkChoice: Codable, Hashable, Sendable, CustomStringConvertible 
         switch attachment {
         case .vmnet(let network, _, _):
             self = network.mode == .hostOnly ? .hostOnly(name: network.name) : .shared(name: network.name)
+        case .vpnCompatible: self = .vpnCompatible
         case .nat, nil: self = .nat
         }
     }
 
-    // `nat`, `shared:<name>` or `host-only:<name>`, as `description` prints it.
+    // `nat`, `vpn-compatible`, `shared:<name>` or `host-only:<name>`, as `description` prints it.
     public init?(_ text: some StringProtocol) {
         if text == "nat" {
             self = .nat
+            return
+        }
+        if text == "vpn-compatible" {
+            self = .vpnCompatible
             return
         }
         for mode in NetworkSpec.Mode.allCases {
@@ -554,10 +560,10 @@ public enum NetworkChoice: Codable, Hashable, Sendable, CustomStringConvertible 
         self = mode == .hostOnly ? .hostOnly(name: name) : .shared(name: name)
     }
 
-    // Nil on NAT.
+    // Nil on a network of the machine's own.
     public var network: NetworkSpec? {
         switch self {
-        case .nat: nil
+        case .nat, .vpnCompatible: nil
         case .shared(let name): NetworkSpec(name: name)
         case .hostOnly(let name): NetworkSpec(name: name, mode: .hostOnly)
         }
@@ -570,23 +576,25 @@ public enum NetworkChoice: Codable, Hashable, Sendable, CustomStringConvertible 
     // The machine keeps its MAC address, so its guest keeps its interface.
     public func attachment(keeping current: NetworkAttachment?) -> NetworkAttachment {
         let address = current?.macAddress ?? .randomLocallyAdministered()
-        guard let network else { return .nat(macAddress: address) }
-        return .vmnet(network: network, ownership: .daemon, macAddress: address)
+        if let network { return .vmnet(network: network, ownership: .daemon, macAddress: address) }
+        return self == .vpnCompatible ? .vpnCompatible(macAddress: address) : .nat(macAddress: address)
     }
 
     public var description: String {
-        network.map { "\($0.mode.label):\($0.name)" } ?? "nat"
+        if let network { return "\(network.mode.label):\(network.name)" }
+        return self == .vpnCompatible ? "vpn-compatible" : "nat"
     }
 }
 
 extension NetworkChoice: EncodedCases {
     public enum EncodedCase: String, CaseIterable, Hashable, Sendable {
-        case nat, shared, hostOnly
+        case nat, vpnCompatible, shared, hostOnly
     }
 
     public var encodedCase: EncodedCase {
         switch self {
         case .nat: .nat
+        case .vpnCompatible: .vpnCompatible
         case .shared: .shared
         case .hostOnly: .hostOnly
         }
@@ -596,6 +604,7 @@ extension NetworkChoice: EncodedCases {
         let coded = try CaseDecoder<EncodedCase>(decoder)
         switch coded.name {
         case .nat: self = .nat
+        case .vpnCompatible: self = .vpnCompatible
         case .shared: self = .shared(name: try coded.value("name"))
         case .hostOnly: self = .hostOnly(name: try coded.value("name"))
         }
@@ -603,7 +612,7 @@ extension NetworkChoice: EncodedCases {
 
     public func encode(to encoder: any Encoder) throws {
         switch self {
-        case .nat:
+        case .nat, .vpnCompatible:
             try CaseEncoder.name(encodedCase, to: encoder)
         case .shared(let name), .hostOnly(let name):
             var values = CaseEncoder.values(encodedCase, to: encoder)

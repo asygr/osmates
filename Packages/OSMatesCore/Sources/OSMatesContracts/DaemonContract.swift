@@ -176,6 +176,8 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     case admitCredentialFlow(sourcePort: UInt16, host: CredentialHost, worker: Int32, machine: VirtualMachineID)
     // The render server of the machine's run, which osmatesd starts (ADR-0254).
     case startRenderServer(worker: Int32, machine: VirtualMachineID)
+    // The network of a VPN Compatible machine's run, which osmatesd starts (ADR-0300).
+    case startNetworkHelper(worker: Int32, machine: VirtualMachineID)
     // The key the machine's TPM seals its state with, in a message of its own (ADR-0260 point 16).
     case tpmKey(worker: Int32, machine: VirtualMachineID)
     // The marks a run on the engine of a roaming machine goes on from (ADR-0260 point 18).
@@ -369,7 +371,8 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     public var allowedCallers: Set<DaemonCaller> {
         switch self {
         case .checkIn, .rejoin, .report, .reportProgress, .reportStep, .reportSetUp, .record, .guestAsks,
-            .credentialRoutes, .admitCredentialFlow, .startRenderServer, .tpmKey, .diskChanges, .remoteViewEnded,
+            .credentialRoutes, .admitCredentialFlow, .startRenderServer, .startNetworkHelper, .tpmKey, .diskChanges,
+            .remoteViewEnded,
             .launcherApps, .launcherIcon, .openLauncher:
             [.worker]
         // Agents don't learn who views a machine; the approval of a cloud client is the person's on this Mac.
@@ -557,7 +560,9 @@ public indirect enum DaemonReply: Codable, Equatable, Sendable {
     case credentialTrust(GuestTrustState)
     case credentialRoutes(CredentialRoutes?)
     // Its socket travels as the reply's attachment.
-    case renderServer(RenderServerIdentifier)
+    case renderServer(HelperProcess)
+    // Its two sockets, the frames' and the handover's, travel as the reply's attachment.
+    case networkHelper(HelperProcess)
     case tpmKey(Data)
     case diskChanges(DiskChangeTracking?)
     case recoveryKeyResealing(RecoveryKeyResealing)

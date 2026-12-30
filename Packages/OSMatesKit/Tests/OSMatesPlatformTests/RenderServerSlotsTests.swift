@@ -25,7 +25,7 @@ struct RenderServerSlotsTests {
             start: { slot, key in
                 record.started.append((slot, key))
                 return LaunchedRenderServer(
-                    identifier: RenderServerIdentifier(process: Int32(100 + slot), startedAt: 1),
+                    identifier: HelperProcess(process: Int32(100 + slot), startedAt: 1),
                     socket: FileHandle.nullDevice)
             })
         record.running.insert(launched.identifier.process)

@@ -284,6 +284,7 @@ public actor VirtualMachineSupervisor {
     let listening: (any LoopbackListening)?
     // Nil leaves machines without Vulkan and Direct3D (ADR-0254).
     let renderServers: (any RenderServerLauncher)?
+    let networkHelpers: (any NetworkHelperLauncher)?
     let library: MachineLibrary
     // The person's credentials, which grants name; nil leaves machines without them (ADR-0160).
     let credentials: CredentialLibrary?
@@ -503,10 +504,11 @@ public actor VirtualMachineSupervisor {
         policy: OrganizationPolicy = .unmanaged,
         networkRecords: (any NetworkRecordStore)? = nil,
         releases: ReleaseCheck? = nil,
-        renderServers: (any RenderServerLauncher)? = nil,
+        renderServers: (any RenderServerLauncher)? = nil, networkHelpers: (any NetworkHelperLauncher)? = nil,
         listening: (any LoopbackListening)? = nil
     ) {
         self.renderServers = renderServers
+        self.networkHelpers = networkHelpers
         self.listening = listening
         self.networkRecords = networkRecords
         self.releases = releases

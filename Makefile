@@ -22,6 +22,8 @@ VIRGL_INPUTS  := scripts/build/virgl-requirements.txt \
 	$(foreach id,angle libepoxy virglrenderer venus-protocol directx-native mesa vulkan-loader,ThirdParty/$(id)/component.json)
 DXMT          := $(PACKAGE)/Frameworks/libdxmt-native.xcframework
 DXMT_INPUTS   := $(foreach id,dxmt directx-native llvm,ThirdParty/$(id)/component.json)
+NETWORK_HELPER := $(PACKAGE)/Frameworks/NetworkHelper
+NETWORK_HELPER_INPUTS := $(wildcard osmates-net/*.go) osmates-net/go.mod osmates-net/go.sum
 REMOTE_API    := Packages/OSMatesRemoteAPI
 MOBILE        := Packages/OSMatesMobile
 SWIFT_SOURCES := OSMates OSMatesWorker OSMatesDaemon OSMatesCLI OSMatesRemoteHelper OSMatesSBOMTool OSMatesUITests \
@@ -132,7 +134,7 @@ SBOM_OUTPUT   ?= $(dir $(DMG))
 # The disk image `make dmg` lays out APP in, the tree's build unless APP names another (ADR-0213).
 OUT           ?= .build/dmg/OSMates.dmg
 
-.PHONY: help all build edition build-tests agent agent-variant update-variant libtpms virgl dxmt test test-build \
+.PHONY: help all build edition build-tests agent agent-variant update-variant libtpms virgl dxmt network-helper test-network-helper test test-build \
 	test-swift test-repository test-fuzz-corpus test-roaming-model test-agent test-scripts test-sdk \
 	test-remote-api remote-api build-remote-api check-remote-api test-mobile-app build-mobile-app uitest-mobile-app \
 	hdr-look fuzz fuzz-names fuzz-swift fuzz-agent integration windows-base macos-base \
@@ -144,7 +146,7 @@ all: build ## Build the app.
 
 ## The app, then each String Catalog brought in step with the strings the build extracted, which only an Xcode IDE build
 ## writes by itself (ADR-0047 point 2).
-build: $(LIBTPMS) $(VIRGL) $(DXMT) ## Build the app and sync string catalogs.
+build: $(LIBTPMS) $(VIRGL) $(DXMT) $(NETWORK_HELPER) ## Build the app and sync string catalogs.
 	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -configuration $(CONFIGURATION) \
 		-derivedDataPath $(DERIVED_DATA) -destination "platform=macOS,arch=arm64" \
 		$(XCODEBUILD_PACKAGES) $(XCODEBUILD_FLAGS) $(XCODEBUILD_SETTINGS) -quiet build
@@ -166,7 +168,7 @@ edition: ## Build the official app with its private package.
 
 ## The unit tests as Xcode and its test tools build them, through the scheme's test plan (ADR-0038), and the UI tests
 ## of its second plan, which CI compiles and does not run (ADR-0047).
-build-tests: $(LIBTPMS) $(VIRGL) $(DXMT) ## Build the unit and UI tests.
+build-tests: $(LIBTPMS) $(VIRGL) $(DXMT) $(NETWORK_HELPER) ## Build the unit and UI tests.
 	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -configuration $(CONFIGURATION) \
 		-derivedDataPath $(DERIVED_DATA) -destination "platform=macOS,arch=arm64" \
 		$(XCODEBUILD_PACKAGES) $(XCODEBUILD_FLAGS) $(XCODEBUILD_SETTINGS) -quiet build-for-testing
@@ -223,7 +225,7 @@ agent-variant: ## Build agents with another protocol for integration tests.
 
 ## The app as the next build of this tree: MARKETING_VERSION's patch 99 and agents of another build with the same
 ## protocol, the engine as it is. IntegrationTests.Update installs this build and swaps the variant in (ADR-0093).
-update-variant: $(LIBTPMS) $(VIRGL) $(DXMT) ## Build an app variant for update tests.
+update-variant: $(LIBTPMS) $(VIRGL) $(DXMT) $(NETWORK_HELPER) ## Build an app variant for update tests.
 	version="$$(sed -n 's/^MARKETING_VERSION *= *//p' Configs/Shared.xcconfig)" && \
 	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -configuration $(CONFIGURATION) \
 		-derivedDataPath $(UPDATE_VARIANT) -destination "platform=macOS,arch=arm64" \
@@ -251,12 +253,21 @@ dxmt: $(DXMT) ## Build DXMT and the LLVM libraries it links.
 $(DXMT): scripts/build/build-dxmt.sh $(DXMT_INPUTS)
 	scripts/build/build-dxmt.sh $@
 
+## osmates-net, the TCP/IP stack of VPN Compatible machines, which the app carries as NetworkHelper.app.
+network-helper: $(NETWORK_HELPER) ## Build the network helper of VPN Compatible machines.
+
+$(NETWORK_HELPER): scripts/build/build-network-helper.sh $(NETWORK_HELPER_INPUTS)
+	scripts/build/build-network-helper.sh $@
+
+test-network-helper: ## Run the network helper’s Go tests.
+	cd osmates-net && gofmt -l . | (! grep .) && go vet ./... && go test -race ./...
+
 ## Each goal of TEST_GOALS, the next one also after one fails; make test fails at the end if any did.
 test: ## Run the unit, repository, fuzz corpus, roaming model, agent, script, SDK and remote API tests.
 	@$(MAKE) --no-print-directory -k $(TEST_GOALS)
 
 ## The package's tests, built once for the goals that run them.
-test-build: $(LIBTPMS) $(VIRGL) $(DXMT)
+test-build: $(LIBTPMS) $(VIRGL) $(DXMT) $(NETWORK_HELPER)
 	swift build --package-path $(PACKAGE) --build-tests
 
 SWIFT_TESTS := PACKAGE="$(PACKAGE)" AGENT="$(AGENT)" CURDIR="$(CURDIR)" scripts/test/swift-tests.sh
@@ -572,7 +583,7 @@ tag: ## Check a release and push its tag.
 
 ## The release job's build and appcast on this Mac, with the credentials of its login keychain, in
 ## .build/release/publish; publishes nothing (ADR-0083).
-release: $(LIBTPMS) $(VIRGL) $(DXMT) ## Build a signed, notarized release and its appcast on this Mac.
+release: $(LIBTPMS) $(VIRGL) $(DXMT) $(NETWORK_HELPER) ## Build a signed, notarized release and its appcast on this Mac.
 	@test -n "$(TAG)" || { echo "Set TAG to the release's, such as make release TAG=v0.3.0-beta.1." >&2; exit 64; }
 	scripts/release/release.sh build $(TAG)
 	scripts/release/release.sh feed $(TAG)
@@ -584,7 +595,7 @@ dmg: ## Lay out a disk image of APP at OUT.
 
 ## A disk image's SPDX document and the source archives beside it, as the release writes them, named in TAG's release
 ## (ADR-0087).
-sbom: $(LIBTPMS) $(VIRGL) $(DXMT) ## Write a disk image’s SPDX document and sources.
+sbom: $(LIBTPMS) $(VIRGL) $(DXMT) $(NETWORK_HELPER) ## Write a disk image’s SPDX document and sources.
 	@test -n "$(DMG)" -a -n "$(TAG)" || { echo "Set DMG to a disk image with OSMates.app and TAG to its release's," \
 		"such as make sbom DMG=OSMates-0.3.0.dmg TAG=v0.3.0-beta.1." >&2; exit 64; }
 	OSMATES_DOWNLOADS="https://github.com/osmates/osmates/releases/download/$(TAG)/" \

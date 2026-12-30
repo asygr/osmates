@@ -160,6 +160,9 @@ Mac answers. A `pf` NAT rule fixes it, which needs root.
 
 ## Amendments
 
+- 2026-12-30: The 2026-11-11 amendment's other way, a machine's TCP and UDP ended at sockets, is a network kind of its
+  own, chosen for a machine: [ADR-0300](0300-vpn-compatible-network.md). NAT stays as it is.
+
 - 2026-11-18: Point 5 and the first consequence. A hung service no longer needs the Mac restarted: `sudo pfctl -E`
   turns on the packet filter and takes a reference on it without loading rules (pfctl(8)), which holds until the Mac
   restarts. While the firewall or its stealth mode is off or unread, the suggestion names that command in Terminal

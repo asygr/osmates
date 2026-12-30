@@ -31,6 +31,7 @@ cask "osmates" do
     "~/Library/Caches/com.osmates.OSMates.CLI",
     "~/Library/Caches/com.osmates.OSMates.Worker",
     "~/Library/Caches/OSMates",
+    "~/Library/Containers/com.osmates.OSMates.NetworkHelper",
     "~/Library/Containers/com.osmates.OSMates.RenderServer*",
     "~/Library/HTTPStorages/com.osmates.OSMates",
     "~/Library/HTTPStorages/com.osmates.OSMates.Daemon",

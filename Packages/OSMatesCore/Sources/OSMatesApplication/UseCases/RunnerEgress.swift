@@ -196,7 +196,10 @@ extension VirtualMachineRunner {
         return EgressStatus(
             policy: egressPolicy, path: egressState.path, run: egressState.run,
             restartNeeded: egressState.restartNeeded,
-            pathFollowsPolicy: assignment?.spec.boot.engine == .virtualization, allowed: counts?.allowed ?? 0,
+            pathFollowsPolicy: assignment.map {
+                EgressPath.followsPolicy(engine: $0.spec.boot.engine, network: $0.spec.network)
+            } ?? false,
+            allowed: counts?.allowed ?? 0,
             refused: counts?.refused ?? 0, lastRefusal: egressState.activity.lastRefusal,
             sharedNetwork: sharedNetworkName)
     }

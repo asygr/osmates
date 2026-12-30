@@ -10,12 +10,12 @@ public final class RenderServerSlots: Sendable {
         // What Venus signs the machine's pipeline caches with, in 64 hex digits.
         public var key: String
         public var lastUse: Date
-        public var server: RenderServerIdentifier?
+        public var server: HelperProcess?
         // Its files are another state's or no one's, and go before its next start.
         public var isStale: Bool
 
         public init(
-            machine: VirtualMachineID?, key: String, lastUse: Date, server: RenderServerIdentifier?, isStale: Bool
+            machine: VirtualMachineID?, key: String, lastUse: Date, server: HelperProcess?, isStale: Bool
         ) {
             self.machine = machine
             self.key = key
@@ -43,7 +43,7 @@ public final class RenderServerSlots: Sendable {
     // The machine's own slot, then those no machine has, then the others' from the one used longest ago. One whose server
     // still runs is the machine's own or none's to take.
     static func choices(
-        for machine: VirtualMachineID, in slots: [Slot], isRunning: (RenderServerIdentifier) -> Bool
+        for machine: VirtualMachineID, in slots: [Slot], isRunning: (HelperProcess) -> Bool
     ) -> [Int] {
         func rank(_ slot: Slot) -> Int { slot.machine == machine ? 0 : slot.machine == nil ? 1 : 2 }
         return slots.indices
@@ -57,7 +57,7 @@ public final class RenderServerSlots: Sendable {
     // A slot another machine had, or one whose files are stale, is emptied first. One that can't be runs nothing, is no
     // machine's, and the next is tried.
     public func launch(
-        for machine: VirtualMachineID, isRunning: (RenderServerIdentifier) -> Bool, empty: (Int) throws -> Void,
+        for machine: VirtualMachineID, isRunning: (HelperProcess) -> Bool, empty: (Int) throws -> Void,
         start: (Int, String) throws -> LaunchedRenderServer
     ) throws -> LaunchedRenderServer {
         try table.withLock { slots in
@@ -92,7 +92,7 @@ public final class RenderServerSlots: Sendable {
 
     // Emptied now unless its server still runs, else before its next start.
     public func discard(
-        _ machine: VirtualMachineID, deleted: Bool, isRunning: (RenderServerIdentifier) -> Bool,
+        _ machine: VirtualMachineID, deleted: Bool, isRunning: (HelperProcess) -> Bool,
         empty: (Int) throws -> Void
     ) {
         table.withLock { slots in
@@ -110,7 +110,7 @@ public final class RenderServerSlots: Sendable {
     }
 
     // The slot a machine new to the table gets.
-    public func next(isRunning: (RenderServerIdentifier) -> Bool) -> Int? {
+    public func next(isRunning: (HelperProcess) -> Bool) -> Int? {
         table.withLock { Self.choices(for: VirtualMachineID(), in: $0, isRunning: isRunning).first }
     }
 

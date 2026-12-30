@@ -10,9 +10,12 @@ import OSMatesDomain
 // bundle.
 public struct FileRoamingBundleFiles: RoamingBundleFiles {
     private let store: FileMachineStore
+    private let flush: DurableFile.Flush
 
-    public init(store: FileMachineStore) {
+    // Only a test gives a `flush`.
+    public init(store: FileMachineStore, flush: (@Sendable (Int32) -> Int32)? = nil) {
         self.store = store
+        self.flush = flush ?? DurableFile.flush
     }
 
     static let diskNames = ["disk.img"] + FileMachineStore.dataDiskNumbers.map(MachineBundle.dataDiskName)
@@ -136,13 +139,15 @@ public struct FileRoamingBundleFiles: RoamingBundleFiles {
             throw (error as? StorageError) ?? StorageError.writeFailed(staged.url.path, error.localizedDescription)
         }
         return StagedSnapshot(
-            files: staged, bundle: bundle, sizes: Dictionary(uniqueKeysWithValues: disks.map { ($0.name, $0.size) }))
+            files: staged, bundle: bundle, sizes: Dictionary(uniqueKeysWithValues: disks.map { ($0.name, $0.size) }),
+            flush: flush)
     }
 
     private struct StagedSnapshot: StagedRoamingSnapshot {
         let files: SnapshotFiles
         let bundle: MachineBundle
         let sizes: [String: UInt64]
+        let flush: DurableFile.Flush
 
         private func disk(_ name: String) throws -> URL {
             guard sizes[name] != nil else { throw StorageError.writeFailed(name, "the checkpoint has no such disk") }
@@ -201,7 +206,7 @@ public struct FileRoamingBundleFiles: RoamingBundleFiles {
                 return
             case RoamingFileName.machineIdentifier:
                 guard (try? Data(contentsOf: bundle.machineIdentifier)) != data else { return }
-                try DurableFile.replace(bundle.machineIdentifier, with: data)
+                try DurableFile.replace(bundle.machineIdentifier, with: data, flush: flush)
                 return
             case RoamingFileName.tpmState:
                 file = files.tpmState.appending(path: TPMStateFile.fileName(TPMStateFile.permanentName))
@@ -231,9 +236,9 @@ public struct FileRoamingBundleFiles: RoamingBundleFiles {
                 throw StorageError.writeFailed(files.url.path, error.localizedDescription)
             }
             for entry in entries {
-                try DurableFile.synchronize(files.url.appending(path: entry))
+                try DurableFile.synchronize(files.url.appending(path: entry), flush: flush)
             }
-            try DurableFile.synchronize(files.url)
+            try DurableFile.synchronize(files.url, flush: flush)
         }
     }
 
@@ -306,12 +311,12 @@ public struct FileRoamingBundleFiles: RoamingBundleFiles {
     public func setIndex(_ index: RoamingIndex?, of machine: VirtualMachineID) async throws {
         let file = store.bundle(for: machine).roamingIndex
         guard let index else {
-            try Self.remove(store.bundle(for: machine).roamingChanges)
-            try Self.remove(file)
+            try remove(store.bundle(for: machine).roamingChanges)
+            try remove(file)
             return
         }
         try Self.makeFolder(of: file)
-        try DurableFile.replace(file, with: try JSONEncoder().encode(index))
+        try DurableFile.replace(file, with: try JSONEncoder().encode(index), flush: flush)
     }
 
     public func hasRun(_ machine: VirtualMachineID) async -> Bool {
@@ -321,15 +326,15 @@ public struct FileRoamingBundleFiles: RoamingBundleFiles {
     public func setRun(_ ran: Bool, of machine: VirtualMachineID) async throws {
         let file = store.bundle(for: machine).roamingRun
         guard ran else {
-            try Self.remove(file)
+            try remove(file)
             return
         }
         try Self.makeFolder(of: file)
         // One already there may be from a write whose sync failed.
         if DiskImageFile.exists(file) {
-            try DurableFile.synchronize(file.deletingLastPathComponent())
+            try DurableFile.synchronize(file.deletingLastPathComponent(), flush: flush)
         } else {
-            _ = try DurableFile.createWhole(Data(), at: file)
+            _ = try DurableFile.createWhole(Data(), at: file, flush: flush)
         }
     }
 
@@ -338,9 +343,9 @@ public struct FileRoamingBundleFiles: RoamingBundleFiles {
         try await DiskImageFile.offThread {
             let disks = Self.diskNames.map { bundle.url.appending(path: $0) }
             for disk in disks where DiskImageFile.exists(disk) {
-                try DurableFile.synchronize(disk)
+                try DurableFile.synchronize(disk, flush: flush)
             }
-            try DurableFile.synchronize(bundle.url)
+            try DurableFile.synchronize(bundle.url, flush: flush)
         }
     }
 
@@ -384,7 +389,7 @@ public struct FileRoamingBundleFiles: RoamingBundleFiles {
     }
 
     public func removeChanges(of machine: VirtualMachineID) async throws {
-        try Self.remove(store.bundle(for: machine).roamingChanges)
+        try remove(store.bundle(for: machine).roamingChanges)
     }
 
     private static func nanoseconds(_ time: timespec) -> Int64 {
@@ -421,13 +426,13 @@ public struct FileRoamingBundleFiles: RoamingBundleFiles {
         }
     }
 
-    private static func remove(_ file: URL) throws {
+    private func remove(_ file: URL) throws {
         guard unlink(file.path) == 0 || errno == ENOENT else {
             throw StorageError.writeFailed(file.path, String(cString: strerror(errno)))
         }
         let folder = file.deletingLastPathComponent()
         if DiskImageFile.exists(folder) {
-            try DurableFile.synchronize(folder)
+            try DurableFile.synchronize(folder, flush: flush)
         }
     }
 }

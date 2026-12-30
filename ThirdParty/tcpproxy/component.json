@@ -1,0 +1,24 @@
+{
+  "name": "tcpproxy",
+  "supplier": "Organization: The inet.af Authors",
+  "version": "v0.0.0-20260515195445-c159a6051109",
+  "homepage": "https://github.com/inetaf/tcpproxy",
+  "source": {
+    "url": "https://proxy.golang.org/github.com/inetaf/tcpproxy/@v/v0.0.0-20260515195445-c159a6051109.zip"
+  },
+  "files": {
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  "purl": "pkg:golang/github.com/inetaf/tcpproxy",
+  "license": "Apache-2.0",
+  "copyright": "",
+  "notices": [
+    "LICENSE"
+  ],
+  "usage": [
+    "inOSMates"
+  ],
+  "binaryTargets": [
+    "osmates-net"
+  ]
+}

@@ -98,6 +98,7 @@ struct CreatorSettings: View {
         if !survey.otherDisks.isEmpty {
             OtherDisksSection(creator: creator, survey: survey)
         }
+        StorageSection(creator: creator)
     }
 }
 

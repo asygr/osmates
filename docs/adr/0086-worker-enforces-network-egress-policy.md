@@ -337,6 +337,9 @@ What the platforms give:
 
 ## Amendments
 
+- 2026-12-30: Decision 1. A machine on the VPN Compatible network is filtered in every mode, and its diverted flows go to
+  listeners in the network's helper ([ADR-0300](0300-vpn-compatible-network.md)).
+
 - 2026-11-04: egress filtering uses [ADR-0144](0144-macos-audio-configuration-at-startup.md)'s sound and
   [ADR-0149](0149-worker-memory-budget-and-notifications.md)'s memory budget.
   - **Saved memory.** A suspension's record and a memory snapshot's keep `networkPath` beside the run's

@@ -136,7 +136,7 @@ import Testing
     @Test func aForkIsBuiltFromTheArchiveOfItsCommit() throws {
         let forks = try Self.manifests().filter { $0.fork != nil }
 
-        #expect(forks.map(\.id) == ["dxmt", "mesa", "u-boot", "virglrenderer"])
+        #expect(forks.map(\.id) == ["dxmt", "gvisor-tap-vsock", "mesa", "u-boot", "virglrenderer"])
         for manifest in forks {
             let fork = try #require(manifest.fork)
             guard case .fixed(let commit) = manifest.version else {
@@ -176,6 +176,38 @@ import Testing
         #expect(
             uBoot.upstream.repository.absoluteString == "https://android.googlesource.com/platform/external/u-boot"
                 && uBoot.upstream.branch == "u-boot-mainline")
+        let tap = try #require(try Self.manifest("gvisor-tap-vsock").fork)
+        #expect(tap.repository.absoluteString == "https://github.com/osmates/gvisor-tap-vsock")
+        #expect(tap.branch == "osmates")
+        #expect(
+            tap.upstream.repository.absoluteString == "https://github.com/containers/gvisor-tap-vsock"
+                && tap.upstream.branch == "main")
+    }
+
+    // go.mod's requirements include modules only the packages' tests use; go.sum has a digest of the content of each
+    // module the build reads.
+    @Test func theNetworkHelpersModulesAreComponents() throws {
+        let module = try Self.text("osmates-net/go.mod")
+        let digests = try Self.text("osmates-net/go.sum")
+        let components = try Self.manifests().filter { $0.binaryTargets == ["osmates-net"] }
+
+        #expect(components.count == 17)
+        for component in components {
+            guard case .fixed(let version) = component.version else {
+                Issue.record("\(component.id) has no version of its own")
+                continue
+            }
+            if component.id == "go-std" {
+                #expect(module.contains("\ntoolchain go\(version)\n"))
+            } else if component.fork != nil {
+                #expect(
+                    module.contains("=> github.com/osmates/gvisor-tap-vsock ") && module.contains(version.prefix(12)))
+            } else {
+                let path = try #require(component.purl).dropFirst("pkg:golang/".count)
+                #expect(module.contains("\(path) \(version)"), "\(path)")
+                #expect(digests.contains("\(path) \(version) h1:"), "\(path)")
+            }
+        }
     }
 
     // A change to another project's code is a commit in its fork, so no folder carries patches (ADR-0183).

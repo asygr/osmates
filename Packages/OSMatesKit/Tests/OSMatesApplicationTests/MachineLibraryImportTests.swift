@@ -166,6 +166,34 @@ import Testing
         #expect(machine.id == creation.id)
     }
 
+    // The bundle joins the library on the volume named, by its name or UUID (ADR-0159).
+    @Test(arguments: ["Samsung T7", "7a1b2c3d-0000-4000-8000-0000000000e7"])
+    func importsOntoTheVolumeNamed(_ volume: String) async throws {
+        let drive = MachineVolume(id: "7A1B2C3D-0000-4000-8000-0000000000E7", name: "Samsung T7")
+        await store.addVolume(drive)
+        var request = request(name: "drive")
+        request.volume = volume
+
+        let machine = try await importMachine(request)
+
+        #expect(await store.volume(of: machine.id)?.id == drive.id)
+    }
+
+    @Test func refusesAVolumeThatTakesNoMachineBeforeStaging() async throws {
+        await store.addVolume(MachineVolume(id: "stick", name: "USB Stick", format: "exfat", refusal: .notAPFS))
+        for (name, problem) in [
+            ("USB Stick", VolumeProblem.volume(.notAPFS, volume: "USB Stick", format: "exfat")),
+            ("Backup", .noSuchVolume("Backup")),
+        ] {
+            var request = request(name: "drive")
+            request.volume = name
+            await #expect(throws: ServiceError.volumeRefused(problem)) {
+                _ = try await library.beginCreation(request, source: try source())
+            }
+        }
+        #expect(await store.importStagings.isEmpty)
+    }
+
     // The conversion's bound is the room of the volume the import goes to, which its refusal names (ADR-0159).
     @Test func aConversionOutOfRoomNamesTheVolumeItWritesTo() async throws {
         await store.addVolume(MachineVolume(id: "7A1B2C3D-0000-4000-8000-0000000000E7", name: "Samsung T7"))

@@ -108,12 +108,15 @@ import Testing
     }
 
     // A Windows 3D driver makes a VIRGL context beside each process's Venus or Direct3D context, and one for each GDI
-    // device: its limits hold 64 processes with both and as many contexts again. Only the contexts differ from Linux's.
+    // device: its limits hold 64 processes with both and as many contexts again. Its blobs may fill the region.
     @Test func windowsLimitsHoldAVirglContextBesideEachServerOne() {
         var others = GPULimits.windows
         others.contexts = GPULimits.standard.contexts
         others.serverContexts = GPULimits.standard.serverContexts
+        others.mappedBytes = GPULimits.standard.mappedBytes
+        others.resourceBytes = GPULimits.standard.resourceBytes
         #expect(GPULimits.windows.contexts == 256 && GPULimits.windows.serverContexts == 64 && others == .standard)
+        #expect(GPULimits.windows.mappedBytes == 4 << 30 && GPULimits.windows.resourceBytes == 6 << 30)
         let device = makeDevice(limits: .windows)
         for process in UInt32(0)..<64 {
             #expect(type(device, R.contextCreate(2 * process + 1, contextInit: 4)) == 0x1100)

@@ -2,6 +2,7 @@ import Foundation
 import OSMatesDomain
 import OSMatesExpectations
 import OSMatesTesting
+import Synchronization
 import Testing
 
 @testable import OSMatesEgress
@@ -423,6 +424,75 @@ struct EgressFilterTests {
         let refused = records.filter { $0.decision == .refused }
         #expect(refused.count == 1 && refused.first?.count == 3)
         #expect(rig.send(Self.tcpFrame(to: Self.remote4, port: 443)).isEmpty)
+    }
+
+    @Test func aSweepKeepsAFlowSeenWhileItStarts() {
+        let rig = FilterRig(policy: Self.policy(.allowlist, "tcp 93.184.215.14:443"))
+        rig.lease()
+        rig.send(Self.tcpFrame(to: Self.remote4, port: 443))
+        let guest = UInt(bitPattern: pthread_self())
+        // Only the sweeps read the clock on another thread.
+        let sweeps = Mutex(0)
+        rig.clock.afterEachRead {
+            guard UInt(bitPattern: pthread_self()) != guest else { return }
+            sweeps.withLock { $0 += 1 }
+            usleep(20_000)
+        }
+        var lost = 0
+        let end = ContinuousClock.now + .seconds(10)
+        while sweeps.withLock({ $0 }) < 5, ContinuousClock.now < end {
+            rig.clock.advance(seconds: 0.001)
+            if rig.send(Self.tcpFrame(to: Self.remote4, port: 443, flags: [.ack], sequence: 1001)).count != 1 {
+                lost += 1
+            }
+            usleep(500)
+        }
+        #expect(sweeps.withLock { $0 } >= 5)
+        #expect(lost == 0)
+    }
+
+    @Test(arguments: [false, true]) func checksTheNameAgainOnAPortUsedAgain(closed: Bool) {
+        let rig = FilterRig(policy: Self.policy(.allowlist, "example.com"))
+        rig.lease()
+        Self.resolve(rig, "example.com", to: ["93.184.215.14"])
+        rig.send(Self.tcpFrame(to: Self.remote4, port: 443))
+        let allowed = TestFrames.clientHello(serverName: "example.com")
+        #expect(
+            rig.send(
+                Self.tcpFrame(to: Self.remote4, port: 443, flags: [.ack, .psh], sequence: 1001, payload: allowed)
+            ).count == 1)
+        if closed {
+            rig.send(Self.tcpFrame(to: Self.remote4, port: 443, flags: [.rst, .ack], sequence: 2000))
+        }
+        #expect(rig.send(Self.tcpFrame(to: Self.remote4, port: 443, sequence: 90_000)).count == 1)
+        let other = TestFrames.clientHello(serverName: "example.org")
+        let sent = rig.send(
+            Self.tcpFrame(to: Self.remote4, port: 443, flags: [.ack, .psh], sequence: 90_001, payload: other))
+        #expect(sent.count == 1)
+        #expect(sent.first.map { Self.isReset($0, to: Self.remote4) } == true)
+    }
+
+    @Test func aRepeatedSYNStaysInItsFlow() {
+        let rig = FilterRig(policy: Self.policy(.allowlist, "example.com"))
+        rig.lease()
+        Self.resolve(rig, "example.com", to: ["93.184.215.14"])
+        for _ in 0..<3 { #expect(rig.send(Self.tcpFrame(to: Self.remote4, port: 443)).count == 1) }
+        let records = rig.filter.takePending().filter { $0.type == .connection && $0.port == 443 }
+        #expect(records.isEmpty, "held until its hello")
+        #expect(rig.filter.takePending().isEmpty)
+    }
+
+    // A flow that keeps its predecessor's end would go after 30 seconds without a packet.
+    @Test(arguments: [false, true]) func aPortUsedAgainKeepsItsConnectionWhileIdle(diverted: Bool) {
+        let rig = FilterRig(policy: Self.policy(.allowlist, "tcp 93.184.215.14:443"))
+        rig.lease()
+        let (remote, port): (HostAddress, UInt16) = diverted ? (TestFrames.gateway4, 53) : (Self.remote4, 443)
+        rig.send(Self.tcpFrame(to: remote, port: port))
+        rig.send(Self.tcpFrame(to: remote, port: port, flags: [.rst, .ack], sequence: 1001))
+        #expect(rig.send(Self.tcpFrame(to: remote, port: port, sequence: 90_000)).count == 1)
+        rig.clock.advance(seconds: 60)
+        usleep(600_000)
+        #expect(rig.send(Self.tcpFrame(to: remote, port: port, flags: [.ack], sequence: 90_001)).count == 1)
     }
 
     @Test func keepsTheFlowLimit() {

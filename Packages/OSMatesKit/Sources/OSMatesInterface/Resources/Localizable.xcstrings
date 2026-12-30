@@ -19578,6 +19578,16 @@
         }
       }
     },
+    "For when a VPN on this Mac cuts the machine off: its connections go out as this Mac’s own. They are slower, and this Mac can’t reach the machine at its address." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dùng khi VPN trên máy Mac này làm máy ảo mất mạng: các kết nối của máy ảo đi ra như của chính máy Mac này. Tốc độ chậm hơn và máy Mac này không truy cập được máy ảo tại địa chỉ của máy ảo."
+          }
+        }
+      }
+    },
     "For Your Agents" : {
       "localizations" : {
         "vi" : {
@@ -43227,6 +43237,22 @@
         }
       }
     },
+    "The machine might not fit: its disks can take up to %@, and %@ is available." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The machine might not fit: its disks can take up to %1$@, and %2$@ is available."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo có thể không vừa: các ổ đĩa của máy cần tới %1$@, mà chỉ còn trống %2$@."
+          }
+        }
+      }
+    },
     "The machine needs at least %@ of memory." : {
       "localizations" : {
         "vi" : {
@@ -49116,6 +49142,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VPN"
+          }
+        }
+      }
+    },
+    "VPN Compatible" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tương thích VPN"
           }
         }
       }

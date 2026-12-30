@@ -5033,6 +5033,7 @@ extension Components {
                 /// - Remark: Generated from `#/components/schemas/SettingChoice/kind/value1`.
                 @frozen public enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
                     case sharedWithMac = "sharedWithMac"
+                    case vpnCompatible = "vpnCompatible"
                     case network = "network"
                     case hostOnlyNetwork = "hostOnlyNetwork"
                     case everything = "everything"

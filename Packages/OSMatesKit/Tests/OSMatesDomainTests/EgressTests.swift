@@ -257,6 +257,14 @@ import Testing
         #expect(EgressPath.atStart(engine: .virtualization, policy: Self.allowlist) == .filtered)
     }
 
+    @Test func vpnCompatibleRunsAreAlwaysFiltered() {
+        let network = NetworkAttachment.vpnCompatible(macAddress: .randomLocallyAdministered())
+        for policy in [EgressPolicy.open, .blocked, Self.allowlist] {
+            #expect(EgressPath.atStart(engine: .virtualization, policy: policy, network: network) == .filtered)
+        }
+        #expect(!EgressPath.followsPolicy(engine: .virtualization, network: network))
+    }
+
     @Test func aSandboxPolicyIsFiltered() {
         #expect(EgressPath.atStart(engine: .virtualization, policy: EgressPolicy(mode: .allowlist)) == .filtered)
     }

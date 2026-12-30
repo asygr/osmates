@@ -325,6 +325,10 @@ public final class FakeWorkerCoordinator: WorkerCoordinator, ForeignWorkerLink {
         throw ServiceError.invalidInput("The fake starts no render server.")
     }
 
+    public func startNetworkHelper(worker: Int32, for id: VirtualMachineID) async throws -> LaunchedNetworkHelper {
+        throw ServiceError.invalidInput("The fake starts no network helper.")
+    }
+
     // The key each machine's TPM seals with, and the workers that asked for it.
     public let tpmKeys = Mutex<[VirtualMachineID: Data]>([:])
     public let tpmKeyAsks = Mutex<[Int32]>([])

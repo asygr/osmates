@@ -278,11 +278,12 @@ extension VirtualMachineCommand {
 
         @Option(
             help: ArgumentHelp(
-                "nat, shared:<name> or host-only:<name>. Default: nat.",
+                "nat, vpn-compatible, shared:<name> or host-only:<name>. Default: nat.",
                 discussion: """
-                    Machines on a shared network reach each other, this Mac and the internet; on a host-only \
+                    vpn-compatible is for a Mac whose VPN cuts machines off: connections go out as this Mac's own, \
+                    slower, and this Mac can't reach the machine at its address. Machines on a shared network reach each other, this Mac and the internet; on a host-only \
                     network, each other and this Mac. It counts from the machine's first start: the creation \
-                    itself runs on nat.
+                    itself runs on nat, or on vpn-compatible when that is the network.
                     """,
                 valueName: "network"))
         var network: NetworkArgument?
@@ -463,6 +464,9 @@ extension VirtualMachineCommand {
             if let note = await Self.madeWithout3D(machine, requested: requested, service: service) {
                 print(note)
             }
+            if let note = await VirtualMachineCommand.driveNote(machine, on: volume, in: service) {
+                print(note)
+            }
         }
 
         // An image whose 3D is on by default, put on Apple Virtualization on a Mac before macOS 27 (ADR-0221,
@@ -591,6 +595,7 @@ extension VirtualMachineCommand {
                 Examples:
                 $ osmates vm import ~/vms/win11 --check
                 $ osmates vm import ~/vms/win11 --name "Windows 11"
+                $ osmates vm import ~/vms/win11 --volume "Samsung T7"
                 """)
 
         @Argument(
@@ -647,6 +652,12 @@ extension VirtualMachineCommand {
         @Option(help: "Memory, such as 8G. Default: its settings, within this Mac's limits.")
         var memory: ByteCount?
 
+        @Option(
+            help: ArgumentHelp(
+                "The volume whose library the machine goes in, by name or UUID. Default: the startup volume.",
+                discussion: "Another APFS volume attached to this Mac. `osmates vm volumes` lists them."))
+        var volume: String?
+
         @Flag(help: "Read the Windows or macOS account's password from standard input, for `osmates vm sign-in`.")
         var passwordStdin = false
 
@@ -678,6 +689,11 @@ extension VirtualMachineCommand {
             guard path != nil else { throw ValidationError("Name the machine's folder or disk file.") }
             if name != nil || hostName != nil {
                 try MachineNameArguments.check(name: name, hostName: hostName)
+            }
+            if resume != nil, volume != nil {
+                throw ValidationError(
+                    "A resumed import goes on where its first command put it; leave out --volume, and move the machine "
+                        + "with `osmates vm move-to` afterwards.")
             }
             if newIdentity, systemUUID != nil {
                 throw ValidationError("Give --new-identity or --system-uuid, not both.")
@@ -722,6 +738,7 @@ extension VirtualMachineCommand {
                 machine.password = passwordStdin ? readLine(strippingNewline: true) ?? "" : nil
                 machine.user = user
                 machine.importOtherDisks = withoutOtherDisks ? false : nil
+                machine.volume = volume
                 machine.installationFileName = source.name
                 request = .createMachine(machine)
             }
@@ -743,6 +760,9 @@ extension VirtualMachineCommand {
                     [imported.convertedLine] + (imported.raisedCPUCountLine.map { [$0] } ?? [])
                     + (imported.identityWarning.map { [$0] } ?? []) + LeftBehind.listed(imported.leftBehindLines)
                 print(lines.joined(separator: "\n"))
+            }
+            if let note = await VirtualMachineCommand.driveNote(machine, on: volume, in: service) {
+                print(note)
             }
         }
 

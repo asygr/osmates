@@ -922,6 +922,7 @@
 				0D0000000000000000000023 /* Resources */,
 				0D0000000000000000000024 /* Embed Frameworks */,
 				0D0000000000000000000025 /* Embed Render Server */,
+				0D0000000000000000000026 /* Embed Network Helper */,
 			);
 			buildRules = (
 			);
@@ -962,6 +963,7 @@
 			buildPhases = (
 				0E0000000000000000000021 /* Sources */,
 				0E0000000000000000000022 /* Frameworks */,
+				0E0000000000000000000023 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -1440,6 +1442,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		0E0000000000000000000023 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		100000000000000000000023 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -1651,6 +1660,29 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "\"$SCRIPT_INPUT_FILE_0\" \"$SRCROOT/Packages/OSMatesKit/Frameworks\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
+		};
+		0D0000000000000000000026 /* Embed Network Helper */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/scripts/build/embed-network-helper.sh",
+				"$(SRCROOT)/Packages/OSMatesKit/Frameworks/NetworkHelper/osmates-net",
+				"$(SRCROOT)/Configs/NetworkHelper/Info.plist",
+				"$(SRCROOT)/Configs/NetworkHelper/NetworkHelper.entitlements",
+			);
+			name = "Embed Network Helper";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Helpers/NetworkHelper.app",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_INPUT_FILE_1\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
 		};
 		160000000000000000000024 /* Copy Licenses */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -1977,7 +2009,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = OSMates;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "$(OSMATES_COPYRIGHT)";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "OSMates connects ssh in your terminal and editor to your machines, and connects to the Macs you pair with this one.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "OSMates connects ssh in your terminal and editor to your machines, connects to the Macs you pair with this one, and carries the connections of VPN Compatible machines to devices on your network.";
 				INFOPLIST_KEY_NSRemovableVolumesUsageDescription = "OSMates reads and writes the machines and downloaded images you keep on this drive.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -2006,7 +2038,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = OSMates;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "$(OSMATES_COPYRIGHT)";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "OSMates connects ssh in your terminal and editor to your machines, and connects to the Macs you pair with this one.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "OSMates connects ssh in your terminal and editor to your machines, connects to the Macs you pair with this one, and carries the connections of VPN Compatible machines to devices on your network.";
 				INFOPLIST_KEY_NSRemovableVolumesUsageDescription = "OSMates reads and writes the machines and downloaded images you keep on this drive.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -2093,8 +2125,10 @@
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_ENHANCED_SECURITY = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = osmatesd;
 				INFOPLIST_KEY_LSBackgroundOnly = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "$(OSMATES_COPYRIGHT)";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Machines whose network is VPN Compatible reach devices on your local network through OSMates.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../../../../Frameworks",
@@ -2115,8 +2149,10 @@
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_ENHANCED_SECURITY = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = osmatesd;
 				INFOPLIST_KEY_LSBackgroundOnly = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "$(OSMATES_COPYRIGHT)";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Machines whose network is VPN Compatible reach devices on your local network through OSMates.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../../../../Frameworks",

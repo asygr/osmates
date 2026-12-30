@@ -1,0 +1,24 @@
+{
+  "name": "Go standard library",
+  "supplier": "Organization: The Go Authors",
+  "version": "1.27.5",
+  "homepage": "https://go.dev",
+  "source": {
+    "url": "https://go.dev/dl/go1.27.5.src.tar.gz"
+  },
+  "files": {
+    "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+  },
+  "purl": "pkg:golang/std",
+  "license": "BSD-3-Clause",
+  "copyright": "Copyright 2009 The Go Authors",
+  "notices": [
+    "LICENSE"
+  ],
+  "usage": [
+    "inOSMates"
+  ],
+  "binaryTargets": [
+    "osmates-net"
+  ]
+}
