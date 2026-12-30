@@ -160,6 +160,64 @@ extension MachineCreatorModelTests {
         #expect(model.chosenVolume?.isStartup == true && model.request?.volume == nil)
     }
 
+    // An import goes to the chosen drive, measured by what its disks can take (#731).
+    @Test func anImportTakesTheVolumeChosenForIt() async throws {
+        await store.addVolume(
+            MachineVolumeActionsTests.drive,
+            space: LibraryVolume(name: "Samsung T7", available: 200 << 30, free: 200 << 30))
+        let (model, _) = try await importModel(.linuxSample())
+        await model.load()
+        try choose(MachineTemplate.importID, in: model)
+        await model.chooseImport(try source(), at: nil)
+        #expect(model.request?.volume == nil)
+
+        model.volume = MachineVolumeActionsTests.drive.id
+
+        #expect(model.request?.volume == MachineVolumeActionsTests.drive.id)
+        try await observing { model.isEstimateCurrent && model.estimate?.volumeName == "Samsung T7" }
+        #expect(model.estimate?.needed == (6 << 30) + (64 << 20), "both disks")
+        #expect(model.missingSpace == nil && !model.mayNotFit && model.canCreate)
+
+        model.bringsOtherDisks = false
+        try await observing { model.isEstimateCurrent }
+        #expect(model.estimate?.needed == 6 << 30)
+    }
+
+    // Sparse disks take all they hold, as osmatesd refuses them; a RAW one's zeros take nothing.
+    @Test func anImportThatCannotFitWaitsForRoomAndOneThatMightNotSaysSo() async throws {
+        await store.addVolume(
+            MachineVolumeActionsTests.drive, space: LibraryVolume(name: "Samsung T7", available: 5 << 30, free: 5 << 30)
+        )
+        let (sparse, _) = try await importModel(.linuxSample(otherDisks: 0))
+        await sparse.load()
+        try choose(MachineTemplate.importID, in: sparse)
+        await sparse.chooseImport(try source(), at: nil)
+        sparse.volume = MachineVolumeActionsTests.drive.id
+        try await observing { sparse.isEstimateCurrent && sparse.estimate?.volumeName == "Samsung T7" }
+        #expect(sparse.missingSpace == 1 << 30 && !sparse.mayNotFit && !sparse.canCreate)
+
+        let (raw, _) = try await importModel(.macOSSample())
+        await raw.load()
+        try choose(MachineTemplate.importID, in: raw)
+        await raw.chooseImport(try source(), at: nil)
+        raw.volume = MachineVolumeActionsTests.drive.id
+        try await observing { raw.isEstimateCurrent && raw.estimate?.volumeName == "Samsung T7" }
+        #expect(raw.missingSpace == nil && raw.mayNotFit && raw.canCreate)
+        #expect(!raw.problems.contains { $0.field == .diskSize }, "said once")
+    }
+
+    @Test func aMacOSImportOnADriveSaysWhatICloudDoes() async throws {
+        await store.addVolume(MachineVolumeActionsTests.drive)
+        for (survey, says) in [(ImportSurvey.macOSSample(), true), (.sample(), false)] {
+            let (model, _) = try await importModel(survey)
+            await model.load()
+            try choose(MachineTemplate.importID, in: model)
+            await model.chooseImport(try source(), at: nil)
+            model.volume = MachineVolumeActionsTests.drive.id
+            #expect((model.volumeNote(in: .english) != nil) == says)
+        }
+    }
+
     @Test func aMacOSMachineOnADriveSaysWhatICloudDoes() async throws {
         await store.addVolume(MachineVolumeActionsTests.drive)
         let model = try await makeModel()

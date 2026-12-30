@@ -317,12 +317,16 @@ public struct ImportSurvey: Codable, Hashable, Sendable {
     // Every disk the import writes, the machine's first.
     public var disks: [ImportedDisk] { [disk] + otherDisks }
 
-    // What the copy takes at most, over every disk.
-    public var room: UInt64 {
-        disks.map(\.room).saturatingSum
+    // What the copy takes at most, over the disks that come along.
+    public func room(otherDisks: Bool) -> UInt64 {
+        (otherDisks ? disks : [disk]).map(\.room).saturatingSum
     }
 
-    public var sparseOnly: Bool { disks.allSatisfy(\.sparseOnly) }
+    // What the copy takes for certain: sparse extents take what their grains and clusters hold, and an ASIF disk its
+    // file twice, while flat, plain and RAW data skips its zeros (ADR-0104, ADR-0147 point 7).
+    public func certainRoom(otherDisks: Bool) -> UInt64 {
+        (otherDisks ? disks : [disk]).filter(\.sparseOnly).map(\.room).saturatingSum
+    }
 
     // Bounds a decoder repeats on a child's line: names, counts and sizes.
     public static let maximumName = 255

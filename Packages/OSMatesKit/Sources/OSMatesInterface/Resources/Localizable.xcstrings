@@ -43155,6 +43155,22 @@
         }
       }
     },
+    "The machine might not fit: its disks can take up to %@, and %@ is available." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The machine might not fit: its disks can take up to %1$@, and %2$@ is available."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo có thể không vừa: các ổ đĩa của máy cần tới %1$@, mà chỉ còn trống %2$@."
+          }
+        }
+      }
+    },
     "The machine needs at least %@ of memory." : {
       "localizations" : {
         "vi" : {

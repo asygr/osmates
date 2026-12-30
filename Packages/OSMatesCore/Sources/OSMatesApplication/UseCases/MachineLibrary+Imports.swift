@@ -144,12 +144,9 @@ extension MachineLibrary {
         }
     }
 
-    // Sources of sparse extents take what their grains and clusters hold, and an ASIF disk its file twice, which is
-    // refused up front when it does not fit; one with flat, plain or RAW data skips its zeros and the copy's own bound
-    // decides (ADR-0104, ADR-0147 point 7).
+    // What the copy takes for certain is refused up front when it does not fit; the copy's own bound decides the rest.
     func checkImportRoom(_ survey: ImportSurvey, otherDisks: Bool, volume target: String?) async throws {
-        let disks = otherDisks ? survey.disks : [survey.disk]
-        let needed = disks.filter(\.sparseOnly).map(\.room).saturatingSum
+        let needed = survey.certainRoom(otherDisks: otherDisks)
         guard needed > 0 else { return }
         var volume = try await libraryVolume(on: target)
         if needed > volume.available, await store.settleDeletes(within: Self.deleteWait) {

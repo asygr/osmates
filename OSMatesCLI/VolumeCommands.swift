@@ -5,6 +5,16 @@ import OSMatesDomain
 
 // Libraries on any APFS volume, and moves between them (ADR-0159). `vm move` is the pointer's.
 extension VirtualMachineCommand {
+    // What iCloud does in a macOS machine made on a volume that can leave the Mac (ADR-0132 point 6).
+    static func driveNote(
+        _ machine: MachineDetails, on volume: String?, in service: some VirtualMachineService
+    ) async -> String? {
+        guard let volume, let volumes = try? await service.library(includingSpace: false).volumes,
+            let named = try? MachineVolume.named(volume, in: volumes)
+        else { return nil }
+        return MacICloud.moveNote(machine, to: named)
+    }
+
     struct MoveTo: AsyncParsableCommand, JSONCommand {
         static let configuration = CommandConfiguration(
             commandName: "move-to",
