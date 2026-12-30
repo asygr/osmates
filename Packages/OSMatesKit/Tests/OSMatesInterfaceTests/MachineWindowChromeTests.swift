@@ -82,11 +82,11 @@ import Testing
         #expect(subtitle(MachineReport(state: .running, network: .off), network: false) == "")
     }
 
-    // A copy is never hidden behind the status.
-    @Test func aCopyJoinsAsASecondClause() {
+    // A narrow window cuts the end of the subtitle, so a copy is never there.
+    @Test func aCopyComesBeforeTheStatus() {
         let snapshot = MachineReport(state: .running, isTakingSnapshot: true)
         #expect(
-            subtitle(snapshot, transfer: "Copying to the guest 40%") == "Taking Snapshot, Copying to the guest 40%")
+            subtitle(snapshot, transfer: "Copying to the guest 40%") == "Copying to the guest 40%, Taking Snapshot")
         #expect(
             subtitle(MachineReport(state: .running), transfer: "Copying from the guest") == "Copying from the guest")
     }
