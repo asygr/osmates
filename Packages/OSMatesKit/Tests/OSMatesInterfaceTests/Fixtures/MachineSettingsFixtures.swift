@@ -213,6 +213,7 @@ final class MachineSettingsFixtures {
         let fixtures = MachineSettingsFixtures(
             host: host(for: kind), loginJob: kind == .loginItemMissing ? .notRegistered : .enabled)
         var environment: (AnyView) -> AnyView = { $0 }
+        var managedPolicy = ManagedPolicy.unmanaged
         let machine: any ConfiguredMachine
         switch kind {
         case .linuxStopped:
@@ -228,6 +229,7 @@ final class MachineSettingsFixtures {
                     ManagedPolicy(shares: false, clipboard: false, requiredEgress: .allowlist)))
             await policy.refresh()
             environment = { AnyView($0.environment(policy)) }
+            managedPolicy = policy.policy
             machine = try await fixtures.debian()
         case .linuxSuspended:
             let suspended = try await fixtures.debian("suspended")
@@ -325,7 +327,9 @@ final class MachineSettingsFixtures {
                 $0.timeLimit = MachineTimeLimit(hours: 48)
             }
         }
-        return State(kind: kind, model: try await fixtures.model(machine), environment: environment)
+        let model = try await fixtures.model(machine)
+        model.managedPolicy = managedPolicy
+        return State(kind: kind, model: model, environment: environment)
     }
 
     // Nested virtualization offered by the Mac or not, and a Mac before macOS 27, where Apple Virtualization's 3D and

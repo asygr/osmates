@@ -80,6 +80,7 @@ public struct MachineSettingsHost {
 private struct MachineSettingsPanes: View {
     let model: MachineSettingsModel
     @Environment(MachineSettingsNavigation.self) private var navigation
+    @Environment(ManagedPolicyModel.self) private var policy: ManagedPolicyModel?
     let host: MachineSettingsHost
 
     var body: some View {
@@ -98,6 +99,8 @@ private struct MachineSettingsPanes: View {
                     .disabled(!model.isReachable)
             }
         }
+        .task { await policy?.refresh() }
+        .onChange(of: policy?.policy, initial: true) { model.managedPolicy = policy?.policy ?? .unmanaged }
         .onChange(of: panes, initial: true) { navigation.keepShown(by: model) }
         .onChange(of: navigation.pane) { navigation.keepShown(by: model) }
         .alert(

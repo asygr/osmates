@@ -681,12 +681,26 @@ public final class MachineSettingsModel {
 
     // MARK: - Network access (ADR-0086)
 
+    // The organization's keys, which every start narrows the machine's own network access to (ADR-0195).
+    public var managedPolicy = ManagedPolicy.unmanaged
+
     // The running machine's from its worker, else the configuration's, whose engine says the path its next start takes.
     public var egress: EgressStatus {
+        var status = ownEgress
+        status.policy = managedPolicy.narrowed(status.policy)
+        return status
+    }
+
+    private var ownEgress: EgressStatus {
         info?.egress
             ?? EgressStatus(
                 policy: configuration?.egressPolicy ?? .open,
                 pathFollowsPolicy: pathFollowsPolicy)
+    }
+
+    // The destinations are the organization's, not the machine's, so no edit of the machine's own reaches them.
+    public var takesManagedDestinations: Bool {
+        egress.policy.mode != ownEgress.policy.mode
     }
 
     private var pathFollowsPolicy: Bool {
@@ -707,7 +721,7 @@ public final class MachineSettingsModel {
             notes.append(.fullSpeedAfterRestart)
         } else if egress.restartNeeded {
             notes.append(.offUntilRestart)
-        } else if !isRunning, configuration?.egressPolicy != .open {
+        } else if !isRunning, egress.policy != .open {
             notes.append(.appliesAtStart)
         }
         if relaysWhenLimited {

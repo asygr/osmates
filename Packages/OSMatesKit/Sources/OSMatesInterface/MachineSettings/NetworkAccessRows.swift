@@ -36,38 +36,41 @@ struct NetworkAccessRows: View {
             .accessibilityIdentifier("settings.egress")
             .settingsItem(.networkAccess)
             if model.egress.policy.mode == .allowlist {
-                ForEach(EgressPreset.allCases, id: \.self) { preset in
-                    Toggle(
-                        isOn: Binding(
-                            get: { model.usesPreset(preset) },
-                            set: { on in Task { await model.setPreset(preset, on: on) } })
-                    ) {
-                        Text(MachineSettingsItem(preset).title)
-                        Text(verbatim: preset.summary(in: .app))
+                Group {
+                    ForEach(EgressPreset.allCases, id: \.self) { preset in
+                        Toggle(
+                            isOn: Binding(
+                                get: { model.usesPreset(preset) },
+                                set: { on in Task { await model.setPreset(preset, on: on) } })
+                        ) {
+                            Text(MachineSettingsItem(preset).title)
+                            Text(verbatim: preset.summary(in: .app))
+                        }
+                        .accessibilityIdentifier("settings.egress.preset.\(preset.rawValue)")
+                        .settingsItem(MachineSettingsItem(preset))
                     }
-                    .accessibilityIdentifier("settings.egress.preset.\(preset.rawValue)")
-                    .settingsItem(MachineSettingsItem(preset))
+                    DestinationsTable(model: model)
+                        .settingsItem(.allowedDestinations)
+                    HStack(spacing: 0) {
+                        Button {
+                            addsDestination = true
+                        } label: {
+                            Image(systemName: "plus")
+                        }
+                        .accessibilityLabel(Text("Add Destination", bundle: .module))
+                        Button {
+                            Task { await model.remove(model.selectedRules) }
+                        } label: {
+                            Image(systemName: "minus")
+                        }
+                        .accessibilityLabel(Text("Remove Destination", bundle: .module))
+                        .disabled(model.selectedRules.isEmpty)
+                        Spacer()
+                    }
+                    .buttonStyle(.borderless)
+                    .settingsItem(member: .allowedDestinations)
                 }
-                DestinationsTable(model: model)
-                    .settingsItem(.allowedDestinations)
-                HStack(spacing: 0) {
-                    Button {
-                        addsDestination = true
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                    .accessibilityLabel(Text("Add Destination", bundle: .module))
-                    Button {
-                        Task { await model.remove(model.selectedRules) }
-                    } label: {
-                        Image(systemName: "minus")
-                    }
-                    .accessibilityLabel(Text("Remove Destination", bundle: .module))
-                    .disabled(model.selectedRules.isEmpty)
-                    Spacer()
-                }
-                .buttonStyle(.borderless)
-                .settingsItem(member: .allowedDestinations)
+                .disabled(model.takesManagedDestinations)
             }
             SettingProblem(model.error(of: .egress))
             SettingProblem(model.error(of: .restart))
