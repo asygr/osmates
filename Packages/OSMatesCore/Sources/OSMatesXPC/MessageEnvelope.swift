@@ -146,6 +146,20 @@ enum MessageEnvelope {
         return handle
     }
 
+    static func attachment(for sockets: [FileHandle]) throws -> xpc_object_t {
+        let array = xpc_array_create_empty()
+        for socket in sockets {
+            xpc_array_append_value(array, try attachment(for: socket))
+        }
+        return array
+    }
+
+    static func sockets(_ count: Int, from attachment: xpc_object_t?) throws -> [FileHandle] {
+        guard let attachment, xpc_get_type(attachment) == XPC_TYPE_ARRAY, xpc_array_get_count(attachment) == count
+        else { throw XPCTransportError.malformedMessage("the reply does not carry \(count) sockets") }
+        return try (0..<count).map { try socket(from: xpc_array_get_value(attachment, $0)) }
+    }
+
     // Handed files travel as an array of descriptors in their entries' order (ADR-0117).
     static func attachment(for source: HandedSource) throws -> xpc_object_t {
         let array = xpc_array_create_empty()

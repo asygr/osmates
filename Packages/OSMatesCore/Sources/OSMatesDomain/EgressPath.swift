@@ -6,12 +6,17 @@ public enum EgressPath: String, Codable, Hashable, Sendable, CaseIterable {
     case direct
     case filtered
 
-    // Engine runs always cross the filter; a Virtualization.framework run does when its policy limits it.
-    public static func atStart(engine: VirtualMachineEngineKind, policy: EgressPolicy) -> EgressPath {
-        switch engine {
-        case .hypervisor: .filtered
-        case .virtualization: policy.isFiltering ? .filtered : .direct
-        }
+    // Engine runs always cross the filter; a Virtualization.framework run does when its policy limits it, or when its
+    // network opens the guest's connections as the Mac's own, which the filter keeps off the Mac's loopback.
+    public static func atStart(
+        engine: VirtualMachineEngineKind, policy: EgressPolicy, network: NetworkAttachment? = nil
+    ) -> EgressPath {
+        followsPolicy(engine: engine, network: network) && !policy.isFiltering ? .direct : .filtered
+    }
+
+    public static func followsPolicy(engine: VirtualMachineEngineKind, network: NetworkAttachment?) -> Bool {
+        if case .vpnCompatible? = network { return false }
+        return engine == .virtualization
     }
 }
 

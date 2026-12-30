@@ -306,3 +306,4 @@ and 0137 to 0140 were never used.
 | 0297 | [Android's own adbd answers the guest tools, over the virtio socket](0297-androids-adbd-is-the-guest-channel.md) | accepted |
 | 0298 | [An Android image is checked against its own verified boot data, and U-Boot is built from a fork](0298-an-android-image-is-checked-against-its-own-boot-data.md) | accepted |
 | 0299 | [An Android machine has three disks in the bundle's own names, and an update replaces the first](0299-an-android-machine-has-three-disks-and-is-updated-from-a-zip.md) | accepted |
+| 0300 | [A VPN Compatible network, whose connections are the Mac's own](0300-vpn-compatible-network.md) | accepted |

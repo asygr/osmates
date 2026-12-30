@@ -1316,12 +1316,15 @@ extension MachineLibrary {
         try mapStorageErrors { try secrets.secret(for: id.description) }
     }
 
-    // The boots a creation makes itself: on private NAT, and with none of the machine's shares, forwards or nested
+    // The boots a creation makes itself: on private NAT, or VPN Compatible as a VPN that cuts NAT off would cut them off
+    // too, and with none of the machine's shares, forwards or nested
     // virtualization, which count from its first start (ADR-0287).
     private func creationSpec(of machine: MachineConfiguration, in bundle: MachineBundle) -> VirtualMachineSpec {
         var spec = machine.spec(in: bundle)
         spec.suspension = nil
-        spec.network = NetworkChoice.nat.attachment(keeping: spec.network)
+        if NetworkChoice(spec.network) != .vpnCompatible {
+            spec.network = NetworkChoice.nat.attachment(keeping: spec.network)
+        }
         spec.shares = nil
         spec.forwards = nil
         spec.nestedVirtualization = nil

@@ -41,7 +41,7 @@ extension DeviceMachines {
         if let network = configuration.network {
             let now = NetworkChoice(network)
             let named = networks.map { NetworkChoice($0.spec.mode, name: $0.spec.name) }
-            var choices = [NetworkChoice.nat] + named
+            var choices = [NetworkChoice.nat, .vpnCompatible] + named
             if !choices.contains(now) { choices.append(now) }
             settings.network = .init(
                 now.description, choices.map(\.option), off)
@@ -165,6 +165,7 @@ extension NetworkChoice {
     fileprivate var option: ServedSettings.Choice.Option {
         switch self {
         case .nat: .init(description, .sharedWithMac, title: "Shared With the Mac")
+        case .vpnCompatible: .init(description, .vpnCompatible, title: "VPN Compatible")
         case .shared(let name): .init(description, .network, name: name, title: name)
         case .hostOnly(let name):
             .init(description, .hostOnlyNetwork, name: name, title: "\(name), Without the Internet")

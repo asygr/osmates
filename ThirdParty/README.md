@@ -41,6 +41,7 @@ OSMates changes another project's code only in a fork in the `osmates` GitHub or
 | Component | Fork | Branch | Upstream |
 | --- | --- | --- | --- |
 | [DXMT](dxmt/README.md) | <https://github.com/osmates/dxmt> | `osmates` | `main` of <https://github.com/3Shain/dxmt> |
+| [gvisor-tap-vsock](gvisor-tap-vsock/README.md) | <https://github.com/osmates/gvisor-tap-vsock> | `osmates` | `main` of <https://github.com/containers/gvisor-tap-vsock> |
 | [Mesa](mesa/README.md) | <https://github.com/osmates/mesa> | `osmates` | `main` of <https://gitlab.freedesktop.org/mesa/mesa> |
 | [U-Boot](u-boot/README.md) | <https://github.com/osmates/u-boot> | `osmates` | `u-boot-mainline` of <https://android.googlesource.com/platform/external/u-boot> |
 | [virglrenderer](virglrenderer/README.md) | <https://github.com/osmates/virglrenderer> | `osmates` | `main` of <https://gitlab.freedesktop.org/virgl/virglrenderer> |

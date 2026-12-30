@@ -1,0 +1,24 @@
+{
+  "name": "uio",
+  "supplier": "Organization: The u-root Authors",
+  "version": "v0.0.0-20240224005618-d2acac8f3701",
+  "homepage": "https://github.com/u-root/uio",
+  "source": {
+    "url": "https://proxy.golang.org/github.com/u-root/uio/@v/v0.0.0-20240224005618-d2acac8f3701.zip"
+  },
+  "files": {
+    "LICENSE": "babfb29ac285c50579ef027c197805f288be53a2fdea58adbf8f69a5e296d3ef"
+  },
+  "purl": "pkg:golang/github.com/u-root/uio",
+  "license": "BSD-3-Clause",
+  "copyright": "Copyright (c) 2012-2021, u-root Authors",
+  "notices": [
+    "LICENSE"
+  ],
+  "usage": [
+    "inOSMates"
+  ],
+  "binaryTargets": [
+    "osmates-net"
+  ]
+}

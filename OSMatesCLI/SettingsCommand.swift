@@ -71,7 +71,7 @@ struct RightCommandArgument: ExpressibleByArgument {
     static var allValueStrings: [String] { RightCommandKey.allCases.map(\.rawValue) }
 }
 
-// A network as --network takes it: nat, shared:<name> or host-only:<name> (ADR-0148).
+// A network as --network takes it: nat, vpn-compatible, shared:<name> or host-only:<name> (ADR-0148).
 struct NetworkArgument: ExpressibleByArgument {
     var choice: NetworkChoice
 
@@ -279,9 +279,10 @@ extension VirtualMachineCommand {
 
         @Option(
             help: ArgumentHelp(
-                "nat, shared:<name> or host-only:<name>.",
+                "nat, vpn-compatible, shared:<name> or host-only:<name>.",
                 discussion: """
-                    Machines on a shared network reach each other, this Mac and the internet. On a host-only \
+                    vpn-compatible is for a Mac whose VPN cuts machines off: connections go out as this Mac's own, \
+                    slower, and this Mac can't reach the machine at its address. Machines on a shared network reach each other, this Mac and the internet. On a host-only \
                     network, they reach each other and this Mac only. A name is one kind, and a name another machine \
                     uses with the other kind is refused. The machine keeps its MAC address. When osmatesd restarts, \
                     machines on either kind lose their connection for a few seconds and get new addresses. When the \

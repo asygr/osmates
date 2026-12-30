@@ -85,7 +85,7 @@ extension VirglRendererTests {
             let startedAt = ProcessStart.of(process)
         else { throw RenderServerError.spawn(ESRCH) }
         return LaunchedRenderServer(
-            identifier: RenderServerIdentifier(process: process, startedAt: startedAt), socket: launched.socket)
+            identifier: HelperProcess(process: process, startedAt: startedAt), socket: launched.socket)
     }
 
     private static func parent(of process: pid_t) -> UInt32? {

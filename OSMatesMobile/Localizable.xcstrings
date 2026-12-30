@@ -7947,6 +7947,17 @@
         }
       }
     },
+    "VPN Compatible" : {
+      "comment" : "A machine’s network",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tương thích VPN"
+          }
+        }
+      }
+    },
     "Waiting" : {
       "comment" : "A file that is sent after another one",
       "localizations" : {

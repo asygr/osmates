@@ -44,7 +44,7 @@ struct ClientHelloBuffer: Sendable {
 // guest connected once the filter's checks pass. Bytes move one read at a time each way, so a slow side holds the other
 // back.
 final class CredentialRelay: DivertedConnection, @unchecked Sendable {
-    private let guestConnection: NWConnection
+    private let guestConnection: any GuestConnection
     private var other: NWConnection?
     private let entry: DivertEntry
     private let guest: HostAddress
@@ -58,7 +58,8 @@ final class CredentialRelay: DivertedConnection, @unchecked Sendable {
     private var finished = (guest: false, other: false)
 
     init(
-        connection: NWConnection, entry: DivertEntry, guest: HostAddress, guestPort: UInt16, filter: EgressFilter,
+        connection: any GuestConnection, entry: DivertEntry, guest: HostAddress, guestPort: UInt16,
+        filter: EgressFilter,
         connector: UpstreamConnector, ended: @escaping @Sendable (ObjectIdentifier) -> Void
     ) {
         guestConnection = connection
@@ -72,19 +73,12 @@ final class CredentialRelay: DivertedConnection, @unchecked Sendable {
 
     func start(on queue: DispatchQueue) {
         self.queue = queue
-        guestConnection.stateUpdateHandler = { [weak self] state in
-            switch state {
-            case .failed, .cancelled: self?.end(reset: false)
-            default: break
-            }
-        }
-        guestConnection.start(queue: queue)
+        guestConnection.begin(on: queue) { [weak self] in self?.end(reset: false) }
         readHello()
     }
 
     private func readHello() {
-        guestConnection.receive(minimumIncompleteLength: 1, maximumLength: ClientHelloBuffer.limit) {
-            [weak self] data, _, isComplete, error in
+        guestConnection.receive(upTo: ClientHelloBuffer.limit) { [weak self] data, isComplete, error in
             guard let self, !self.isEnded else { return }
             guard error == nil, let data, !data.isEmpty else { return self.end(reset: true) }
             switch self.hello.take(data, port: self.entry.remotePort, routes: self.filter?.credentialRoutes) {
@@ -178,18 +172,16 @@ final class CredentialRelay: DivertedConnection, @unchecked Sendable {
 
     // The hello first, then both ways.
     private func splice(_ connection: NWConnection) {
-        connection.send(
-            content: Data(hello.bytes),
-            completion: .contentProcessed { [weak self] error in
-                guard let self, !self.isEnded else { return }
-                guard error == nil else { return self.end(reset: true) }
-                self.pump(from: self.guestConnection, to: connection, fromGuest: true)
-                self.pump(from: connection, to: self.guestConnection, fromGuest: false)
-            })
+        connection.send(Data(hello.bytes)) { [weak self] error in
+            guard let self, !self.isEnded else { return }
+            guard error == nil else { return self.end(reset: true) }
+            self.pump(from: self.guestConnection, to: connection, fromGuest: true)
+            self.pump(from: connection, to: self.guestConnection, fromGuest: false)
+        }
     }
 
-    private func pump(from source: NWConnection, to target: NWConnection, fromGuest: Bool) {
-        source.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, isComplete, error in
+    private func pump(from source: any GuestConnection, to target: any GuestConnection, fromGuest: Bool) {
+        source.receive(upTo: 65536) { [weak self] data, isComplete, error in
             guard let self, !self.isEnded else { return }
             guard error == nil else { return self.end(reset: true) }
             guard let data, !data.isEmpty else {
@@ -197,21 +189,19 @@ final class CredentialRelay: DivertedConnection, @unchecked Sendable {
                     ? self.finish(target, fromGuest: fromGuest)
                     : self.pump(from: source, to: target, fromGuest: fromGuest)
             }
-            target.send(
-                content: data,
-                completion: .contentProcessed { [weak self] error in
-                    guard let self, !self.isEnded else { return }
-                    guard error == nil else { return self.end(reset: true) }
-                    isComplete
-                        ? self.finish(target, fromGuest: fromGuest)
-                        : self.pump(from: source, to: target, fromGuest: fromGuest)
-                })
+            target.send(data) { [weak self] error in
+                guard let self, !self.isEnded else { return }
+                guard error == nil else { return self.end(reset: true) }
+                isComplete
+                    ? self.finish(target, fromGuest: fromGuest)
+                    : self.pump(from: source, to: target, fromGuest: fromGuest)
+            }
         }
     }
 
     // One way ended: the other side is told, and the relay ends once both ways have.
-    private func finish(_ target: NWConnection, fromGuest: Bool) {
-        target.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .idempotent)
+    private func finish(_ target: any GuestConnection, fromGuest: Bool) {
+        target.finish()
         if fromGuest { finished.guest = true } else { finished.other = true }
         if finished.guest, finished.other { end(reset: false) }
     }
@@ -223,13 +213,8 @@ final class CredentialRelay: DivertedConnection, @unchecked Sendable {
     private func end(reset: Bool) {
         guard !isEnded else { return }
         isEnded = true
-        if reset {
-            guestConnection.forceCancel()
-            other?.forceCancel()
-        } else {
-            guestConnection.cancel()
-            other?.cancel()
-        }
+        guestConnection.end(reset: reset)
+        other?.end(reset: reset)
         ended(ObjectIdentifier(self))
     }
 }
@@ -239,42 +224,34 @@ final class CredentialRelay: DivertedConnection, @unchecked Sendable {
 final class RevocationResponder: DivertedConnection, @unchecked Sendable {
     static let headLimit = 8 * 1024
 
-    private let connection: NWConnection
+    private let connection: any GuestConnection
     private weak var filter: EgressFilter?
     private let ended: @Sendable (ObjectIdentifier) -> Void
     private var head: [UInt8] = []
     private var isEnded = false
 
-    init(connection: NWConnection, filter: EgressFilter, ended: @escaping @Sendable (ObjectIdentifier) -> Void) {
+    init(connection: any GuestConnection, filter: EgressFilter, ended: @escaping @Sendable (ObjectIdentifier) -> Void) {
         self.connection = connection
         self.filter = filter
         self.ended = ended
     }
 
     func start(on queue: DispatchQueue) {
-        connection.stateUpdateHandler = { [weak self] state in
-            switch state {
-            case .failed, .cancelled: self?.end()
-            default: break
-            }
-        }
-        connection.start(queue: queue)
+        connection.begin(on: queue) { [weak self] in self?.end() }
         read()
     }
 
     private func read() {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: Self.headLimit) {
-            [weak self] data, _, isComplete, error in
+        connection.receive(upTo: Self.headLimit) { [weak self] data, isComplete, error in
             guard let self, !self.isEnded else { return }
-            guard error == nil, let data else { return self.connection.forceCancel() }
+            guard error == nil, let data else { return self.connection.end(reset: true) }
             self.head += data
             if let answer = Self.answer(to: self.head, list: self.filter?.credentialRoutes?.revocationList) {
-                self.connection.send(content: Data(answer), completion: .contentProcessed { _ in })
-                self.connection.send(
-                    content: nil, contentContext: .finalMessage, isComplete: true, completion: .idempotent)
+                self.connection.send(Data(answer)) { _ in }
+                self.connection.finish()
                 return
             }
-            guard self.head.count < Self.headLimit, !isComplete else { return self.connection.forceCancel() }
+            guard self.head.count < Self.headLimit, !isComplete else { return self.connection.end(reset: true) }
             self.read()
         }
     }
@@ -302,7 +279,7 @@ final class RevocationResponder: DivertedConnection, @unchecked Sendable {
     }
 
     func cancel() {
-        connection.forceCancel()
+        connection.end(reset: true)
     }
 
     private func end() {

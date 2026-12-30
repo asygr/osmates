@@ -356,6 +356,7 @@ extension FakeContents {
                 value: "nat",
                 choices: [
                     .init(value: "nat", kind: .init(.sharedWithMac), title: "Shared With the Mac"),
+                    .init(value: "vpn-compatible", kind: .init(.vpnCompatible), title: "VPN Compatible"),
                     .init(value: "shared:lab", kind: .init(.network), name: "lab", title: "lab"),
                     .init(
                         value: "host-only:tests", kind: .init(.hostOnlyNetwork), name: "tests",

@@ -368,6 +368,7 @@ extension Choice {
         let kind: Kind =
             switch choice.kind.known {
             case .sharedWithMac: .sharedWithMac
+            case .vpnCompatible: .vpnCompatible
             case .network: .network
             case .hostOnlyNetwork: .hostOnlyNetwork
             case .everything: .everything

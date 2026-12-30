@@ -103,7 +103,8 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         // Read before each filtered link and followed for the run (ADR-0153).
         let hostAddresses = HostAddressMonitor { [logger = self.logger] in logger.notice("\($0, privacy: .public)") }
         let networks = NetworkBinder(
-            coordinator: coordinator, filter: egress, hostAddresses: hostAddresses, hostNetwork: SystemHostNetwork())
+            coordinator: coordinator, machine: id, filter: egress, hostAddresses: hostAddresses,
+            hostNetwork: SystemHostNetwork())
         let consoleLogs = FileConsoleLogs()
         #if DEBUG
             // Suites pause a machine for room on the Mac's own volume by raising its reserve's base, and a probe's

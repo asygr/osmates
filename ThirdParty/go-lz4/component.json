@@ -1,0 +1,24 @@
+{
+  "name": "lz4",
+  "supplier": "Person: Pierre Curto",
+  "version": "v4.1.14",
+  "homepage": "https://github.com/pierrec/lz4",
+  "source": {
+    "url": "https://proxy.golang.org/github.com/pierrec/lz4/v4/@v/v4.1.14.zip"
+  },
+  "files": {
+    "LICENSE": "6a358d2540ca14048f02d366f23787c0a480157e58f058113f0e27168dd4e447"
+  },
+  "purl": "pkg:golang/github.com/pierrec/lz4/v4",
+  "license": "BSD-3-Clause",
+  "copyright": "Copyright (c) 2015, Pierre Curto",
+  "notices": [
+    "LICENSE"
+  ],
+  "usage": [
+    "inOSMates"
+  ],
+  "binaryTargets": [
+    "osmates-net"
+  ]
+}

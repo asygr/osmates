@@ -1,0 +1,24 @@
+{
+  "name": "BTree for Go",
+  "supplier": "Organization: Google LLC",
+  "version": "v1.1.2",
+  "homepage": "https://github.com/google/btree",
+  "source": {
+    "url": "https://proxy.golang.org/github.com/google/btree/@v/v1.1.2.zip"
+  },
+  "files": {
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  "purl": "pkg:golang/github.com/google/btree",
+  "license": "Apache-2.0",
+  "copyright": "",
+  "notices": [
+    "LICENSE"
+  ],
+  "usage": [
+    "inOSMates"
+  ],
+  "binaryTargets": [
+    "osmates-net"
+  ]
+}

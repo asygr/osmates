@@ -278,11 +278,12 @@ extension VirtualMachineCommand {
 
         @Option(
             help: ArgumentHelp(
-                "nat, shared:<name> or host-only:<name>. Default: nat.",
+                "nat, vpn-compatible, shared:<name> or host-only:<name>. Default: nat.",
                 discussion: """
-                    Machines on a shared network reach each other, this Mac and the internet; on a host-only \
+                    vpn-compatible is for a Mac whose VPN cuts machines off: connections go out as this Mac's own, \
+                    slower, and this Mac can't reach the machine at its address. Machines on a shared network reach each other, this Mac and the internet; on a host-only \
                     network, each other and this Mac. It counts from the machine's first start: the creation \
-                    itself runs on nat.
+                    itself runs on nat, or on vpn-compatible when that is the network.
                     """,
                 valueName: "network"))
         var network: NetworkArgument?

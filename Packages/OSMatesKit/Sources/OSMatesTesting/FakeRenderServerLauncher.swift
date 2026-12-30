@@ -7,7 +7,7 @@ import Synchronization
 // Hands out sockets whose other ends it keeps in the servers' place, and records what it ended.
 public final class FakeRenderServerLauncher: RenderServerLauncher {
     private let servers = Mutex<[FileHandle]>([])
-    private let endings = Mutex<[RenderServerIdentifier]>([])
+    private let endings = Mutex<[HelperProcess]>([])
     private let endCount = CountWatch()
     private let machines = Mutex<[VirtualMachineID]>([])
     private let discards = Mutex<[(machine: VirtualMachineID, deleted: Bool)]>([])
@@ -16,7 +16,7 @@ public final class FakeRenderServerLauncher: RenderServerLauncher {
 
     // The servers' ends, in the order they were launched.
     public var sockets: [FileHandle] { servers.withLock { $0 } }
-    public var ended: [RenderServerIdentifier] { endings.withLock { $0 } }
+    public var ended: [HelperProcess] { endings.withLock { $0 } }
     // The machine of each launch, in order.
     public var launchedFor: [VirtualMachineID] { machines.withLock { $0 } }
     public var discarded: [(machine: VirtualMachineID, deleted: Bool)] { discards.withLock { $0 } }
@@ -30,11 +30,11 @@ public final class FakeRenderServerLauncher: RenderServerLauncher {
             return servers.count
         }
         return LaunchedRenderServer(
-            identifier: RenderServerIdentifier(process: 1000 + Int32(count), startedAt: 1),
+            identifier: HelperProcess(process: 1000 + Int32(count), startedAt: 1),
             socket: FileHandle(fileDescriptor: pair[0], closeOnDealloc: true))
     }
 
-    public func end(_ server: RenderServerIdentifier) {
+    public func end(_ server: HelperProcess) {
         let count = endings.withLock { ended in
             ended.append(server)
             return ended.count

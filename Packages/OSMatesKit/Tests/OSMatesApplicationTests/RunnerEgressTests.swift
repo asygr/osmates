@@ -126,6 +126,17 @@ import Testing
         await run.value
     }
 
+    @Test func anOpenVPNCompatibleRunIsNotSlowUntilRestart() async throws {
+        var spec = Self.spec()
+        spec.network = .vpnCompatible(macAddress: .randomLocallyAdministered())
+        let (runner, machine, run, _) = try await running(spec)
+        let status = await runner.egressStatus()
+        #expect(status.run == .filtered)
+        #expect(!status.pathFollowsPolicy && !status.slowUntilRestart)
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
     // An engine run is filtered on every policy, open too, and a restart does not change that.
     @Test func anOpenEngineRunIsNotSlowUntilRestart() async throws {
         var spec = Self.spec()

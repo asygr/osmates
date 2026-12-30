@@ -181,6 +181,14 @@ The app gets a profile only in the official app's release
 
 [Credentials](releasing.md#credentials) says how to make the profiles.
 
+## Network helper
+
+`make network-helper` builds `osmates-net`, the network of VPN Compatible machines
+([ADR-0300](../adr/0300-vpn-compatible-network.md)), into `Packages/OSMatesKit/Frameworks/NetworkHelper`. It needs Go:
+`brew install go`, which fetches the release `osmates-net/go.mod` names. The worker target's "Embed Network Helper" phase
+puts it into `Contents/Helpers/NetworkHelper.app`, signed with the entitlements in `Configs/NetworkHelper`.
+`make test-network-helper` runs its Go tests.
+
 ## Renderer for accelerated Linux guests
 
 `make virgl` runs `scripts/build/build-virgl.sh`, which builds into `Packages/OSMatesKit/Frameworks`:

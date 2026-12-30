@@ -2,7 +2,8 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// The Mac's NAT, or a shared or host-only network machines join by name; the MAC address stays (ADR-0010, ADR-0148).
+// The Mac's NAT, connections of the Mac's own, or a shared or host-only network machines join by name; the MAC address
+// stays (ADR-0010, ADR-0148, ADR-0300).
 struct NetworkPane: View {
     let model: MachineSettingsModel
     @Environment(ManagedPolicyModel.self) private var policy: ManagedPolicyModel?
@@ -78,12 +79,17 @@ struct NetworkPane: View {
     @ViewBuilder private var connection: some View {
         Picker(
             selection: Binding(
-                get: { model.network.network?.mode },
-                set: { mode in Task { await model.setNetwork(mode.map(model.network(for:)) ?? .nat) } })
+                get: { model.networkKind },
+                set: { kind in Task { await model.setNetwork(kind) } })
         ) {
-            Text("Shared with the Mac", bundle: .module).tag(NetworkSpec.Mode?.none)
-            Text("Shared Network", bundle: .module).tag(NetworkSpec.Mode?.some(.shared))
-            Text("Host-Only Network", bundle: .module).tag(NetworkSpec.Mode?.some(.hostOnly))
+            Text("Shared with the Mac", bundle: .module)
+                .tag(MachineSettingsModel.NetworkKind.nat)
+            Text("VPN Compatible", bundle: .module)
+                .tag(MachineSettingsModel.NetworkKind.vpnCompatible)
+            Text("Shared Network", bundle: .module)
+                .tag(MachineSettingsModel.NetworkKind.named(.shared))
+            Text("Host-Only Network", bundle: .module)
+                .tag(MachineSettingsModel.NetworkKind.named(.hostOnly))
         } label: {
             Text(MachineSettingsItem.connection.title)
         }
@@ -124,7 +130,7 @@ struct NetworkPane: View {
     }
 
     @ViewBuilder private var reach: some View {
-        Text(verbatim: MachineSettingsWords.reach(of: model.network.network?.mode))
+        Text(verbatim: MachineSettingsWords.reach(of: model.networkKind))
         if model.network.network != nil {
             Text(verbatim: MachineSettingsWords.namedNetworkRestarts)
         }
@@ -166,7 +172,7 @@ struct NewNetworkSheet: View {
             } header: {
                 Text(verbatim: MachineSettingsWords.newNetwork(mode))
             } footer: {
-                Text(verbatim: MachineSettingsWords.reach(of: mode))
+                Text(verbatim: MachineSettingsWords.reach(of: .named(mode)))
                     .foregroundStyle(.primary)
             }
         }

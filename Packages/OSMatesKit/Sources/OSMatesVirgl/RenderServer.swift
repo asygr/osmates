@@ -33,7 +33,7 @@ public final class RenderServerProcess: @unchecked Sendable {
     }
 
     public var pid: pid_t { server.process }
-    private let server: RenderServerIdentifier
+    private let server: HelperProcess
     private let phase = OSAllocatedUnfairLock(initialState: Phase.running)
     private let exits: any DispatchSourceProcess
     // The contexts' processes and when each started.
@@ -43,7 +43,7 @@ public final class RenderServerProcess: @unchecked Sendable {
 
     // Its contexts together hold `contextMemory` bytes and `contextFiles` open files at most.
     public init(
-        _ server: RenderServerIdentifier, contextMemory: UInt64 = RenderServer.contextMemory(guest: 0),
+        _ server: HelperProcess, contextMemory: UInt64 = RenderServer.contextMemory(guest: 0),
         contextFiles: Int = RenderServer.contextFiles
     ) {
         self.server = server

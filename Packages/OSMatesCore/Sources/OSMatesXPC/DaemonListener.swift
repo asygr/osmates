@@ -929,6 +929,12 @@ struct Router: Sendable {
             case .startRenderServer(let worker, let id):
                 let launched = try await coordinator.startRenderServer(worker: worker, for: id)
                 return (.renderServer(launched.identifier), try MessageEnvelope.attachment(for: launched.socket))
+            case .startNetworkHelper(let worker, let id):
+                let launched = try await coordinator.startNetworkHelper(worker: worker, for: id)
+                return (
+                    .networkHelper(launched.process),
+                    try MessageEnvelope.attachment(for: [launched.frames, launched.handover])
+                )
             case .tpmKey(let worker, let id):
                 // The pid is the caller's word; the connection is the one that checked in (ADR-0260 point 16).
                 guard workerConnections.isBound(id, to: peer) else { throw ServiceError.unknownMachine(id) }

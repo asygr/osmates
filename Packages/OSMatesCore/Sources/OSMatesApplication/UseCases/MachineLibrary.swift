@@ -1017,6 +1017,7 @@ public actor MachineLibrary {
         clone.network = source.network.map { network in
             switch network {
             case .nat: .nat(macAddress: MACAddress.randomLocallyAdministered())
+            case .vpnCompatible: .vpnCompatible(macAddress: MACAddress.randomLocallyAdministered())
             case .vmnet(let spec, let ownership, _):
                 .vmnet(network: spec, ownership: ownership, macAddress: MACAddress.randomLocallyAdministered())
             }

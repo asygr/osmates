@@ -77,7 +77,7 @@ jobs:
       - name: Install tools
         run: |
           df -h .
-          brew install autoconf automake libtool age meson ninja pkgconf cmake python@3.14 llvm \
+          brew install autoconf automake libtool age go meson ninja pkgconf cmake python@3.14 llvm \
             spirv-llvm-translator spirv-tools bison
           xcodebuild -downloadComponent MetalToolchain
           (cd osmates-agent && rustup toolchain install)
@@ -86,7 +86,7 @@ jobs:
       # material is on the runner, and from source: a release takes no binary another run wrote.
       - name: Build libtpms, the GPU renderer and DXMT
         run: |
-          make libtpms virgl dxmt
+          make libtpms virgl dxmt network-helper
           rm -rf .build/virgl .build/dxmt
           df -h .
 
@@ -291,13 +291,13 @@ jobs:
       - name: Install tools
         run: |
           df -h .
-          brew install autoconf automake libtool meson ninja pkgconf cmake python@3.14 llvm spirv-llvm-translator \
+          brew install autoconf automake libtool go meson ninja pkgconf cmake python@3.14 llvm spirv-llvm-translator \
             spirv-tools bison
           xcodebuild -downloadComponent MetalToolchain
           (cd osmates-agent && rustup toolchain install)
       - name: Build libtpms, the GPU renderer and DXMT
         run: |
-          make libtpms virgl dxmt
+          make libtpms virgl dxmt network-helper
           rm -rf .build/virgl .build/dxmt
           df -h .
       - name: Build as the release would

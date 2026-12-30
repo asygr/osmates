@@ -556,13 +556,15 @@ Application and Domain. The daemon uses it to manage shared network lifetimes; w
 traffic. `VmnetCalls` puts deadlines around framework calls so a nonresponsive host network service cannot leave every
 later operation waiting. Network policy belongs to the separate egress adapter
 ([ADR-0008](adr/0008-vmnet-network-ownership.md), [ADR-0078](adr/0078-network-start-and-readiness.md),
-[ADR-0148](adr/0148-named-host-only-and-shared-networks.md)).
+[ADR-0148](adr/0148-named-host-only-and-shared-networks.md)). A VPN Compatible machine's network is not vmnet's:
+`BundledNetworkHelperLauncher` in `OSMatesPlatform` starts its helper for `osmatesd`, and `HelperNetwork` is the
+worker's side of it ([ADR-0300](adr/0300-vpn-compatible-network.md)).
 
 ### `OSMatesEgress`
 
 Egress implements the worker's frame filter through `EgressFilter` and related protocol readers. It depends on
 Application and Domain and uses host networking APIs for permitted DNS, HTTP and connection handling. The worker
-connects it between the engine and vmnet. It enforces destination policy and protects host loopback on filtered runs; it
+connects it between the engine and vmnet or the network helper. It enforces destination policy and protects host loopback on filtered runs; it
 is independent of whether the guest cooperates with the guest service
 ([ADR-0086](adr/0086-worker-enforces-network-egress-policy.md),
 [ADR-0153](adr/0153-guest-isolation-from-host-loopback.md)). While the machine has credential routes, it hands TLS
@@ -1268,8 +1270,13 @@ shared network that names no interface: its machines leave it, the daemon makes 
 join it under new leases, keeping their addresses. A library network with fixed addresses or a named interface has a
 record of its own in the daemon, which it makes the network from.
 
+A VPN Compatible machine's network is a program instead, `osmates-net`, which ends the guest's connections in a TCP/IP
+stack of its own and opens them again with the Mac's sockets. It runs in App Sandbox, one for each run, started by the
+daemon and connected to the worker alone ([ADR-0300](adr/0300-vpn-compatible-network.md)).
+
 The worker enforces egress policy at the frame boundary. Hypervisor.framework runs pass through the filter; a
-Virtualization.framework run that starts with a limited policy uses the filtered attachment. Its attachment kind stays
+Virtualization.framework run that starts with a limited policy, or on the VPN Compatible network, uses the filtered
+attachment. Its attachment kind stays
 fixed for that run. Host-only networking is not itself an egress firewall, and a direct framework run retains macOS's
 networking behavior. Filtered runs protect the Mac's loopback addresses and reject the multicast paths described in
 [ADR-0086](adr/0086-worker-enforces-network-egress-policy.md) and

@@ -840,6 +840,25 @@
         },
         {
           "properties": {
+            "vpnCompatible": {
+              "properties": {
+                "macAddress": {
+                  "$ref": "#/$defs/MACAddress"
+                }
+              },
+              "required": [
+                "macAddress"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "vpnCompatible"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
             "vmnet": {
               "properties": {
                 "macAddress": {

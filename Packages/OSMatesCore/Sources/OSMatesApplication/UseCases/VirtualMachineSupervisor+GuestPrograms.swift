@@ -67,6 +67,23 @@ extension VirtualMachineSupervisor {
         return launched
     }
 
+    // Again when the last one ended during the run.
+    public func startNetworkHelper(worker: Int32, for id: VirtualMachineID) async throws -> LaunchedNetworkHelper {
+        guard let record = records[id], record.isWorker(worker), !record.status.state.isFinal,
+            case .vpnCompatible(let guest)? = record.spec.network
+        else { throw ServiceError.unknownMachine(id) }
+        guard let networkHelpers else {
+            throw ServiceError.invalidInput("This osmatesd starts no VPN Compatible network.")
+        }
+        let launched = try await Task.detached(priority: .userInitiated) { try networkHelpers.launch(guest: guest) }
+            .value
+        Task { [launcher, process = launched.process] in
+            await launcher.exited(worker)
+            networkHelpers.end(process)
+        }
+        return launched
+    }
+
     // Off the supervisor, as emptying a slot runs a program of the render server's.
     func discardRenderCaches(of id: VirtualMachineID, deleted: Bool) async {
         guard let renderServers else { return }

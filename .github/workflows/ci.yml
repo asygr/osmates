@@ -56,6 +56,7 @@ jobs:
       libtpms: ${{ steps.libtpms.outputs.cache-primary-key }}
       virgl: ${{ steps.virgl.outputs.cache-primary-key }}
       dxmt: ${{ steps.dxmt.outputs.cache-primary-key }}
+      network: ${{ steps.network.outputs.cache-primary-key }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 10
@@ -153,6 +154,31 @@ jobs:
           path: Packages/OSMatesKit/Frameworks/libdxmt-native.xcframework
           key: ${{ steps.dxmt.outputs.cache-primary-key }}
 
+      # Its tests run with the build, as both change only with its sources.
+      - name: Look up the network helper
+        id: network
+        timeout-minutes: 5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: Packages/OSMatesKit/Frameworks/NetworkHelper
+          key: network-helper-${{ hashFiles('scripts/build/build-network-helper.sh', 'osmates-net/**') }}
+          lookup-only: true
+
+      - name: Build and test the network helper
+        if: steps.network.outputs.cache-hit != 'true'
+        timeout-minutes: 15
+        run: |
+          brew install go
+          make network-helper test-network-helper
+
+      - name: Save the network helper
+        if: steps.network.outputs.cache-hit != 'true'
+        timeout-minutes: 5
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: Packages/OSMatesKit/Frameworks/NetworkHelper
+          key: ${{ steps.network.outputs.cache-primary-key }}
+
   lint:
     name: Lint
     needs: changes
@@ -218,6 +244,7 @@ jobs:
           libtpms: ${{ needs.frameworks.outputs.libtpms }}
           virgl: ${{ needs.frameworks.outputs.virgl }}
           dxmt: ${{ needs.frameworks.outputs.dxmt }}
+          network: ${{ needs.frameworks.outputs.network }}
 
       # Swift concurrency's cooperative pool, which the tests share, has a thread per core.
       - name: Show toolchain
@@ -437,6 +464,7 @@ jobs:
           libtpms: ${{ needs.frameworks.outputs.libtpms }}
           virgl: ${{ needs.frameworks.outputs.virgl }}
           dxmt: ${{ needs.frameworks.outputs.dxmt }}
+          network: ${{ needs.frameworks.outputs.network }}
 
       - name: Tests
         timeout-minutes: 20
@@ -583,6 +611,7 @@ jobs:
           libtpms: ${{ needs.frameworks.outputs.libtpms }}
           virgl: ${{ needs.frameworks.outputs.virgl }}
           dxmt: ${{ needs.frameworks.outputs.dxmt }}
+          network: ${{ needs.frameworks.outputs.network }}
 
       - name: Build the integration suites
         timeout-minutes: 45
@@ -639,6 +668,7 @@ jobs:
           libtpms: ${{ needs.frameworks.outputs.libtpms }}
           virgl: ${{ needs.frameworks.outputs.virgl }}
           dxmt: ${{ needs.frameworks.outputs.dxmt }}
+          network: ${{ needs.frameworks.outputs.network }}
 
       - name: Build
         id: build

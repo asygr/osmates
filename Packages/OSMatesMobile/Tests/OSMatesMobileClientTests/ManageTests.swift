@@ -149,7 +149,7 @@ import Testing
         }
         let settings = try await link.settings(of: "m1")
         #expect(settings.cpuCount?.setting.isEditable == false && settings.name.isEditable)
-        #expect(settings.network?.choices.map(\.kind) == [.sharedWithMac, .network, .hostOnlyNetwork])
+        #expect(settings.network?.choices.map(\.kind) == [.sharedWithMac, .vpnCompatible, .network, .hostOnlyNetwork])
         let changed = try await link.change(SettingsChange(name: "Trixie"), of: "m1", tag: settings.tag)
         #expect(changed.name.value == "Trixie" && changed.tag != settings.tag)
         await #expect {
