@@ -188,9 +188,11 @@ final class DisplayWindowSizer {
     // In or out of full screen, where a feigned screen gives its own size and scale.
     func fullScreenChanged() {
         if !window.styleMask.contains(.fullScreen) {
-            constrain()
+            // The window turns before the turned screen's smallest size applies, which AppKit would shrink it to.
             if follows {
                 perform(sizing.leftFullScreen(content: contentSize, screen: screenSize))
+            } else {
+                constrain()
             }
         }
         guard feignedFullScreen != nil else { return }
