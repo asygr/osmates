@@ -649,7 +649,8 @@ public final class MachineWindowModel {
     // Returns once the machine is no longer this window's: another worker took it, as after a start from the CLI, and
     // runs it or ended its start there, or it left the library. A Start from here hands over or says why itself.
     // Meanwhile its drive, sound, clipboard, keyboard shortcuts and network access follow osmatesd's record, which a
-    // change from the library or the command line makes, and the record of the run's last disc event.
+    // change from the library or the command line makes, and the record of the run's last disc event. A suspended
+    // machine whose saved memory is discarded elsewhere is a stopped one.
     public func waitUntilReplaced() async throws {
         var sequence = try await latestEvent()
         await readRecord()
@@ -659,6 +660,9 @@ public final class MachineWindowModel {
                 !failedStarts.contains(pid), status.state != .starting
             {
                 return
+            }
+            if !isStarting, report.state == .suspended, status?.state == .stopped {
+                report.state = .stopped
             }
             let events = try await service.events(after: sequence, of: spec.id.description, waiting: timing.eventWait)
             if events.contains(where: { $0.kind == .deleted }) { return }

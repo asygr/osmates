@@ -43,18 +43,20 @@ import Testing
     }
 
     // mac3 ran in worker 7, whose window stays after its stop; with `twoRun`, mac1 and mac2 run then.
-    func stoppedWindow(twoRun: Bool = true) async throws
+    func stoppedWindow(twoRun: Bool = true, suspended: Bool = false) async throws
         -> (model: MachineWindowModel, mac3: MachineConfiguration, mac1: MachineConfiguration)
     {
         let mac3 = try await macOS("mac3")
         try await run(mac3, worker: 7)
-        let spec = VirtualMachineSpec(
+        var spec = VirtualMachineSpec(
             id: mac3.id, name: "mac3", cpuCount: 2, memorySize: 4 << 30,
             boot: .uefi(UEFIBoot(variableStore: URL(filePath: "/mac3/nvram.bin"))),
             display: DisplaySpec(width: 1280, height: 800), guestSystem: .linux)
+        spec.suspension = suspended ? URL(filePath: "/mac3/suspended", directoryHint: .isDirectory) : nil
         let runner = VirtualMachineRunner(
             id: spec.id, worker: 7, coordinator: FakeWorkerCoordinator(assignment: MachineAssignment(spec: spec)),
-            engine: engine, hostNetwork: FakeHostNetwork(), guestAgents: .success(FakeGuestAgent.packages))
+            engine: engine, hostNetwork: FakeHostNetwork(), guestAgents: .success(FakeGuestAgent.packages),
+            suspensions: FakeSuspensionStore())
         // A wait in line resets the start's limit, so only an end that is noticed returns within the suite's.
         let model = MachineWindowModel(
             spec: spec, runner: runner, service: supervisor, worker: 7,
@@ -62,9 +64,13 @@ import Testing
         Task { await model.follow() }
         let running = Task { await runner.run(MachineAssignment(spec: spec)) }
         try await observing { model.report.state == .running }
-        try #require(engine.machines.first).finish(with: .stopped)
+        if suspended {
+            try await model.suspend()
+        } else {
+            try #require(engine.machines.first).finish(with: .stopped)
+        }
         await running.value
-        try await supervisor.report(.stopped, detail: nil, for: mac3.id)
+        try await supervisor.report(suspended ? .suspended : .stopped, detail: nil, for: mac3.id)
         let mac1 = try await macOS("mac1")
         if twoRun {
             try await run(mac1, worker: 8)
@@ -134,5 +140,18 @@ import Testing
         try await supervisor.report(.running, detail: nil, for: mac3.id)
 
         #expect(try await start.value == 42)
+    }
+
+    @Test func aSuspendedWindowIsAStoppedOneOnceItsMemoryIsDiscardedElsewhere() async throws {
+        let (model, mac3, _) = try await stoppedWindow(twoRun: false, suspended: true)
+        await store.suspend(
+            mac3.id, Suspension(savedAt: .now, hostBuild: nil, bytes: 1 << 30, flushed: true, networkPath: .direct))
+        try await observing { model.report.state == .suspended }
+        let waiting = Task { try await model.waitUntilReplaced() }
+        defer { waiting.cancel() }
+
+        try await supervisor.stop(mac3.id, force: false, workspace: .take, discardingMemory: true)
+
+        try await observing { model.report.state == .stopped }
     }
 }
