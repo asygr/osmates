@@ -2,6 +2,7 @@ import CryptoKit
 import Foundation
 import OSMatesDomain
 import Security
+import Synchronization
 
 @testable import OSMatesImages
 
@@ -194,11 +195,22 @@ struct AndroidSigner: @unchecked Sendable {
         header += big(flags) + Data(count: 4) + Data("fixture".utf8)
         header += Data(count: 256 - header.count)
         let signed = header + auxiliary
+        let digest = Data(SHA256.hash(data: signed))
+        return header + padded(digest + signature(of: signed, digest: digest)) + auxiliary
+    }
+
+    // Security signs one message at a time, and a test that waits for its turn holds a thread the others need. What is
+    // signed holds the public key, and the same message has the same signature.
+    private static let signatures = Mutex<[Data: Data]>([:])
+
+    private func signature(of message: Data, digest: Data) -> Data {
+        if let made = Self.signatures.withLock({ $0[digest] }) { return made }
         guard
             let signature = SecKeyCreateSignature(
-                key, .rsaSignatureMessagePKCS1v15SHA256, signed as CFData, nil) as Data?
+                key, .rsaSignatureMessagePKCS1v15SHA256, message as CFData, nil) as Data?
         else { fatalError("the key does not sign") }
-        return header + padded(Data(SHA256.hash(data: signed)) + signature) + auxiliary
+        Self.signatures.withLock { $0[digest] = signature }
+        return signature
     }
 }
 

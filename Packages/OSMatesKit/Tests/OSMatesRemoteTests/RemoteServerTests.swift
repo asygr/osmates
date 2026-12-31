@@ -255,7 +255,7 @@ import Testing
         let endpoint = FakeRemoteEndpoint()
         let server = try await RemoteHTTPServer(
             host: "127.0.0.1", port: 0, endpoint: endpoint,
-            limits: RemoteHTTPServer.Limits(connections: 3, idle: .milliseconds(400), request: .milliseconds(300)))
+            limits: RemoteHTTPServer.Limits(connections: 3, idle: .seconds(3), request: .milliseconds(300)))
         defer { Task { await server.close() } }
         let port = server.port
         let head = "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nContent-Length: 1\r\n\r\n"
