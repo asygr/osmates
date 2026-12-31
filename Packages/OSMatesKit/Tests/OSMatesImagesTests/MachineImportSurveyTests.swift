@@ -537,6 +537,38 @@ import Testing
         #expect(survey.disk.file == "Windows 11.vmdk" && survey.otherDisks.map(\.file) == ["other.vmdk"])
     }
 
+    // An old clone kept as a second disk starts a system too, but it is not the machine.
+    @Test func aSecondSystemDiskNeverStandsInForAFirstOneNotRead() throws {
+        let folder = try ImportTestFolder()
+        try folder.write(
+            "Windows 11.vmx",
+            ImportFixtures.vmx(disks: [.init("nvme0:0", "Windows 11.vmdk"), .init("nvme0:1", "old.vmdk")]))
+        try folder.write("old.vmdk", vmdk(name: "old.vmdk"))
+        #expect(try folder.refusal() == .missingFile("Windows 11.vmdk"))
+        var open = ImportFixtures.SparseOptions()
+        open.uncleanShutdown = true
+        try folder.write("Windows 11.vmdk", vmdk(name: "Windows 11.vmdk", open))
+        #expect(try folder.refusal() == .stillOpen(file: "Windows 11.vmdk"))
+        let bundle = try ImportTestFolder()
+        try bundle.write(
+            "config.plist", ImportFixtures.machinePlist(drives: [.init("disk.qcow2"), .init("old.img")]))
+        try bundle.write("Data/disk.qcow2", SyntheticImages.qcow2(Self.windows).prefix(100))
+        try bundle.write("Data/old.img", Self.windows)
+        #expect(try bundle.refusal() == .malformed(.qcow2Image))
+    }
+
+    // A disk that starts nothing is a data disk, whatever its place.
+    @Test func aDataDiskFirstInTheSettingsLeavesTheMachineToTheNext() throws {
+        let folder = try ImportTestFolder()
+        try folder.write(
+            "Windows 11.vmx",
+            ImportFixtures.vmx(disks: [.init("nvme0:0", "data.vmdk"), .init("nvme0:1", "Windows 11.vmdk")]))
+        try folder.write("data.vmdk", vmdk(Data(count: 1 << 20), name: "data.vmdk"))
+        try folder.write("Windows 11.vmdk", vmdk(name: "Windows 11.vmdk"))
+        let survey = try folder.survey().survey
+        #expect(survey.disk.file == "Windows 11.vmdk" && survey.otherDisks.map(\.file) == ["data.vmdk"])
+    }
+
     @Test func anUnreadableOtherDiskStaysBehind() throws {
         let folder = try ImportTestFolder()
         try folder.write(

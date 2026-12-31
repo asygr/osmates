@@ -214,7 +214,8 @@ enum MachineImportSurveyor {
                 root = (index, source, boot)
                 if ordered { break }
             } catch {
-                if error == .severalSystemDisks { throw error }
+                // The settings' first disks may be the machine's, so a later one never stands in for one not read.
+                if error == .severalSystemDisks || ordered && !Self.isNothingStarts(error) { throw error }
                 if firstProblem == nil, !Self.isNothingStarts(error) { firstProblem = error }
             }
         }
