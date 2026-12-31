@@ -87,8 +87,8 @@ public struct GeneralSettingsView: View {
                     }
                 } label: {
                     Text("Details", bundle: .module)
+                        .accessibilityIdentifier("settings.service.details")
                 }
-                .accessibilityIdentifier("settings.service.details")
             }
         } header: {
             Text(SettingsItem.backgroundService.title)

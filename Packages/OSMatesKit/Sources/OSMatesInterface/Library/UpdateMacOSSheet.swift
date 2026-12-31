@@ -32,8 +32,8 @@ public struct UpdateMacOSSheet: View {
         } buttons: {
             buttons
         }
-        // Cancel answers Escape before the install; Close after it.
-        .onExitCommand(perform: model.offersUpdate ? nil : { dismiss() })
+        // Escape always has an action: with none, SwiftUI keeps the key from Cancel while a text field has the focus.
+        .onExitCommand { dismiss() }
         .task { await model.list() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("library.updateMacOSSheet")

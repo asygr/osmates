@@ -350,7 +350,9 @@ final class MenuBarUITests: UITestCase {
         launch()
         let name = try machine()
         let other = try machine()
+        // Not one of the first two: a machine a session may use asks nothing of the runner's other session.
         let third = try machine()
+        let fourth = try machine()
         let first = try UITestSupport.mcpSession(on: name)
         defer { first.end() }
         let second = try UITestSupport.mcpSession(on: other)
@@ -358,7 +360,7 @@ final class MenuBarUITests: UITestCase {
         bringFinderForward()
 
         _ = try first.start("vm_info", ["vm": third])
-        _ = try second.start("vm_info", ["vm": name])
+        _ = try second.start("vm_info", ["vm": fourth])
 
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) {

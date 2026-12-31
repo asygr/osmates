@@ -385,7 +385,7 @@ final class AccessibilityAuditTests: UITestCase {
 
         app.menuBars.menuBarItems.element(boundBy: 1).click()
         app.menuBars.menuItems["About OSMates"].click()
-        let about = app.windows.containing(UITestSupport.texts("==", try UITestSupport.aboutVersion())).firstMatch
+        let about = app.dialogs.containing(UITestSupport.texts("==", try UITestSupport.aboutVersion())).firstMatch
         XCTAssertTrue(about.waitForExistence(timeout: 5))
         try UITestSupport.audit(app, window: about, surface: "About")
         app.typeKey("w", modifierFlags: .command)

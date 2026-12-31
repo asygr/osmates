@@ -88,9 +88,11 @@ final class AgentActivityUITests: UITestCase {
         search.click()
         search.typeText("input_actions")
         row.click()
-        XCTAssertTrue(
-            app.descendants(matching: .any)["agents.activity.inspector"].staticTexts["JSON-RPC ID"].waitForExistence(
-                timeout: 5))
+        let inspector = app.descendants(matching: .any)["agents.activity.inspector"].firstMatch
+        if !inspector.waitForExistence(timeout: 2) {
+            app.buttons["toolbar.inspector"].click()
+        }
+        XCTAssertTrue(inspector.staticTexts["JSON-RPC ID"].waitForExistence(timeout: 5))
         try UITestSupport.audit(app)
     }
 
@@ -401,9 +403,20 @@ final class AgentActivityUITests: UITestCase {
             "Problems Only off", change: { problems.click() },
             shows: { problems.value as? Int == 0 && rows("OK").exists })
         let machines = UITestSupport.activityMachine(in: window)
-        machines.click()
+        // The library lists none of the trail's machines; a chosen one is in the menu until another is.
+        func chooseOther(_ name: String) -> XCUIElement {
+            machines.click()
+            machines.menuItems["Other Machine…"].click()
+            let sheet = app.descendants(matching: .any)["agents.activity.otherMachines"].firstMatch
+            let listed = sheet.tables["agents.activity.otherMachines.table"].cells
+                .containing(UITestSupport.texts("==", name)).firstMatch
+            XCTAssertTrue(listed.waitForExistence(timeout: 20), "\(name) among the trail's machines")
+            listed.click()
+            return sheet.buttons["agents.activity.otherMachines.show"]
+        }
+        let showsA = chooseOther("fixture-a")
         measure(
-            "one machine", change: { machines.menuItems["fixture-a"].click() },
+            "one machine", change: { showsA.click() },
             shows: { rows("fixture-a").exists && !rows("fixture-b").exists })
         machines.click()
         measure(
@@ -452,9 +465,9 @@ final class AgentActivityUITests: UITestCase {
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { searchText().isEmpty })
         XCTAssertTrue(calls.element(boundBy: 1).waitForExistence(timeout: 10))
 
-        machines.click()
+        let showsB = chooseOther("fixture-b")
         measure(
-            "another machine's records", change: { machines.menuItems["fixture-b"].click() },
+            "another machine's records", change: { showsB.click() },
             shows: { rows("fixture-b").exists && !rows("fixture-a").exists })
         let header = table.buttons.matching(UITestSupport.texts("==", "Action")).firstMatch
         measure(

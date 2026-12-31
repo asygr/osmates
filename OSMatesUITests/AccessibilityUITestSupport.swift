@@ -166,6 +166,15 @@ extension UITestSupport {
                 issue.type == .parentChild && element.isUnnamedGroup && element.holdsOnlyAStaticText
                     && screen.outlines.contains { $0.contains(element.frame) }
             },
+            // On macOS 27.0.1 (26A434), a help tag, which AppKit draws.
+            { issue, element, _ in
+                issue.type == .sufficientElementDescription && element.type == .helpTag
+            },
+            // The switch of a public key, whose name is the comment its owner gave it.
+            { issue, element, _ in
+                issue.type == .sufficientElementDescription && element.type == .switch
+                    && element.identifier == "creator.key"
+            },
             // The name of a Go module, which is its path, as Acknowledgments lists it.
             { issue, element, _ in
                 issue.type == .sufficientElementDescription && element.type == .staticText

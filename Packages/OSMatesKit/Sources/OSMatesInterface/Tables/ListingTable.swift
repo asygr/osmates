@@ -428,9 +428,8 @@ public final class ListingTable: NSObject {
         if field.stringValue != text {
             field.stringValue = text
         }
-        // VoiceOver stops at an empty text or cell and says nothing.
+        // VoiceOver stops at an empty text and says nothing.
         field.cell?.setAccessibilityElement(!text.isEmpty)
-        view.setAccessibilityElement(!text.isEmpty)
     }
 
     // A problem's symbol in the colors it defines, as a Label in .multicolor draws it; its word says it.

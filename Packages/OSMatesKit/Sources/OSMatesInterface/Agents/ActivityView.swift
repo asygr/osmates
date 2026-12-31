@@ -169,9 +169,14 @@ struct ActivityToolbar: ToolbarContent {
             ActivityMachinePicker(isChoosingOther: $isChoosingMachine)
             ActivityFromPicker()
             ActivityProblemsToggle()
-            if model.filter.session != nil {
+        }
+        if model.filter.session != nil {
+            ToolbarItem(placement: .primaryAction) {
                 ActivityAllSessionsButton()
             }
+            .visibilityPriority(.high)
+        }
+        ToolbarItem(placement: .primaryAction) {
             Button {
                 isVerifying = true
             } label: {
@@ -184,6 +189,7 @@ struct ActivityToolbar: ToolbarContent {
             .help(String(localized: "Check that no record of the trail was changed or removed", bundle: .module))
             .accessibilityIdentifier("agents.activity.verify")
         }
+        .visibilityPriority(.low)
     }
 }
 
@@ -251,7 +257,8 @@ struct ActivityFromPicker: View {
         } label: {
             Text("From", bundle: .module)
         }
-        .frame(maxWidth: MachineFilterPicker.maximumWidth)
+        // As wide as Everyone: a client's long name pushed Problems Only into the overflow at the window's first size.
+        .frame(maxWidth: 104)
         .help(String(localized: "Show the records of who did something", bundle: .module))
         .accessibilityIdentifier("agents.activity.from")
     }

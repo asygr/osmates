@@ -40,8 +40,8 @@ public struct MoveHereSheet: View {
         } buttons: {
             buttons
         }
-        // Close is the default while a move runs; Cancel answers Escape before.
-        .onExitCommand(perform: model.running != nil ? { dismiss() } : nil)
+        // Escape always has an action: with none, SwiftUI keeps the key from Cancel while a text field has the focus.
+        .onExitCommand { dismiss() }
         .task { await model.load() }
         .onDisappear { model.isShown = false }
         .onChange(of: model.isDone) { _, done in
