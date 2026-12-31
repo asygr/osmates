@@ -295,7 +295,8 @@ extension VirtualMachineToolbox {
             inputSchema: object(
                 [
                     "path": string(
-                        "The machine's folder or disk file, an absolute path on this Mac: VMDK with a VMX file, a "
+                        "The machine's folder or disk file, an absolute path on this Mac: a .pvm of Parallels Desktop, a "
+                            + ".vmwarevm of VMware Fusion, a .utm of UTM, VMDK with a VMX file, a "
                             + ".hdd folder, a config.plist bundle, or a folder with HardwareModel, MachineIdentifier, "
                             + "AuxiliaryStorage and Disk.img."),
                     "name": string("Default: from its settings or folder name."),

@@ -83,6 +83,15 @@ final class VMDKSparseExtent {
 
     // The embedded descriptor of a monolithic sparse or stream image, nil for an extent of a split disk.
     func descriptor() throws(ImportProblem) -> Data? {
+        try Self.descriptor(input, header)
+    }
+
+    // The same from its header alone, without its grain directory.
+    static func descriptor(in input: ImageInput) throws(ImportProblem) -> Data? {
+        try descriptor(input, header(read(input, 512, at: 0)))
+    }
+
+    private static func descriptor(_ input: ImageInput, _ header: Header) throws(ImportProblem) -> Data? {
         guard header.descriptorOffset > 0, header.descriptorSize > 0 else { return nil }
         let (start, overflow) = header.descriptorOffset.multipliedReportingOverflow(by: 512)
         let (length, longer) = header.descriptorSize.multipliedReportingOverflow(by: 512)

@@ -127,6 +127,45 @@ public struct ImportedDisk: Codable, Hashable, Sendable {
     }
 }
 
+// The other disks that stay behind.
+public struct OtherDisksBehind: Hashable, Sendable {
+    // By their handed entries: unread, past the 15 that come along, or left out.
+    public var names: [String]
+    // Why one does not read, by its name.
+    public var problems: [String: ImportProblem]
+    // Those the settings name and the folder does not hold, which no handed entry names.
+    public var notInFolder: Int
+
+    public init(_ names: [String], problems: [String: ImportProblem] = [:], notInFolder: Int = 0) {
+        self.names = names
+        self.problems = problems
+        self.notInFolder = notInFolder
+    }
+
+    public var isEmpty: Bool { names.isEmpty && notInFolder == 0 }
+
+    func lines(in words: Wording) -> [String] {
+        let plain = names.filter { problems[$0] == nil }
+        let list = plain.map(ImportProblem.shown).joined(separator: ", ")
+        return (plain.isEmpty ? [] : [words("Other disks: \(list).")])
+            + names.compactMap { name in problems[name].map { Self.line(name, $0, in: words) } }
+            + (notInFolder == 0 ? [] : [missingLine(in: words)])
+    }
+
+    private func missingLine(in words: Wording) -> String {
+        notInFolder == 1
+            ? words("1 disk in its settings that isn't in its folder.")
+            : words("\(notInFolder) disks in its settings that aren't in its folder.")
+    }
+
+    private static func line(_ name: String, _ problem: ImportProblem, in words: Wording) -> String {
+        let reason = problem.explanation(in: words).problem.description
+        // These name the disk's own file already.
+        if problem == .stillOpen(file: name) || problem == .missingFile(name) { return reason }
+        return words("The disk \(ImportProblem.shown(name)): \(reason)")
+    }
+}
+
 // What the other app had that does not come along.
 public enum LeftBehind: Codable, Hashable, Sendable {
     // Its TPM, with Windows Hello's PIN and keys, passkeys and work or school keys; `known` when the settings name one.
@@ -134,8 +173,7 @@ public enum LeftBehind: Codable, Hashable, Sendable {
     case firmwareVariables
     case snapshots(Int)
     case savedStates(Int)
-    // Other disks that stay behind, by their handed entries: unread, past the 15 that come along, or left out.
-    case otherDisks([String])
+    case otherDisks(OtherDisksBehind)
     case guestTools
     case appSettings
 
@@ -143,8 +181,13 @@ public enum LeftBehind: Codable, Hashable, Sendable {
     public static func lines(
         _ items: [LeftBehind], system: GuestOperatingSystem, bitLocker: Bool, in words: Wording = .english
     ) -> [String] {
-        items.compactMap { $0.line(system: system, in: words) }
+        items.flatMap { $0.lines(system: system, in: words) }
             + (bitLocker ? [ImportSurvey.bitLockerText(in: words)] : [])
+    }
+
+    private func lines(system: GuestOperatingSystem, in words: Wording) -> [String] {
+        if case .otherDisks(let disks) = self { return disks.lines(in: words) }
+        return line(system: system, in: words).map { [$0] } ?? []
     }
 
     private func line(system: GuestOperatingSystem, in words: Wording) -> String? {
@@ -160,8 +203,7 @@ public enum LeftBehind: Codable, Hashable, Sendable {
         case .firmwareVariables: words("The firmware's settings and keys.")
         case .snapshots(let count): count == 1 ? words("1 snapshot.") : words("\(count) snapshots.")
         case .savedStates(let count): count == 1 ? words("1 saved state.") : words("\(count) saved states.")
-        case .otherDisks(let names):
-            words("Other disks: \(names.map(ImportProblem.shown).joined(separator: ", ")).")
+        case .otherDisks: nil
         case .guestTools: words("The other app's tools in \(system.spoken), until you uninstall them there.")
         case .appSettings: words("Its shares, network and USB settings.")
         }
@@ -370,10 +412,11 @@ public struct ImportSurvey: Codable, Hashable, Sendable {
         else { throw .malformed(.survey) }
         for item in leftBehind {
             switch item {
-            case .otherDisks(let names):
-                guard names.count <= Self.maximumOtherDisks, names.allSatisfy(fits) else {
-                    throw .malformed(.survey)
-                }
+            case .otherDisks(let disks):
+                guard disks.names.count <= Self.maximumOtherDisks, disks.names.allSatisfy(fits),
+                    disks.problems.keys.allSatisfy(disks.names.contains),
+                    (0...Self.maximumOtherDisks).contains(disks.notInFolder)
+                else { throw .malformed(.survey) }
             case .snapshots(let count), .savedStates(let count):
                 guard (0...Self.maximumSnapshots).contains(count) else { throw .malformed(.survey) }
             case .tpm, .firmwareVariables, .guestTools, .appSettings:
@@ -516,6 +559,8 @@ public struct ImportSurvey: Codable, Hashable, Sendable {
     public enum PreparationNote: Hashable, Sendable {
         // Its disk is on another controller, so the preparation has the NVMe driver start at boot.
         case controller
+        // Its settings do not say which controller its disk is on, or OSMates does not read them.
+        case unknownController
         case bitLocker
         // A Linux disk on SATA, SCSI or IDE moves to virtio (ADR-0147 point 2).
         case initramfs(ImportController)
@@ -526,6 +571,12 @@ public struct ImportSurvey: Codable, Hashable, Sendable {
             switch self {
             case .controller:
                 words("Its disk is not on NVMe in its app: Windows starts here only after the preparation.")
+            case .unknownController:
+                words(
+                    """
+                    OSMates can't tell which controller its disk is on in its app. Unless it is NVMe, Windows may not \
+                    start here without the preparation.
+                    """)
             case .bitLocker: ImportSurvey.bitLockerText(in: words)
             case .initramfs(let controller):
                 words(
@@ -541,12 +592,17 @@ public struct ImportSurvey: Codable, Hashable, Sendable {
     public var preparationNotes: [PreparationNote] {
         switch system {
         case .windows:
-            (disk.controller?.needsPreparation == true ? [.controller] : []) + (bitLocker ? [.bitLocker] : [])
+            [controllerNote, bitLocker ? .bitLocker : nil].compactMap(\.self)
         case .linux:
             disk.controller.flatMap { $0.needsInitramfsNote ? [.initramfs($0)] : nil } ?? []
         case .macOS, .freeBSD, .android:
             []
         }
+    }
+
+    private var controllerNote: PreparationNote? {
+        guard let controller = disk.controller else { return .unknownController }
+        return controller.needsPreparation ? .controller : nil
     }
 
     // A suspended machine's memory as its app saves it, wherever it lies in the folder (ADR-0147 point 6).
@@ -679,11 +735,11 @@ public enum ImportDetail: String, Codable, Hashable, Sendable {
     case seSparse, vmfsSparse, rawDeviceMap, noAccessExtent, customDevice, vmdkVersion, vmdkCompression
     case splitStorage, paddedImage, vhd, vhdx, vdi, xz, gzip
     case qcow2Version, qcow2BackingFile, qcow2ExternalDataFile, qcow2Zstd, qcow2Features
-    case layeredImage, kernelBoot, asifAlone
+    case layeredImage, kernelBoot, asifAlone, sectorSize, olderSettings
     // Malformed.
     case vmdkDescriptor, vmdkHeader, grainTable, compressedGrain, extentSizes, chain, expandingHeader, bat
     case diskDescriptor, vmxFile, settingsPlist, partitionTable, qcow2Image, diskSize, survey
-    case macPlatform, auxiliaryStorage
+    case macPlatform, auxiliaryStorage, unreadable
 
     public var words: String { words(in: .english) }
 
@@ -711,6 +767,8 @@ public enum ImportDetail: String, Codable, Hashable, Sendable {
         case .layeredImage: words("A disk with snapshot layers beside it, which hold its current state")
         case .kernelBoot: words("A machine its app starts from a kernel file")
         case .asifAlone: words("An ASIF disk without the settings that say which system it holds")
+        case .sectorSize: words("A disk with 4096-byte sectors")
+        case .olderSettings: words("A machine from a UTM version before 4")
         case .vmdkDescriptor: words("a VMDK descriptor does not read as one")
         case .vmdkHeader: words("a sparse VMDK extent's header does not read as one")
         case .grainTable: words("a VMDK grain table lies outside its file")
@@ -728,11 +786,12 @@ public enum ImportDetail: String, Codable, Hashable, Sendable {
         case .survey: words("the import read it into something OSMates does not take")
         case .macPlatform: words("its hardware model or machine identifier does not read as one")
         case .auxiliaryStorage: words("its auxiliary storage is not a file of 1 to 256 MiB")
+        case .unreadable: words("the drive that holds it returned an error")
         }
     }
 
     // What to do about an unsupported disk.
-    var suggestion: String.LocalizationValue {
+    var suggestion: String.LocalizationValue? {
         switch self {
         case .layeredImage: "Delete its snapshots in its app so that its disk is one file, then import it again."
         case .kernelBoot:
@@ -742,6 +801,14 @@ public enum ImportDetail: String, Codable, Hashable, Sendable {
             Choose the machine's whole folder if it has a config.plist. Otherwise, convert the disk with \
             diskutil image create from --format RAW <file> disk.img, then import disk.img.
             """
+        case .splitStorage:
+            """
+            In its app, turn off “Split the disk image into 2 GB files” in the hard disk's settings, then import it \
+            again.
+            """
+        case .paddedImage: nil
+        case .sectorSize: "Install the system on a disk with 512-byte sectors in its app, then import that machine."
+        case .olderSettings: "Open it once in a current UTM, which updates it, then import it again."
         default: "Convert it with qemu-img convert -O raw <file> disk.raw, or to VMDK or qcow2 in its app."
         }
     }
@@ -1016,6 +1083,15 @@ extension LeftBehind: EncodedCases {
     }
 }
 
+// A cause this build doesn't know reads as none (ADR-0275).
+private struct SavedProblem: Decodable {
+    var problem: ImportProblem?
+
+    init(from decoder: any Decoder) throws {
+        problem = try? ImportProblem(from: decoder)
+    }
+}
+
 extension LeftBehind {
     public init(from decoder: any Decoder) throws {
         let coded = try CaseDecoder<EncodedCase>(decoder)
@@ -1024,7 +1100,18 @@ extension LeftBehind {
         case .firmwareVariables: self = .firmwareVariables
         case .snapshots: self = .snapshots(try coded.value("count"))
         case .savedStates: self = .savedStates(try coded.value("count"))
-        case .otherDisks: self = .otherDisks(try coded.value("names"))
+        case .otherDisks:
+            let names: [String] = try coded.value("names")
+            let notInFolder: Int = try coded.optional("notInFolder") ?? 0
+            if PublishedJSON.reads(decoder) {
+                let _: [String: String]? = try coded.optional("problems")
+                self = .otherDisks(OtherDisksBehind(names, notInFolder: notInFolder))
+            } else {
+                let problems: [String: SavedProblem]? = try coded.optional("problems")
+                self = .otherDisks(
+                    OtherDisksBehind(
+                        names, problems: problems?.compactMapValues(\.problem) ?? [:], notInFolder: notInFolder))
+            }
         case .guestTools: self = .guestTools
         case .appSettings: self = .appSettings
         }
@@ -1042,9 +1129,16 @@ extension LeftBehind {
         case .savedStates(let count):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(count, "count")
-        case .otherDisks(let names):
+        case .otherDisks(let disks):
             var values = CaseEncoder.values(encodedCase, to: encoder)
-            try values.encode(names, "names")
+            try values.encode(disks.names, "names")
+            if disks.notInFolder > 0 { try values.encode(disks.notInFolder, "notInFolder") }
+            guard !disks.problems.isEmpty else { return }
+            if PublishedJSON.writes(encoder) {
+                try values.encode(disks.problems.mapValues { $0.explanation.problem.description }, "problems")
+            } else {
+                try values.encode(disks.problems, "problems")
+            }
         }
     }
 }

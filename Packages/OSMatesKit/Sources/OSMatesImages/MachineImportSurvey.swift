@@ -104,7 +104,10 @@ enum MachineImportSurveyor {
     }
 
     private struct Candidate {
-        var name: String
+        // Nil for a disk the settings place outside the folder.
+        var name: String?
+        // Its name there, as far as the settings give one.
+        var outside: String?
         var controller: ImportController?
     }
 
@@ -134,6 +137,12 @@ enum MachineImportSurveyor {
             files.has(MachinePlist.fileName)
             ? try MachinePlist(read(MachinePlist.fileName, files, .settingsPlist)) : nil
         if vmx != nil, plist != nil { throw .severalMachines }
+        // A bundle from before its app's version 4, which keeps its disks in Images/ and names no backend.
+        if vmx == nil, plist == nil, files.has(MachinePlist.fileName),
+            entries.contains(where: { $0.hasPrefix("Images/") })
+        {
+            throw .unsupported(.olderSettings)
+        }
         let isVMBundle =
             vmx == nil && plist == nil
             && [hardwareModel, machineIdentifier, auxiliaryStorage].allSatisfy(files.has)
@@ -145,33 +154,38 @@ enum MachineImportSurveyor {
         // Virtualization.framework restores a saved state only on the Mac that wrote it.
         let saved = entries.contains(where: ImportSurvey.isSavedState)
         if saved || plist?.isApple == true && entries.contains("Data/vmstate") { throw .suspended }
+        // The name counts only beside a .hdd folder: other programs' files end in .sav too.
+        let isHDDFolder = vmx == nil && plist == nil && !hddFolders(files).isEmpty
+        if isHDDFolder, entries.contains(where: { !$0.contains("/") && isSuspendState($0) }) { throw .suspended }
         if plist?.bootsKernel == true { throw .unsupported(.kernelBoot) }
 
         let layout: ImportLayout
         var candidates: [Candidate] = []
         // The settings name the disks in their order, the machine's first.
         var ordered = false
-        let chosenDisk = chosen.flatMap { name -> String? in
+        let chosenDisk = try chosen.flatMap { name throws(ImportProblem) -> String? in
             let lower = name.lowercased()
-            return lower.hasSuffix(".vmx") || name == MachinePlist.fileName ? nil : name
+            return lower.hasSuffix(".vmx") || name == MachinePlist.fileName ? nil : try disk(of: name, files)
         }
         if let plist {
             layout = .machinePlist
             ordered = true
-            candidates = plist.drives.filter(\.isDisk).compactMap { drive in
-                drive.imageName.map { Candidate(name: "Data/\($0)", controller: drive.controller) }
+            candidates = plist.drives.filter(\.isDisk).map { drive in
+                Candidate(name: drive.imageName.map { "Data/\($0)" }, controller: drive.controller)
             }
         } else if let vmx, let name = vmxNames.first {
             layout = .vmx
             if vmx.namesDevices {
                 ordered = true
-                candidates = vmx.disks.compactMap { disk in
-                    files.resolve(disk.file, from: name).map { Candidate(name: $0, controller: disk.controller) }
+                candidates = vmx.disks.map { disk in
+                    Candidate(
+                        name: files.resolve(disk.file, from: name), outside: (disk.file as NSString).lastPathComponent,
+                        controller: disk.controller)
                 }
             } else {
                 candidates = try vmdkLeaves(files).map { Candidate(name: $0, controller: nil) }
             }
-        } else if !hddFolders(files).isEmpty {
+        } else if isHDDFolder {
             layout = .hddFolder
             candidates = hddFolders(files).map { Candidate(name: $0, controller: nil) }
         } else if isVMBundle {
@@ -189,32 +203,34 @@ enum MachineImportSurveyor {
             ordered = true
         }
         // The current state of a disk with layers is in them, which nothing here reads as blocks (ADR-0147 point 6).
-        for candidate in candidates where hasLayers(candidate.name, entries) {
+        for name in candidates.compactMap(\.name) where hasLayers(name, entries) {
             throw .unsupported(.layeredImage)
         }
 
         // An ASIF disk is read only once converted: its settings say its system (ADR-0147 point 1).
         let settingsSystem: GuestOperatingSystem? = isVMBundle ? .macOS : plist?.operatingSystem
-        var root: (index: Int, source: Source, boot: ImportedBoot?)?
+        var root: (index: Int, name: String, source: Source, boot: ImportedBoot?)?
         var firstProblem: ImportProblem?
         for (index, candidate) in candidates.enumerated() {
             do throws(ImportProblem) {
-                let (source, _) = try open(candidate.name, files)
+                guard let name = candidate.name else { throw .outsideFolder(file: candidate.outside ?? "") }
+                let (source, _) = try open(name, files)
                 let boot: ImportedBoot?
                 switch source {
                 case .disk(let disk):
                     let encrypted = (disk as? VMDKDisk)?.encrypted == true
-                    boot = try detect(disk, encrypted: encrypted, name: candidate.name)
+                    boot = try detect(disk, encrypted: encrypted, name: name)
                 case .asif:
                     guard settingsSystem != nil else { throw .unsupported(.asifAlone) }
                     boot = nil
                 }
                 // The settings' first disk that starts a system is the machine's; among loose disks only one may.
                 guard root == nil else { throw .severalSystemDisks }
-                root = (index, source, boot)
+                root = (index, name, source, boot)
                 if ordered { break }
             } catch {
-                if error == .severalSystemDisks { throw error }
+                // The settings' first disks may be the machine's, so a later one never stands in for one not read.
+                if error == .severalSystemDisks || ordered && !Self.isNothingStarts(error) { throw error }
                 if firstProblem == nil, !Self.isNothingStarts(error) { firstProblem = error }
             }
         }
@@ -225,12 +241,19 @@ enum MachineImportSurveyor {
         let system = root.boot?.system ?? settingsSystem ?? .linux
         let others = chosenDisk == nil ? candidates.enumerated().filter { $0.offset != root.index }.map(\.element) : []
         return try survey(
-            files, layout: layout, vmx: vmx, plist: plist, root: candidates[root.index], source: root.source,
-            boot: root.boot, system: system, others: others, macPlatform: macPlatform)
+            files, layout: layout, vmx: vmx, plist: plist, root: root.name,
+            controller: candidates[root.index].controller, source: root.source, boot: root.boot, system: system,
+            others: others, macPlatform: macPlatform)
     }
 
     private static func isNothingStarts(_ problem: ImportProblem) -> Bool {
         if case .nothingStarts = problem { true } else { false }
+    }
+
+    // What a .hdd folder's app writes when it suspends the machine, at its folder's top, or saves a snapshot's memory,
+    // further down.
+    private static func isSuspendState(_ entry: String) -> Bool {
+        entry.lowercased().hasSuffix(".sav")
     }
 
     // `<entry>.<name>.asif` beside the entry.
@@ -253,46 +276,55 @@ enum MachineImportSurveyor {
     }
 
     private static func survey(
-        _ files: NamedFiles, layout: ImportLayout, vmx: VMXFile?, plist: MachinePlist?, root: Candidate,
-        source: Source, boot: ImportedBoot?, system: GuestOperatingSystem, others: [Candidate],
-        macPlatform: MacPlatformFiles.Check
+        _ files: NamedFiles, layout: ImportLayout, vmx: VMXFile?, plist: MachinePlist?, root: String,
+        controller: ImportController?, source: Source, boot: ImportedBoot?, system: GuestOperatingSystem,
+        others: [Candidate], macPlatform: MacPlatformFiles.Check
     ) throws(ImportProblem) -> Found {
         var savedStates = 0
         var snapshots = 0
         let disk: ImportedDisk
         switch source {
         case .disk(let reader):
-            let found = try imported(reader, name: root.name, controller: root.controller)
+            let found = try imported(reader, name: root, controller: controller)
             disk = found.disk
             snapshots = found.snapshots
             savedStates = found.savedStates
         case .asif(let input):
-            disk = asif(input, name: root.name, controller: root.controller)
+            disk = asif(input, name: root, controller: controller)
         }
-        savedStates += files.entries.count { $0.lowercased().hasSuffix(".vmsn") }
+        savedStates += files.entries.count {
+            $0.lowercased().hasSuffix(".vmsn") || layout == .hddFolder && isSuspendState($0)
+        }
 
         // The settings' other disks, or, from a folder whose settings name none, its other disk files; never beside a
-        // chosen disk. Each comes along whatever it holds; one that does not read, or past 15, stays behind
-        // (ADR-0147 point 7).
+        // chosen disk. Each comes along whatever it holds; one that does not read, past 15 or not in the folder stays
+        // behind (ADR-0147 point 7).
         var otherDisks: [ImportedDisk] = []
         var otherSources: [Source] = []
-        var unread: [String] = []
+        var behind = OtherDisksBehind([])
         for other in others {
+            guard let name = other.name, files.entries.contains(name) else {
+                behind.notInFolder = min(behind.notInFolder + 1, ImportSurvey.maximumOtherDisks)
+                continue
+            }
             guard otherDisks.count < ImportSurvey.mostOtherDisks else {
-                unread.append(other.name)
+                if behind.names.count < ImportSurvey.maximumOtherDisks { behind.names.append(name) }
                 continue
             }
             do throws(ImportProblem) {
-                let (source, _) = try open(other.name, files)
+                let (source, _) = try open(name, files)
                 switch source {
                 case .disk(let reader):
-                    otherDisks.append(try imported(reader, name: other.name, controller: other.controller).disk)
+                    otherDisks.append(try imported(reader, name: name, controller: other.controller).disk)
                 case .asif(let input):
-                    otherDisks.append(asif(input, name: other.name, controller: other.controller))
+                    otherDisks.append(asif(input, name: name, controller: other.controller))
                 }
                 otherSources.append(source)
             } catch {
-                unread.append(other.name)
+                guard behind.names.count < ImportSurvey.maximumOtherDisks else { continue }
+                behind.names.append(name)
+                // An installer's disc image starts nothing, which says nothing of a data disk.
+                if !Self.isNothingStarts(error) { behind.problems[name] = error }
             }
         }
 
@@ -323,7 +355,7 @@ enum MachineImportSurveyor {
         }
         if snapshots > 0 { leftBehind.append(.snapshots(snapshots)) }
         if savedStates > 0 { leftBehind.append(.savedStates(savedStates)) }
-        if !unread.isEmpty { leftBehind.append(.otherDisks(Array(unread.prefix(ImportSurvey.maximumOtherDisks)))) }
+        if !behind.isEmpty { leftBehind.append(.otherDisks(behind)) }
         leftBehind += [.guestTools, .appSettings]
         let base = (files.sourceName as NSString).deletingPathExtension
         return Found(
@@ -511,6 +543,14 @@ enum MachineImportSurveyor {
         files.entries.filter { ($0 as NSString).lastPathComponent == DiskDescriptorXML.fileName && files.has($0) }
     }
 
+    // An image that the DiskDescriptor.xml beside it names is one layer of a disk, whose current state is the chain's.
+    private static func disk(of chosen: String, _ files: NamedFiles) throws(ImportProblem) -> String {
+        guard chosen.lowercased().hasSuffix(".hds"), files.has(DiskDescriptorXML.fileName) else { return chosen }
+        let descriptor = try DiskDescriptorXML(read(DiskDescriptorXML.fileName, files, .diskDescriptor))
+        let isLayer = descriptor.files.contains { files.resolve($0, from: DiskDescriptorXML.fileName) == chosen }
+        return isLayer ? DiskDescriptorXML.fileName : chosen
+    }
+
     private static func folder(of entry: String) -> String {
         entry.split(separator: "/").dropLast().joined(separator: "/")
     }
@@ -539,7 +579,7 @@ enum MachineImportSurveyor {
         var referenced: Set<String> = []
         var parents: [String: String] = [:]
         for name in vmdks {
-            guard let input = files.input(name), let descriptor = Self.vmdkDescriptor(of: name, input) else { continue }
+            guard let input = files.input(name), let descriptor = Self.vmdkDescriptor(input) else { continue }
             for extent in descriptor.extents {
                 if let file = extent.file, let resolved = files.resolve(file, from: name), resolved != name {
                     referenced.insert(resolved)
@@ -567,11 +607,11 @@ enum MachineImportSurveyor {
     }
 
     // A descriptor file's, or the one a monolithic sparse file embeds; nil for anything else.
-    private static func vmdkDescriptor(of name: String, _ input: ImageInput) -> VMDKDescriptor? {
+    private static func vmdkDescriptor(_ input: ImageInput) -> VMDKDescriptor? {
         guard let head = try? input.read(at: 0, count: Int(min(input.size, 4))) else { return nil }
         let text: Data?
         if VMDKSparseExtent.isSparse(head) {
-            text = (try? VMDKSparseExtent(input, name: name).descriptor()) ?? nil
+            text = (try? VMDKSparseExtent.descriptor(in: input)) ?? nil
         } else if input.size <= UInt64(VMDKDescriptor.largestDescriptor) {
             text = try? input.read(at: 0, count: Int(input.size))
         } else {

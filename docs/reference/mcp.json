@@ -2054,6 +2054,15 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "notInFolder": {
+                        "type": "integer"
+                      },
+                      "problems": {
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "type": "object"
                       }
                     },
                     "required": [
@@ -8397,6 +8406,15 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "notInFolder": {
+                        "type": "integer"
+                      },
+                      "problems": {
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "type": "object"
                       }
                     },
                     "required": [
@@ -10448,6 +10466,15 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "notInFolder": {
+                        "type": "integer"
+                      },
+                      "problems": {
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "type": "object"
                       }
                     },
                     "required": [
@@ -16152,7 +16179,7 @@
             "type": "string"
           },
           "path": {
-            "description": "The machine's folder or disk file, an absolute path on this Mac: VMDK with a VMX file, a .hdd folder, a config.plist bundle, or a folder with HardwareModel, MachineIdentifier, AuxiliaryStorage and Disk.img.",
+            "description": "The machine's folder or disk file, an absolute path on this Mac: a .pvm of Parallels Desktop, a .vmwarevm of VMware Fusion, a .utm of UTM, VMDK with a VMX file, a .hdd folder, a config.plist bundle, or a folder with HardwareModel, MachineIdentifier, AuxiliaryStorage and Disk.img.",
             "type": "string"
           },
           "resume": {
@@ -16814,6 +16841,15 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "notInFolder": {
+                        "type": "integer"
+                      },
+                      "problems": {
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "type": "object"
                       }
                     },
                     "required": [
@@ -19807,6 +19843,15 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "notInFolder": {
+                        "type": "integer"
+                      },
+                      "problems": {
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "type": "object"
                       }
                     },
                     "required": [
@@ -24406,6 +24451,15 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "notInFolder": {
+                        "type": "integer"
+                      },
+                      "problems": {
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "type": "object"
                       }
                     },
                     "required": [
@@ -26745,6 +26799,15 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "notInFolder": {
+                        "type": "integer"
+                      },
+                      "problems": {
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "type": "object"
                       }
                     },
                     "required": [

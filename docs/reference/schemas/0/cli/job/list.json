@@ -2147,6 +2147,15 @@
                     "type": "string"
                   },
                   "type": "array"
+                },
+                "notInFolder": {
+                  "type": "integer"
+                },
+                "problems": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
                 }
               },
               "required": [

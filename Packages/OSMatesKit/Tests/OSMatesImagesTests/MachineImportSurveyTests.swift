@@ -46,6 +46,25 @@ import Testing
         #expect(survey.uuidOrigin == .settingsPlist && survey.systemUUID != nil && survey.suggestedName == "Windows")
     }
 
+    @Test func anInterfaceTheSettingsNameAndOSMatesDoesNotKnowIsUnknown() throws {
+        let folder = try ImportTestFolder()
+        try folder.write("Data/disk.img", Self.plainWindows)
+        let interfaces: [(String, [ImportSurvey.PreparationNote])] = [("NVMe", []), ("USB", [.unknownController])]
+        for (interface, notes) in interfaces {
+            try folder.write(
+                "config.plist", ImportFixtures.machinePlist(drives: [.init("disk.img", interface: interface)]))
+            #expect(try folder.survey().survey.preparationNotes == notes, "\(interface)")
+        }
+    }
+
+    // Its disk is sound: only its app's older layout keeps it from being found.
+    @Test func aBundleFromBeforeItsAppsVersion4SaysToUpdateIt() throws {
+        let folder = try ImportTestFolder()
+        try folder.write("config.plist", ImportFixtures.olderMachinePlist())
+        try folder.write("Images/disk-0.qcow2", SyntheticImages.qcow2(Self.windows))
+        #expect(try folder.refusal() == .unsupported(.olderSettings))
+    }
+
     @Test func readsAnHDDFolder() throws {
         let folder = try ImportTestFolder()
         try folder.write(
@@ -57,6 +76,55 @@ import Testing
         let survey = try folder.survey().survey
         #expect(survey.layout == .hddFolder && survey.disk.format == .hddExpanding && survey.systemUUID == nil)
         #expect(survey.disk.file == "Windows.hdd/DiskDescriptor.xml")
+        #expect(survey.preparationNotes == [.unknownController, .bitLocker])
+    }
+
+    func hdd(_ folder: ImportTestFolder, named name: String = "Windows.hdd", _ disk: Data = windows) throws {
+        try folder.write(
+            "\(name)/DiskDescriptor.xml",
+            ImportFixtures.diskDescriptor(
+                sectors: disk.count / 512,
+                images: [ImportFixtures.XMLImage(guid: ImportFixtures.topGUID, file: "disk.hds")]))
+        try folder.write("\(name)/disk.hds", ImportFixtures.expandingImage(disk))
+    }
+
+    // Any image of a .hdd folder is its disk: the base alone is an older state, and the top alone holds only changes.
+    @Test func aChosenImageOfAnHDDFolderBringsItsCurrentState() throws {
+        let base = ImportFixtures.XMLImage(guid: "{11111111-2222-3333-4444-555555555555}", file: "base.hds")
+        let top = ImportFixtures.XMLImage(guid: ImportFixtures.topGUID, file: "top.hds", parent: base.guid)
+        var current = Self.windows
+        current.replaceSubrange(current.count - 65536..<current.count, with: Data(repeating: 0x77, count: 65536))
+        var changes = ImportFixtures.ExpandingOptions()
+        changes.clusters = [current.count / 65536 - 1]
+        let folder = try ImportTestFolder()
+        try folder.write(
+            "DiskDescriptor.xml", ImportFixtures.diskDescriptor(sectors: current.count / 512, images: [base, top]))
+        try folder.write("base.hds", ImportFixtures.expandingImage(Self.windows))
+        try folder.write("top.hds", ImportFixtures.expandingImage(current, changes))
+        for name in ["base.hds", "top.hds"] {
+            let found = try folder.survey(chosen: name)
+            #expect(found.survey.disk.file == "DiskDescriptor.xml" && found.survey.disk.snapshotsBelow == 1)
+            #expect(try found.disk.reader?.contents() == current, "\(name)")
+        }
+        try folder.write("other.hds", ImportFixtures.expandingImage(Self.windows))
+        #expect(try folder.survey(chosen: "other.hds").survey.disk.file == "other.hds")
+    }
+
+    // The machine's own .sav is its suspend state; one of a snapshot stays behind, and a .mem says nothing.
+    @Test func aSuspendedMachineOfAnHDDFolderIsRefused() throws {
+        let folder = try ImportTestFolder()
+        try hdd(folder)
+        try folder.write("Snapshots/{11111111-2222-3333-4444-555555555555}.sav", Data(count: 512))
+        try folder.write("{22222222-2222-3333-4444-555555555555}.mem", Data(count: 512))
+        let survey = try folder.survey().survey
+        #expect(survey.savedStates == 1 && survey.leftBehind.contains(.savedStates(1)))
+        try folder.write("Windows.SAV", Data(count: 512))
+        #expect(try folder.refusal() == .suspended)
+        #expect(try folder.walkedRefusal() == .suspended)
+        let loose = try ImportTestFolder()
+        try loose.write("disk.img", Self.linux)
+        try loose.write("game.sav", Data(count: 512))
+        #expect(try loose.refusal() == nil)
     }
 
     @Test func aChosenDiskIsImportedAndUnrelatedDisksStayOut() throws {
@@ -173,6 +241,18 @@ import Testing
         try sparseChain(folder, deltas: ["Windows 11-000001.vmdk", "Windows 11-000002.vmdk", "Windows 11-000003.vmdk"])
         let survey = try folder.survey().survey
         #expect(survey.layout == .disk && survey.disk.file == "Windows 11-000003.vmdk")
+    }
+
+    // A delta whose grain directory is damaged still names its parent, whose older state never stands in for it.
+    @Test func aDamagedDeltaKeepsItsPlaceInTheChain() throws {
+        let folder = try ImportTestFolder()
+        try sparseChain(folder, deltas: ["Windows 11-000001.vmdk"])
+        let delta = folder.root.appending(path: "Windows 11-000001.vmdk")
+        var bytes = try Data(contentsOf: delta)
+        let directory = Int(LittleEndian.read64([UInt8](bytes.prefix(512)), 56)) * 512
+        ImportFixtures.put(&bytes, UInt32(0x00FF_FFFF), at: directory)
+        try folder.write("Windows 11-000001.vmdk", bytes)
+        #expect(try folder.refusal() == .malformed(.grainTable))
     }
 
     @Test func twoSparseDeltasOverOneBaseBranch() throws {
@@ -525,14 +605,108 @@ import Testing
         #expect(survey.disk.file == "Windows 11.vmdk" && survey.otherDisks.map(\.file) == ["other.vmdk"])
     }
 
-    @Test func anUnreadableOtherDiskStaysBehind() throws {
+    // An old clone kept as a second disk starts a system too, but it is not the machine.
+    @Test func aSecondSystemDiskNeverStandsInForAFirstOneNotRead() throws {
+        let folder = try ImportTestFolder()
+        try folder.write(
+            "Windows 11.vmx",
+            ImportFixtures.vmx(disks: [.init("nvme0:0", "Windows 11.vmdk"), .init("nvme0:1", "old.vmdk")]))
+        try folder.write("old.vmdk", vmdk(name: "old.vmdk"))
+        #expect(try folder.refusal() == .missingFile("Windows 11.vmdk"))
+        var open = ImportFixtures.SparseOptions()
+        open.uncleanShutdown = true
+        try folder.write("Windows 11.vmdk", vmdk(name: "Windows 11.vmdk", open))
+        #expect(try folder.refusal() == .stillOpen(file: "Windows 11.vmdk"))
+        let bundle = try ImportTestFolder()
+        try bundle.write(
+            "config.plist", ImportFixtures.machinePlist(drives: [.init("disk.qcow2"), .init("old.img")]))
+        try bundle.write("Data/disk.qcow2", SyntheticImages.qcow2(Self.windows).prefix(100))
+        try bundle.write("Data/old.img", Self.windows)
+        #expect(try bundle.refusal() == .malformed(.qcow2Image))
+    }
+
+    // A disk that starts nothing is a data disk, whatever its place.
+    @Test func aDataDiskFirstInTheSettingsLeavesTheMachineToTheNext() throws {
+        let folder = try ImportTestFolder()
+        try folder.write(
+            "Windows 11.vmx",
+            ImportFixtures.vmx(disks: [.init("nvme0:0", "data.vmdk"), .init("nvme0:1", "Windows 11.vmdk")]))
+        try folder.write("data.vmdk", vmdk(Data(count: 1 << 20), name: "data.vmdk"))
+        try folder.write("Windows 11.vmdk", vmdk(name: "Windows 11.vmdk"))
+        let survey = try folder.survey().survey
+        #expect(survey.disk.file == "Windows 11.vmdk" && survey.otherDisks.map(\.file) == ["data.vmdk"])
+    }
+
+    @Test func anotherDiskThatIsGoneIsCounted() throws {
         let folder = try ImportTestFolder()
         try folder.write(
             "Debian.vmx",
             ImportFixtures.vmx(disks: [.init("nvme0:0", "Debian.vmdk"), .init("nvme0:1", "gone.vmdk")]))
         try folder.write("Debian.vmdk", vmdk(Self.linux, name: "Debian.vmdk"))
         let survey = try folder.survey().survey
-        #expect(survey.otherDisks.isEmpty && survey.leftBehind.contains(.otherDisks(["gone.vmdk"])))
+        #expect(
+            survey.otherDisks.isEmpty
+                && survey.leftBehind.contains(
+                    .otherDisks(OtherDisksBehind([], notInFolder: 1)))
+        )
+    }
+
+    // A machine can keep a disk on another drive: the first is what it starts from, and a later one is counted.
+    @Test(arguments: ["/Volumes/Elsewhere/data.vmdk", "../Elsewhere/data.vmdk"])
+    func aDiskOutsideTheFolderIsNeverDroppedInSilence(path: String) throws {
+        let folder = try ImportTestFolder()
+        try folder.write(
+            "Debian.vmx",
+            ImportFixtures.vmx(
+                disks: [.init("nvme0:0", "Debian.vmdk"), .init("nvme0:1", path), .init("nvme0:2", "last.vmdk")]))
+        try folder.write("Debian.vmdk", vmdk(Self.linux, name: "Debian.vmdk"))
+        try folder.write("last.vmdk", vmdk(Data(count: 1 << 20), name: "last.vmdk"))
+        let survey = try folder.survey().survey
+        #expect(survey.disk.file == "Debian.vmdk" && survey.otherDisks.map(\.file) == ["last.vmdk"])
+        #expect(survey.leftBehind.contains(.otherDisks(OtherDisksBehind([], notInFolder: 1))))
+        try folder.write(
+            "Debian.vmx", ImportFixtures.vmx(disks: [.init("nvme0:0", path), .init("nvme0:1", "Debian.vmdk")]))
+        #expect(try folder.refusal() == .outsideFolder(file: "data.vmdk"))
+    }
+
+    @Test func aDriveKeptAsABookmarkIsCounted() throws {
+        let folder = try ImportTestFolder()
+        func write(_ drive: ImportFixtures.AppleDrive) throws -> ImportSurvey {
+            try folder.write(
+                "config.plist", ImportFixtures.applePlist(system: "Linux", drives: [.init("disk.img"), drive]))
+            return try folder.survey().survey
+        }
+        try folder.write("Data/disk.img", Self.linux)
+        let counted = LeftBehind.otherDisks(OtherDisksBehind([], notInFolder: 1))
+        #expect(try write(.init(nil, bookmark: Data("book".utf8))).leftBehind.contains(counted))
+        // Installer media, and a drive that may be empty.
+        #expect(try !write(.init(nil, readOnly: true, bookmark: Data("book".utf8))).leftBehind.contains(counted))
+        #expect(try !write(.init(nil)).leftBehind.contains(counted))
+    }
+
+    // An encrypted disk can be fixed in its app, a split one too, and a damaged one can't: each says which it is.
+    @Test func otherDisksStayBehindWithTheirReasons() throws {
+        let folder = try ImportTestFolder()
+        try hdd(folder)
+        let unread: [(String, encryption: String?, storages: Int)] = [
+            ("a.hdd", "{AAAAAAAA-0000-0000-0000-000000000001}", 1), ("b.hdd", nil, 2),
+        ]
+        for (name, encryption, storages) in unread {
+            try folder.write(
+                "\(name)/DiskDescriptor.xml",
+                ImportFixtures.diskDescriptor(
+                    sectors: 2048, images: [.init(guid: ImportFixtures.topGUID, file: "disk.hds")],
+                    encryption: encryption, storages: storages))
+        }
+        let survey = try folder.survey().survey
+        let names = ["a.hdd/DiskDescriptor.xml", "b.hdd/DiskDescriptor.xml"]
+        #expect(survey.disk.file == "Windows.hdd/DiskDescriptor.xml" && survey.otherDisks.isEmpty)
+        #expect(
+            survey.leftBehind.contains(
+                .otherDisks(
+                    OtherDisksBehind(
+                        names, problems: [names[0]: .encrypted, names[1]: .unsupported(.splitStorage)]))))
+        #expect(try survey.checked() == survey)
     }
 
     @Test func disksPastFifteenStayBehind() throws {
@@ -545,7 +719,7 @@ import Testing
         let survey = try folder.survey().survey
         #expect(survey.system == .linux && survey.disk.file == "Disk.img")
         #expect(survey.otherDisks.count == ImportSurvey.mostOtherDisks)
-        #expect(survey.leftBehind.contains(.otherDisks([names[15]])))
+        #expect(survey.leftBehind.contains(.otherDisks(OtherDisksBehind([names[15]]))))
     }
 
     @Test func aChosenDiskBringsNoOtherDisk() throws {

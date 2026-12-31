@@ -29,6 +29,8 @@ struct DiskDescriptorXML: Equatable {
     var blockSize: UInt32
     // Top first.
     var chain: [Image]
+    // Every image's, in the chain or not.
+    var files: [String]
     var encrypted: Bool
 
     init(_ data: Data) throws(ImportProblem) {
@@ -101,6 +103,7 @@ struct DiskDescriptorXML: Equatable {
         size = sectors * 512
         self.blockSize = blockSize
         self.chain = chain
+        files = images.values.map(\.file)
         encrypted = reader.encrypted
     }
 

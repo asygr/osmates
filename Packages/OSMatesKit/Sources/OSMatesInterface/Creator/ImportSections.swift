@@ -54,7 +54,11 @@ struct ImportRows: View {
                     ExplanationView(refusal)
                         .accessibilityIdentifier("creator.import.refusal")
                 } else {
-                    FormDetail(String(localized: "Its folder, or one of its disk files.", bundle: .module))
+                    FormDetail(
+                        String(
+                            localized:
+                                "A .pvm, .vmwarevm or .utm machine, another app’s machine folder, or one of its disk files.",
+                            bundle: .module))
                 }
             }
         } label: {
@@ -131,7 +135,7 @@ struct ImportNotes: View {
                 }
                 ForEach(creator.importPreparationNotes, id: \.self) { note in
                     switch note {
-                    case .controller, .initramfs:
+                    case .controller, .unknownController, .initramfs:
                         ProblemLabel(note.text(in: .app), severity: .warning)
                             .accessibilityIdentifier("creator.import.controller")
                     case .bitLocker:

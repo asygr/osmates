@@ -237,6 +237,38 @@ import Testing
         }
     }
 
+    // A copy that stopped early leaves a flat file shorter than its descriptor says, with or without an offset.
+    @Test(arguments: [0, 8]) func aFlatFileShorterThanItsExtentIsRefused(offset: Int) throws {
+        let disk = ImportFixtures.patterned()
+        let folder = try ImportTestFolder()
+        try folder.write(
+            "disk.vmdk",
+            ImportFixtures.descriptorText(
+                capacity: disk.count / 512, type: "FLAT", file: "disk-flat.vmdk", createType: "monolithicFlat",
+                extents: ["RW \(disk.count / 512) FLAT \"disk-flat.vmdk\" \(offset)"]))
+        let whole = Data(count: offset * 512) + disk
+        try folder.write("disk-flat.vmdk", whole)
+        #expect(try VMDKDisk(top: "disk.vmdk", files: folder.named()).contents() == disk)
+        try folder.write("disk-flat.vmdk", whole.dropLast(512))
+        #expect(throws: ImportProblem.malformed(.extentSizes)) {
+            try VMDKDisk(top: "disk.vmdk", files: folder.named())
+        }
+    }
+
+    @Test(arguments: ["FLAT", "SPARSE"]) func anExtentOutsideTheFolderSaysSo(type: String) throws {
+        let folder = try ImportTestFolder()
+        for file in ["/Volumes/Elsewhere/disk-1.vmdk", "../Elsewhere/disk-1.vmdk"] {
+            try folder.write(
+                "disk.vmdk",
+                ImportFixtures.descriptorText(
+                    capacity: 4096, type: type, file: file,
+                    createType: type == "FLAT" ? "monolithicFlat" : "twoGbMaxExtentSparse"))
+            #expect(throws: ImportProblem.outsideFolder(file: "disk-1.vmdk")) {
+                try VMDKDisk(top: "disk.vmdk", files: folder.named())
+            }
+        }
+    }
+
     @Test func aMissingExtentIsAMissingFile() throws {
         let folder = try ImportTestFolder()
         let (descriptor, _) = ImportFixtures.flatVMDK(ImportFixtures.patterned(), flatName: "disk-flat.vmdk")

@@ -43,7 +43,9 @@ import Testing
             .nothingStarts(file: nil), .nothingStarts(file: "d.img"), .x86System(.windows), .x86System(.linux),
             .linuxBootEntryOnly, .macOSFilesMissing, .hardwareModelUnsupported, .unsupported(.seSparse),
             .unsupported(.layeredImage), .unsupported(.kernelBoot), .unsupported(.asifAlone), .malformed(.grainTable),
-            .malformed(.macPlatform), .malformed(.auxiliaryStorage), .tooLarge(4 << 40),
+            .malformed(.macPlatform), .malformed(.auxiliaryStorage), .malformed(.unreadable), .unsupported(.sectorSize),
+            .unsupported(.olderSettings), .unsupported(.splitStorage), .unsupported(.paddedImage),
+            .tooLarge(4 << 40),
             .changedWhileRead(file: "d.vmdk"), .librarySource, .identityInUse(machine: "win11"), .systemUUIDUnknown,
             .tooManyFiles(2000), .otherMachine,
         ]
@@ -67,6 +69,11 @@ import Testing
         #expect(suggestion(.kernelBoot).contains("UEFI"))
         #expect(suggestion(.asifAlone).contains("diskutil image create from --format RAW <file> disk.img"))
         #expect(suggestion(.vhdx).contains("qemu-img convert"))
+        #expect(suggestion(.splitStorage).hasPrefix("In its app, turn off “Split the disk image into 2 GB files”"))
+        #expect(!suggestion(.splitStorage).contains("qemu-img"))
+        #expect(ImportProblem.unsupported(.paddedImage).explanation.suggestion == nil)
+        #expect(suggestion(.olderSettings).contains("current UTM"))
+        #expect(suggestion(.sectorSize).contains("512-byte sectors"))
         #expect(ImportProblem.x86System(.linux).explanation.description.contains("BOOTX64.EFI"))
         #expect(ImportProblem.linuxBootEntryOnly.explanation.description.contains("--force-extra-removable"))
     }
@@ -107,6 +114,21 @@ import Testing
         var estimate = survey
         estimate.disk.estimate = (estimate.disk.virtualSize ?? 0) + 1
         #expect(throws: ImportProblem.malformed(.survey)) { try estimate.checked() }
+    }
+
+    // Said in the check and the form, before anything is copied, and never as certain (ADR-0117 point 14).
+    @Test func aWindowsDiskOnAnUnknownControllerIsWarnedAbout() {
+        var survey = ImportSurvey.sample()
+        #expect(survey.preparationNotes == [.bitLocker])
+        survey.disk.controller = .sata
+        #expect(survey.preparationNotes == [.controller, .bitLocker])
+        survey.disk.controller = nil
+        #expect(survey.preparationNotes == [.unknownController, .bitLocker])
+        #expect(
+            survey.preparationNotes[0].text
+                == "OSMates can't tell which controller its disk is on in its app. Unless it is NVMe, Windows may not "
+                + "start here without the preparation.")
+        #expect(ImportSurvey.macOSSample().preparationNotes.isEmpty)
     }
 
     // ADR-0147 points 1, 4, 5 and 7: a boot only with its system, a size missing only for ASIF, a digest only for
@@ -181,6 +203,46 @@ import Testing
         #expect(LeftBehind.listed(record.leftBehindLines).first == "Stays behind:")
         #expect(LeftBehind.listed([]).isEmpty)
         #expect(ImportRecord(survey, identity: .new).line.contains("a new PC"))
+    }
+}
+
+// Other disks that stay behind, each with why it does not read (ADR-0147 point 7).
+@Suite struct OtherDisksBehindTests {
+    static let behind = LeftBehind.otherDisks(
+        OtherDisksBehind(
+            ["a.vmdk", "b.vmdk", "c.vmdk", "d.vmdk"],
+            problems: ["b.vmdk": .encrypted, "c.vmdk": .stillOpen(file: "c.vmdk")], notInFolder: 1))
+
+    @Test func eachDiskSaysWhyItStays() {
+        #expect(
+            LeftBehind.lines([Self.behind], system: .linux, bitLocker: false) == [
+                "Other disks: a.vmdk, d.vmdk.", "The disk b.vmdk: Its app encrypts the machine's disk.",
+                "c.vmdk is still open in its app.", "1 disk in its settings that isn't in its folder.",
+            ])
+        #expect(
+            LeftBehind.lines([.otherDisks(OtherDisksBehind([], notInFolder: 2))], system: .linux, bitLocker: false)
+                == ["2 disks in its settings that aren't in its folder."])
+    }
+
+    // A machine's file keeps the cause, which the app words in the person's language; the API's JSON has its English.
+    @Test func theCauseIsSavedAndItsEnglishPublished() throws {
+        let saved = try JSONEncoder().encode(Self.behind)
+        #expect(try JSONDecoder().decode(LeftBehind.self, from: saved) == Self.behind)
+        let encoder = JSONEncoder()
+        encoder.userInfo[Explanation.formKey] = true
+        let published = try JSONSerialization.jsonObject(with: encoder.encode(Self.behind)) as? [String: [String: Any]]
+        #expect(
+            published?["otherDisks"]?["problems"] as? [String: String] == [
+                "b.vmdk": "Its app encrypts the machine's disk.", "c.vmdk": "c.vmdk is still open in its app.",
+            ])
+    }
+
+    // 0.10.1 wrote names alone, and a later version may write a cause this one doesn't know.
+    @Test func readsAMachineOfAnotherVersion() throws {
+        let earlier = Data(#"{"otherDisks":{"names":["a.vmdk"]}}"#.utf8)
+        #expect(try JSONDecoder().decode(LeftBehind.self, from: earlier) == .otherDisks(OtherDisksBehind(["a.vmdk"])))
+        let later = Data(#"{"otherDisks":{"names":["a.vmdk"],"problems":{"a.vmdk":{"aLaterCause":{}}}}}"#.utf8)
+        #expect(try JSONDecoder().decode(LeftBehind.self, from: later) == .otherDisks(OtherDisksBehind(["a.vmdk"])))
     }
 }
 

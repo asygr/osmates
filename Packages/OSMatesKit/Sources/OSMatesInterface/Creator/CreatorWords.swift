@@ -198,7 +198,8 @@ public enum CreatorWords {
                 localized: "You install it in its window, and its installer makes the account.", bundle: .module)
         case (.otherApp, _):
             return String(
-                localized: "OSMates copies a machine that another Mac app made, and leaves the original as it is.",
+                localized:
+                    "OSMates copies a machine from Parallels Desktop, VMware Fusion, UTM or another Mac app, and leaves the original as it is.",
                 bundle: .module)
         }
     }

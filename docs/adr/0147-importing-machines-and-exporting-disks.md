@@ -36,7 +36,8 @@ built on it.
      containers are not read;
    - ADR-0090 point 8's arm64 removable-media loader: Linux on Virtualization.framework.
 
-   Anything else is `nothingStarts`. An ASIF disk is not read before its conversion: its system comes from its
+   A damaged partition table, one laid out for 4096-byte sectors and a read that fails are refused as such; anything
+   else is `nothingStarts`. An ASIF disk is not read before its conversion: its system comes from its
    settings (point 4), and the conversion runs that system's check on the RAW before the import goes on. An ASIF disk
    without such settings is refused. The request names `import`; `osmatesd` takes the template of the system found,
    `windows-import`, `linux-import` or `macos-import`, whose defaults and limits apply. A Linux disk handed alone opens
@@ -111,7 +112,7 @@ built on it.
      which only an exclusive lock refuses. QEMU's lock is a read lock on single bytes from byte 100 on, which a shared
      `flock` never meets. An app whose running machine holds no lock is not seen.
    - A `*.vzvmsave` or `*.vmss` entry, or `Data/vmstate` in a config.plist bundle whose Backend is Apple, is
-     `suspended`, beside ADR-0117's checkpoint. Below depth 2 the client's walk of a chosen folder lists those names
+     `suspended`, beside ADR-0117's checkpoint and `.sav`. Below depth 2 the client's walk of a chosen folder lists those names
      alone, to depth 4 and over at most 4,096 names, and hands none of them.
    - A disk with snapshot layers beside it, `<image>.<name>.asif`, RAW or ASIF alike, is refused: its current state is
      in the layers, which neither diskutil nor DiskImageKit reads as blocks.
@@ -119,9 +120,12 @@ built on it.
    - They are the settings' other disk devices; the other `.hdd` folders; or, when the person chose a folder whose
      settings name no devices, its other disk files at the top and in `Data/`. A chosen disk file brings none.
    - The machine's disk is the settings' first that starts a system, as ADR-0117 picks it; the others come along
-     whatever they contain. Among loose disks, two that start a system are `severalSystemDisks`.
-   - Each goes through the same readers and state rules. One that does not read stays behind, listed, as do those past
-     15 and all of them when the person leaves them out.
+     whatever they contain. A disk the settings name before it that is not in the folder or does not read refuses the
+     import, since it may be the machine's. Among loose disks, two that start a system are `severalSystemDisks`.
+   - Each goes through the same readers and state rules. One that does not read stays behind, listed with its reason,
+     as do, without one, those past 15 and all of them when the person leaves them out. Disks the settings name that
+     the folder does not hold are counted, since names come only from the handed entries. The machine's file keeps the
+     reason itself, and the API's JSON its English ([ADR-0275](0275-failures-carry-their-cause.md)).
    - They become `disk-2.img` and on, in the settings' order, attached after the root disk and before any disc. On the
      engine each is an NVMe controller; on Virtualization.framework each takes the root disk's bus.
    - Room counts every disk, and a resume compares every disk's format and size.
@@ -160,8 +164,9 @@ built on it.
    - `nothingStarts(file:)` replaces `notWindows`; `x86System(_:)` replaces `x64Windows`; `severalSystemDisks`
      replaces `severalWindowsDisks`;
    - new: `linuxBootEntryOnly`, `macOSFilesMissing`, `hardwareModelUnsupported`;
-   - `unsupported` adds `layeredImage`, `kernelBoot` and `asifAlone` with their own suggestions; `malformed` adds
-     `macPlatform` and `auxiliaryStorage`; ASIF is read.
+   - `unsupported` adds `layeredImage`, `kernelBoot`, `asifAlone`, `sectorSize` and `olderSettings`, a config.plist
+     that names no backend and keeps its disks in `Images/`, with their own suggestions; `malformed` adds
+     `macPlatform`, `auxiliaryStorage` and `unreadable`; ASIF is read.
 
    A system UUID for a Linux or macOS import is `identityNotForSystem`. `ServiceError.exportRefused` takes
    `DiskExportProblem`: running, into the library, too large for its volume, or a disk the machine does not have. A

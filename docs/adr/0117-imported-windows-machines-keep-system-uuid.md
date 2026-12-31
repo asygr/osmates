@@ -67,10 +67,12 @@ OSMates' agent answers. The agent needs only Windows' own USB serial driver.
      - plain, zeroed and deflate-compressed grains, with the grain directory in the header or at the end, where the
        footer marker's value is not checked, as QEMU does not;
      - delta chains.
-   - `.hdd` folders: one Storage, expanding and plain images, the chain from TopGUID or the predefined top.
+   - `.hdd` folders: one Storage, expanding and plain images, each at a path relative to its folder or an absolute one
+     inside the chosen folder, the chain from TopGUID or the predefined top.
    - qcow2 through ADR-0090's reader, and RAW.
    - Refused with the reason: seSparse, vmfsSparse, raw device maps, NOACCESS extents, split `.hdd` storage,
-     padding, VHD, VHDX, VDI, and ADR-0090's qcow2 refusals.
+     padding, 4096-byte sectors, VHD, VHDX, VDI, and ADR-0090's qcow2 refusals. Only what `qemu-img` converts is told
+     to go through it.
 3. **Settings, read for three things only:** the identity, the processors and memory, and which disk state is
    current.
    - A partly encrypted VMX file gives only its plaintext keys, and OSMates never decrypts the rest.
@@ -82,7 +84,8 @@ OSMates' agent answers. The agent needs only Windows' own USB serial driver.
      path, the chosen file, and descriptors for the files the importer reads, at most 1,024. Both ends raise the open
      file limit to 8,192 first. A Finder alias or a link the person dropped is followed first, as ADR-0122's drop and
      the open panel do; none inside the folder is.
-   - A chosen disk is the disk imported; the files beside it only resolve its pieces and parents.
+   - A chosen disk is the disk imported; the files beside it only resolve its pieces and parents. A chosen image that
+     the `DiskDescriptor.xml` beside it names stands for that disk, in its current state.
    - The path the person approves for an agent comes from the descriptors, not from the client's words. An ISO or a
      disk image handed alone is the file its descriptor is, whatever name a link gave it.
    - A file whose size or modification time changed by the end is refused.
@@ -102,18 +105,19 @@ OSMates' agent answers. The agent needs only Windows' own USB serial driver.
      counts the parents a monolithic sparse file names in the descriptor it embeds. Branching snapshots without
      either are refused.
    - A lock folder, an unclean sparse extent or an expanding image in use is "still open".
-   - A suspend state file is "suspended".
+   - A suspend state file is "suspended". Beside a `.hdd` folder that is a `.sav` at the chosen folder's top; one
+     further down is a snapshot's and stays behind. A `.mem` says nothing, since a running machine writes one too.
    - A qcow2 saved state is reported, since kept states look the same.
    - A VMDK whose descriptor carries encryption keys is read only when its data holds a valid GPT with the Windows
      Boot Manager. Otherwise it is "encrypted", as are encrypted `.hdd` images and qcow2.
 7. **Bounds.** As ADR-0090's:
    - descriptors and settings files at most 64 KiB and 1 MiB;
-   - at most 1,024 extents; chains at most 32 and 256 deep;
+   - at most 1,024 extents; chains at most 32 and 256 deep, whose top is looked for in headers and descriptors alone;
    - a grain directory, block table or L1 table at most 32 MiB, and those of one import's disks at most 256 MiB
      together, counted at each time a file is named;
    - allocated ranges walked in order and never held together, since tables can name one place many times;
    - disks at most 2 TiB and a multiple of 512;
-   - every table and grain inside its file; a flat extent's offset and length below 2^64;
+   - every table, grain and flat extent inside its file;
    - a compressed grain checked by its marker, its zlib header, its length and its Adler-32;
    - XML in UTF-8 only, a DOCTYPE or any declaration refused, the root's name not read;
    - arithmetic reports overflow.
@@ -179,7 +183,9 @@ OSMates' agent answers. The agent needs only Windows' own USB serial driver.
       - what stays behind: the TPM with Windows Hello, passkeys and work or school keys; BitLocker's recovery key
         unless BitLocker was suspended; the firmware's settings; the other app's snapshots, saved states, other
         disks, tools and shares;
-      - the preparation.
+      - the preparation, and for Windows whether its disk's controller there makes it necessary. When the settings
+        don't say, or OSMates doesn't read them, it says only that Windows may not start without it.
+        `osmates vm import` says that before it copies too.
     - After it:
       - the job's result says the disk was converted, from what, whether Windows sees the same PC, and what stayed
         behind; the ready notification says the disk was converted;
@@ -215,7 +221,7 @@ OSMates' agent answers. The agent needs only Windows' own USB serial driver.
 - Activation may still be lost: everything else Windows sees is new. The guide has Microsoft's path.
 - Without the preparation:
   - BitLocker asks for its recovery key;
-  - a Windows that booted from SATA may stop with 0x7B;
+  - a Windows whose disk was not on NVMe may stop with 0x7B;
   - the person signs in once to install the agent from the disc, which a Microsoft account with Windows Hello sign-in
     only cannot do without the network.
 - The PIN, passkeys and other TPM-held keys are gone.

@@ -295,11 +295,12 @@ extension MachineLibrary {
         if !survey.otherDisks.isEmpty, otherDisks.isEmpty {
             let names = survey.otherDisks.map(\.file)
             if let index = leftBehind.firstIndex(where: { if case .otherDisks = $0 { true } else { false } }),
-                case .otherDisks(let unread) = leftBehind[index]
+                case .otherDisks(var disks) = leftBehind[index]
             {
-                leftBehind[index] = .otherDisks(names + unread)
+                disks.names = names + disks.names
+                leftBehind[index] = .otherDisks(disks)
             } else {
-                leftBehind.append(.otherDisks(names))
+                leftBehind.append(.otherDisks(OtherDisksBehind(names)))
             }
         }
         var record = ImportRecord(survey, identity: identity)

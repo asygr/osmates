@@ -7,7 +7,7 @@ import OSMatesDomain
 // storage, and its drives' NVMe and read-only flags (ADR-0147 point 4).
 struct MachinePlist: Equatable {
     struct Drive: Equatable {
-        // Nil for a drive outside the bundle.
+        // Nil for a drive outside the bundle, which is a disk only when it names a writable file.
         var imageName: String?
         var isDisk: Bool
         var controller: ImportController?
@@ -95,11 +95,13 @@ struct MachinePlist: Equatable {
             guard let drive = item as? [String: Any] else { return nil }
             let imageName = (drive["ImageName"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             if apple {
-                // A read-only drive with an image is installer media; one without lies outside the bundle.
+                // A read-only drive with an image is installer media; one without lies outside the bundle. Older
+                // versions kept a bookmark of that file here, and without one the drive may be empty.
                 let readOnly = drive["ReadOnly"] as? Bool ?? (imageName == nil)
                 let nvme = drive["Nvme"] as? Bool ?? false
                 return Drive(
-                    imageName: imageName, isDisk: imageName != nil && !readOnly, controller: nvme ? .nvme : .virtio)
+                    imageName: imageName, isDisk: !readOnly && (imageName != nil || drive["Bookmark"] is Data),
+                    controller: nvme ? .nvme : .virtio)
             }
             guard let imageName else { return nil }
             let type = drive["ImageType"] as? String
