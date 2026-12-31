@@ -157,9 +157,8 @@ struct NetworkBinder {
         return VirtualizationEngine.NetworkBinding(
             attachment: first.attachment, retainedObject: first,
             reattach: { [self] in
-                guard let made = try? await helperPort(for: attachment, addresses: addresses),
-                    let parts = try? Self.relayParts(made, network: nil)
-                else { return nil }
+                let parts = try Self.relayParts(
+                    try await helperPort(for: attachment, addresses: addresses), network: nil)
                 return (parts.attachment, parts)
             }, cyclesOnRestore: true)
     }
@@ -197,12 +196,8 @@ struct NetworkBinder {
         return VirtualizationEngine.NetworkBinding(
             attachment: first.attachment, retainedObject: first,
             reattach: {
-                guard
-                    let parts = try? await Self.relayParts(
-                        on: network, for: attachment, filter: filter, hostAddresses: hostAddresses)
-                else {
-                    return nil
-                }
+                let parts = try await Self.relayParts(
+                    on: network, for: attachment, filter: filter, hostAddresses: hostAddresses)
                 return (parts.attachment, parts)
             }, cyclesOnRestore: true)
     }

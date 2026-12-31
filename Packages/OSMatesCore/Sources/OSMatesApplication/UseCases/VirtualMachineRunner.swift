@@ -827,20 +827,18 @@ public actor VirtualMachineRunner {
                     log("The detached network's attachment ended: \(reason)")
                 case .networkLost(let reason):
                     let isAtStart = guestNow - started < timing.startNetworkWindow
-                    let reason = await lostNetworkReason(reason, since: started)
-                    let lost = "Network connection lost: \(reason)"
-                    if let pauseReason {
-                        await report(.paused, detail: FailureReason("\(pauseReason.description). \(lost)"))
-                    } else {
-                        await report(.running, detail: FailureReason(lost))
-                    }
-                    await setNetwork(.lost(reason: reason))
+                    await reportLostNetwork(await lostNetworkReason(reason, since: started))
                     // The framework drops an attachment as the Mac's network changes; the join checks the guest after.
                     if isAtStart {
                         startReadinessCheck()
                     } else {
                         joinNetwork(because: .attachmentDropped)
                     }
+                case .networkNotAttached(let reason) where isEgressDetached:
+                    log("The detached network got no attachment: \(reason)")
+                case .networkNotAttached(let reason):
+                    await reportLostNetwork(reason)
+                    joinNetwork(because: .attachmentDropped)
                 case .displayChanged(let display):
                     publish { $0.display = display }
                     if takesRestoredDisplay {
@@ -935,6 +933,16 @@ public actor VirtualMachineRunner {
         await report(
             .failed, detail: failure.map { .start($0) } ?? FailureReason(error), startFailure: failure,
             endsWorker: isStillRunning)
+    }
+
+    private func reportLostNetwork(_ reason: FailureReason) async {
+        let lost = "Network connection lost: \(reason)"
+        if let pauseReason {
+            await report(.paused, detail: FailureReason("\(pauseReason.description). \(lost)"))
+        } else {
+            await report(.running, detail: FailureReason(lost))
+        }
+        await setNetwork(.lost(reason: reason))
     }
 
     // A NAT network's attachment the framework disconnects as the machine starts leaves it running without one, and

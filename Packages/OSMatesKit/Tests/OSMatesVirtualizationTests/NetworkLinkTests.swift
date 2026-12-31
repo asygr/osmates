@@ -43,9 +43,9 @@ struct NetworkLinkTests {
     }
 
     func link(_ device: Device, network: String = "first", cycles: Bool = true) -> NetworkLink<Attachment> {
-        NetworkLink(binding: Self.binding(network, cycles: cycles, for: device), retained: nil, clock: clock) {
-            device.assigned.append($0)
-        }
+        NetworkLink(
+            binding: Self.binding(network, cycles: cycles, for: device), retained: nil, clock: clock, failed: { _ in },
+            assign: { device.assigned.append($0) })
     }
 
     static let interval = Duration.milliseconds(50)
@@ -153,6 +153,57 @@ struct NetworkLinkTests {
         #expect(attached.count == 1)
     }
 
+    // A network that refuses its first new attachment, as vmnet can refuse an interface.
+    @MainActor final class Refusing {
+        struct Refusal: Error {}
+
+        var failures = 0
+        var made = 0
+
+        func link(_ device: Device, clock: ManualClock) -> NetworkLink<Attachment> {
+            NetworkLink(
+                binding: NetworkLink<Attachment>.Binding(
+                    make: { [self] in
+                        made += 1
+                        guard made > 1 else { throw Refusal() }
+                        return (Attachment(network: "first", number: made), nil)
+                    }, cyclesOnRestore: true),
+                retained: nil, clock: clock, failed: { [self] _ in failures += 1 },
+                assign: { device.assigned.append($0) })
+        }
+    }
+
+    @Test func aCycleThatGetsNoAttachmentSaysSo() async throws {
+        let device = Device()
+        let network = Refusing()
+        let link = network.link(device, clock: clock)
+        link.cycle(after: Self.interval)
+        try await eventually { clock.sleepers == 1 }
+        clock.advance(by: Self.interval)
+        try await eventually { network.failures == 1 }
+        #expect(device.current == nil)
+        link.cycle(after: .zero)
+        try await eventually { device.current != nil }
+        #expect(network.failures == 1)
+    }
+
+    @Test func anAttachThatGetsNoAttachmentSaysSoUnlessTheRunDetachedMeanwhile() async throws {
+        let device = Device()
+        let network = Refusing()
+        let link = network.link(device, clock: clock)
+        link.detach()
+        await link.attach()
+        #expect(network.failures == 1 && device.current == nil)
+
+        let detached = Refusing()
+        let cycled = detached.link(device, clock: clock)
+        cycled.cycle(after: Self.interval)
+        try await eventually { clock.sleepers == 1 }
+        cycled.detach()
+        clock.advance(by: Self.interval)
+        #expect(detached.failures == 0)
+    }
+
     @Test func aDeliberateDetachIsNotNetworkLost() async {
         let device = Device()
         let link = link(device)
@@ -227,9 +278,9 @@ struct NetworkLinkTests {
         do {
             let keeper = Keeper("first", current: current)
             first = keeper
-            link = NetworkLink(binding: Self.binding("first"), retained: keeper, clock: clock) {
-                device.assigned.append($0)
-            }
+            link = NetworkLink(
+                binding: Self.binding("first"), retained: keeper, clock: clock, failed: { _ in },
+                assign: { device.assigned.append($0) })
         }
         #expect(current.name == "first" && first != nil, "the configuration's attachment is the device's")
         link?.cycle(after: Self.interval)
@@ -255,9 +306,9 @@ struct NetworkLinkTests {
         let device = Device()
         let current = Current()
         let makes = HeldMakes()
-        let link = NetworkLink(binding: makes.binding(current: current), retained: nil, clock: clock) {
-            device.assigned.append($0)
-        }
+        let link = NetworkLink(
+            binding: makes.binding(current: current), retained: nil, clock: clock, failed: { _ in },
+            assign: { device.assigned.append($0) })
         link.cycle(after: .zero)
         try await eventually { !makes.waiting.isEmpty }
         #expect(makes.waiting.count == 1, "the cycle's make waits")
@@ -277,9 +328,9 @@ struct NetworkLinkTests {
         let current = Current()
         let makes = HeldMakes()
         let joining = Device()
-        let link = NetworkLink(binding: makes.binding(current: current), retained: nil, clock: clock) {
-            joining.assigned.append($0)
-        }
+        let link = NetworkLink(
+            binding: makes.binding(current: current), retained: nil, clock: clock, failed: { _ in },
+            assign: { joining.assigned.append($0) })
         let rejoin = Task {
             await link.rejoin(
                 makes.binding(current: current),
@@ -294,9 +345,9 @@ struct NetworkLinkTests {
         #expect(joining.current == nil)
 
         let cycling = Device()
-        let cycled = NetworkLink(binding: makes.binding(current: current), retained: nil, clock: clock) {
-            cycling.assigned.append($0)
-        }
+        let cycled = NetworkLink(
+            binding: makes.binding(current: current), retained: nil, clock: clock, failed: { _ in },
+            assign: { cycling.assigned.append($0) })
         cycled.cycle(after: .zero)
         try await eventually { !makes.waiting.isEmpty }
         cycled.end()

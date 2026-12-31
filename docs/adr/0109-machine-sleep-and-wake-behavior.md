@@ -101,7 +101,8 @@ Sleep and assertions:
    address, no name service or no internet, in two checks 10 seconds apart, joins its network again, once per wake, when
    the Mac's own path has been usable for 10 seconds (Network.framework's path monitor, behind the `HostInternetPath`
    port; at most 2 minutes of waiting for it) through a route that is not a tunnel. So does a guest whose attachment
-   Virtualization.framework drops after the start window, once the guest runs and at most once a minute. The join and
+   Virtualization.framework drops after the start window, or that a restore's link cycle or a change to open got no
+   attachment for, once the guest runs and at most once a minute. The join and
    ADR-0010's move after a restart of osmatesd are one task, one join at a time, each taking the assignment's lease when
    it runs: the link goes down for 2 seconds and the guest renews its address. The details say "The network did not come
    back after the Mac woke (<verdict>); joining it again." and "Joined the network again."

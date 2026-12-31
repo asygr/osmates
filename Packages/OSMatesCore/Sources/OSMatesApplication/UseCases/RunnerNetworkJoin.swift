@@ -6,7 +6,7 @@ enum NetworkJoin: Equatable, Sendable {
     case daemonRestarted
     // The guest had no internet after the Mac woke.
     case wake(GuestNetwork)
-    // Virtualization.framework dropped the attachment after the start window.
+    // Virtualization.framework dropped the attachment after the start window, or a cycle or an attach made none.
     case attachmentDropped
     // The Mac's internet route went into a tunnel, out of one or to another (ADR-0078 point 12, amended).
     case uplinkChanged(NetworkUplink)
