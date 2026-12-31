@@ -76,6 +76,28 @@ import Testing
         try folder.write("\(name)/disk.hds", ImportFixtures.expandingImage(disk))
     }
 
+    // Any image of a .hdd folder is its disk: the base alone is an older state, and the top alone holds only changes.
+    @Test func aChosenImageOfAnHDDFolderBringsItsCurrentState() throws {
+        let base = ImportFixtures.XMLImage(guid: "{11111111-2222-3333-4444-555555555555}", file: "base.hds")
+        let top = ImportFixtures.XMLImage(guid: ImportFixtures.topGUID, file: "top.hds", parent: base.guid)
+        var current = Self.windows
+        current.replaceSubrange(current.count - 65536..<current.count, with: Data(repeating: 0x77, count: 65536))
+        var changes = ImportFixtures.ExpandingOptions()
+        changes.clusters = [current.count / 65536 - 1]
+        let folder = try ImportTestFolder()
+        try folder.write(
+            "DiskDescriptor.xml", ImportFixtures.diskDescriptor(sectors: current.count / 512, images: [base, top]))
+        try folder.write("base.hds", ImportFixtures.expandingImage(Self.windows))
+        try folder.write("top.hds", ImportFixtures.expandingImage(current, changes))
+        for name in ["base.hds", "top.hds"] {
+            let found = try folder.survey(chosen: name)
+            #expect(found.survey.disk.file == "DiskDescriptor.xml" && found.survey.disk.snapshotsBelow == 1)
+            #expect(try found.disk.reader?.contents() == current, "\(name)")
+        }
+        try folder.write("other.hds", ImportFixtures.expandingImage(Self.windows))
+        #expect(try folder.survey(chosen: "other.hds").survey.disk.file == "other.hds")
+    }
+
     // The machine's own .sav is its suspend state; one of a snapshot stays behind, and a .mem says nothing.
     @Test func aSuspendedMachineOfAnHDDFolderIsRefused() throws {
         let folder = try ImportTestFolder()

@@ -160,9 +160,9 @@ enum MachineImportSurveyor {
         var candidates: [Candidate] = []
         // The settings name the disks in their order, the machine's first.
         var ordered = false
-        let chosenDisk = chosen.flatMap { name -> String? in
+        let chosenDisk = try chosen.flatMap { name throws(ImportProblem) -> String? in
             let lower = name.lowercased()
-            return lower.hasSuffix(".vmx") || name == MachinePlist.fileName ? nil : name
+            return lower.hasSuffix(".vmx") || name == MachinePlist.fileName ? nil : try disk(of: name, files)
         }
         if let plist {
             layout = .machinePlist
@@ -527,6 +527,14 @@ enum MachineImportSurveyor {
     // The DiskDescriptor.xml of each .hdd folder, at the top or one level down.
     private static func hddFolders(_ files: NamedFiles) -> [String] {
         files.entries.filter { ($0 as NSString).lastPathComponent == DiskDescriptorXML.fileName && files.has($0) }
+    }
+
+    // An image that the DiskDescriptor.xml beside it names is one layer of a disk, whose current state is the chain's.
+    private static func disk(of chosen: String, _ files: NamedFiles) throws(ImportProblem) -> String {
+        guard chosen.lowercased().hasSuffix(".hds"), files.has(DiskDescriptorXML.fileName) else { return chosen }
+        let descriptor = try DiskDescriptorXML(read(DiskDescriptorXML.fileName, files, .diskDescriptor))
+        let isLayer = descriptor.files.contains { files.resolve($0, from: DiskDescriptorXML.fileName) == chosen }
+        return isLayer ? DiskDescriptorXML.fileName : chosen
     }
 
     private static func folder(of entry: String) -> String {
