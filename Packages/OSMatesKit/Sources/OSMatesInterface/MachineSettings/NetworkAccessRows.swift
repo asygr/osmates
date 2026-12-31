@@ -153,6 +153,7 @@ private struct DestinationsTable: View {
             Task { await model.remove(model.selectedRules) }
         }
         .frame(minHeight: 120)
+        .accessibilityLabel(Text(MachineSettingsItem.allowedDestinations.title))
         .accessibilityIdentifier("settings.egress.rules")
     }
 }
