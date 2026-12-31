@@ -734,7 +734,7 @@ public enum ImportDetail: String, Codable, Hashable, Sendable {
     }
 
     // What to do about an unsupported disk.
-    var suggestion: String.LocalizationValue {
+    var suggestion: String.LocalizationValue? {
         switch self {
         case .layeredImage: "Delete its snapshots in its app so that its disk is one file, then import it again."
         case .kernelBoot:
@@ -744,6 +744,12 @@ public enum ImportDetail: String, Codable, Hashable, Sendable {
             Choose the machine's whole folder if it has a config.plist. Otherwise, convert the disk with \
             diskutil image create from --format RAW <file> disk.img, then import disk.img.
             """
+        case .splitStorage:
+            """
+            In its app, turn off “Split the disk image into 2 GB files” in the hard disk's settings, then import it \
+            again.
+            """
+        case .paddedImage: nil
         case .sectorSize: "Install the system on a disk with 512-byte sectors in its app, then import that machine."
         default: "Convert it with qemu-img convert -O raw <file> disk.raw, or to VMDK or qcow2 in its app."
         }

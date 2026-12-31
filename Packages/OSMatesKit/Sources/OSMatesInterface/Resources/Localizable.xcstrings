@@ -21494,6 +21494,16 @@
         }
       }
     },
+    "In its app, turn off “Split the disk image into 2 GB files” in the hard disk's settings, then import it again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trong ứng dụng cũ, hãy tắt “Split the disk image into 2 GB files” trong cài đặt của ổ đĩa cứng rồi nhập lại."
+          }
+        }
+      }
+    },
     "In its window, finish Setup Assistant, then install OSMates Agent from My Shared Files." : {
       "localizations" : {
         "vi" : {
