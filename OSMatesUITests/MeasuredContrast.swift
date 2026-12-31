@@ -52,12 +52,14 @@ struct MeasuredContrast {
             })
     }
 
-    // The background is the median; the text is as far from it as the farthest fiftieth, so a stray pixel is not one.
+    // The background is the median; the text is as far from it as the farthest fiftieth, so a stray pixel is not one,
+    // or in a wide row, which text fills less of, as the hundredth pixel.
     static func ratio(ofLuminances luminances: [Double]) -> Double? {
         guard luminances.count >= 50 else { return nil }
         let sorted = luminances.sorted()
         let background = sorted[sorted.count / 2]
-        let text = [sorted[sorted.count / 50], sorted[sorted.count - 1 - sorted.count / 50]]
+        let stray = min(sorted.count / 50, 100)
+        let text = [sorted[stray], sorted[sorted.count - 1 - stray]]
         return text.map { (max($0, background) + 0.05) / (min($0, background) + 0.05) }.max()
     }
 

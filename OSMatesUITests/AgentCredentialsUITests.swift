@@ -146,7 +146,7 @@ final class AgentCredentialsUITests: UITestCase {
         assertTheValueShowsNowhere()
         settings.typeKey("w", modifierFlags: .command)
 
-        let library = UITestSupport.library(of: app)
+        let library = UITestSupport.openAgents(app, section: "credentials")
         held.click()
         library.buttons["agents.credentials.revoke"].click()
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { (try? self.credentials())?.first?.grants.isEmpty == true })
