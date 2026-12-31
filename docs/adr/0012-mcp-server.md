@@ -94,3 +94,10 @@ It reads a finished task's result from `tasks/get`. Codex 0.167.0 still opens wi
 - [ADR-0241](0241-mcp-serves-the-agent-skill.md) adds the skills extension on 2026-12-08: `server/discover` declares
   it to every 2026-07-28 client, `initialize` only to a client that declared it, and the server answers
   `skills/list`, `skills/get` and `resources/read` of `skill://osmates/SKILL.md`.
+- Point 1 is confirmed on 2026-12-30. The Swift MCP SDK's 1.0.0 (2026-12-16) has 2026-07-28 and tasks, which the
+  2026-11-03 note waited for. A trial put it under `MCPServer` for initialize, discovery, tools, resources and skills,
+  without tasks, and added as many lines as it removed. The SDK cancels running calls when the input ends, frees a
+  cancelled request's id while its call still runs, and sets the handshake's version only once `initialize` is
+  answered, so the rules OSMates has for those, and the handoff to the next build, stay in code of our own beside it.
+  It would also bring `OSMatesCore`, which all five programs load, its first outside packages. Look again when a
+  release of the SDK covers those rules.

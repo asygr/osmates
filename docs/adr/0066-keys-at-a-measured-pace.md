@@ -14,9 +14,13 @@ random printable characters arrived as 946 to 983 characters, keys lost in runs 
 characters on the wrong side of Shift, both ways. Calls of 100 characters, and calls of 20 half a second apart, did the
 same. A 92-character string of letters, digits, `_`, `-` and `#` arrived exact 10 times of 10.
 
-The measurement found the cause: Notepad's spell checker, on by default. With it off, Notepad took every
-key at any pace measured, 1 ms included. With it on, no pace up to 30 ms was safe, and 1000 characters at 30 ms take
-about 77 seconds. Slower keys still help: from 4 to 134 keys lost of 1000 at 1 ms to 0 to 2 at 10 ms.
+Notepad drops them itself. It handles a space with a COM call, and COM's loop takes keys that arrive while the text box
+paints inside that call (ADR-0249). With its spell checker off, Notepad took every key at any pace measured, 1 ms
+included. With it on, the default, no pace up to 30 ms was safe, and 1000 characters at 30 ms take about 77 seconds.
+Slower keys still help: from 4 to 134 keys lost of 1000 at 1 ms to 0 to 2 at 10 ms. How many go depends on how long the
+paint takes. On 2026-12-30, on a Windows 11 clone with 3D on, `vm type` typed into a Notepad window of 3840 by 1934
+pixels between switches of the light and dark theme: a low-level hook saw all 1526 presses and their releases in order,
+20 ms apart, while Notepad's document missed letters in 3 of the first 12 phrases.
 
 Other readers have limits of their own:
 

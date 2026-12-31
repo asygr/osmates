@@ -276,6 +276,9 @@ extension VirtualMachineCommand {
                 keys types on the guest's layout at about 40 characters a second. paste puts the text on the guest's \
                 clipboard and presses the paste shortcut, which works with any layout and character.
 
+                An app that is busy can drop keys the guest gave it, as Notepad does in Windows 11 after a space. \
+                Use paste when every character must arrive.
+
                 keys refuses text it can't type before that part goes in. Parts typed before it stay typed.
 
                 Keyboard layouts in a machine: https://osmates.com/docs/keyboard
