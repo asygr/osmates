@@ -91,8 +91,9 @@ final class LibraryUITests: UITestCase {
         }
 
         let row = app.row(name)
-        // waitForExistence looks once a second.
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: rest(ofASecondSince: started)) { row.exists })
+        // Each look holds the app's main thread for a quarter of a second, which the row then waits for.
+        Thread.sleep(forTimeInterval: rest(ofASecondSince: started))
+        XCTAssertTrue(row.exists)
         // The row reads the creation's step after its name.
         let status = UITestSupport.status(ofRow: row)
         XCTAssertTrue(status.hasPrefix("Preparing") || status.hasPrefix("Downloading"), status)
