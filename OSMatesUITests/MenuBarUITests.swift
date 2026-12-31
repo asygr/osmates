@@ -60,8 +60,8 @@ final class MenuBarUITests: UITestCase {
     @MainActor
     private func closeMenu() {
         app.typeKey(.escape, modifierFlags: [])
-        // With the menu closed, Escape would answer a question's panel.
-        if UITestSupport.statusItem(of: app).menuItems.firstMatch.exists {
+        // An open submenu took it. With the menu closed, or on its way out, Escape would answer a question's panel.
+        if !UITestSupport.statusItem(of: app).menuItems.firstMatch.waitForNonExistence(timeout: 1) {
             app.typeKey(.escape, modifierFlags: [])
         }
     }

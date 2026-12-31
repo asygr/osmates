@@ -151,7 +151,7 @@ final class SnapshotBrowserUITests: UITestCase {
         let (_, list) = try snapshotsView()
         words("warm", in: list).click()
         words("clean", in: list).rightClick()
-        app.menuItems["Rename…"].click()
+        app.windows.menuItems["Rename…"].click()
 
         let sheet = app.sheets.firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 5))
