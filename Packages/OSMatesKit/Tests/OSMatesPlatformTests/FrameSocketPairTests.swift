@@ -131,6 +131,28 @@ struct FrameSocketPairTests {
         pair.stop()
     }
 
+    // vmnet calls again and again while frames wait unread, so a pump that reads has the link call no more.
+    @Test func theLinkCallsOnlyWhileThePumpWaits() async throws {
+        let pair = try FrameSocketPair()
+        let link = Link()
+        let heard = Mutex<[Bool]>([])
+        var observed = link.link
+        observed.read = { [read = observed.read] buffers in
+            let listens = link.handler.withLock { $0 } != nil
+            let lengths = read(buffers)
+            if !lengths.isEmpty { heard.withLock { $0.append(listens) } }
+            return lengths
+        }
+        pair.start(observed)
+        try await eventually { link.handler.withLock { $0 } != nil }
+        link.queue((0..<64).map { Self.frame($0) })
+        try await eventually { heard.withLock { $0.count } == 8 }
+        // The first read may still be the one that follows the pump's start to listen.
+        #expect(heard.withLock { $0.dropFirst() }.allSatisfy { !$0 })
+        try await eventually { link.handler.withLock { $0 } != nil }
+        pair.stop()
+    }
+
     @Test func stopWaitsForThePumps() throws {
         let pair = try FrameSocketPair()
         let link = Link()
