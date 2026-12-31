@@ -535,17 +535,20 @@ extension MachineCreatorModelTests {
         #expect(model.takes(dropped), "Open Instead")
     }
 
-    // The preparation's notes for the machine read: its disk on another controller than NVMe, and BitLocker.
+    // The preparation's notes for the machine read: its disk on another controller than NVMe or on one not known, and BitLocker.
     @Test func thePreparationNotesFollowTheSurvey() async throws {
         var sata = ImportSurvey.sample()
         sata.disk.controller = .sata
+        var unknown = ImportSurvey.sample()
+        unknown.disk.controller = nil
         var plain = ImportSurvey.sample()
         if case .windows(var boot)? = plain.boot {
             boot.bitLockerPartitions = []
             plain.boot = .windows(boot)
         }
         let cases: [(ImportSurvey, [ImportSurvey.PreparationNote])] = [
-            (.sample(), [.bitLocker]), (sata, [.controller, .bitLocker]), (plain, []),
+            (.sample(), [.bitLocker]), (sata, [.controller, .bitLocker]),
+            (unknown, [.unknownController, .bitLocker]), (plain, []),
         ]
         for (survey, notes) in cases {
             let library = MachineLibrary.fake(store: store, importer: FakeMachineImporter(survey))

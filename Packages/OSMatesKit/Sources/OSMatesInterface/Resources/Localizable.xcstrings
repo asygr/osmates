@@ -29332,6 +29332,16 @@
         }
       }
     },
+    "OSMates can't tell which controller its disk is on in its app. Unless it is NVMe, Windows may not start here without the preparation." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates không xác định được ổ đĩa của máy ảo dùng bộ điều khiển nào trong ứng dụng cũ. Nếu không phải NVMe, Windows có thể không khởi động được ở đây khi chưa chuẩn bị."
+          }
+        }
+      }
+    },
     "OSMates can’t reach its background service" : {
       "localizations" : {
         "vi" : {

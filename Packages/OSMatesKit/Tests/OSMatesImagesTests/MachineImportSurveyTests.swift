@@ -46,6 +46,17 @@ import Testing
         #expect(survey.uuidOrigin == .settingsPlist && survey.systemUUID != nil && survey.suggestedName == "Windows")
     }
 
+    @Test func anInterfaceTheSettingsNameAndOSMatesDoesNotKnowIsUnknown() throws {
+        let folder = try ImportTestFolder()
+        try folder.write("Data/disk.img", Self.plainWindows)
+        let interfaces: [(String, [ImportSurvey.PreparationNote])] = [("NVMe", []), ("USB", [.unknownController])]
+        for (interface, notes) in interfaces {
+            try folder.write(
+                "config.plist", ImportFixtures.machinePlist(drives: [.init("disk.img", interface: interface)]))
+            #expect(try folder.survey().survey.preparationNotes == notes, "\(interface)")
+        }
+    }
+
     // Its disk is sound: only its app's older layout keeps it from being found.
     @Test func aBundleFromBeforeItsAppsVersion4SaysToUpdateIt() throws {
         let folder = try ImportTestFolder()
@@ -65,6 +76,7 @@ import Testing
         let survey = try folder.survey().survey
         #expect(survey.layout == .hddFolder && survey.disk.format == .hddExpanding && survey.systemUUID == nil)
         #expect(survey.disk.file == "Windows.hdd/DiskDescriptor.xml")
+        #expect(survey.preparationNotes == [.unknownController, .bitLocker])
     }
 
     func hdd(_ folder: ImportTestFolder, named name: String = "Windows.hdd", _ disk: Data = windows) throws {
@@ -676,8 +688,10 @@ import Testing
     @Test func otherDisksStayBehindWithTheirReasons() throws {
         let folder = try ImportTestFolder()
         try hdd(folder)
-        let engine = "{AAAAAAAA-0000-0000-0000-000000000001}"
-        for (name, encryption, storages) in [("a.hdd", engine, 1), ("b.hdd", nil, 2)] {
+        let unread: [(String, encryption: String?, storages: Int)] = [
+            ("a.hdd", "{AAAAAAAA-0000-0000-0000-000000000001}", 1), ("b.hdd", nil, 2),
+        ]
+        for (name, encryption, storages) in unread {
             try folder.write(
                 "\(name)/DiskDescriptor.xml",
                 ImportFixtures.diskDescriptor(

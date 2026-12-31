@@ -742,6 +742,14 @@ extension VirtualMachineCommand {
                 machine.volume = volume
                 machine.installationFileName = source.name
                 request = .createMachine(machine)
+                // Whether the machine may start here is said before its disk is copied. What stays behind, BitLocker's
+                // key too, comes with the result.
+                if !output.json {
+                    let notes = try await service.surveyImport(source).preparationNotes
+                    for note in notes where note != .bitLocker {
+                        printError("osmates: \(note.text)")
+                    }
+                }
             }
             let job = try await service.startJob(request, media: source)
             // osmatesd holds its own descriptors now.

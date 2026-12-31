@@ -135,7 +135,7 @@ struct ImportNotes: View {
                 }
                 ForEach(creator.importPreparationNotes, id: \.self) { note in
                     switch note {
-                    case .controller, .initramfs:
+                    case .controller, .unknownController, .initramfs:
                         ProblemLabel(note.text(in: .app), severity: .warning)
                             .accessibilityIdentifier("creator.import.controller")
                     case .bitLocker:

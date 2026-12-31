@@ -559,6 +559,8 @@ public struct ImportSurvey: Codable, Hashable, Sendable {
     public enum PreparationNote: Hashable, Sendable {
         // Its disk is on another controller, so the preparation has the NVMe driver start at boot.
         case controller
+        // Its settings do not say which controller its disk is on, or OSMates does not read them.
+        case unknownController
         case bitLocker
         // A Linux disk on SATA, SCSI or IDE moves to virtio (ADR-0147 point 2).
         case initramfs(ImportController)
@@ -569,6 +571,12 @@ public struct ImportSurvey: Codable, Hashable, Sendable {
             switch self {
             case .controller:
                 words("Its disk is not on NVMe in its app: Windows starts here only after the preparation.")
+            case .unknownController:
+                words(
+                    """
+                    OSMates can't tell which controller its disk is on in its app. Unless it is NVMe, Windows may not \
+                    start here without the preparation.
+                    """)
             case .bitLocker: ImportSurvey.bitLockerText(in: words)
             case .initramfs(let controller):
                 words(
@@ -584,12 +592,17 @@ public struct ImportSurvey: Codable, Hashable, Sendable {
     public var preparationNotes: [PreparationNote] {
         switch system {
         case .windows:
-            (disk.controller?.needsPreparation == true ? [.controller] : []) + (bitLocker ? [.bitLocker] : [])
+            [controllerNote, bitLocker ? .bitLocker : nil].compactMap(\.self)
         case .linux:
             disk.controller.flatMap { $0.needsInitramfsNote ? [.initramfs($0)] : nil } ?? []
         case .macOS, .freeBSD, .android:
             []
         }
+    }
+
+    private var controllerNote: PreparationNote? {
+        guard let controller = disk.controller else { return .unknownController }
+        return controller.needsPreparation ? .controller : nil
     }
 
     // A suspended machine's memory as its app saves it, wherever it lies in the folder (ADR-0147 point 6).

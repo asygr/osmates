@@ -116,6 +116,21 @@ import Testing
         #expect(throws: ImportProblem.malformed(.survey)) { try estimate.checked() }
     }
 
+    // Said in the check and the form, before anything is copied, and never as certain (ADR-0117 point 14).
+    @Test func aWindowsDiskOnAnUnknownControllerIsWarnedAbout() {
+        var survey = ImportSurvey.sample()
+        #expect(survey.preparationNotes == [.bitLocker])
+        survey.disk.controller = .sata
+        #expect(survey.preparationNotes == [.controller, .bitLocker])
+        survey.disk.controller = nil
+        #expect(survey.preparationNotes == [.unknownController, .bitLocker])
+        #expect(
+            survey.preparationNotes[0].text
+                == "OSMates can't tell which controller its disk is on in its app. Unless it is NVMe, Windows may not "
+                + "start here without the preparation.")
+        #expect(ImportSurvey.macOSSample().preparationNotes.isEmpty)
+    }
+
     // ADR-0147 points 1, 4, 5 and 7: a boot only with its system, a size missing only for ASIF, a digest only for
     // macOS, a MAC address only for Linux, and at most 15 other disks.
     @Test func aSurveyOfEachSystemKeepsItsOwnFields() throws {

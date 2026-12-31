@@ -30,6 +30,14 @@ import Testing
         #expect(await store.configurations.isEmpty)
     }
 
+    @Test func theCheckWarnsOfAnUnknownController() async throws {
+        var survey = ImportSurvey.sample()
+        survey.disk.controller = nil
+        importer.setSurvey(survey)
+        let result = try await harness.callTool("vm_import", ["path": .string(disk.path), "check": true])
+        #expect(text(result).contains("\n" + ImportSurvey.PreparationNote.unknownController.text + "\n"))
+    }
+
     @Test func aDiskThatStaysBehindSaysWhy() async throws {
         var survey = ImportSurvey.sample()
         survey.leftBehind.append(.otherDisks(OtherDisksBehind(["data.vmdk"], problems: ["data.vmdk": .encrypted])))
