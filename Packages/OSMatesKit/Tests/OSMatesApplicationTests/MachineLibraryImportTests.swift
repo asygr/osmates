@@ -239,6 +239,32 @@ import Testing
         }
     }
 
+    // A drive that takes no write, or went away, is not told as files of the source that can't be read.
+    @Test(arguments: [true, false]) func aConversionThatCannotWriteNamesTheVolume(attached: Bool) async throws {
+        let drive = MachineVolume(id: "7A1B2C3D-0000-4000-8000-0000000000E7", name: "Samsung T7")
+        await store.addVolume(drive)
+        importer.refuseWrites(true)
+        var request = request(name: "drive")
+        request.volume = "Samsung T7"
+        let source = try source()
+        let creation = try await library.beginCreation(request, source: source)
+        importer.holdConversion(true)
+        let imported = Task { [library] in try await library.finishImport(creation, source: source) { _ in } }
+        try await eventually { !importer.conversions.isEmpty }
+        if !attached {
+            await store.detach(drive.id)
+        }
+        importer.holdConversion(false)
+
+        await #expect(
+            throws: ServiceError.volumeRefused(
+                attached
+                    ? .writeFailed(volume: "Samsung T7") : .volume(.notAttached, volume: "Samsung T7", format: nil))
+        ) {
+            _ = try await imported.value
+        }
+    }
+
     // A cancel during the disk's conversion ends the child and takes the staging bundle and the creation with it.
     @Test func cancellingTheJobEndsTheConversionAndDeletesTheStaging() async throws {
         let supervisor = VirtualMachineSupervisor(

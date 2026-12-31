@@ -348,6 +348,9 @@ extension MachineLibrary {
             let volume = try await libraryVolume(on: volume)
             throw ServiceError.insufficientSpace(
                 needed: exceeded.needed, available: exceeded.available, volume: volume.name, purpose: .creation)
+        } catch is ImportWriteFailed {
+            // A volume that went away is refused by this look at it.
+            throw ServiceError.volumeRefused(.writeFailed(volume: try await libraryVolume(on: volume).name))
         } catch {
             return try await examining { throw error }
         }

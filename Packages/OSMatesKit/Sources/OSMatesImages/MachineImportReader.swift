@@ -2,6 +2,7 @@ import Darwin
 import Foundation
 import OSMatesApplication
 import OSMatesDomain
+import os
 
 // Runs in `osmatesd --import-machine` with only the handed descriptors, from 3 on (ADR-0117, ADR-0147).
 public struct MachineImportReader: MachineImporter {
@@ -36,8 +37,11 @@ public struct MachineImportReader: MachineImporter {
         case roomExceeded(needed: UInt64, available: UInt64)
         // The parent names the volume of the folder it chose.
         case volumeFilled
+        case writeFailed
         case failed
     }
+
+    private static let logger = Logger(subsystem: "com.osmates.OSMates", category: "images")
 
     // MARK: - The parent
 
@@ -103,8 +107,11 @@ public struct MachineImportReader: MachineImporter {
         let ran = try await ImageChild.run(
             executable, arguments: [Self.argument] + arguments, stdin: encoded,
             descriptors: source.files.map(\.handle.fileDescriptor), name: "the machine's reader")
+        // The child's words stay in the log: they never reach a surface (ADR-0117).
+        if !ran.said.isEmpty {
+            Self.logger.error("\(ran.failure.prefix(1000), privacy: .public)")
+        }
         guard let line = ran.line, let decoded = try? JSONDecoder().decode(Outcome.self, from: line) else {
-            // What the child said stays out of the error: its words never reach a surface (ADR-0117).
             throw ImageError.importFailed(ran.ending)
         }
         return try Self.checked(decoded, sent: manifest).result()
@@ -176,7 +183,7 @@ public struct MachineImportReader: MachineImporter {
             case .tooManyFiles: return .refused(.malformed(.survey))
             default: return outcome
             }
-        case .roomExceeded, .volumeFilled, .failed:
+        case .roomExceeded, .volumeFilled, .writeFailed, .failed:
             return outcome
         }
     }
@@ -267,6 +274,9 @@ public struct MachineImportReader: MachineImporter {
             return .refused(.tooLarge(size))
         } catch {
             FileHandle.standardError.write(Data(String(describing: error).utf8))
+            if case ImageError.writeFailed = error { return .writeFailed }
+            // diskutil doesn't say which of its files failed: with the folder gone, it was the one it wrote.
+            if let output = value(of: "--output", in: arguments), access(output, W_OK) != 0 { return .writeFailed }
             return .failed
         }
     }
@@ -340,6 +350,7 @@ extension MachineImportReader.Outcome {
         case .surveyed, .converted, .volumeFilled: return self
         case .refused(let problem): throw problem
         case .roomExceeded(let needed, let available): throw ImportRoomExceeded(needed: needed, available: available)
+        case .writeFailed: throw ImportWriteFailed()
         case .failed: throw ImageError.importFailed("could not read the files")
         }
     }

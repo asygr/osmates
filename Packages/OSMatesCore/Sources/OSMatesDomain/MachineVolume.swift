@@ -165,6 +165,8 @@ public enum VolumeProblem: Error, Codable, Hashable, Sendable, Worded {
     // More than one attached volume has the name.
     case sameName(String)
     case temporary(machine: String)
+    // A machine's files could not be written there, for another reason than a full volume.
+    case writeFailed(volume: String)
 
     public var explanation: Explanation { explanation(in: .english) }
 
@@ -190,6 +192,10 @@ public enum VolumeProblem: Error, Codable, Hashable, Sendable, Worded {
                 suggestion: "Name the volume by its UUID, which the list of volumes shows.", kind: .wrongInput)
         case .temporary(let machine):
             words.explanation(problem: "\(machine) is temporary and stays where it was made.", kind: .wrongInput)
+        case .writeFailed(let volume):
+            words.explanation(
+                problem: "OSMates couldn't write to \(volume).",
+                suggestion: "Check the drive in Disk Utility, then try again.", kind: .temporary)
         }
     }
 
@@ -200,7 +206,7 @@ public enum VolumeProblem: Error, Codable, Hashable, Sendable, Worded {
 
 extension VolumeProblem: EncodedCases {
     public enum EncodedCase: String, CaseIterable, Hashable, Sendable {
-        case running, sameVolume, volume, noSuchVolume, sameName, temporary
+        case running, sameVolume, volume, noSuchVolume, sameName, temporary, writeFailed
     }
 
     public var encodedCase: EncodedCase {
@@ -211,6 +217,7 @@ extension VolumeProblem: EncodedCases {
         case .noSuchVolume: .noSuchVolume
         case .sameName: .sameName
         case .temporary: .temporary
+        case .writeFailed: .writeFailed
         }
     }
 }

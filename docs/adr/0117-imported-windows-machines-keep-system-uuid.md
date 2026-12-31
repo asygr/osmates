@@ -90,8 +90,8 @@ OSMates' agent answers. The agent needs only Windows' own USB serial driver.
    - `osmatesd --import-machine` is spawned with `POSIX_SPAWN_CLOEXEC_DEFAULT` and the handed descriptors from 3 up,
      moved clear of those numbers first.
    - It reads a manifest and prints one JSON line, which `osmatesd` decodes with the same bounds. A name in it is kept
-     only when it is one of the entries sent, and the child's own words never reach a surface: a full volume is named
-     by the parent from the folder it chose.
+     only when it is one of the entries sent, and the child's own words go to the log alone: a full volume, or one that
+     refuses a write, is named by the parent from the folder it chose.
    - The manifest is written with `F_SETNOSIGPIPE`, so a child that ends early fails the write rather than
      `osmatesd`; both ends take a manifest of up to 32 MiB, above what the handed bounds allow. A child that cannot
      start is named in OSMates' words.

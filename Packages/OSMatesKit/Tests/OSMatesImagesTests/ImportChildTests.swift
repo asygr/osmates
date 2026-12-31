@@ -144,6 +144,23 @@ import Virtualization
         #expect(try file.seekToEnd() == max(survey.disk.virtualSize ?? 0, MachineConfiguration.minimumDiskSize))
     }
 
+    @Test func aFolderThatTakesNoWritesIsNotTheSourcesFault() async throws {
+        let folder = try machine()
+        let output = folder.root.appending(path: "out", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(
+            at: output, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o500])
+        await #expect(throws: ImportWriteFailed()) {
+            try await reader.convert(folder.source(), into: output, limit: 1 << 30, options: ImportConversion()) { _ in
+            }
+        }
+        await #expect(throws: ImportWriteFailed()) {
+            try await reader.convert(
+                folder.source(), into: folder.root.appending(path: "gone", directoryHint: .isDirectory),
+                limit: 1 << 30, options: ImportConversion()
+            ) { _ in }
+        }
+    }
+
     @Test func aRefusalComesBackWithNamesOnlyFromTheEntries() async throws {
         let folder = try ImportTestFolder()
         try folder.write("a.vmdk", ImportFixtures.sparseVMDK(SyntheticDisk.windowsDisk(), name: "a.vmdk"))

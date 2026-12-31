@@ -38,3 +38,8 @@ public struct ImportRoomExceeded: Error, Hashable, Sendable {
         self.available = available
     }
 }
+
+// The folder the machine goes to took no write, for another reason than a full volume; the library names its volume.
+public struct ImportWriteFailed: Error, Hashable, Sendable {
+    public init() {}
+}

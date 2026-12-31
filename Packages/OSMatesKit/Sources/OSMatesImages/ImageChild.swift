@@ -12,6 +12,7 @@ enum ImageChild {
         var line: Data?
         // How it ended, such as "ended with status 1", without what it said.
         var ending: String
+        var said: String
         var failure: String
     }
 
@@ -44,7 +45,7 @@ enum ImageChild {
         let ending = status.signal != 0 ? "ended with signal \(status.signal)" : "ended with status \(status.code)"
         return Ran(
             line: line.split(separator: UInt8(ascii: "\n")).last.map { Data($0) }, ending: ending,
-            failure: said.isEmpty ? "\(name) \(ending)" : "\(name) \(ending): \(said)")
+            said: said, failure: said.isEmpty ? "\(name) \(ending)" : "\(name) \(ending): \(said)")
     }
 
     // A child that ends early makes the write fail with EPIPE, not SIGPIPE; its output or its end says why.

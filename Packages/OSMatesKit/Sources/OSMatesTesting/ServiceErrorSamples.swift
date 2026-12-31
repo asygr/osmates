@@ -300,6 +300,7 @@ public enum ServiceErrorSamples {
                 .volumeRefused(.noSuchVolume("Backup")),
                 .volumeRefused(.sameName("Samsung T7")),
                 .volumeRefused(.temporary(machine: machine)),
+                .volumeRefused(.writeFailed(volume: "Samsung T7")),
             ]
         case .machineBeingMoved: [.machineBeingMoved(machine, job: JobID())]
         case .imageCacheRefused:

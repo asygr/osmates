@@ -14468,6 +14468,16 @@
         }
       }
     },
+    "Check the drive in Disk Utility, then try again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy kiểm tra ổ đĩa trong Tiện ích ổ đĩa rồi thử lại."
+          }
+        }
+      }
+    },
     "Check the key you typed, or ask a Mac of the store to approve this one." : {
       "localizations" : {
         "vi" : {
@@ -29412,6 +29422,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OSMates không kết nối được với dịch vụ tài khoản. Máy Mac này giữ thông tin gần nhất từ tài khoản cho đến khi hết hạn."
+          }
+        }
+      }
+    },
+    "OSMates couldn't write to %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates không ghi được vào “%@”."
           }
         }
       }
