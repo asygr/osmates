@@ -793,6 +793,9 @@ enum UITestSupport {
         }
     }
 
+    // Finder picked the file up at 8 of 8 drags after this press, at about half after 0.5 s and at none after 1.2 s.
+    private static let finderPress = 0.05
+
     // A window over the icon or the drop point fails the test by name instead of taking the drag.
     @MainActor
     static func drag(_ file: URL, to target: XCUIElement, inTheApp: Bool = true) throws {
@@ -804,7 +807,7 @@ enum UITestSupport {
             expectOnTop("com.osmates.OSMates", at: end)
         }
         dragging(file, from: icon.frame, to: end, inTheApp: inTheApp) {
-            icon.click(forDuration: 0.5, thenDragTo: target)
+            icon.click(forDuration: finderPress, thenDragTo: target)
         }
     }
 
@@ -816,7 +819,7 @@ enum UITestSupport {
         expectOnTop("com.osmates.OSMates", at: target.screenPoint)
         dragging(file, from: icon.frame, to: target.screenPoint, inTheApp: true) {
             icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click(
-                forDuration: 0.5, thenDragTo: target)
+                forDuration: finderPress, thenDragTo: target)
         }
     }
 
@@ -841,17 +844,12 @@ enum UITestSupport {
             activity.add(ends)
             let before = drops().count
             var taken: [Drop] = []
-            // Finder at times doesn't pick the file up, and the pointer goes to the app without it.
-            for _ in 0..<(inTheApp ? 3 : 1) where taken.isEmpty {
-                drag()
-                _ =
-                    inTheApp
-                    && waitUntil(timeout: 5) {
-                        taken = Array(drops().dropFirst(before))
-                        return !taken.isEmpty
-                    }
-            }
+            drag()
             guard inTheApp else { return }
+            _ = waitUntil(timeout: 5) {
+                taken = Array(drops().dropFirst(before))
+                return !taken.isEmpty
+            }
             let log = XCTAttachment(
                 string: taken.isEmpty
                     ? "no view of OSMates took a drop"
@@ -862,7 +860,7 @@ enum UITestSupport {
             let dragged = file.resolvingSymlinksInPath()
             XCTAssertTrue(
                 taken.contains { $0.files.contains { URL(filePath: $0).resolvingSymlinksInPath() == dragged } },
-                "no view of OSMates took \(file.lastPathComponent) within 5 s of each drag; it took "
+                "no view of OSMates took \(file.lastPathComponent) within 5 s of the drag; it took "
                     + (taken.isEmpty ? "nothing" : taken.map { "\($0.files) at \($0.target)" }.joined(separator: ", ")))
         }
     }

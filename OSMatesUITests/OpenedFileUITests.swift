@@ -261,14 +261,16 @@ final class OpenedFileUITests: UITestCase {
                 let jobs = (try? self.resumes(of: machine)) ?? []
                 return jobs.count == 1 && jobs.allSatisfy(\.state.isFinal)
             })
+        // An alert says it too when the refusal came before the library listed the creation as running.
         let refusal = app.sheets.firstMatch
-        XCTAssertTrue(refusal.waitForExistence(timeout: 10))
+        if refusal.waitForExistence(timeout: 5) {
+            XCTAssertTrue(
+                refusal.staticTexts.containing(UITestSupport.texts("CONTAINS", "could not resume")).firstMatch.exists,
+                refusal.debugDescription)
+            refusal.buttons["OK"].click()
+            XCTAssertTrue(refusal.waitForNonExistence(timeout: 5))
+        }
         XCTAssertFalse(app.buttons["creator.create"].exists, "no creator")
-        XCTAssertTrue(
-            refusal.staticTexts.containing(UITestSupport.texts("CONTAINS", "could not resume")).firstMatch.exists,
-            refusal.debugDescription)
-        refusal.buttons["OK"].click()
-        XCTAssertTrue(refusal.waitForNonExistence(timeout: 5))
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 30) { resume.exists && resume.label.hasSuffix("Resume…") })
         XCTAssertTrue(element("creation.interruption").exists)
         XCTAssertEqual(try UITestSupport.privacyRequests(since: started, includingApp: true), [])
