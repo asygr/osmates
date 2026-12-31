@@ -389,9 +389,12 @@ final class KeyboardAccessUITests: UITestCase {
         UITestSupport.tab(to: list, in: app)
         UITestSupport.arrow(to: warm, in: app)
         app.typeKey(" ", modifierFlags: [])
-        XCTAssertTrue(SnapshotsUITestSupport.quickLook(of: "warm", in: app).waitForExistence(timeout: 10), "Space shows Quick Look")
+        XCTAssertTrue(
+            SnapshotsUITestSupport.quickLook(of: "warm", in: app).waitForExistence(timeout: 10),
+            "Space shows Quick Look")
         app.typeKey(" ", modifierFlags: [])
-        XCTAssertTrue(SnapshotsUITestSupport.quickLook(of: "warm", in: app).waitForNonExistence(timeout: 10), "Space closes it")
+        XCTAssertTrue(
+            SnapshotsUITestSupport.quickLook(of: "warm", in: app).waitForNonExistence(timeout: 10), "Space closes it")
 
         UITestSupport.tab(to: list, in: app)
         UITestSupport.arrow(to: clean, in: app)

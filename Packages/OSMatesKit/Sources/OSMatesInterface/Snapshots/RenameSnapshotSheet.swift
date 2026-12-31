@@ -42,10 +42,10 @@ struct RenameSnapshotSheet: View {
             Button(String(localized: "Cancel", bundle: .module), role: .cancel) { dismiss() }
                 .keyboardShortcut(.cancelAction)
             Button(String(localized: "Rename", bundle: .module), action: rename)
-            .buttonStyle(.glassProminent)
-            .keyboardShortcut(.defaultAction)
-            .disabled(!canRename)
-            .accessibilityIdentifier("renameSnapshot.rename")
+                .buttonStyle(.glassProminent)
+                .keyboardShortcut(.defaultAction)
+                .disabled(!canRename)
+                .accessibilityIdentifier("renameSnapshot.rename")
         }
         .onAppear { focused = true }
     }
