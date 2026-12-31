@@ -128,9 +128,7 @@ final class VMDKDisk: VirtualDisk {
             case .zero:
                 extents.append((start, end, .zero))
             case .sparse:
-                guard let file = item.file, let resolved = files.resolve(file, from: name) else {
-                    throw .missingFile(item.file ?? name)
-                }
+                let resolved = try Self.file(of: item, in: name, files)
                 let sparse: VMDKSparseExtent
                 if resolved == name, let own {
                     sparse = own
@@ -142,9 +140,7 @@ final class VMDKDisk: VirtualDisk {
                 guard sparse.header.capacity == item.sectors else { throw .malformed(.extentSizes) }
                 extents.append((start, end, .sparse(sparse)))
             case .flat, .vmfs:
-                guard let file = item.file, let resolved = files.resolve(file, from: name) else {
-                    throw .missingFile(item.file ?? name)
-                }
+                let resolved = try Self.file(of: item, in: name, files)
                 guard let extentInput = files.input(resolved) else { throw .missingFile(resolved) }
                 let (offset, overflow) = item.offset.multipliedReportingOverflow(by: 512)
                 guard !overflow, !offset.addingReportingOverflow(end - start).overflow else {
@@ -155,6 +151,16 @@ final class VMDKDisk: VirtualDisk {
             start = end
         }
         return Layer(descriptor: descriptor, extents: extents, size: start)
+    }
+
+    private static func file(of extent: VMDKDescriptor.Extent, in name: String, _ files: NamedFiles)
+        throws(ImportProblem) -> String
+    {
+        guard let file = extent.file else { throw .malformed(.vmdkDescriptor) }
+        guard let resolved = files.resolve(file, from: name) else {
+            throw .outsideFolder(file: (file as NSString).lastPathComponent)
+        }
+        return resolved
     }
 
     func read(at offset: UInt64, count: Int) throws -> Data {

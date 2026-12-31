@@ -237,6 +237,20 @@ import Testing
         }
     }
 
+    @Test(arguments: ["FLAT", "SPARSE"]) func anExtentOutsideTheFolderSaysSo(type: String) throws {
+        let folder = try ImportTestFolder()
+        for file in ["/Volumes/Elsewhere/disk-1.vmdk", "../Elsewhere/disk-1.vmdk"] {
+            try folder.write(
+                "disk.vmdk",
+                ImportFixtures.descriptorText(
+                    capacity: 4096, type: type, file: file,
+                    createType: type == "FLAT" ? "monolithicFlat" : "twoGbMaxExtentSparse"))
+            #expect(throws: ImportProblem.outsideFolder(file: "disk-1.vmdk")) {
+                try VMDKDisk(top: "disk.vmdk", files: folder.named())
+            }
+        }
+    }
+
     @Test func aMissingExtentIsAMissingFile() throws {
         let folder = try ImportTestFolder()
         let (descriptor, _) = ImportFixtures.flatVMDK(ImportFixtures.patterned(), flatName: "disk-flat.vmdk")

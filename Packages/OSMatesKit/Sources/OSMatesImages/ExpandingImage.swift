@@ -160,7 +160,9 @@ final class ExpandingDisk: VirtualDisk {
     convenience init(_ descriptor: DiskDescriptorXML, folder: String, files: NamedFiles) throws(ImportProblem) {
         var layers: [Layer] = []
         for (index, image) in descriptor.chain.enumerated() {
-            let name = folder.isEmpty ? image.file : "\(folder)/\(image.file)"
+            guard let name = files.resolve(image.file, from: "\(folder)/\(DiskDescriptorXML.fileName)") else {
+                throw .outsideFolder(file: (image.file as NSString).lastPathComponent)
+            }
             guard let input = files.input(name) else { throw .missingFile(name) }
             switch image.type {
             case .plain:

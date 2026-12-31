@@ -154,6 +154,28 @@ import Testing
         #expect(try disk.contents() == Self.disk)
     }
 
+    // The format takes a relative and an absolute path in <File>.
+    @Test func findsAnImageByAnyPathInsideTheFolder() throws {
+        let folder = try ImportTestFolder()
+        try folder.write("Windows.hdd/disk.hds", ImportFixtures.expandingImage(Self.disk))
+        func open(_ path: String) throws -> Data? {
+            try folder.write(
+                "Windows.hdd/DiskDescriptor.xml",
+                ImportFixtures.diskDescriptor(
+                    sectors: Self.sectors,
+                    images: [ImportFixtures.XMLImage(guid: ImportFixtures.topGUID, file: path)]))
+            return try MachineImportSurveyor.open("Windows.hdd/DiskDescriptor.xml", folder.named()).0.reader?
+                .contents()
+        }
+        for path in ["disk.hds", "./disk.hds", "../Windows.hdd/disk.hds", "\(folder.root.path)/Windows.hdd/disk.hds"] {
+            #expect(try open(path) == Self.disk, "\(path)")
+        }
+        for path in ["/Volumes/Elsewhere/Windows.hdd/disk.hds", "../../Elsewhere/disk.hds"] {
+            #expect(throws: ImportProblem.outsideFolder(file: "disk.hds"), "\(path)") { try open(path) }
+        }
+        #expect(throws: ImportProblem.missingFile("Windows.hdd/gone.hds")) { try open("./gone.hds") }
+    }
+
     @Test func refusesWhatItDoesNotRead() throws {
         let one = [ImportFixtures.XMLImage(guid: ImportFixtures.topGUID, file: "disk.hds")]
         let file = ["Windows.hdd/disk.hds": ImportFixtures.expandingImage(Self.disk)]
