@@ -80,9 +80,11 @@ public struct SystemCodeIdentity: CodeIdentityReader {
         return text as String?
     }
 
+    // Both callers checked the code before: hashing its files again takes over a second for a large program.
     private static func satisfies(_ code: SecStaticCode, _ text: String) -> Bool {
         guard let requirement = requirement(text) else { return false }
-        return SecStaticCodeCheckValidity(code, [], requirement) == errSecSuccess
+        let flags = SecCSFlags(rawValue: kSecCSDoNotValidateExecutable | kSecCSDoNotValidateResources)
+        return SecStaticCodeCheckValidity(code, flags, requirement) == errSecSuccess
     }
 
     private static func requirement(_ text: String) -> SecRequirement? {
