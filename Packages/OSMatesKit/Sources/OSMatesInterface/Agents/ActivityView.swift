@@ -251,6 +251,7 @@ struct ActivityFromPicker: View {
         } label: {
             Text("From", bundle: .module)
         }
+        .frame(maxWidth: MachineFilterPicker.maximumWidth)
         .help(String(localized: "Show the records of who did something", bundle: .module))
         .accessibilityIdentifier("agents.activity.from")
     }

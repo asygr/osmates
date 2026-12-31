@@ -229,6 +229,8 @@ public enum KnownMacRequest: Codable, Hashable, Sendable {
 
     public var isChange: Bool {
         switch self {
+        // The app keeps this one open by itself, and tries it again every minute while that Mac is off.
+        case .connect(.requests): false
         case .add, .forget, .connect: true
         case .list, .update, .keys: false
         }

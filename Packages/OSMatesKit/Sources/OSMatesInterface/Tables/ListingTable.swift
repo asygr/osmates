@@ -424,11 +424,13 @@ public final class ListingTable: NSObject {
     }
 
     private static func set(_ text: String, of view: NSTableCellView) {
-        if let field = view.textField, field.stringValue != text {
+        guard let field = view.textField else { return }
+        if field.stringValue != text {
             field.stringValue = text
-            // VoiceOver stops at an empty text and says nothing.
-            field.cell?.setAccessibilityElement(!text.isEmpty)
         }
+        // VoiceOver stops at an empty text or cell and says nothing.
+        field.cell?.setAccessibilityElement(!text.isEmpty)
+        view.setAccessibilityElement(!text.isEmpty)
     }
 
     // A problem's symbol in the colors it defines, as a Label in .multicolor draws it; its word says it.

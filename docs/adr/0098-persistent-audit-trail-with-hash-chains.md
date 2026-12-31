@@ -59,7 +59,8 @@ date: 2026-10-28
      - any request refused because its caller may not send it, whoever sent it;
      - not: the person's reads; any program's reads and waits of events, jobs, approvals, the display's state and the
        guest agent's readiness; listings that name no machine; a worker's own check-in, reports and records; the
-       input, output and waits of a guest program after its start, beyond an agent call's first request.
+       connection the app keeps open to each paired Mac, which that Mac's trail records; the input, output and waits
+       of a guest program after its start, beyond an agent call's first request.
    - `job`: a job's end, with `ref` to the call that started it.
    - `session`: an agent's session opened (its client's key, kind, name, organization, signer, executable, reported
      name, profile and the `osmates mcp` process) and its connection's end; and, for a command line's connection, its

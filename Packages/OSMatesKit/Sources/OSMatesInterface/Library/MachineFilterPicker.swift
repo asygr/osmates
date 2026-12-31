@@ -4,6 +4,9 @@ import SwiftUI
 
 // A choice carries every name the audit trail knows for the machine (ADR-0098, ADR-0107 point 7, ADR-0155).
 public struct MachineFilterPicker: View {
+    // A pop-up is as wide as its longest name, which would push the toolbar's other items into its overflow.
+    static let maximumWidth: CGFloat = 150
+
     private let filter: MachineFilter
     @Binding private var selection: MachineFilter.Choice
     private let other: (() -> Void)?
@@ -48,6 +51,7 @@ public struct MachineFilterPicker: View {
                 }
             }
         }
+        .frame(maxWidth: Self.maximumWidth)
         .help(MachineFilterWords.help)
         .accessibilityIdentifier("library.machineFilter")
     }
