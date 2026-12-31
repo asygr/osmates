@@ -175,6 +175,18 @@ import Testing
         #expect(survey.layout == .disk && survey.disk.file == "Windows 11-000003.vmdk")
     }
 
+    // A delta whose grain directory is damaged still names its parent, whose older state never stands in for it.
+    @Test func aDamagedDeltaKeepsItsPlaceInTheChain() throws {
+        let folder = try ImportTestFolder()
+        try sparseChain(folder, deltas: ["Windows 11-000001.vmdk"])
+        let delta = folder.root.appending(path: "Windows 11-000001.vmdk")
+        var bytes = try Data(contentsOf: delta)
+        let directory = Int(LittleEndian.read64([UInt8](bytes.prefix(512)), 56)) * 512
+        ImportFixtures.put(&bytes, UInt32(0x00FF_FFFF), at: directory)
+        try folder.write("Windows 11-000001.vmdk", bytes)
+        #expect(try folder.refusal() == .malformed(.grainTable))
+    }
+
     @Test func twoSparseDeltasOverOneBaseBranch() throws {
         let branched = try ImportTestFolder()
         try sparseChain(branched, deltas: ["Windows 11-000001.vmdk", "Windows 11-000002.vmdk"], branching: true)

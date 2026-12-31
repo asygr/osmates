@@ -539,7 +539,7 @@ enum MachineImportSurveyor {
         var referenced: Set<String> = []
         var parents: [String: String] = [:]
         for name in vmdks {
-            guard let input = files.input(name), let descriptor = Self.vmdkDescriptor(of: name, input) else { continue }
+            guard let input = files.input(name), let descriptor = Self.vmdkDescriptor(input) else { continue }
             for extent in descriptor.extents {
                 if let file = extent.file, let resolved = files.resolve(file, from: name), resolved != name {
                     referenced.insert(resolved)
@@ -567,11 +567,11 @@ enum MachineImportSurveyor {
     }
 
     // A descriptor file's, or the one a monolithic sparse file embeds; nil for anything else.
-    private static func vmdkDescriptor(of name: String, _ input: ImageInput) -> VMDKDescriptor? {
+    private static func vmdkDescriptor(_ input: ImageInput) -> VMDKDescriptor? {
         guard let head = try? input.read(at: 0, count: Int(min(input.size, 4))) else { return nil }
         let text: Data?
         if VMDKSparseExtent.isSparse(head) {
-            text = (try? VMDKSparseExtent(input, name: name).descriptor()) ?? nil
+            text = (try? VMDKSparseExtent.descriptor(in: input)) ?? nil
         } else if input.size <= UInt64(VMDKDescriptor.largestDescriptor) {
             text = try? input.read(at: 0, count: Int(input.size))
         } else {
