@@ -49,6 +49,23 @@ struct PrivacyLogTests {
         #expect(found.count == 1 && found[0].contains("AUTHREQ_ATTRIBUTION"))
     }
 
+    // XCTest attaching to the app, on macOS 27.
+    @Test func leavesOutTheFullDiskAccessCheckOfAFileInAnApp() {
+        let app = "/Applications/OSMates.app/Contents/MacOS/OSMates"
+        func check(_ id: String, _ service: String) -> String {
+            Self.request(id, service: service, accessing: "com.osmates.OSMates", binary: app, preflight: true)
+        }
+        let inAnApp = [
+            check("82208.1609", "kTCCServiceSystemPolicyAllFiles"),
+            check("82208.1610", "kTCCServiceSystemPolicyAppBundles"),
+        ].joined(separator: "\n")
+        let inAFolder = check("82208.1611", "kTCCServiceSystemPolicyAllFiles")
+
+        #expect(PrivacyLog.requests(in: inAnApp, by: ["identifier=com.osmates.OSMates,"]).isEmpty)
+        let found = PrivacyLog.requests(in: "\(inAnApp)\n\(inAFolder)", by: ["identifier=com.osmates.OSMates,"])
+        #expect(found.count == 1 && found[0].contains("82208.1611"))
+    }
+
     @Test func findsAWorkerByItsExecutableOnARemovableVolume() {
         let log = Self.request(
             "1.2", service: "kTCCServiceSystemPolicyRemovableVolumes", accessing: "com.osmates.OSMates.Worker",

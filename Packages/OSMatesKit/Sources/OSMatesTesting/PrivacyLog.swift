@@ -35,7 +35,9 @@ public enum PrivacyLog {
             lines.compactMap { line in
                 line.contains("AUTHREQ_CTX:") && services.contains(where: line.contains)
                     && (preflights || line.contains("preflight=no")) ? messageID(of: line) : nil
-            })
+            }
+        )
+        .subtracting(appManagementChecks(in: lines))
         var found: [String] = []
         var preflightOnThread: [String: Bool] = [:]
         for line in lines {
@@ -52,6 +54,18 @@ public enum PrivacyLog {
             }
         }
         return found
+    }
+
+    // The Full Disk Access checks that sandboxd follows with App Management in its next message: they are about a file in
+    // an app, which XCTest loads into the app it drives, not in a folder.
+    private static func appManagementChecks(in lines: [String]) -> [String] {
+        lines.compactMap { line in
+            guard line.contains("AUTHREQ_CTX:"), line.contains("kTCCServiceSystemPolicyAppBundles"),
+                line.contains("preflight=yes"), let parts = messageID(of: line)?.split(separator: "."),
+                parts.count == 2, let number = Int(parts[1])
+            else { return nil }
+            return "\(parts[0]).\(number - 1)"
+        }
     }
 
     static func messageID(of line: String) -> String? {
