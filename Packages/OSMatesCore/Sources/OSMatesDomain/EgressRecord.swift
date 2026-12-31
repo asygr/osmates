@@ -217,9 +217,9 @@ extension EgressRecord {
     // The rule Network Activity's Allow adds for a refused record: a name refused in DNS on its usual ports, a name on
     // the wire, the Mac's port for a `host` refusal, or an address with the flow's transport and port (ADR-0086
     // decision 15, ADR-0153). An answer refused as rebinding names a private address, which a range the person writes
-    // keeps, or for the Mac's address a `host` rule; nothing reaches the Mac's loopback.
+    // keeps, or for the Mac's address a `host` rule; nothing reaches the Mac's loopback or Remote's ports.
     public var allowingRule: EgressRule? {
-        guard decision == .refused, reason != .rebinding, reason != .loopback else { return nil }
+        guard decision == .refused, reason != .rebinding, reason != .loopback, reason != .remote else { return nil }
         let transport = transport.flatMap(EgressTransport.init(rawValue:)) ?? .tcp
         let ports = port.flatMap { PortRange($0) }.map { [$0] }
         if reason == .host {

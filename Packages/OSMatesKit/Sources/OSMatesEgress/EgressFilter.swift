@@ -24,13 +24,16 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
         // A host-only network reaches no further than the Mac: the HTTP relay and the Mac's resolver, which would, are
         // not used on it.
         public var mode: NetworkSpec.Mode
+        // The guest's connections are made with the Mac's own sockets (ADR-0300), so nothing on the Mac can tell them
+        // from the Mac's, and the filter keeps Remote's ports closed to them.
+        public var connectsAsTheMac: Bool
         // The Mac's addresses from a read that succeeded, which a port is never made without.
         public var hostRead: HostAddressRead
 
         public init(
             guestMAC: MACAddress, gateway: IPv4Address? = nil, subnet: IPv4Subnet? = nil,
             gatewayIPv6: IPv6Address? = nil, ipv6Prefix: IPRange? = nil, gatewayMAC: MACAddress? = nil,
-            mode: NetworkSpec.Mode = .shared, hostRead: HostAddressRead,
+            mode: NetworkSpec.Mode = .shared, connectsAsTheMac: Bool = false, hostRead: HostAddressRead,
             identity: (any AnyObject & Sendable)? = nil
         ) {
             self.guestMAC = guestMAC
@@ -41,6 +44,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
             self.ipv6Prefix = ipv6Prefix
             self.gatewayMAC = gatewayMAC
             self.mode = mode
+            self.connectsAsTheMac = connectsAsTheMac
             self.hostRead = hostRead
         }
 
@@ -347,6 +351,19 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
         }
     }
 
+    private static let remotePorts: Set<UInt16> = [NetworkListener.port, TailnetListener.port]
+
+    private func verdict(
+        for key: FlowKey, destination: HostDestination, names: [DomainName], _ state: State
+    ) -> CompiledPolicy.Verdict {
+        if state.network?.connectsAsTheMac == true, destination == .host, key.protocolNumber == IPProtocol.tcp,
+            Self.remotePorts.contains(key.remotePort), state.policy.mode != .blocked
+        {
+            return .refused(.remote)
+        }
+        return state.policy.verdict(for: key, destination: destination, names: names)
+    }
+
     // A granted host whose address the worker's DNS answered with, on that host's port: a SYN there is diverted, and
     // a datagram refused (ADR-0160 point 5).
     private func credentialHost(port: UInt16, names: [DomainName], _ state: State) -> DomainName? {
@@ -517,7 +534,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
                 unreachable: .port)
             return .drop
         }
-        let verdict = state.policy.verdict(for: key, destination: destination, names: names)
+        let verdict = verdict(for: key, destination: destination, names: names, state)
         var flow = Flow(decision: .allowed, fromGuest: true, created: now, lastSeen: now)
         if case .tcp(let tcp) = ip.transport,
             let host = credentialHost(port: tcp.destinationPort, names: names, state)
@@ -1513,7 +1530,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
                     state.policy.allowsName(name, transport: transport, port: key.remotePort) == nil ? .noRule : nil
             } else {
                 let names = state.names.names(for: key.remote, at: now)
-                let verdict = state.policy.verdict(for: key, destination: destination, names: names)
+                let verdict = verdict(for: key, destination: destination, names: names, state)
                 if case .refused(let reason) = verdict { refusal = reason } else { refusal = nil }
             }
             guard let refusal else { continue }

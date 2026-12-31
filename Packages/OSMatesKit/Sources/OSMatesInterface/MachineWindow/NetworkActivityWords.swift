@@ -72,6 +72,7 @@ public enum NetworkActivityWords {
         case .detached: String(localized: "Refused, the network is off", bundle: .module)
         case .loopback: String(localized: "Refused, this Mac’s loopback is never reached", bundle: .module)
         case .host: String(localized: "Refused, this Mac is reached only through rules for it", bundle: .module)
+        case .remote: String(localized: "Refused, no machine reaches Remote’s ports on this Mac", bundle: .module)
         case .credential: String(localized: "Refused, a credential is granted for the host", bundle: .module)
         case .grantEnded: String(localized: "Refused, the credential’s grant to the machine ended", bundle: .module)
         case .refusedRequest:

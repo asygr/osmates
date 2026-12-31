@@ -490,6 +490,8 @@ public enum EgressReason: String, Codable, Hashable, Sendable, CaseIterable {
     case detached
     case loopback
     case host
+    // One of Remote's ports on the Mac.
+    case remote
     // ADR-0160: a request the credential proxy sent on to a granted host, the proxy's own refusals, and UDP the filter
     // refused there.
     case credential
@@ -517,6 +519,7 @@ public enum EgressReason: String, Codable, Hashable, Sendable, CaseIterable {
         case .detached: "the network is off"
         case .loopback: "the Mac's loopback is never reached"
         case .host: "the Mac is reached only through host rules"
+        case .remote: "the port is Remote's, which no machine reaches"
         case .credential: "a credential is granted for the host"
         case .grantEnded: "the request carries the placeholder of a grant that ended"
         case .refusedRequest: "the request is ambiguous or names another host"

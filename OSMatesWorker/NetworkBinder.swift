@@ -143,7 +143,7 @@ struct NetworkBinder {
                 guestMAC: attachment.macAddress, gateway: IPv4Address(Addresses.gateway),
                 subnet: IPv4Subnet(Addresses.subnet), gatewayIPv6: IPv6Address(Addresses.ipv6Gateway),
                 ipv6Prefix: IPRange(Addresses.ipv6Prefix), gatewayMAC: MACAddress(Addresses.gatewayMACAddress),
-                hostRead: hostRead, identity: addresses),
+                connectsAsTheMac: true, hostRead: hostRead, identity: addresses),
             upstream: FrameLink(
                 maximumFrameSize: Addresses.maximumFrameSize, write: network.write, read: network.read(into:),
                 onReadable: network.onReadable, stop: network.stop),

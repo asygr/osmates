@@ -33632,6 +33632,16 @@
         }
       }
     },
+    "Refused, no machine reaches Remote’s ports on this Mac" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bị từ chối, không máy ảo nào truy cập được các cổng truy cập từ xa của máy Mac này"
+          }
+        }
+      }
+    },
     "Refused, no rule allows it" : {
       "localizations" : {
         "vi" : {

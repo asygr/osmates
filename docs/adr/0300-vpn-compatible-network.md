@@ -32,7 +32,10 @@ programs have. That takes a TCP/IP stack, and OSMates writes none of its own
 4. The worker holds two sockets to it: datagrams, each an Ethernet frame, and a stream for point 6. The program ends
    when either closes.
 5. Every run on this network goes through the egress filter, an open one too, as the helper would otherwise connect to
-   the Mac's own addresses for the guest ([ADR-0153](0153-guest-isolation-from-host-loopback.md)). The addresses are the
+   the Mac's own addresses for the guest ([ADR-0153](0153-guest-isolation-from-host-loopback.md)). The filter also keeps
+   TCP ports 7331 and 7332 of the Mac closed, since Remote's listeners know a guest by its address and these
+   connections have the Mac's. The listeners can't refuse the Mac's own addresses instead: a browser on the Mac opens
+   the page on 7332. Another program of the Mac on either port isn't reached. The addresses are the
    same on every machine: 192.168.127.0/24 and fd6f:736d:6174:6573::/64, the guest at .2 and the gateway at .1. Machines
    on it don't reach each other, and the Mac doesn't reach them at an address. Forwarded ports and `osmates ssh` go
    through the guest agent ([ADR-0084](0084-port-forwards-through-the-guest-agent.md)).

@@ -824,7 +824,8 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   the helper owns, its device key among them.
 - Controls: off until the person turns it on. Before TLS, a peer in a machine network's ranges, on a machine
   network's interface, from a link-local address scoped to one, or reaching a loopback address from elsewhere is
-  closed, so a guest gets no byte of the handshake. TLS is without resumption, tickets or early data, so every connection
+  closed, and the egress filter keeps the port closed on a VPN Compatible machine
+  ([ADR-0300](adr/0300-vpn-compatible-network.md)), so a guest gets no byte of the handshake. TLS is without resumption, tickets or early data, so every connection
   proves its key. The handshake finishes for a paired key, one of the last 256 removed, which only learns that it is, and
   any other while the pairing window is open. 64 connections may be in their handshake, 16 of one address, and the oldest
   makes room, so that one computer can't keep the person's phone out. Once the key is known, a paired device has 8
@@ -933,8 +934,8 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   confirmation without the passkey: `osmatesd` makes the challenge and checks the assertion. As with a device, `osmatesd`
   has the helper's word for the operation's rule.
 - Controls: off until the person turns it on; Tailscale is asked for nothing before. Before TLS a connection must
-  come from Tailscale's ranges to this Mac's tailnet address and pass the machine-network filter, so a guest gets no
-  byte of the handshake. Host must be the name, and whatever isn't a read has this origin; requests without a session
+  come from Tailscale's ranges to this Mac's tailnet address and pass the machine-network filter, and the egress filter
+  keeps the port closed on a VPN Compatible machine, so a guest gets no byte of the handshake. Host must be the name, and whatever isn't a read has this origin; requests without a session
   run 20 times a second. A passkey is added only through a link made on this Mac, once within 10 minutes; its key is
   ES256 and every sign-in a fresh challenge it signed with the person verified, whose counter `osmatesd` checks. A
   session is a 256-bit cookie, Secure, HttpOnly and SameSite=Strict, 12 hours and 30 minutes idle. A session does what
