@@ -237,34 +237,23 @@ final class EnginePointerUITests: MachineWindowUITestCase {
         XCTAssertTrue(raw.allSatisfy { $0.isFrom(product: "0002") && !$0.isRelative }, "\(raw)")
     }
 
-    // The Mac's pointer within 2 points of the guest's cursor, as GetCursorPos last put it on the guest's screen.
-    func testTheReleaseLeavesTheMacPointerOnTheGuestsCursor() throws {
-        capturePointer()
-        let mark = lines.count
+    // Windows' 3D driver draws the cursor into its frames and tells the device no place for it, so the Mac's pointer
+    // comes back where it was.
+    func testTheReleaseBringsTheMacPointerBackWhereItWas() throws {
+        capture()
+        let place = CGPoint(x: centre.x + 120, y: centre.y + 60)
+        UITestSupport.postMove(deltaX: 0, deltaY: 0, at: place)
+        display.typeKey("p", modifierFlags: [.control, .command])
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { self.holdsPointer })
         for _ in 0..<5 {
             UITestSupport.postMove(deltaX: 20, deltaY: 10, at: centre)
         }
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { self.raw(since: mark).count >= 5 })
-        let cursor = try XCTUnwrap(raw(since: mark).last?.cursor)
 
         chord()
 
         expectReleased()
-        let frame = display.frame
-        let aspect = Double(cursor.width) / Double(cursor.height)
-        let image =
-            frame.width / frame.height > aspect
-            ? CGRect(
-                x: frame.midX - frame.height * aspect / 2, y: frame.minY, width: frame.height * aspect,
-                height: frame.height)
-            : CGRect(
-                x: frame.minX, y: frame.midY - frame.width / aspect / 2, width: frame.width,
-                height: frame.width / aspect)
-        let expected = CGPoint(
-            x: image.minX + (Double(cursor.x) + 0.5) / Double(cursor.width) * image.width,
-            y: image.minY + (Double(cursor.y) + 0.5) / Double(cursor.height) * image.height)
         let location = try XCTUnwrap(UITestSupport.pointerLocation)
-        XCTAssertLessThanOrEqual(hypot(location.x - expected.x, location.y - expected.y), 2, "\(location), \(expected)")
+        XCTAssertLessThanOrEqual(hypot(location.x - place.x, location.y - place.y), 2, "\(location), \(place)")
     }
 
     // ⌃⌘P reaches the menu while the keyboard is captured, in Mac Style.
