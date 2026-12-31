@@ -438,7 +438,7 @@ final class VirtualizationWindowUITests: TestGuestWindowUITestCase {
         XCTAssertTrue(showsSubtitle("No Network"), window.title)
     }
 
-    func testTheToolbarKeepsTheDisplaysSize() {
+    func testTheToolbarKeepsTheDisplaysSize() throws {
         showToolbar()
         let size = display.frame.size
         for shows in [false, true] {
@@ -447,6 +447,9 @@ final class VirtualizationWindowUITests: TestGuestWindowUITestCase {
             view.menuItems[shows ? "Show Toolbar" : "Hide Toolbar"].click()
             XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { self.window.toolbars.firstMatch.exists == shows })
             XCTAssertEqual(display.frame.size, size, shows ? "shown" : "hidden")
+            // A size the window asked for would show by now.
+            Thread.sleep(forTimeInterval: 1.5)
+            _ = try screenshot(shows ? "shown" : "hidden")
         }
     }
 
