@@ -660,7 +660,11 @@ final class EngineWindowUITests: EngineWindowUITestCase {
             })
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 30) { NSRunningApplication(processIdentifier: old) == nil })
         let new = try XCTUnwrap(status?.workerProcessIdentifier)
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { !UITestSupport.windowsOnScreen(of: new).isEmpty })
+        // It opens at the display's size and follows the firmware's.
+        XCTAssertTrue(
+            UITestSupport.waitUntil(timeout: 20) {
+                UITestSupport.windowsOnScreen(of: new).first?.size == frame.size
+            })
         let opened = try XCTUnwrap(UITestSupport.windowsOnScreen(of: new).first)
         XCTAssertEqual(opened.origin.x, frame.origin.x, accuracy: 1)
         XCTAssertEqual(opened.origin.y, frame.origin.y, accuracy: 1)
@@ -681,7 +685,7 @@ final class EngineWindowUITests: EngineWindowUITestCase {
         view.click()
         let item = view.menuItems["Always Show Toolbar in Full Screen"]
         XCTAssertTrue(item.waitForExistence(timeout: 5))
-        let saved = try XCTUnwrap(item.value as? Int)
+        let saved = try XCTUnwrap(item.value as? Int, "\(item.debugDescription)")
 
         item.click()
 

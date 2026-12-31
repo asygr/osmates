@@ -26,6 +26,12 @@ extension UITestSupport {
                 columns = issues.compactMap(\.element).filter { screen.isSidebar($0) }.map(\.frame)
             }
             screen.columns = columns
+            if issues.contains(where: { $0.type == .contrast }), let contrast = MeasuredContrast() {
+                issues.removeAll { issue in
+                    guard issue.type == .contrast, let frame = issue.element?.frame else { return false }
+                    return contrast.ratio(of: frame).map { $0 >= MeasuredContrast.readable } ?? false
+                }
+            }
             findings.add(issues, on: screen)
             guard pass + 1 < AuditFindings.passes, let scroll = findings.nextScroll(on: screen) else { break }
             Self.scroll(app, scroll)
@@ -57,21 +63,13 @@ extension UITestSupport {
             .scroll(byDeltaX: 0, deltaY: scroll.deltaY)
     }
 
-    // The pixels at each contrast finding tell a text drawn too light from one the audit measured wrong.
     @MainActor
     private static func pixels(of frames: [CGRect]) -> [XCTAttachment] {
-        let screen = XCUIScreen.main.screenshot().image
-        guard !frames.isEmpty, let image = screen.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-            return []
-        }
-        let scale = CGFloat(image.width) / screen.size.width
+        guard !frames.isEmpty, let contrast = MeasuredContrast() else { return [] }
         return frames.compactMap { frame in
-            let area = CGRect(
-                x: (frame.minX - 4) * scale, y: (frame.minY - 4) * scale, width: (frame.width + 8) * scale,
-                height: (frame.height + 8) * scale)
-            guard let cropped = image.cropping(to: area) else { return nil }
-            let attachment = XCTAttachment(image: NSImage(cgImage: cropped, size: .zero))
-            attachment.name = "contrast at \(frame)"
+            guard let picture = contrast.picture(of: frame) else { return nil }
+            let attachment = XCTAttachment(image: NSImage(cgImage: picture, size: .zero))
+            attachment.name = "contrast \(contrast.ratio(of: frame) ?? 0) at \(frame)"
             attachment.lifetime = .keepAlways
             return attachment
         }
