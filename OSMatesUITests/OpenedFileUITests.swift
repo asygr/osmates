@@ -256,12 +256,19 @@ final class OpenedFileUITests: UITestCase {
         // The drop resumes the creation, which copies the file again and refuses it again.
         try UITestSupport.drag(ipsw, to: element("creation.interruption"))
         XCTAssertTrue(dropped.waitForNonExistence(timeout: 5))
-        XCTAssertFalse(app.sheets.firstMatch.waitForExistence(timeout: 3), "no creator")
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 300) {
                 let jobs = (try? self.resumes(of: machine)) ?? []
                 return jobs.count == 1 && jobs.allSatisfy(\.state.isFinal)
             })
+        let refusal = app.sheets.firstMatch
+        XCTAssertTrue(refusal.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["creator.create"].exists, "no creator")
+        XCTAssertTrue(
+            refusal.staticTexts.containing(UITestSupport.texts("CONTAINS", "could not resume")).firstMatch.exists,
+            refusal.debugDescription)
+        refusal.buttons["OK"].click()
+        XCTAssertTrue(refusal.waitForNonExistence(timeout: 5))
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 30) { resume.exists && resume.label.hasSuffix("Resume…") })
         XCTAssertTrue(element("creation.interruption").exists)
         XCTAssertEqual(try UITestSupport.privacyRequests(since: started, includingApp: true), [])

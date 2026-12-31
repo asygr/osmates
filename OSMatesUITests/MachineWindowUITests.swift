@@ -468,11 +468,10 @@ final class VirtualizationWindowUITests: TestGuestWindowUITestCase {
 
         let paused = try screenshot("paused")
 
-        // The page over the guest's last screen under a material (ADR-0256): the pattern's colors are washed out where
-        // they were, and its square's edge hardly shows.
+        // The page over the guest's last screen under a material (ADR-0256): the square is washed out and its edge hardly
+        // shows. A dark material leaves the dark blue about as it was.
         let washed = Self.channels(paused, 100, 600)
         let washedMarker = Self.channels(paused, 250, 150)
-        XCTAssertFalse(Self.near(washed, background, within: 40), "the guest's own blue: \(washed)")
         XCTAssertFalse(Self.near(washedMarker, marker, within: 40), "the guest's own yellow: \(washedMarker)")
         XCTAssertLessThan(
             Self.difference(washed, washedMarker), Self.difference(background, marker) / 2,

@@ -483,8 +483,13 @@ final class MachineWindowAccessibilityAuditTests: MachineWindowUITestCase {
         try UITestSupport.audit(worker, window: window, surface: "the stopped page")
 
         try UITestSupport.osmates("vm", "start", machineName, "--wait", "agent")
-        // The proxy stays bound to the worker that ended.
+        let started = try XCTUnwrap(status?.workerProcessIdentifier)
+        XCTAssertTrue(
+            UITestSupport.waitUntil(timeout: 30) { !UITestSupport.windowsOnScreen(of: started).isEmpty },
+            "the started machine's window")
+        // The proxy stays bound to the worker that ended, and a start from the command line opens behind the app in front.
         worker = XCUIApplication(url: Self.workerApp)
+        worker.activate()
         XCTAssertTrue(window.waitForExistence(timeout: 30))
         XCTAssertTrue(page.waitForNonExistence(timeout: 30))
         try UITestSupport.osmates(
