@@ -179,6 +179,20 @@ import Testing
         #expect(await running == .nothingOn, "not cannotListen: Local listened")
     }
 
+    @Test func theSameFailureIsReportedAgainOnceTheSettingWentOffAndOn() async throws {
+        let service = FakeRemoteHelperService(settings: RemoteSettings(local: true, network: true))
+        let helper = helper(service, listening: Listening(), failing: true)
+        async let running = helper.run()
+        try await eventually(timeout: .seconds(10)) { devices.reports.count == 1 }
+        let failure = try #require(devices.reports.first)
+        service.change { $0.settings.network = false }
+        try await eventually(timeout: .seconds(10)) { devices.reports == [failure, .off] }
+        service.change { $0.settings.network = true }
+        try await eventually(timeout: .seconds(10)) { devices.reports == [failure, .off, failure] }
+        service.change { $0.settings = RemoteSettings() }
+        #expect(await running == .nothingOn)
+    }
+
     // The helper comes up for a dial, and stays up while the connection it made runs, with nothing on.
     @Test func helperExitsWhenNothingIsOnOrOsmatesdIsSilent() async throws {
         let service = FakeRemoteHelperService(settings: RemoteSettings())
