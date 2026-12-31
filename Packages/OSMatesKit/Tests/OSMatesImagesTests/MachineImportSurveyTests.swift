@@ -67,6 +67,32 @@ import Testing
         #expect(survey.disk.file == "Windows.hdd/DiskDescriptor.xml")
     }
 
+    func hdd(_ folder: ImportTestFolder, named name: String = "Windows.hdd", _ disk: Data = windows) throws {
+        try folder.write(
+            "\(name)/DiskDescriptor.xml",
+            ImportFixtures.diskDescriptor(
+                sectors: disk.count / 512,
+                images: [ImportFixtures.XMLImage(guid: ImportFixtures.topGUID, file: "disk.hds")]))
+        try folder.write("\(name)/disk.hds", ImportFixtures.expandingImage(disk))
+    }
+
+    // The machine's own .sav is its suspend state; one of a snapshot stays behind, and a .mem says nothing.
+    @Test func aSuspendedMachineOfAnHDDFolderIsRefused() throws {
+        let folder = try ImportTestFolder()
+        try hdd(folder)
+        try folder.write("Snapshots/{11111111-2222-3333-4444-555555555555}.sav", Data(count: 512))
+        try folder.write("{22222222-2222-3333-4444-555555555555}.mem", Data(count: 512))
+        let survey = try folder.survey().survey
+        #expect(survey.savedStates == 1 && survey.leftBehind.contains(.savedStates(1)))
+        try folder.write("Windows.SAV", Data(count: 512))
+        #expect(try folder.refusal() == .suspended)
+        #expect(try folder.walkedRefusal() == .suspended)
+        let loose = try ImportTestFolder()
+        try loose.write("disk.img", Self.linux)
+        try loose.write("game.sav", Data(count: 512))
+        #expect(try loose.refusal() == nil)
+    }
+
     @Test func aChosenDiskIsImportedAndUnrelatedDisksStayOut() throws {
         let folder = try ImportTestFolder()
         try folder.write("a.vmdk", vmdk(name: "a.vmdk"))

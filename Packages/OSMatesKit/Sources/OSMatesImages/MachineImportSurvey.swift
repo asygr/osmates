@@ -151,6 +151,9 @@ enum MachineImportSurveyor {
         // Virtualization.framework restores a saved state only on the Mac that wrote it.
         let saved = entries.contains(where: ImportSurvey.isSavedState)
         if saved || plist?.isApple == true && entries.contains("Data/vmstate") { throw .suspended }
+        // The name counts only beside a .hdd folder: other programs' files end in .sav too.
+        let isHDDFolder = vmx == nil && plist == nil && !hddFolders(files).isEmpty
+        if isHDDFolder, entries.contains(where: { !$0.contains("/") && isSuspendState($0) }) { throw .suspended }
         if plist?.bootsKernel == true { throw .unsupported(.kernelBoot) }
 
         let layout: ImportLayout
@@ -177,7 +180,7 @@ enum MachineImportSurveyor {
             } else {
                 candidates = try vmdkLeaves(files).map { Candidate(name: $0, controller: nil) }
             }
-        } else if !hddFolders(files).isEmpty {
+        } else if isHDDFolder {
             layout = .hddFolder
             candidates = hddFolders(files).map { Candidate(name: $0, controller: nil) }
         } else if isVMBundle {
@@ -240,6 +243,12 @@ enum MachineImportSurveyor {
         if case .nothingStarts = problem { true } else { false }
     }
 
+    // What a .hdd folder's app writes when it suspends the machine, at its folder's top, or saves a snapshot's memory,
+    // further down.
+    private static func isSuspendState(_ entry: String) -> Bool {
+        entry.lowercased().hasSuffix(".sav")
+    }
+
     // `<entry>.<name>.asif` beside the entry.
     static func hasLayers(_ entry: String, _ entries: [String]) -> Bool {
         let prefix = entry + "."
@@ -276,7 +285,9 @@ enum MachineImportSurveyor {
         case .asif(let input):
             disk = asif(input, name: root.name, controller: root.controller)
         }
-        savedStates += files.entries.count { $0.lowercased().hasSuffix(".vmsn") }
+        savedStates += files.entries.count {
+            $0.lowercased().hasSuffix(".vmsn") || layout == .hddFolder && isSuspendState($0)
+        }
 
         // The settings' other disks, or, from a folder whose settings name none, its other disk files; never beside a
         // chosen disk. Each comes along whatever it holds; one that does not read, or past 15, stays behind
