@@ -157,7 +157,8 @@ final class DisplayWindowSizer {
         sizing.keepsContent(content)
     }
 
-    // The change gives the content a size on the way to another, which no display is asked for.
+    // The change gives the content a size on the way to another, which no display is asked for. AppKit animates a
+    // toolbar's as a live resize.
     func passing(_ change: () -> Void) {
         isPassing = true
         defer { isPassing = false }
@@ -179,11 +180,12 @@ final class DisplayWindowSizer {
     }
 
     func liveResizeStarted() {
+        guard !isPassing else { return }
         sizing.liveResizeStarted()
     }
 
     func liveResizeEnded() {
-        guard follows else { return }
+        guard follows, !isPassing else { return }
         perform(sizing.liveResizeEnded(content: contentSize))
     }
 
