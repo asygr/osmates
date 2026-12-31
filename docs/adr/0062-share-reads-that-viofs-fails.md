@@ -77,8 +77,7 @@ Other ways that leave `viofs` alone:
 - `vm copy` and the MCP file tools reading the Mac's file for a path on the shares' drive, as the window's clipboard and
   drags hand such a file over. `osmatesd` runs the copy, so macOS would ask again for a share in Documents, Desktop or
   Downloads; it would open a path the guest names, which must not follow a link left in the share; and it would change
-  for good what those tools read, to avoid a bug that goes with virtio-win's fix. Folder copies through the agent's
-  archive instead of Windows' tar fall on the last point too.
+  for good what those tools read, to avoid a bug that goes with virtio-win's fix.
 
 `viofs` is pinned by its digests in `ThirdParty/virtio-win`, and the suite turns automatic updates off: a machine's
 `viofs` changes only when OSMates takes a release.
@@ -89,17 +88,16 @@ Other ways that leave `viofs` alone:
    signs `viofs` or `virtiofs.exe`. The device and the file server stay as [ADR-0043](0043-shared-folders.md) has them.
 2. **The agent reads again.** A read that Windows fails with `ERROR_SWAPERROR` (999) is read again at the same offset,
    three reads in all; then the error is returned as before. Reads keep their own offsets, not the file's position. It
-   covers `file/read`, `file/digest` and the files `archive` packs: `vm copy` of a file, the MCP file tools,
-   `vm clipboard read --files`, and the share files the window's clipboard and drags copy rather than give by path. A
-   folder copy runs Windows' tar and is not covered. It applies to any file: a disk that fails a page-in fails three
-   times. Only 999: 1117 is another failure. This adds to point 4 of [ADR-0032](0032-agent-protocol-2.md); the
-   protocol does not change, and machines get it through the agent's own update
-   ([ADR-0040](0040-guest-agent-updates-itself.md)).
+   covers `file/read`, `file/digest` and the files `archive` packs: `vm copy` of a file or a folder, the MCP file tools,
+   `vm clipboard read --files`, and the share files the window's clipboard and drags copy rather than give by path. It
+   applies to any file: a disk that fails a page-in fails three times. Only 999: 1117 is another failure. This adds to
+   point 4 of [ADR-0032](0032-agent-protocol-2.md); the protocol does not change, and machines get it through the
+   agent's own update ([ADR-0040](0040-guest-agent-updates-itself.md)).
 3. **Known issue.** README, [ADR-0043](0043-shared-folders.md)'s consequences and the known-issues list say: a program's read of
    a share in Windows can fail with "Error performing inpage operation", more often with several reads at once and while
-   the Mac is busy; the Mac's file is not affected; reading again works; `vm copy` of a file and
-   `vm clipboard read --files` read again by themselves, a folder copy can still fail; from the code alone a read could
-   rarely return wrong bytes without an error, which no test has shown; virtio-win tracks it in issue 1659.
+   the Mac is busy; the Mac's file is not affected; reading again works; `vm copy` and
+   `vm clipboard read --files` read again by themselves; from the code alone a read could rarely return wrong bytes
+   without an error, which no test has shown; virtio-win tracks it in issue 1659.
 4. **Suite.** `shares` keeps its 1 MiB reads and its retry, now recording the known issue `viofs locks a read's
    buffer outside the reader's context (virtio-win #1659)`. A new step after it, `shares-reads`, shares a folder with a
    1 GiB file of random bytes and in 3 rounds runs at once two `Get-FileHash` of it, in 4 KiB reads, and a `vm copy` of

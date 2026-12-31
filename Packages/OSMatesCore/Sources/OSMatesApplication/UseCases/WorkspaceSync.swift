@@ -350,8 +350,7 @@ public struct WorkspaceSync: Sendable {
                 takesInput: true)
         } else {
             request = GuestProcessRequest(
-                FileTransfers.tar(["-x", "-f", "-", "-C", parent], windows: false), user: machine.account.user,
-                takesInput: true)
+                FileTransfers.unpacking(into: parent), user: machine.account.user, takesInput: true)
         }
         let channel: FollowedProcess
         do {

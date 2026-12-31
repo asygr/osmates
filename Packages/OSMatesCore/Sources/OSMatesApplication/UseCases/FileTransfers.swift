@@ -2,8 +2,9 @@ import Foundation
 import OSMatesDomain
 
 // Copies files and folders between the Mac and a running machine (ADR-0032). A file moves in chunks and is checked
-// against its SHA-256 at the other end; a folder moves as a tar stream through the guest's tar, as root or, for a
-// push, as the account that is to own it.
+// against its SHA-256 at the other end; a folder moves as a tar stream through the guest's tar, or the agent's archive
+// in Windows, whose tar takes names only in the ANSI code page. It runs as root or, for a push, as the account that is
+// to own the folder.
 public struct FileTransfers: Sendable {
     public typealias Progress = @Sendable (JobProgress) async -> Void
 
@@ -60,7 +61,10 @@ public struct FileTransfers: Sendable {
         case .folder:
             let archive = try host.archive(source, as: GuestFile.lastComponent(of: destination))
             let parent = GuestFile.parent(of: destination)
-            let unpack = Self.tar(["-x", "-f", "-", "-C", parent], windows: GuestFile.isWindowsPath(parent))
+            let unpack =
+                GuestFile.isWindowsPath(parent)
+                ? [GuestAgentPackage.program(for: .windows), "archive", "extract", "--links", "--replace", parent]
+                : Self.unpacking(into: parent)
             let channel: FollowedProcess
             do {
                 channel = try await service.startFollowing(
@@ -71,13 +75,13 @@ public struct FileTransfers: Sendable {
                 throw error
             }
             let sent = try await GuestArchiveStream.send(
-                archive, to: channel, failure: "The guest's tar could not unpack \(name)"
+                archive, to: channel, failure: "The guest could not unpack \(name)"
             ) { sent in
                 await progress(Self.progress(sent, of: item.size, "Copying \(name)"))
             }
             return TransferResult(
                 destination: destination, bytes: sent, files: 0,
-                verification: Verification(.verified, "The guest's tar unpacked every entry (exit status 0)."))
+                verification: Verification(.verified, "The guest unpacked every entry (exit status 0)."))
         }
     }
 
@@ -116,7 +120,10 @@ public struct FileTransfers: Sendable {
                 sha256: local == original.sha256 ? local : nil)
         case .directory:
             let folder = try host.extractFromGuest(into: destination, .tree)
-            let pack = Self.tar(["-c", "-f", "-", "-C", source, "."], windows: GuestFile.isWindowsPath(source))
+            let pack =
+                GuestFile.isWindowsPath(source)
+                ? [GuestAgentPackage.program(for: .windows), "archive", "create", "--links", "-C", source, "."]
+                : ["tar", "-c", "-f", "-", "-C", source, "."]
             let channel: FollowedProcess
             do {
                 channel = try await service.startFollowing(
@@ -127,13 +134,13 @@ public struct FileTransfers: Sendable {
                 throw error
             }
             let received = try await GuestArchiveStream.receive(
-                into: folder, from: channel, failure: "The guest's tar could not pack \(source)"
+                into: folder, from: channel, failure: "The guest could not pack \(source)"
             ) { received in
                 await progress(JobProgress(message: "Copying \(host: name): \(received) bytes"))
             }
             return TransferResult(
                 destination: destination, bytes: received, files: 0,
-                verification: Verification(.verified, "Both ends' tar finished without errors."))
+                verification: Verification(.verified, "Both ends finished without errors."))
         case .symlink, .other:
             throw ServiceError.invalidGuestRequest("\(source) is neither a file nor a folder.")
         }
@@ -160,10 +167,9 @@ public struct FileTransfers: Sendable {
         return path
     }
 
-    // Root extracting a tar keeps the owners recorded in it, which are the Mac's; Windows' tar has no owners.
-    static func tar(_ arguments: [String], windows: Bool) -> [String] {
-        let extracting = arguments.first == "-x"
-        return ["tar"] + arguments + (extracting && !windows ? ["--no-same-owner"] : [])
+    // Root extracting a tar keeps the owners recorded in it, which are the Mac's.
+    static func unpacking(into folder: String) -> [String] {
+        ["tar", "-x", "-f", "-", "-C", folder, "--no-same-owner"]
     }
 
     private static func progress(_ done: UInt64, of total: UInt64, _ message: String) -> JobProgress {

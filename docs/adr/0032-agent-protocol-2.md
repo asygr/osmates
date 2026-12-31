@@ -45,8 +45,10 @@ copy into the guest ran at 4 MB/s, and often stopped.
    requests left unanswered, a chunk of a file that is short without being its end, and bytes with an answer that
    has none.
 9. **Transfers.** `FileTransfers` copies a file in chunks and compares the SHA-256 of both ends. A folder goes as
-   a tar stream through a process: the guest's `tar`, and `bsdtar` on the host without macOS metadata. They run
-   as jobs with progress (ADR-0031): `vm_push`, `vm_pull`, `osmates vm copy`.
+   a tar stream through a process: the guest's `tar`, or in Windows the agent's `archive` of
+   [ADR-0045](0045-clipboard.md), and `bsdtar` on the host without macOS metadata. Windows' own `tar` takes names only
+   in the ANSI code page. In Windows as elsewhere, links go as links, and a file or link that is there is replaced.
+   They run as jobs with progress (ADR-0031): `vm_push`, `vm_pull`, `osmates vm copy`.
 10. **Windows' link.** Two faults of the engine's USB controller and serial port held it back (ADR-0020,
     ADR-0028):
     - Windows cancels a read by stopping the endpoint, then waits two seconds for a Transfer Event that tells
