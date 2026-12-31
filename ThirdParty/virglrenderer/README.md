@@ -372,6 +372,9 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
   - `26b2423b` vrend: keep a shader's second color for dual source blending on GLES. In a shader that writes to every
     buffer it got a layout of its own, which wins over `glBindFragDataLocationIndexed`, so subpixel text in Xorg's
     glamor ended the X server's context. `VirglRendererTests.blendsWithASecondColor` draws with it.
+  - `ec2ac085` neptune: don't put a Direct3D 12 resource's old bytes in the memory a guest maps for writing. The guest
+    maps again behind its own writes and doesn't wait, so `d7699cdf`'s copy could undo them. Direct3D 11, whose guest
+    waits for the map, keeps it. `tests/test_neptune_resource.c` covers both.
 - Merge requests not carried: !1688 (fences through a pipe where there is no eventfd) is superseded by upstream's
   eventfd emulation (!1727), pipes that a renderer started with `VIRGL_RENDERER_THREAD_SYNC` uses. The worker starts it
   so: vrend's sync thread and the render server make a pipe readable on a fence, and the renderer's thread polls when
