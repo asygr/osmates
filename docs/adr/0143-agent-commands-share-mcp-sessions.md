@@ -193,8 +193,9 @@ date: 2026-11-02
     point 14 does not wait on it.
 
     Timed against `input_actions` in one `osmates mcp` session on a Debian 13 machine, an `osmates agent move`
-    command's median is over 100 ms above MCP's, so `ClientLocator` is to cache each process's signature by
-    `<pid>@<start>`.
+    command's median was over 100 ms above MCP's. Most of it was one question, whether a program above the command is
+    Apple's, which had Security hash the program's whole file: 1.2 seconds for a current `claude`. Asked of the signed
+    code directory, after the process's validity, it takes about 10 ms, so no signature is cached.
 
 ## Consequences
 
@@ -210,8 +211,7 @@ date: 2026-11-02
 - On MCP, `input_actions` without images, `vm_stop` and `control_release` gain structured content; `tools/list` does
   not change.
 - The plugin no longer registers MCP.
-- Each command starts a process, opens a connection and walks the processes above it: about 200 ms more than an MCP
-  call (point 15), until `ClientLocator` caches signatures.
+- Each command starts a process, opens a connection and walks the processes above it (point 15).
 
 ## Alternatives
 
