@@ -60,7 +60,9 @@ final class AgentQuestionUITests: UITestCase {
         XCTAssertTrue(question.waitForNonExistence(timeout: 5))
         XCTAssertFalse(try UITestSupport.openQuestions().isEmpty)
 
+        // The click on the close button brought OSMates to the front.
         let library = UITestSupport.library(of: app)
+        finder.activate()
         app.activate()
         XCTAssertTrue(question.waitForExistence(timeout: 10), "it comes back with OSMates")
         UITestSupport.answer("question.allow", in: question)
