@@ -69,7 +69,9 @@ final class AgentQuestionUITests: UITestCase {
         XCTAssertFalse(try session.reply(to: call, of: "vm_info").isError)
         XCTAssertTrue(question.waitForNonExistence(timeout: 5))
         XCTAssertTrue(library.exists)
-        XCTAssertEqual(try UITestSupport.runnerGrants(on: other).map(\.duration), [.day], "it is signed ad hoc")
+        // A day for the ad hoc signature of CI's tests, always for a team's.
+        let runner = try XCTUnwrap(UITestSupport.runnerClient())
+        XCTAssertEqual(try UITestSupport.runnerGrants(on: other).map(\.duration), [runner.kind.longest])
     }
 
     @MainActor

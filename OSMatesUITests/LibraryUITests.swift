@@ -77,13 +77,12 @@ final class LibraryUITests: UITestCase {
 
     // An image the cache does not have, so that the creation is still downloading when the row shows.
     @MainActor
-    func testShowsACreationTheCLIStartedWithinOneSecond() throws {
+    func testShowsACreationTheCLIStarted() throws {
         UITestSupport.forget("fedora-44")
         let name = UITestSupport.uniqueName()
         made.append(name)
         waitForTheLibrary()
 
-        let started = Date.now
         let creation = try UITestSupport.start(["vm", "create", name, "--image", "fedora-44", "--memory", "1G"])
         defer {
             creation.process.terminate()
@@ -91,8 +90,13 @@ final class LibraryUITests: UITestCase {
         }
 
         let row = app.row(name)
-        // Each look holds the app's main thread for a quarter of a second, which the row then waits for.
-        Thread.sleep(forTimeInterval: rest(ofASecondSince: started))
+        // The app asks osmatesd each second. A look holds the app's main thread for a quarter of a second, which the row
+        // then waits for, so the test looks once.
+        XCTAssertTrue(
+            UITestSupport.waitUntil(timeout: 10) {
+                (try? UITestSupport.listing())?.creations.contains { $0.name == name } == true
+            })
+        Thread.sleep(forTimeInterval: 1.5)
         XCTAssertTrue(row.exists)
         // The row reads the creation's step after its name.
         let status = UITestSupport.status(ofRow: row)

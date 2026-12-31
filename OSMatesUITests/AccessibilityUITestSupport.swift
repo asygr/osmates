@@ -446,9 +446,11 @@ extension UITestSupport {
             placement(of: element)?.isBehindASheet == true
         }
 
-        // Out of view or under the toolbar's material: the audit measured what the system drew there.
+        // Out of view or under the toolbar's material: the audit measured what the system drew there. A row that a
+        // list's new one moved since the frames were read is held to its window.
         func isOutOfView(_ element: AuditedElement) -> Bool {
-            guard let area = placement(of: element)?.visible else { return false }
+            let window = windows.first { $0.intersects(element.frame) }
+            guard let area = placement(of: element)?.visible ?? window else { return false }
             return !area.contains(element.frame)
         }
 

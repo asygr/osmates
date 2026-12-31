@@ -98,6 +98,15 @@ final class AuditReadingTests: XCTestCase {
         XCTAssertEqual(findings.failures.first?.hasSuffix(Self.unshown), true)
     }
 
+    func testLeavesOutATextThatMovedOutOfViewDuringTheAudit() {
+        let screen = screen([text("Row", y: 570)])
+        var findings = UITestSupport.AuditFindings()
+
+        findings.add([contrast(text("Row", y: 594))], on: screen)
+
+        XCTAssertEqual(findings.failures, [])
+    }
+
     func testMeasuresATextItsWindowShows() {
         let shown = text("Shown", y: 200)
         let screen = screen([shown])

@@ -109,8 +109,9 @@ final class AgentRecordingsUITests: UITestCase {
         screen.click()
         screen.typeKey(" ", modifierFlags: [])
         XCTAssertTrue(
-            app.windows.containing(NSPredicate(format: "title BEGINSWITH %@", "\(name) step ")).firstMatch
-                .waitForExistence(timeout: 10))
+            app.descendants(matching: .any).matching(
+                NSPredicate(format: "identifier BEGINSWITH %@", "Image Preview: \(name) step ")
+            ).firstMatch.waitForExistence(timeout: 10))
         app.typeKey(" ", modifierFlags: [])
 
         steps.staticTexts[Self.exec].click()

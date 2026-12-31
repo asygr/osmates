@@ -207,7 +207,8 @@ final class OnboardingUITests: UITestCase {
         skipToTheLastPage()
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 600) {
-                UITestSupport.text(of: self.page("finish").staticTexts.firstMatch) == "Your Agents Are Ready"
+                self.page("finish").staticTexts.matching(UITestSupport.texts("==", "Your Agents Are Ready")).firstMatch
+                    .exists
             })
     }
 

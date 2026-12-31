@@ -471,7 +471,8 @@ final class AgentActivityUITests: UITestCase {
         measure(
             "another machine's records", stall: sheetStall, change: { showsB.click() },
             shows: { rows("fixture-b").exists && !rows("fixture-a").exists })
-        let header = table.buttons.matching(UITestSupport.texts("==", "Action")).firstMatch
+        // XCTest reads a table's first thousand children, and the header comes after the rows.
+        let header = table.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: 14))
         measure(
             "a column sort", change: { header.click() },
             shows: { rows("fixture-b").exists })
