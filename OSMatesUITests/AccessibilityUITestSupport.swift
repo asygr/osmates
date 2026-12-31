@@ -112,6 +112,11 @@ extension UITestSupport {
                 issue.type == .sufficientElementDescription
                     && (screen.isSidebar(element) || screen.isInspector(element))
             },
+            // On macOS 27.0.1 (26A434), VSplitView's panes, named or not.
+            { issue, element, screen in
+                issue.type == .sufficientElementDescription && element.isUnnamedGroup
+                    && screen.splitPanes.contains(element.frame)
+            },
             // On macOS 27.0.1 (26A434), a List's section header or a Table's cell.
             { issue, element, screen in
                 issue.type == .sufficientElementDescription && element.isUnnamedGroup && element.holdsOnlyAStaticText
@@ -321,6 +326,7 @@ extension UITestSupport {
         var titles: [(frame: CGRect, title: String)] = []
         // The only text of a split view's detail column, as ContentUnavailableView with a title alone shows it.
         var detailTexts: [CGRect] = []
+        var splitPanes: [CGRect] = []
         var columns: [CGRect] = []
         private var placements: [Placement] = []
 
@@ -383,6 +389,10 @@ extension UITestSupport {
                     if group.children[0].type == .staticText {
                         detailTexts.append(group.children[0].frame)
                     }
+                }
+                // A save panel's split and a sidebar's stand side by side.
+                if node.children.contains(where: { $0.type == .splitter && $0.frame.width == node.frame.width }) {
+                    splitPanes += node.children.filter { $0.type == .group }.map(\.frame)
                 }
             default:
                 break
