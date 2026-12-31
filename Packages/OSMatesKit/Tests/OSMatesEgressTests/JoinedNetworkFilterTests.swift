@@ -52,6 +52,25 @@ import Testing
         #expect(upstream.frames.last == traffic)
     }
 
+    // The bridge takes its IPv6 address after the first interface started, so only the join knows it.
+    @Test func aJoinKeepsTheLeaseWhenTheBridgeGotItsIPv6AddressSince() async throws {
+        let networks = FakeJoinedNetworks()
+        let joined = networks.joined()
+        let first = try await joined.join(lease: nil) { try networks.start(on: $0) }
+        var early = Self.network(first.network)
+        early.gatewayIPv6 = nil
+        let rig = FilterRig(policy: Self.policy, network: early)
+        rig.lease()
+        let again = try await joined.join(lease: nil) { try networks.start(on: $0) }
+        let late = Self.network(again.network)
+        #expect(late.gatewayIPv6 != nil)
+        let upstream = FakeLink()
+        let made = rig.filter.port(network: late, upstream: upstream.link)
+        made.activate()
+        Self.write(Self.renewal, to: made.link)
+        #expect(upstream.frames == [Self.renewal])
+    }
+
     @Test func aJoinOnANewLeaseLearnsTheGuestAgain() async throws {
         let networks = FakeJoinedNetworks()
         let joined = networks.joined()
