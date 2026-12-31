@@ -98,7 +98,7 @@ public struct FileMachineStore: MachineStore {
     // Each attached library's bundles. A bundle counts only under its identifier's name, in the library that holds that
     // identifier: the one it was last found or put in, else the one whose record lists it, else the first. A copy
     // elsewhere, as Finder's Duplicate or a copy onto another volume makes, is left alone, and a machine whose library
-    // is not attached is offline whatever copy another has (ADR-0159).
+    // is not attached, or can't be read, is offline whatever copy another has (ADR-0159).
     public func machines() async throws -> [MachineConfiguration] {
         let interval = inputPathSignposter.beginInterval("library", id: inputPathSignposter.makeSignpostID(), "list")
         defer { inputPathSignposter.endInterval("library", interval) }
@@ -108,9 +108,7 @@ public struct FileMachineStore: MachineStore {
         var found: [VirtualMachineID: [(library: URL, configuration: MachineConfiguration)]] = [:]
         var order: [VirtualMachineID] = []
         for library in libraries {
-            let entries =
-                (try? FileManager.default.contentsOfDirectory(at: library.url, includingPropertiesForKeys: nil)) ?? []
-            for url in entries where url.pathExtension == MachineBundle.pathExtension {
+            for url in try library.contents.get() where url.pathExtension == MachineBundle.pathExtension {
                 let configuration: MachineConfiguration
                 do {
                     configuration = try MachineConfiguration.decode(
@@ -385,9 +383,8 @@ public struct FileMachineStore: MachineStore {
         var creations: [MachineCreation] = []
         var places: [VirtualMachineID: URL] = [:]
         for library in folders.libraries() {
-            let entries =
-                (try? FileManager.default.contentsOfDirectory(at: library.url, includingPropertiesForKeys: nil)) ?? []
-            for url in entries where url.lastPathComponent.hasPrefix(".") && url.pathExtension == "creating" {
+            for url in try library.contents.get()
+            where url.lastPathComponent.hasPrefix(".") && url.pathExtension == "creating" {
                 let record = MachineBundle(url: url).creationRecord
                 guard exists(record) else { continue }
                 do {
@@ -724,9 +721,9 @@ public struct FileMachineStore: MachineStore {
     // By the path the descriptor has, against the library's real path, both in the kernel's form. A file with another
     // name is also in it when one of the library's files is that file: F_GETPATH gives a hard link's last looked-up
     // name.
-    // Every attached library's (ADR-0159).
+    // Every library's (ADR-0159).
     public func isInLibrary(_ file: HandedFile) -> Bool {
-        folders.libraries().contains { isIn(file, library: $0.url) }
+        libraryFolders().contains { isIn(file, library: $0) }
     }
 
     private func isIn(_ file: HandedFile, library: URL) -> Bool {
@@ -1492,7 +1489,7 @@ public struct FileMachineStore: MachineStore {
     // the backup setting, which may have changed meanwhile (ADR-0124, ADR-0159).
     private func cleanUpReturning() {
         for (library, missingAt) in folders.takeReturned() {
-            Self.logger.notice("\(library.path, privacy: .public) is attached again")
+            Self.logger.notice("\(library.path, privacy: .public) can be read again")
             trash.resume(library: library)
             reclaim(in: library, leftBefore: missingAt)
             let entries =
@@ -1616,10 +1613,7 @@ public struct FileMachineStore: MachineStore {
 
     // Every attached library's.
     public func keepBundles(outOfBackups excluded: Bool) async throws {
-        let entries = folders.libraries().flatMap { library in
-            (try? FileManager.default.contentsOfDirectory(at: library.url, includingPropertiesForKeys: nil)) ?? []
-        }
-        try keepBundles(entries, outOfBackups: excluded)
+        try keepBundles(folders.libraries().flatMap(\.entries), outOfBackups: excluded)
     }
 
     // The bundles and staging bundles among a listing's entries. One that went since is fine; a staging bundle that

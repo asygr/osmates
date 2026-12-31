@@ -100,7 +100,7 @@ public enum ShortcutWords {
     {
         let name = machine.name
         return switch refusal {
-        case .phase(.offline): OverviewWords.offline(machine.volume)
+        case .phase(.offline): OverviewWords.offline(machine)
         case .phase(.starting), .phase(.waitingToStart), .starting:
             String(localized: "“\(name)” is still starting. Run the shortcut again once it runs.", bundle: .module)
         case .phase(.stopping): String(localized: "“\(name)” is shutting down.", bundle: .module)

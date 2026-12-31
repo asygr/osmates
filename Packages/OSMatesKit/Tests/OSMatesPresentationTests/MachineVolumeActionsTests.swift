@@ -112,7 +112,7 @@ import Testing
             (VolumeRefusal?.none, "apfs", "T7"), (.notAPFS, "exfat", "T7 (ExFAT, not APFS)"),
             (.notAPFS, "udf", "T7 (UDF, not APFS)"), (.notAPFS, nil, "T7 (not APFS)"),
             (.readOnly, "apfs", "T7 (read-only)"), (.notLocal, "smbfs", "T7 (network volume)"),
-            (.notAttached, nil, "T7 (not attached)"),
+            (.notAttached, nil, "T7 (not attached)"), (.unreadable, "apfs", "T7 (can't be read)"),
         ] as [(VolumeRefusal?, String?, String)])
     func aRefusedVolumesNameSaysWhy(_ refusal: VolumeRefusal?, _ format: String?, _ name: String) {
         #expect(

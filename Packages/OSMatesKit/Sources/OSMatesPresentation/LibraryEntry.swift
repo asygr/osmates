@@ -99,6 +99,8 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
     // selects.
     public var volume: String? = nil
     public var volumeID: String? = nil
+    // Offline because its volume's library can't be read, not because the volume is away (ADR-0159).
+    public var isVolumeUnreadable = false
     public var bundle: URL? = nil
     // The names osmatesd's ssh_config serves for a library machine (ADR-0056).
     public var ssh: SSHNames? = nil
@@ -346,7 +348,7 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
             compaction: machine.compaction.map { LibraryEntry.Compaction(job: $0) },
             move: machine.move.map { LibraryEntry.Export(job: $0) },
             roam: machine.roam.map { LibraryEntry.RoamJob(job: $0) }, volume: machine.volume,
-            volumeID: machine.volumeID,
+            volumeID: machine.volumeID, isVolumeUnreadable: status.isVolumeUnreadable,
             bundle: machine.bundle.map { URL(filePath: $0, directoryHint: .isDirectory) }, ssh: machine.ssh,
             shutdownWait: status.shutdownWait, shutDownRequest: status.shutDownRequest,
             shutDownObstacle: status.shutDownObstacle, failure: status.lastFailure,

@@ -22,7 +22,8 @@ public struct EgressActivity: Sendable {
     public init() {}
 
     // The records numbered in order, kept, and split: the refusals that become events now, and what the log takes.
-    // Refusals of the Mac's loopback and of Remote's ports, and the credential proxy's records are logged in every mode (ADR-0153 point 12, ADR-0160).
+    // Refusals of the Mac's loopback and of Remote's ports, and the credential proxy's records are logged in every mode
+    // (ADR-0153 point 12, ADR-0160).
     public mutating func take(_ records: [EgressRecord], at now: Date, logsTraffic: Bool)
         -> (events: [EgressBlock], logged: [EgressRecord])
     {

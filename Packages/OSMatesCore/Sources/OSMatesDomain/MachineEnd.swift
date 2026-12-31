@@ -18,6 +18,7 @@ public indirect enum MachineEnd: Codable, Hashable, Sendable, Worded {
     // An imported Windows that lacks the preparation for this Mac's disk (ADR-0117).
     case windowsNotPrepared(FailureReason)
     case volumeDetached(String)
+    case volumeUnreadable(String)
     case heldByAnotherWorker(machine: String, process: Int32?, build: String?, installing: Bool)
     case suspendedNoColdStart(String)
     // The engine's reason.
@@ -87,6 +88,7 @@ public indirect enum MachineEnd: Codable, Hashable, Sendable, Worded {
                 Prepare for OSMates from the OSMATES disc and import it again.
                 """)
         case .volumeDetached(let volume): words("\(volume) isn't attached")
+        case .volumeUnreadable(let volume): words("\(volume) can't be read")
         case .heldByAnotherWorker(let machine, let process, let build, let installing):
             Self.held(machine, process: process, build: build, installing: installing, in: words)
         case .suspendedNoColdStart(let machine):

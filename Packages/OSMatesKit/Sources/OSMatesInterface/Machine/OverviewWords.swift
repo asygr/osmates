@@ -37,7 +37,7 @@ public enum OverviewWords {
         case .compacting: String(localized: "Its disk is being compacted.", bundle: .module)
         case .moving: String(localized: "It is moving to another volume.", bundle: .module)
         case .duplicating: String(localized: "A copy of it is being made.", bundle: .module)
-        case .phase(.offline): offline(entry.volume)
+        case .phase(.offline): offline(entry)
         case .disc(let reason): disc(reason)
         case .noDisc: String(localized: "Its drive is empty.", bundle: .module)
         case .origin(.template):
@@ -135,9 +135,16 @@ public enum OverviewWords {
         }
     }
 
-    // A machine whose volume is not attached (ADR-0159).
-    public static func offline(_ volume: String?) -> String {
-        guard let volume else { return String(localized: "Its volume isn’t attached.", bundle: .module) }
+    // A machine whose volume is not attached or can't be read (ADR-0159).
+    public static func offline(_ entry: LibraryEntry) -> String {
+        guard let volume = entry.volume else { return String(localized: "Its volume isn’t attached.", bundle: .module) }
+        if entry.isVolumeUnreadable {
+            return String(
+                localized: """
+                    OSMates can’t read the OSMates Machines folder on “\(volume)”. Check the drive, and that OSMates \
+                    may read it in System Settings > Privacy & Security > Files & Folders.
+                    """, bundle: .module)
+        }
         return String(localized: "“\(volume)” isn’t attached. Attach it to use the machine.", bundle: .module)
     }
 

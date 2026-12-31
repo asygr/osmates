@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import OSMatesApplication
 import OSMatesDomain
@@ -79,10 +80,14 @@ final class LibraryFolders: Sendable {
         var libraries: [Record] = []
     }
 
-    // A library attached now; the startup volume's has no record.
-    struct Library: Hashable, Sendable {
+    // A library attached now, with its folder's entries; the startup volume's has no record, and is the only one listed
+    // here when it can't be read.
+    struct Library: Sendable {
         var url: URL
         var volume: HostVolume?
+        var contents: Result<[URL], StorageError>
+
+        var entries: [URL] { (try? contents.get()) ?? [] }
     }
 
     private struct State {
@@ -94,6 +99,10 @@ final class LibraryFolders: Sendable {
         var listed: [VirtualMachineID: URL] = [:]
         // Other volumes' libraries attached at the last look, by volume.
         var attached: [String: URL] = [:]
+        // Those of attached volumes whose folder could not be read then, by volume: their machines are offline, and
+        // their records stay as they were.
+        var unreadable: [String: URL] = [:]
+        var isStartupUnreadable = false
         // When a look last found each other volume's library missing, and the libraries that came back since, with
         // that time: what an earlier osmatesd or a cut operation left there was born before it.
         var missingAt: [String: Date] = [:]
@@ -119,13 +128,14 @@ final class LibraryFolders: Sendable {
 
     // MARK: - Libraries
 
-    // The startup volume's first, then each other volume's that is attached, in the order they were added. A record
+    // The startup volume's first, then each other volume's that can be read, in the order they were added. A record
     // whose bookmark resolves onto another volume than its own stays offline: a volume of the same name is not it. A
     // stale bookmark, or one that found the folder elsewhere, is made again from where it is now.
     func libraries() -> [Library] {
         var registry = registry()
-        var libraries = [Library(url: startup, volume: startupVolume())]
+        var libraries = [Library(url: startup, volume: startupVolume(), contents: startupContents())]
         var attached: [String: URL] = [:]
+        var unreadable: [String: URL] = [:]
         var changed = false
         let now = Date()
         for index in registry.libraries.indices {
@@ -141,13 +151,30 @@ final class LibraryFolders: Sendable {
                 continue
             }
             let url = resolved.url
-            attached[record.volume] = url
-            state.withLock { state in
-                if let missing = state.missingAt.removeValue(forKey: record.volume), state.looked {
-                    state.returned.append((url, missing))
+            switch Self.contents(of: url) {
+            case .success(let entries):
+                attached[record.volume] = url
+                state.withLock { state in
+                    if let missing = state.missingAt.removeValue(forKey: record.volume), state.looked {
+                        state.returned.append((url, missing))
+                    }
+                }
+                libraries.append(Library(url: url, volume: volume, contents: .success(entries)))
+            case .failure(let error):
+                unreadable[record.volume] = url
+                let isNew = state.withLock { state in
+                    if state.missingAt[record.volume] == nil {
+                        // The volume is there, so a clone or a move this osmatesd makes on it may go on meanwhile:
+                        // nothing in the library is a leftover once it can be read again.
+                        state.missingAt[record.volume] = state.looked ? .distantPast : now
+                    }
+                    return state.unreadable[record.volume] == nil
+                }
+                if isNew {
+                    Self.logger.error(
+                        "\(volume.name, privacy: .public)'s machines are offline: \(error, privacy: .public)")
                 }
             }
-            libraries.append(Library(url: url, volume: volume))
             if url.path != record.path {
                 // Places of its machines move with it, as when macOS mounts it as "Samsung T7 1".
                 state.withLock { state in
@@ -173,12 +200,39 @@ final class LibraryFolders: Sendable {
         }
         state.withLock { state in
             state.attached = attached
+            state.unreadable = unreadable
             state.looked = true
         }
         if changed {
             save(registry)
         }
         return libraries
+    }
+
+    private static func contents(of folder: URL) -> Result<[URL], StorageError> {
+        Result { try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) }
+            .mapError { StorageError.readFailed(folder.path, $0.localizedDescription) }
+    }
+
+    // None before the first machine. Without the registry, the other volumes' machines would seem gone.
+    private func startupContents() -> Result<[URL], StorageError> {
+        let contents: Result<[URL], StorageError> =
+            Self.isMissing(startup)
+            ? .success([]) : Self.contents(of: startup).flatMap { entries in readRegistry().map { _ in entries } }
+        let isUnreadable = (try? contents.get()) == nil
+        let isNew = state.withLock { state in
+            defer { state.isStartupUnreadable = isUnreadable }
+            return isUnreadable && !state.isStartupUnreadable
+        }
+        if isNew, case .failure(let error) = contents {
+            Self.logger.error("The library can't be listed: \(error, privacy: .public)")
+        }
+        return contents
+    }
+
+    private static func isMissing(_ file: URL) -> Bool {
+        var status = stat()
+        return stat(file.path, &status) != 0 && errno == ENOENT
     }
 
     // The libraries that came back since the last call, with when a look last found each missing.
@@ -191,13 +245,13 @@ final class LibraryFolders: Sendable {
 
     // Every other library, where it is attached now or was last.
     func knownOthers() -> [URL] {
-        let attached = state.withLock { $0.attached }
+        let attached = state.withLock { $0.attached.merging($0.unreadable) { attached, _ in attached } }
         return registry().libraries.map { attached[$0.volume] ?? URL(filePath: $0.path, directoryHint: .isDirectory) }
     }
 
     // The other libraries attached at the last look, for the trash.
     var attachedOthers: [URL] {
-        state.withLock { Array($0.attached.values) }
+        state.withLock { Array($0.attached.values) + Array($0.unreadable.values) }
     }
 
     // The volume of the startup library's nearest existing folder.
@@ -221,6 +275,9 @@ final class LibraryFolders: Sendable {
         if let refusal = attached.refusal {
             throw VolumeProblem.volume(refusal, volume: attached.name, format: attached.format)
         }
+        if state.withLock({ $0.unreadable[volume] != nil }) {
+            throw VolumeProblem.volume(.unreadable, volume: attached.name, format: attached.format)
+        }
         let url = attached.url.appending(path: MachineVolume.libraryFolderName, directoryHint: .isDirectory)
         if !FileManager.default.fileExists(atPath: url.path) {
             guard making else { return url }
@@ -235,7 +292,7 @@ final class LibraryFolders: Sendable {
     }
 
     private func register(_ url: URL, on volume: HostVolume) throws {
-        var registry = registry()
+        var registry = try readRegistry().get()
         let bookmark = try host.bookmark(of: url)
         if let index = registry.libraries.firstIndex(where: { $0.volume == volume.id }) {
             guard
@@ -306,7 +363,7 @@ final class LibraryFolders: Sendable {
 
     // MARK: - What each volume holds
 
-    // Each attached library's machines as just listed; the records of the others stay as they were.
+    // Each listed library's machines; the records of the others stay as they were.
     func remember(_ listed: [URL: [MachineConfiguration]]) {
         var registry = registry()
         let attached = state.withLock { $0.attached }
@@ -338,9 +395,13 @@ final class LibraryFolders: Sendable {
     }
 
     func offline() -> [OfflineMachine] {
-        let attached = state.withLock { $0.attached }
+        let (attached, unreadable) = state.withLock { ($0.attached, $0.unreadable) }
         return registry().libraries.filter { attached[$0.volume] == nil }.flatMap { record in
-            record.machines.map { OfflineMachine(configuration: $0, volume: record.name, volumeID: record.volume) }
+            record.machines.map {
+                OfflineMachine(
+                    configuration: $0, volume: record.name, volumeID: record.volume,
+                    refusal: unreadable[record.volume] == nil ? .notAttached : .unreadable)
+            }
         }
     }
 
@@ -351,7 +412,7 @@ final class LibraryFolders: Sendable {
                 MachineVolume(id: $0.id, name: $0.name, isStartup: true, canLeaveTheMac: false, format: $0.format)
             }
         }
-        let attached = state.withLock { $0.attached }
+        let (attached, unreadable) = state.withLock { ($0.attached, $0.unreadable) }
         let records = registry().libraries
         if let volume = attached.first(where: { $0.value == library })?.key,
             let record = records.first(where: { $0.volume == volume })
@@ -360,6 +421,10 @@ final class LibraryFolders: Sendable {
         }
         guard let record = records.first(where: { URL(filePath: $0.path, directoryHint: .isDirectory) == library })
         else { return nil }
+        if unreadable[record.volume] != nil {
+            return MachineVolume(
+                id: record.volume, name: record.name, canLeaveTheMac: record.canLeaveTheMac, refusal: .unreadable)
+        }
         return MachineVolume(
             id: record.volume, name: record.name, isAttached: false, canLeaveTheMac: record.canLeaveTheMac,
             format: nil, refusal: .notAttached)
@@ -369,7 +434,7 @@ final class LibraryFolders: Sendable {
     func volumes(counting places: [VirtualMachineID: URL]) -> [MachineVolume] {
         let registry = registry()
         let startupVolume = startupVolume()
-        let attachedLibraries = state.withLock { $0.attached }
+        let (attachedLibraries, unreadable) = state.withLock { ($0.attached, $0.unreadable) }
         func count(_ library: URL) -> Int {
             places.values.filter { $0 == library }.count
         }
@@ -381,10 +446,12 @@ final class LibraryFolders: Sendable {
                     format: startupVolume.format, machines: count(startup)))
         }
         for volume in host.attached() where volume.id != startupVolume?.id {
+            let kept = unreadable[volume.id] == nil ? nil : registry.libraries.first { $0.volume == volume.id }
             volumes.append(
                 MachineVolume(
                     id: volume.id, name: volume.name, canLeaveTheMac: volume.canLeaveTheMac, format: volume.format,
-                    refusal: volume.refusal, machines: attachedLibraries[volume.id].map(count) ?? 0))
+                    refusal: volume.refusal ?? (kept == nil ? nil : .unreadable),
+                    machines: kept?.machines.count ?? attachedLibraries[volume.id].map(count) ?? 0))
         }
         let listed = Set(volumes.map(\.id))
         for record in registry.libraries where !listed.contains(record.volume) {
@@ -398,24 +465,33 @@ final class LibraryFolders: Sendable {
 
     // MARK: - The file
 
-    // One that cannot be read goes aside before anything is saved, so that the next save replaces no other library's
-    // record unseen.
+    // Empty when it can't be read, and then nothing saves over it.
     func registry() -> Registry {
-        if let registry = state.withLock({ $0.registry }) { return registry }
+        (try? readRegistry().get()) ?? Registry()
+    }
+
+    // One whose contents make no sense goes aside before anything is saved, so that the next save replaces no other
+    // library's record unseen. One that can't be read stays, for the next try.
+    private func readRegistry() -> Result<Registry, StorageError> {
+        if let registry = state.withLock({ $0.registry }) { return .success(registry) }
         var registry = Registry()
-        if FileManager.default.fileExists(atPath: registryFile.path) {
+        do {
+            let data = try Data(contentsOf: registryFile)
             do {
-                registry = try JSONDecoder().decode(Registry.self, from: Self.migrated(Data(contentsOf: registryFile)))
+                registry = try JSONDecoder().decode(Registry.self, from: Self.migrated(data))
             } catch {
                 let aside = unreadableRegistryFile
                 Self.logger.error(
                     "Kept \(aside.path, privacy: .public) unread: \(String(describing: error), privacy: .public)")
                 try? FileManager.default.removeItem(at: aside)
-                try? FileManager.default.moveItem(at: registryFile, to: aside)
+                try FileManager.default.moveItem(at: registryFile, to: aside)
             }
+        } catch CocoaError.fileReadNoSuchFile {
+        } catch {
+            return .failure(.readFailed(registryFile.path, error.localizedDescription))
         }
         state.withLock { $0.registry = registry }
-        return registry
+        return .success(registry)
     }
 
     // Each library's machines as the current configuration version has them; the file is written as that at its next
@@ -438,7 +514,15 @@ final class LibraryFolders: Sendable {
 
     // Only osmatesd writes it, whole.
     private func save(_ registry: Registry) {
-        state.withLock { $0.registry = registry }
+        let isRead = state.withLock { state in
+            guard state.registry != nil else { return false }
+            state.registry = registry
+            return true
+        }
+        guard isRead else {
+            Self.logger.error("\(self.registryFile.path, privacy: .public) stays as it is: it was not read")
+            return
+        }
         do {
             try FileManager.default.createDirectory(at: startup, withIntermediateDirectories: true)
             let encoder = JSONEncoder()

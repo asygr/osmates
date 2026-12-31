@@ -1412,14 +1412,15 @@ public actor FakeMachineStore: MachineStore {
     }
 
     // Its machines go offline, kept as listed, and come back with `attach`.
-    public func detach(_ volume: String) {
+    public func detach(_ volume: String, refusal: VolumeRefusal = .notAttached) {
         guard let index = knownVolumes.firstIndex(where: { $0.id == volume }) else { return }
-        knownVolumes[index].isAttached = false
-        knownVolumes[index].refusal = .notAttached
+        knownVolumes[index].isAttached = refusal != .notAttached
+        knownVolumes[index].refusal = refusal
         for (id, on) in placedOn where on == volume {
             guard let configuration = configurations[id] else { continue }
             offline.append(
-                OfflineMachine(configuration: configuration, volume: knownVolumes[index].name, volumeID: volume))
+                OfflineMachine(
+                    configuration: configuration, volume: knownVolumes[index].name, volumeID: volume, refusal: refusal))
             offlinePlaces[id] = volume
             configurations[id] = nil
         }
@@ -1483,7 +1484,9 @@ public actor FakeMachineStore: MachineStore {
         guard let known = knownVolumes.first(where: { $0.id == volume }) else {
             throw VolumeProblem.noSuchVolume(volume)
         }
-        guard known.isAttached else { throw VolumeProblem.volume(.notAttached, volume: known.name, format: nil) }
+        if let refusal = known.refusal, refusal.isTemporary {
+            throw VolumeProblem.volume(refusal, volume: known.name, format: nil)
+        }
         return spaceOnVolumes[volume] ?? LibraryVolume(name: known.name, available: 1 << 40, free: 1 << 40)
     }
 

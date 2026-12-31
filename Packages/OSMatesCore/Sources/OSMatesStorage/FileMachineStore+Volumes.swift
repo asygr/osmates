@@ -5,7 +5,8 @@ import OSMatesDomain
 import Synchronization
 import os
 
-// Libraries on any volume, machines offline while their volume is not attached, and moves between volumes (ADR-0159).
+// Libraries on any volume, machines offline while their volume is not attached or can't be read, and moves between
+// volumes (ADR-0159).
 extension FileMachineStore {
     private static let volumesLogger = Logger(subsystem: "com.osmates.OSMates", category: "storage")
 
@@ -118,8 +119,7 @@ extension FileMachineStore {
 
     // The record goes back to the library the bundle stays in.
     private func restoreRecord(of configuration: MachineConfiguration, in sourceLibrary: URL) {
-        let volume =
-            sourceLibrary == library ? nil : folders.libraries().first { $0.url == sourceLibrary }?.volume?.id
+        let volume = sourceLibrary == library ? nil : folders.volume(ofLibrary: sourceLibrary)?.id
         folders.record(configuration, onVolume: volume)
     }
 

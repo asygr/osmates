@@ -288,7 +288,11 @@ public enum ServiceErrorSamples {
         case .managedByOrganization:
             ManagedKey.allCases.map { .managedByOrganization(ManagedRefusal($0, requiredEgress: .allowlist)) }
                 + [.managedByOrganization(ManagedRefusal(.egressRules, egressRules: []))]
-        case .machineOffline: [.machineOffline(machine: machine, volume: "Samsung T7")]
+        case .machineOffline:
+            [
+                .machineOffline(machine: machine, volume: "Samsung T7", refusal: .notAttached),
+                .machineOffline(machine: machine, volume: "Samsung T7", refusal: .unreadable),
+            ]
         case .volumeRefused:
             [
                 .volumeRefused(.running(machine: machine)),
@@ -297,6 +301,7 @@ public enum ServiceErrorSamples {
                 .volumeRefused(.volume(.readOnly, volume: "Installer", format: "apfs")),
                 .volumeRefused(.volume(.notLocal, volume: "Share", format: "smbfs")),
                 .volumeRefused(.volume(.notAttached, volume: "Samsung T7", format: nil)),
+                .volumeRefused(.volume(.unreadable, volume: "Samsung T7", format: "apfs")),
                 .volumeRefused(.noSuchVolume("Backup")),
                 .volumeRefused(.sameName("Samsung T7")),
                 .volumeRefused(.temporary(machine: machine)),
