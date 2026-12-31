@@ -42,6 +42,7 @@ private struct ScreenView: View {
     @State private var state: RecordingModel.ScreenState?
     @State private var image: CGImage?
     @State private var isRead = false
+    @State private var failure: RecoverableFailure?
 
     var body: some View {
         Group {
@@ -92,10 +93,29 @@ private struct ScreenView: View {
             }
             isRead = true
         }
+        .alert(
+            isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }), error: failure
+        ) { _ in
+            Button(role: .cancel) {
+            } label: {
+                Text("OK", bundle: .module)
+            }
+            .keyboardShortcut(.defaultAction)
+        } message: { failure in
+            Text(verbatim: failure.shownSuggestion)
+        }
     }
 
     private func showQuickLook() {
-        Task { quickLook = try? await model.quickLookCopy(of: step) }
+        Task {
+            do {
+                quickLook = try await model.quickLookCopy(of: step)
+            } catch {
+                failure = RecoverableFailure(
+                    title: String(localized: "The step’s screen could not be shown", bundle: .module), error: error,
+                    performing: [])
+            }
+        }
     }
 
     private func unavailable(_ text: Text) -> some View {

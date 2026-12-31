@@ -7,15 +7,6 @@ import SwiftUI
 
 // The model waits without an alert while osmatesd does not answer; the app asks first and opens windows (ADR-0155).
 struct MachineSnapshots: View {
-    // Resolved: HostFiles writes only along a path without a link, and /var is one.
-    static let quickLookFolder: URL = {
-        let temporary = URL.temporaryDirectory.path(percentEncoded: false)
-        let resolved = (try? HostFiles().resolve(temporary).path) ?? temporary
-        return URL(filePath: resolved, directoryHint: .isDirectory)
-            .appending(path: Bundle.main.bundleIdentifier ?? "com.osmates.OSMates", directoryHint: .isDirectory)
-            .appending(path: "Snapshot Screens", directoryHint: .isDirectory)
-    }()
-
     let machine: VirtualMachineID
     @Environment(\.daemon) private var daemon
     @Environment(WindowRequests.self) private var requests
@@ -45,7 +36,7 @@ struct MachineSnapshots: View {
             guard let daemon else { return }
             let model = SnapshotsModel(
                 machine: machine, service: daemon.service, jobs: daemon.jobs, files: HostFiles(),
-                quickLookFolder: Self.quickLookFolder, words: .app)
+                quickLookFolder: QuickLookFolders.snapshots, words: .app)
             self.model = model
             await model.run()
             model.closeQuickLook()

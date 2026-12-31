@@ -216,6 +216,9 @@ final class AgentRecordingsUITests: UITestCase {
         XCTAssertTrue(call.waitForExistence(timeout: 20))
         call.click()
         let show = app.buttons["agents.activity.showInRecording"]
+        if !show.waitForExistence(timeout: 2) {
+            app.buttons["toolbar.inspector"].click()
+        }
         XCTAssertTrue(show.waitForExistence(timeout: 10))
         show.click()
 

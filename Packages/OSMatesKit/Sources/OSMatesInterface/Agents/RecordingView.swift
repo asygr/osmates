@@ -8,11 +8,6 @@ import SwiftUI
 // between steps, and the steps at the trailing side. Quick Look's copies go when it closes (ADR-0107 points 10 and 13,
 // ADR-0259).
 public struct RecordingView: View {
-    // The temporary folder is the person's, which other apps share.
-    public static let quickLookFolder = URL.temporaryDirectory.appending(
-        path: Bundle.main.bundleIdentifier ?? "com.osmates.OSMates", directoryHint: .isDirectory
-    ).appending(path: "Recording Screens", directoryHint: .isDirectory)
-
     let opened: RecordingsModel.Opened
     @Environment(RecordingsModel.self) private var recordings
     @Environment(AccountModel.self) private var account: AccountModel?

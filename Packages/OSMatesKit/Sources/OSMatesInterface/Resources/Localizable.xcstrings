@@ -40638,6 +40638,16 @@
         }
       }
     },
+    "The step’s screen could not be shown" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể hiển thị màn hình của bước này"
+          }
+        }
+      }
+    },
     "The Super key, alone." : {
       "localizations" : {
         "vi" : {

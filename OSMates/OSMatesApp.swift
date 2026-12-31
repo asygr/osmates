@@ -173,8 +173,8 @@ struct OSMatesApp: App {
                         export, to: folder.path(percentEncoded: false))
                 }))
         // Quick Look copies a crash left (ADR-0107 point 13, ADR-0155 point 10).
-        try? HostFiles().remove(RecordingView.quickLookFolder.path(percentEncoded: false))
-        try? HostFiles().remove(MachineSnapshots.quickLookFolder.path(percentEncoded: false))
+        try? HostFiles().remove(QuickLookFolders.recordings.path(percentEncoded: false))
+        try? HostFiles().remove(QuickLookFolders.snapshots.path(percentEncoded: false))
         let update = UpdateModel(
             transition: Self.transition(build: build, service: service),
             installedVersion: Self.installed.own.build?.version, relaunch: { Relaunch.now() },

@@ -74,6 +74,6 @@ struct AgentsHost: ViewModifier {
         let files = HostFiles()
         return RecordingModel(
             id: id, recordings: daemon.recordings, audit: daemon.audit, reader: RecordingFileReader(files: files),
-            files: files, quickLookFolder: RecordingView.quickLookFolder)
+            files: files, quickLookFolder: QuickLookFolders.recordings)
     }
 }
