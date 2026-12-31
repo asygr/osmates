@@ -11,7 +11,6 @@ public struct MoveHereSheet: View {
     private let perform: (RecoveryAction) -> Void
     @Environment(\.dismiss) private var dismiss
     @FocusState private var nameFocused: Bool
-    @FocusState private var listFocused: Bool
 
     public init(
         model: MoveHereModel, ask: @escaping LibraryModel.ForcedMoveQuestion,
@@ -93,7 +92,7 @@ public struct MoveHereSheet: View {
     }
 
     private var list: some View {
-        List(selection: $model.selection.focusing($listFocused)) {
+        List(selection: $model.selection) {
             ForEach(model.stores, id: \.self) { store in
                 Section(store) {
                     ForEach(model.machines.filter { $0.store == store }, id: \.roamingID) { status in
@@ -103,7 +102,7 @@ public struct MoveHereSheet: View {
                 }
             }
         }
-        .focused($listFocused)
+        .takesKeyboardOnClick()
         .frame(minHeight: 180)
         .accessibilityIdentifier("moveHere.list")
     }

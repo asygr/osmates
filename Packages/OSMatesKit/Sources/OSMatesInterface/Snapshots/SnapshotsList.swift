@@ -13,11 +13,10 @@ struct SnapshotsList: View {
     }
 
     @Bindable var model: SnapshotsModel
-    @FocusState private var isFocused: Bool
     let actions: Actions
 
     var body: some View {
-        List(selection: $model.selection.focusing($isFocused)) {
+        List(selection: $model.selection) {
             if let pending = model.pending {
                 PendingRow(pending: pending)
             }
@@ -28,7 +27,7 @@ struct SnapshotsList: View {
             }
         }
         .pageList()
-        .focused($isFocused)
+        .takesKeyboardOnClick()
         // The row clicked, selected or not.
         .contextMenu(forSelectionType: UUID.self) { items in
             if items.count > 1 {

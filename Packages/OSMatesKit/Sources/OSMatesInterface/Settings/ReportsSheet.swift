@@ -59,11 +59,12 @@ public struct ReportsSheet: View {
                 .safeAreaBar(edge: .bottom) { done }
             } else {
                 NavigationSplitView {
-                    List(selection: $selection.focusing($listFocused)) {
+                    List(selection: $selection) {
                         rows(Text("Waiting", bundle: .module), reports.waitingRows)
                         rows(Text("Sent", bundle: .module), reports.sentRows)
                     }
                     .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 360)
+                    .takesKeyboardOnClick()
                     .focused($listFocused)
                     .onAppear { listFocused = true }
                     .accessibilityLabel(Text("Reports", bundle: .module))

@@ -289,15 +289,14 @@ private struct RecordingInfo: View {
 private struct RecordingSteps: View {
     let model: RecordingModel
     @Binding var selection: RecordingModel.Step.ID?
-    @FocusState private var isFocused: Bool
 
     var body: some View {
         ScrollViewReader { scroll in
-            List(model.steps, selection: $selection.focusing($isFocused)) { step in
+            List(model.steps, selection: $selection) { step in
                 StepRow(step: step)
             }
             .pageList()
-            .focused($isFocused)
+            .takesKeyboardOnClick()
             .onChange(of: selection) { _, step in
                 if let step { scroll.scrollTo(step) }
             }

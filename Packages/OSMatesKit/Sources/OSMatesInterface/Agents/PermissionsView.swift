@@ -27,7 +27,6 @@ public struct PermissionsView: View {
     @Binding private var search: String
     @Binding private var isInspectorShown: Bool
     @State private var selection: PermissionsModel.Selection?
-    @FocusState private var isFocused: Bool
     @State private var editing: EditorItem?
     @State private var removingAll: AgentClient?
 
@@ -137,7 +136,7 @@ public struct PermissionsView: View {
     }
 
     private var list: some View {
-        List(selection: $selection.focusing($isFocused)) {
+        List(selection: $selection) {
             if let problem = model.problem {
                 ListHeading(String(localized: "Permissions May Be Out of Date", bundle: .module))
                 OutdatedRow(problem: problem) { Task { await model.load() } }
@@ -156,7 +155,7 @@ public struct PermissionsView: View {
             }
         }
         .pageList()
-        .focused($isFocused)
+        .takesKeyboardOnClick()
         .contextMenu(forSelectionType: PermissionsModel.Selection.self) { items in
             menu(for: items.first)
         } primaryAction: { items in

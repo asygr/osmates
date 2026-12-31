@@ -9,7 +9,6 @@ public struct NetworkActivityView: View {
     public static let defaultSize = CGSize(width: 720, height: 420)
 
     @Bindable private var model: NetworkActivityModel
-    @FocusState private var isFocused: Bool
     private let machine: String
 
     public init(model: NetworkActivityModel, machine: String) {
@@ -56,11 +55,11 @@ public struct NetworkActivityView: View {
     }
 
     private var list: some View {
-        List(model.rows, selection: $model.selection.focusing($isFocused)) { row in
+        List(model.rows, selection: $model.selection) { row in
             NetworkActivityRow(row: row) { model.askToAllow(row.id) }
         }
         .listStyle(.inset)
-        .focused($isFocused)
+        .takesKeyboardOnClick()
         .contextMenu(forSelectionType: NetworkActivityModel.Row.ID.self) { ids in
             let row = model.rows.first { ids.contains($0.id) }
             Button {

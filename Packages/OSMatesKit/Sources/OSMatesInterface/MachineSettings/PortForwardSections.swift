@@ -14,11 +14,10 @@ struct PortForwardsSection: View {
     let model: MachineSettingsModel
     @Binding var subject: ForwardSubject?
     @State private var selection: Set<PortForward.Key> = []
-    @FocusState private var isFocused: Bool
 
     var body: some View {
         Section {
-            List(selection: $selection.focusing($isFocused)) {
+            List(selection: $selection) {
                 ForEach(model.forwards, id: \.forward.key) { status in
                     LabeledContent {
                         ForwardState(status: status)
@@ -29,7 +28,7 @@ struct PortForwardsSection: View {
                     .settingsRecords()
                 }
             }
-            .focused($isFocused)
+            .takesKeyboardOnClick()
             .contextMenu(forSelectionType: PortForward.Key.self) { keys in
                 Button {
                     edit(keys)

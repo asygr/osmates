@@ -7,7 +7,6 @@ public struct LibrarySidebar: View {
     @Binding private var selection: Set<SidebarItem>
     // The list keeps showing rows the selection leaves out, such as a page beside machines, unless its value changes.
     @State private var selectedRows: Set<SidebarItem> = []
-    @FocusState private var isFocused: Bool
     private let sections: LibrarySections
 
     public init(_ sections: LibrarySections, selection: Binding<Set<SidebarItem>>) {
@@ -16,7 +15,7 @@ public struct LibrarySidebar: View {
     }
 
     public var body: some View {
-        List(selection: $selectedRows.focusing($isFocused)) {
+        List(selection: $selectedRows) {
             Section(LibraryWords.machines) {
                 rows(sections.machines)
             }
@@ -51,7 +50,7 @@ public struct LibrarySidebar: View {
             }
         }
         .listStyle(.sidebar)
-        .focused($isFocused)
+        .takesKeyboardOnClick()
         .onChange(of: selectedRows) {
             selection = selectedRows
             selectedRows = selection

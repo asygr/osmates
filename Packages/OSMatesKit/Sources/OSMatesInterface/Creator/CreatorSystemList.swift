@@ -16,7 +16,7 @@ struct CreatorSystemList: View {
     static let assistantID = "assistant"
 
     var body: some View {
-        List(selection: $selection.focusing($isFocused)) {
+        List(selection: $selection) {
             if offersAssistant {
                 Text("Describe It", bundle: .module)
                     .tag(Self.assistantID)
@@ -54,6 +54,7 @@ struct CreatorSystemList: View {
         }
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
+        .takesKeyboardOnClick()
         .focused($isFocused)
         .onAppear { isFocused = true }
         .accessibilityLabel(Text("Choose a System", bundle: .module))
