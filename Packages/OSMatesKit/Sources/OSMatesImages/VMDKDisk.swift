@@ -143,9 +143,8 @@ final class VMDKDisk: VirtualDisk {
                 let resolved = try Self.file(of: item, in: name, files)
                 guard let extentInput = files.input(resolved) else { throw .missingFile(resolved) }
                 let (offset, overflow) = item.offset.multipliedReportingOverflow(by: 512)
-                guard !overflow, !offset.addingReportingOverflow(end - start).overflow else {
-                    throw .malformed(.extentSizes)
-                }
+                let (dataEnd, longer) = offset.addingReportingOverflow(end - start)
+                guard !overflow, !longer, dataEnd <= extentInput.size else { throw .malformed(.extentSizes) }
                 extents.append((start, end, .flat(extentInput, offset: offset)))
             }
             start = end
