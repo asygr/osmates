@@ -314,8 +314,8 @@ import Testing
         #expect(await retries.nextSleep() == QuestionDesk.firstRetry)
         await cloud.set(Self.ready)
         retries.advance(by: QuestionDesk.firstRetry)
-        #expect(try await eventually { await desk.state.subscription == .on(account: "me") })
-        #expect(link.notifications.map(\.isOn) == [true])
+        #expect(try await eventually { link.notifications.map(\.isOn) == [true] })
+        #expect(await desk.state.subscription == .on(account: "me"))
     }
 
     @Test func turningNotificationsOnAndOffTellsTheMacsAndICloud() async throws {
