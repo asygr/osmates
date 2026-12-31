@@ -14,18 +14,24 @@ final class SnapshotSheet {
     }
 
     let model: SnapshotSheetModel
-    private let window: NSWindow
+    private let machine: String
+    private let memorySize: UInt64?
+    private lazy var window = makeWindow()
     private var done: ((Outcome) -> Void)?
 
     init(model: SnapshotSheetModel, machine: String, memorySize: UInt64?) {
         self.model = model
+        self.machine = machine
+        self.memorySize = memorySize
+    }
+
+    private func makeWindow() -> NSWindow {
         let controller = NSHostingController(
-            rootView: SnapshotSheetView(model: model, machine: machine, memorySize: memorySize, cancel: {}, take: {}))
+            rootView: SnapshotSheetView(
+                model: model, machine: machine, memorySize: memorySize, cancel: { [weak self] in self?.cancel() },
+                take: { [weak self] in self?.take() }))
         controller.sizingOptions = .preferredContentSize
-        window = NSWindow(contentViewController: controller)
-        controller.rootView = SnapshotSheetView(
-            model: model, machine: machine, memorySize: memorySize, cancel: { [weak self] in self?.cancel() },
-            take: { [weak self] in self?.take() })
+        return NSWindow(contentViewController: controller)
     }
 
     func begin(on parent: NSWindow, done: @escaping (Outcome) -> Void) {
