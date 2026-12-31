@@ -691,18 +691,19 @@ final class EngineWindowUITests: EngineWindowUITestCase {
 
     // Full screen needs a manual check: no test puts a window in full screen. The item turns the person's
     // saved setting over, whatever it was; FullScreenToolbarPreferenceTests has it on by default.
-    func testViewMenuTurnsAlwaysShowToolbarInFullScreenOver() throws {
+    func testViewMenuTurnsAlwaysShowToolbarInFullScreenOver() {
         restoresDefault(Self.workerBundle, FullScreenToolbarPreference.key)
         let view = worker.menuBars.menuBarItems["View"]
         view.click()
         let item = view.menuItems["Always Show Toolbar in Full Screen"]
         XCTAssertTrue(item.waitForExistence(timeout: 5))
-        let saved = try XCTUnwrap(item.value as? Int, "\(item.debugDescription)")
+        // An item without its check mark has no value.
+        let saved = item.value as? Int ?? 0
 
         item.click()
 
         view.click()
-        XCTAssertEqual(view.menuItems["Always Show Toolbar in Full Screen"].value as? Int, 1 - saved)
+        XCTAssertEqual(view.menuItems["Always Show Toolbar in Full Screen"].value as? Int ?? 0, 1 - saved)
         worker.typeKey(.escape, modifierFlags: [])
     }
 }

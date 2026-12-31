@@ -784,7 +784,8 @@ enum UITestSupport {
             var title: CFTypeRef?
             var button: CFTypeRef?
             AXUIElementCopyAttributeValue(window, kAXTitleAttribute as CFString, &title)
-            guard title as? String == folder.lastPathComponent,
+            guard let title = title as? String,
+                [folder.lastPathComponent, temporaryFolder.lastPathComponent].contains(title),
                 AXUIElementCopyAttributeValue(window, kAXCloseButtonAttribute as CFString, &button) == .success,
                 let button, CFGetTypeID(button) == AXUIElementGetTypeID()
             else { continue }

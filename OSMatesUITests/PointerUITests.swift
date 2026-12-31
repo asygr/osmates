@@ -123,6 +123,11 @@ final class EnginePointerUITests: MachineWindowUITestCase {
         capture()
         chooseIOMenu("Capture Pointer")
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { self.holdsPointer })
+        // The view takes its warp's distance off the next move, where macOS adds it to a real mouse's and not to a
+        // posted one's.
+        let mark = lines.count
+        UITestSupport.postMove(deltaX: 0, deltaY: 0, at: centre)
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { !self.raw(since: mark).isEmpty })
     }
 
     // The chord without moving the mouse.

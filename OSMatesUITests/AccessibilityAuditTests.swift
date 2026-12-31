@@ -471,7 +471,8 @@ final class MachineWindowAccessibilityAuditTests: MachineWindowUITestCase {
         try UITestSupport.osmates("vm", "resume", machineName)
         XCTAssertTrue(page.waitForNonExistence(timeout: 10))
 
-        try UITestSupport.osmates("vm", "suspend", machineName)
+        // A suspend through osmatesd closes the window.
+        chooseMachineMenu("Suspend")
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 120) { self.status?.state == .suspended })
         XCTAssertTrue(page.waitForExistence(timeout: 10), "the suspended page")
         try UITestSupport.audit(worker, window: window, surface: "the suspended page")
