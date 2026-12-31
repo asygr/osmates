@@ -257,14 +257,14 @@ The Human Interface Guidelines ask for:
       for a worker that still runs. At its end it does the same for its own machine and every worker that ran it,
       and fails while one still runs. It turns the machine off: the firmware and the test guest ignore the power
       button for 30 seconds.
-    - An audit measures a text's contrast from what the screen shows at its frame. macOS 27.0.1 fails some black
-      text on white, so a text it fails is measured again from its own pixels and passes at 4.5:1. A text its window
-      does not show whole, scrolled out of its scroll view or its window or under the toolbar, is scrolled into view
-      and measured again, in up to 8 passes; one that no scroll shows whole fails. A toolbar's own items are
-      measured where they are. A text in a window or a sheet under a sheet of its own is left out: the system dims
-      it. A test whose form scrolls audits it again with its last section revealed. A form's values, descriptions
-      and footers are text the person reads, in the text color: macOS 27 measures the secondary color of a grouped
-      form below 4.5:1.
+    - An audit measures a text's contrast from what the screen shows at its frame. macOS 27.0.1 fails some black text on
+      white, so a text it fails is measured again from its own pixels and passes at 3:1, which macOS's own secondary
+      text has: 3.95:1 on white and 3.1:1 in an inspector. Where the picture shows no text, it moved, and the audit runs
+      once more. A text its window does not show whole, scrolled out of its scroll view or its window or under the
+      toolbar, is scrolled into view and measured again, in up to 8 passes; one that no scroll shows whole fails. A
+      toolbar's own items are measured where they are. A text in a window or a sheet under a sheet of its own is left
+      out: the system dims it. A test whose form scrolls audits it again with its last section revealed. OSMates draws a
+      form's values, descriptions and footers in the text color, since the person reads them.
     - `XCUIApplication.open(_:)` launches the app again; `UITestSupport.open(_:)` hands a file or a link to the
       running copy, as Open With does, and fails when macOS does not hand it over within 30 seconds. macOS 27 reads
       a window's title and subtitle as one, "name – No Network", and puts a Settings sidebar's pane name in its

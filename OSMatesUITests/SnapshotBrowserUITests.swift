@@ -137,11 +137,11 @@ final class SnapshotBrowserUITests: UITestCase {
         words("warm", in: list).click()
         app.typeKey(" ", modifierFlags: [])
 
-        XCTAssertTrue(app.windows["warm.png"].waitForExistence(timeout: 10))
+        XCTAssertTrue(SnapshotsUITestSupport.quickLook(of: "warm", in: app).waitForExistence(timeout: 10))
         XCTAssertFalse(SnapshotsUITestSupport.quickLookCopies.isEmpty)
         app.typeKey(" ", modifierFlags: [])
 
-        XCTAssertTrue(app.windows["warm.png"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(SnapshotsUITestSupport.quickLook(of: "warm", in: app).waitForNonExistence(timeout: 10))
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { SnapshotsUITestSupport.quickLookCopies.isEmpty })
     }
 
@@ -161,7 +161,7 @@ final class SnapshotBrowserUITests: UITestCase {
 
         words("warm", in: list).rightClick()
         app.menuItems["Quick Look"].click()
-        XCTAssertTrue(app.windows["warm.png"].waitForExistence(timeout: 10))
+        XCTAssertTrue(SnapshotsUITestSupport.quickLook(of: "warm", in: app).waitForExistence(timeout: 10))
         app.typeKey(" ", modifierFlags: [])
     }
 

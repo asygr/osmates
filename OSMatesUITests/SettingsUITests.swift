@@ -151,6 +151,7 @@ final class SettingsUITests: UITestCase {
         UITestSupport.reveal(element("settings.service.details"), in: window)
         UITestSupport.disclose(in: window)
         let process = element("settings.service.process")
+        UITestSupport.reveal(process, in: window)
         XCTAssertTrue(process.waitForExistence(timeout: 5))
         let pid = UITestSupport.text(of: process)
         XCTAssertTrue(try UITestSupport.osmates("status").contains("pid \(pid),"), pid)

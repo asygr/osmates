@@ -387,7 +387,7 @@ final class MachineSettingsUITests: UITestCase {
         height.typeKey("a", modifierFlags: .command)
         height.typeText("1000")
         XCTAssertTrue(change.isEnabled)
-        try UITestSupport.audit(app)
+        try UITestSupport.audit(app, window: window)
         change.click()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
         XCTAssertTrue(

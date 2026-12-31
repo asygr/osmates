@@ -16,10 +16,11 @@ extension UITestSupport {
         var columns: [CGRect] = []
         for pass in 0..<AuditFindings.passes {
             var screen = AuditScreen(AuditNode(try app.snapshot()))
-            var issues: [AuditIssue] = []
-            try app.performAccessibilityAudit(for: pass == 0 ? .all : .contrast) { issue in
-                issues.append(AuditIssue(issue))
-                return true
+            var issues = try Self.issues(of: app, pass: pass)
+            if let contrast = MeasuredContrast(), issues.contains(where: { contrast.moved($0) }) {
+                Thread.sleep(forTimeInterval: 1)
+                screen = AuditScreen(AuditNode(try app.snapshot()))
+                issues = try Self.issues(of: app, pass: pass)
             }
             // A scroll moves no column, and only the first pass asks for descriptions.
             if pass == 0 {
@@ -49,6 +50,16 @@ extension UITestSupport {
         }
         let named = surface.map { "\($0): " } ?? ""
         XCTAssertTrue(failures.isEmpty, named + failures.joined(separator: "\n"), file: file, line: line)
+    }
+
+    @MainActor
+    private static func issues(of app: XCUIApplication, pass: Int) throws -> [AuditIssue] {
+        var issues: [AuditIssue] = []
+        try app.performAccessibilityAudit(for: pass == 0 ? .all : .contrast) { issue in
+            issues.append(AuditIssue(issue))
+            return true
+        }
+        return issues
     }
 
     // Offset from the window that holds the text, since an audited element is not looked up again.

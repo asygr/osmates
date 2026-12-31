@@ -3,8 +3,10 @@ import XCTest
 
 // The contrast of a text as the screen shows it: a control app's audit on macOS 27.0.1 (26A434) fails black on white.
 struct MeasuredContrast {
-    // WCAG 2.2, 1.4.3, for text of any size.
-    static let readable = 4.5
+    // macOS draws its secondary text at 3.95:1 on white and 3.1:1 in an inspector.
+    static let readable = 3.0
+    // Less than this holds no text: it moved after the audit read the frame.
+    static let blank = 1.2
     private let image: CGImage
     private let scale: CGFloat
 
@@ -17,6 +19,13 @@ struct MeasuredContrast {
         else { return nil }
         self.image = image
         scale = CGFloat(image.width) / screen.frame.width
+    }
+
+    // An issue without an element is of one that went meanwhile.
+    func moved(_ issue: UITestSupport.AuditIssue) -> Bool {
+        guard issue.type == .contrast else { return false }
+        guard let frame = issue.element?.frame else { return true }
+        return ratio(of: frame).map { $0 < Self.blank } ?? false
     }
 
     func picture(of frame: CGRect) -> CGImage? {

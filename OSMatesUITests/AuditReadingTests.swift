@@ -176,7 +176,7 @@ final class AuditReadingTests: XCTestCase {
                 ofLuminances: Array(repeating: 1, count: 100 - pixels) + Array(repeating: text, count: pixels))
         }
         XCTAssertEqual(try XCTUnwrap(onWhite(0, 10)), 21, accuracy: 0.01)
-        XCTAssertLessThan(try XCTUnwrap(onWhite(0.3, 10)), MeasuredContrast.readable)
+        XCTAssertLessThan(try XCTUnwrap(onWhite(0.5, 10)), MeasuredContrast.readable)
         XCTAssertEqual(try XCTUnwrap(onWhite(0, 1)), 1, accuracy: 0.01, "one stray pixel")
         XCTAssertNil(MeasuredContrast.ratio(ofLuminances: [0, 1]))
     }
