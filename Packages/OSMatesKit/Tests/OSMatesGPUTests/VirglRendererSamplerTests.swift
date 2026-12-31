@@ -54,6 +54,20 @@ extension VirglRendererTests {
         #expect(gpu.counters.lostContexts == 0 && gpu.counters.rendererErrors == 0)
     }
 
+    // The guest's GL_MAX_TEXTURE_IMAGE_UNITS: a fragment shader with more than ANGLE's 16 doesn't link.
+    @Test func offersTheTextureUnitsOfTheMac() throws {
+        let folder = try #require(ANGLELibraries.folder)
+        let gpu = VirglGPU(width: 1280, height: 800, edid: nil)
+        try gpu.start { try VirglRenderer(libraries: folder) }
+        defer { gpu.stop() }
+
+        let caps = try send(gpu, R.request(R.header(0x0109) + R.words(2, 2)), ram: TestRAM())
+        try #require(R.type(of: caps) == 0x1103)
+        let maxTextureSamplers = 24 + 764
+        let units = caps.dropFirst(maxTextureSamplers).prefix(4).reversed().reduce(0) { $0 << 8 | UInt32($1) }
+        #expect(units == 16)
+    }
+
     // 12 pixels at u from -1 to 2 over a red and green 2 by 1 texture, per wrap mode.
     @Test func drawsWithEveryWrapModeTheGuestSends() throws {
         let folder = try #require(ANGLELibraries.folder)

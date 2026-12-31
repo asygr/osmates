@@ -366,6 +366,12 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
       cover it.
   - `2075e4ed` proxy: warn why shared memory was refused, with what the contexts hold and may hold. It was a message of
     the debug level, which the worker's log leaves out.
+  - `a550e0e2` vrend: tell the guest the host's texture image units, 16 on ANGLE. Upstream always says 32, which Mesa
+    passes on as `GL_MAX_TEXTURE_IMAGE_UNITS`, and a program that used more than 16, as VS Code's terminal did, didn't
+    link and ended its context. `VirglRendererTests.offersTheTextureUnitsOfTheMac` reads the limit.
+  - `26b2423b` vrend: keep a shader's second color for dual source blending on GLES. In a shader that writes to every
+    buffer it got a layout of its own, which wins over `glBindFragDataLocationIndexed`, so subpixel text in Xorg's
+    glamor ended the X server's context. `VirglRendererTests.blendsWithASecondColor` draws with it.
 - Merge requests not carried: !1688 (fences through a pipe where there is no eventfd) is superseded by upstream's
   eventfd emulation (!1727), pipes that a renderer started with `VIRGL_RENDERER_THREAD_SYNC` uses. The worker starts it
   so: vrend's sync thread and the render server make a pipe readable on a fence, and the renderer's thread polls when
