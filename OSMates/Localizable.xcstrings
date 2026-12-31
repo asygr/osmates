@@ -506,6 +506,16 @@
         }
       }
     },
+    "Export Options" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tùy chọn xuất"
+          }
+        }
+      }
+    },
     "Failed" : {
       "comment" : "A machine's state, in Shortcuts: it stopped with an error",
       "localizations" : {

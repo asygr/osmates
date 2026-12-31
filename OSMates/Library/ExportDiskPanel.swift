@@ -22,6 +22,7 @@ enum ExportDiskPanel {
         let options = NSHostingView(rootView: ExportDiskOptions(choice) { choice = $0 })
         options.sizingOptions = [.intrinsicContentSize]
         options.frame = NSRect(origin: .zero, size: options.fittingSize)
+        options.setAccessibilityLabel(String(localized: "Export Options"))
         panel.accessoryView = options
         let response = withExtendedLifetime(naming) { panel.runModal() }
         guard response == .OK, let url = panel.url else { return }

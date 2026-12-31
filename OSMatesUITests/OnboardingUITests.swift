@@ -116,7 +116,7 @@ final class OnboardingUITests: UITestCase {
         app.launch()
 
         XCTAssertTrue(page("start").waitForExistence(timeout: 30))
-        XCTAssertFalse(UITestSupport.library(of: app).exists, "the library stays hidden while the welcome shows")
+        XCTAssertFalse(app.windows["library"].exists, "the library stays hidden while the welcome shows")
         XCTAssertFalse(element("welcome.back").isEnabled, "Back is there and off on the first page")
         element("welcome.goal.desktop").click()
         primary.click()
@@ -177,13 +177,19 @@ final class OnboardingUITests: UITestCase {
     }
 
     // The template for agents from the agents' goal: the bar follows its creation on the later pages, and the last page
-    // says when agents can use it. Run it with no other machine running.
+    // says when agents can use it. From Help, whose journey starts at the goal whatever machines this Mac has. Run it with
+    // no other machine running.
     @MainActor
     func testCreatesTheTemplateForAgents() throws {
         UITestSupport.forget(GuestImage.defaultID)
+        app.launchArguments += ["-\(WelcomeRecord.finishedKey)", "YES"]
         app.launch()
-        XCTAssertTrue(page("start").waitForExistence(timeout: 30))
+        XCTAssertTrue(UITestSupport.library(of: app).waitForExistence(timeout: 30))
+        help("Welcome to OSMates")
+        XCTAssertTrue(page("start").waitForExistence(timeout: 10))
         element("welcome.goal.agents").click()
+        primary.click()
+        XCTAssertTrue(page("service").waitForExistence(timeout: 10))
         primary.click()
         XCTAssertTrue(page("machine").waitForExistence(timeout: 30))
         XCTAssertTrue(element("welcome.machine.agentsForm").waitForExistence(timeout: 30))
@@ -293,7 +299,8 @@ final class OnboardingUITests: UITestCase {
         XCTAssertTrue(element("welcome.machine.agentsForm").waitForExistence(timeout: 30))
         XCTAssertFalse(element("welcome.back").isEnabled)
         window.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(page("finish").waitForExistence(timeout: 10), "Escape is Create Later")
+        XCTAssertTrue(page("machine").waitForNonExistence(timeout: 10), "Escape is Create Later")
+        skipToTheLastPage()
     }
 
     // With osmates.com in a folder the welcome has both report switches, off; nothing is written until one is turned
