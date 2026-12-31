@@ -306,7 +306,9 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
                     changed = true
                 }
             }
-            if changed, changes.raise(isDriverReady: isDriverReady, takesChanges: configurationMessageVector != nil) {
+            if changed,
+                changes.raise(isDriverReady: takesNotifications, takesChanges: configurationMessageVector != nil)
+            {
                 announceConfigurationChange()
             }
         }
@@ -329,7 +331,7 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
                 && scanouts[index].served.map({ $0 == (width, height) }) == true
             // viogpudo takes a configuration change only by MSI-X (ADR-0044).
             let change = changes.change(
-                scanout: index, isServed: isServed, isDriverReady: isDriverReady,
+                scanout: index, isServed: isServed, isDriverReady: takesNotifications,
                 takesChanges: configurationMessageVector != nil)
             guard change.state != .acknowledged else { return change }
             scanouts[index].preferred = display
@@ -344,6 +346,9 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
     }
 
     // MARK: - Queues
+
+    // FreeBSD's driver sets up its screen, polling for each answer, before it sets DRIVER_OK.
+    override var servesBeforeDriverOK: Bool { true }
 
     // On the vCPU thread that rang, with `deviceLock` held: the work runs on the device's queue.
     override func process(queue index: Int) {
