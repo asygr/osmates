@@ -105,6 +105,7 @@ private struct SnapshotRow: View {
                 }
             }
             .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isStaticText)
             .accessibilityLabel(Text(verbatim: SnapshotWords.label(details)))
             .accessibilityValue(Text(verbatim: SnapshotWords.value(details) ?? ""))
             if let revert {

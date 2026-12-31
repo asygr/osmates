@@ -14,6 +14,7 @@ public struct LibraryShell<Destination: View, UpdatePending: View>: View {
     @Binding private var search: String
     @Binding private var searchTags: [String]
     @FocusState private var searchFocused: Bool
+    @Namespace private var searchField
     private let suggestedTags: [String]
     private let sections: LibrarySections
     private let detail: LibraryDetail
@@ -64,7 +65,7 @@ public struct LibraryShell<Destination: View, UpdatePending: View>: View {
             }
         }
         .searchFocused($searchFocused)
-        .focusedSceneValue(\.find, FindAction { searchFocused = true })
+        .focusedSceneValue(\.find, FindAction(in: searchField) { searchFocused = true })
         .toolbar { toolbar }
         // Rename… edits the name where it is, so a hidden sidebar shows (ADR-0235).
         .onChange(of: handlers.renaming?.machine) { _, machine in

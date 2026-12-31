@@ -21,6 +21,7 @@ public struct MachineStatusLabel: View {
         }
         .fixedSize(horizontal: true, vertical: false)
         .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel(Text(verbatim: title))
         .accessibilityValue(Text(verbatim: status.details))
     }

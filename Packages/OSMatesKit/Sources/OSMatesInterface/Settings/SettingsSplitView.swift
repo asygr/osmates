@@ -6,6 +6,7 @@ import SwiftUI
 struct SettingsSplitView<Entry: SettingsIndexEntry, Pane: View>: View {
     @Environment(SettingsSidebarNavigation<Entry>.self) private var navigation
     @FocusState private var searchFocused: Bool
+    @Namespace private var searchField
     let panes: [Entry.Pane]
     let search: SettingsSearch<Entry>
     let identifier: String
@@ -40,7 +41,7 @@ struct SettingsSplitView<Entry: SettingsIndexEntry, Pane: View>: View {
         .searchable(text: $navigation.query, placement: .sidebar, prompt: Text("Search", bundle: .module))
         .searchFocused($searchFocused)
         .settingsWindowFrame()
-        .focusedSceneValue(\.find, FindAction { searchFocused = true })
+        .focusedSceneValue(\.find, FindAction(in: searchField) { searchFocused = true })
         .focusedSceneValue(\.settingsHistory, history)
         .onAppear { navigation.clearHistory() }
     }

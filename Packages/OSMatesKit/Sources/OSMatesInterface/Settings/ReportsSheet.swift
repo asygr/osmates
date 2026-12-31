@@ -88,7 +88,7 @@ public struct ReportsSheet: View {
     @ViewBuilder private var detail: some View {
         if let selected {
             ReportTextView(json: selected.json, finder: finder)
-                .focusedSceneValue(\.find, FindAction { finder.showFindBar() })
+                .focusedSceneValue(\.find, FindAction(in: ObjectIdentifier(finder)) { finder.showFindBar() })
         } else {
             ContentUnavailableView {
                 Label {

@@ -100,12 +100,19 @@ public enum LibraryFocusArea: Hashable, Sendable {
     case sidebar, overview, snapshots
 }
 
-// SwiftUI gives `.searchable` no Find command.
-public struct FindAction {
+// SwiftUI gives `.searchable` no Find command. Equal while it is the same field's: a value that differs at every update
+// of its view has SwiftUI build the menus again, and an open Window menu then loses the items macOS adds (27.0.1).
+public struct FindAction: Equatable {
+    private let field: AnyHashable
     private let focus: @MainActor () -> Void
 
-    public init(_ focus: @escaping @MainActor () -> Void) {
+    public init(in field: some Hashable, _ focus: @escaping @MainActor () -> Void) {
+        self.field = AnyHashable(field)
         self.focus = focus
+    }
+
+    public static func == (one: Self, other: Self) -> Bool {
+        one.field == other.field
     }
 
     @MainActor

@@ -43,7 +43,7 @@ public struct ConsoleView: View {
                 text: explanation.problem.description)
         case .shows(let console):
             ConsoleTextView(text: console.text, finder: finder)
-                .focusedSceneValue(\.find, FindAction { finder.showFindBar() })
+                .focusedSceneValue(\.find, FindAction(in: ObjectIdentifier(finder)) { finder.showFindBar() })
         }
     }
 
