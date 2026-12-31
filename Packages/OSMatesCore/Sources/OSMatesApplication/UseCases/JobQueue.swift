@@ -793,9 +793,12 @@ public actor JobQueue {
     }
 
     private func running(_ machine: String) async throws -> VirtualMachineStatus {
-        let found = MachineReference(machine).resolve(try await service.virtualMachines().filter { !$0.state.isFinal })
-        guard let found else { throw ServiceError.noSuchMachine(machine) }
-        return found
+        let machines = try await service.virtualMachines()
+        if let found = MachineReference(machine).resolve(machines.filter { !$0.state.isFinal }) { return found }
+        guard let stopped = MachineReference(machine).resolve(machines) else {
+            throw ServiceError.noSuchMachine(machine)
+        }
+        throw ServiceError.machineNotRunning(stopped.name)
     }
 
     // The program starts once the agent answers, a starting machine's included, and is followed through a silent

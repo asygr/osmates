@@ -256,9 +256,9 @@ leaves, and `NSFilePromiseProvider` hands the receiver a file that is written on
   sooner.
 - A read of a share's file in Windows can fail with "Error performing inpage operation", the `viofs` lock of Context:
   most often with several reads of a share at once and while the Mac is busy. The Mac's file is not affected, and
-  reading again works. `vm copy` of a file and `vm clipboard read --files` read again by themselves; a folder copy can
-  still fail. From the code alone a read could rarely return wrong bytes without an error; no test has shown it.
-  virtio-win tracks it in issue 1659 ([ADR-0062](0062-share-reads-that-viofs-fails.md)).
+  reading again works. `vm copy` and `vm clipboard read --files` read again by themselves. From the code alone a read
+  could rarely return wrong bytes without an error; no test has shown it. virtio-win tracks it in issue 1659
+  ([ADR-0062](0062-share-reads-that-viofs-fails.md)).
 - Two machines can share one folder, and see each other's writes within a second, with no locks between them.
 - A snapshot and a revert cover the disks, not the shares: what a guest wrote to a share stays.
 - The display, the network and the shares rest on attestation signatures, which Microsoft calls testing ones. If

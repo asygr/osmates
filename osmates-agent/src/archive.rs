@@ -1,6 +1,6 @@
-// `archive extract [--links-as-files] [--owner <account>] <folder>` and `archive create (-C <folder> <name>...)...`,
-// the guest's end of the clipboard's files (ADR-0045) and of a workspace's copy in Windows
-// (ADR-0082). Windows' tar names entries in the ANSI code page, so it cannot unpack or name a file whose name holds an
+// `archive extract [--links | --links-as-files] [--replace] [--owner <account>] <folder>` and `archive create [--links]
+// (-C <folder> <name>...)...`, the guest's end of the clipboard's files (ADR-0045), and in Windows of a folder's copy
+// (ADR-0032) and a workspace's (ADR-0082). Windows' tar names entries in the ANSI code page, so it cannot unpack or name a file whose name holds an
 // emoji or a letter of most scripts. This writes and reads ustar with the pax records bsdtar uses for such names, and
 // takes names in Windows' wide form; in macOS and Linux it keeps them as they are, and unpacks no extended attribute.
 
@@ -21,11 +21,15 @@ pub fn run(arguments: &[&str]) -> io::Result<()> {
         }
         ["create", rest @ ..] => {
             let mut output = io::BufWriter::with_capacity(1 << 20, io::stdout().lock());
-            create(&mut output, &groups(rest)?)?;
+            let (links, rest) = match rest {
+                ["--links", rest @ ..] => (true, rest),
+                _ => (false, rest),
+            };
+            create(&mut output, &groups(rest)?, links)?;
             output.flush()
         }
         _ => Err(invalid(
-            "usage: osmates-agent archive extract [--links-as-files] [--owner <account>] <folder> | create (-C <folder> <name>...)..."
+            "usage: osmates-agent archive extract [--links | --links-as-files] [--replace] [--owner <account>] <folder> | create [--links] (-C <folder> <name>...)..."
                 .to_string(),
         )),
     }
@@ -59,12 +63,13 @@ fn groups(arguments: &[&str]) -> io::Result<Vec<(PathBuf, Vec<String>)>> {
     Ok(groups)
 }
 
-// What a workspace's copy asks of an extraction beside the clipboard's: a link as a file holding its target, as Git
-// for Windows checks one out, and every item it makes owned by the account, whose git refuses a repository another
-// owns.
+// What the copies ask of an extraction beside the clipboard's. A workspace's: a link as a file holding its target, as
+// Git for Windows checks one out, and every item it makes owned by the account, whose git refuses a repository another
+// owns. A folder's: links as links, over the files that are there.
 #[derive(Default)]
 struct Extraction {
     links_as_files: bool,
+    replaces: bool,
     owner: Option<GiveOwner>,
     // A macOS or Linux guest's names as the Mac gives them, where Windows' have : * ? " < > | as _ and are composed.
     keeps_names: bool,
@@ -84,6 +89,8 @@ fn extraction<'a>(arguments: &[&'a str]) -> io::Result<(Extraction, &'a str)> {
     while let Some(&argument) = arguments.next() {
         match argument {
             "--links-as-files" => options.links_as_files = true,
+            "--links" => options.keeps_links = true,
+            "--replace" => options.replaces = true,
             #[cfg(windows)]
             "--owner" => {
                 let account = arguments
@@ -104,8 +111,8 @@ fn extract(input: &mut impl Read, folder: &Path) -> io::Result<()> {
     extract_with(input, folder, &Extraction::default())
 }
 
-// Files and folders, and links as files or as links when asked, never over what is there. Links come last, so that
-// no entry is written through one.
+// Files and folders, and links as files or as links when asked, over a file or link that is there only when asked.
+// Links come last, so that no entry is written through one.
 fn extract_with(input: &mut impl Read, folder: &Path, options: &Extraction) -> io::Result<()> {
     fs::create_dir_all(folder).map_err(|error| about(folder, error))?;
     let mut long_name: Option<String> = None;
@@ -115,7 +122,7 @@ fn extract_with(input: &mut impl Read, folder: &Path, options: &Extraction) -> i
     let mut header = [0u8; BLOCK];
     loop {
         if !fill(input, &mut header)? || header.iter().all(|&byte| byte == 0) {
-            return make_links(folder, &links);
+            return make_links(folder, &links, options);
         }
         if checksum(&header) != octal(&header[148..156])? {
             return Err(invalid("a header's checksum does not match".to_string()));
@@ -193,6 +200,7 @@ fn extract_with(input: &mut impl Read, folder: &Path, options: &Extraction) -> i
             }
             0 | b'0' | b'7' => {
                 make_parents(folder, &inside, options)?;
+                make_room(options, &target)?;
                 let mode = octal(&header[100..108])?;
                 let mut file = create_file(&target, mode).map_err(|error| about(&target, error))?;
                 // Windows 11 takes CON or LPT1 in a folder as a name, and NUL still as its device.
@@ -234,8 +242,7 @@ fn extract_with(input: &mut impl Read, folder: &Path, options: &Extraction) -> i
 }
 
 // Each link where the archive put it, below folders the extraction made and through no link, never over an entry.
-#[cfg(unix)]
-fn make_links(folder: &Path, links: &[(PathBuf, String)]) -> io::Result<()> {
+fn make_links(folder: &Path, links: &[(PathBuf, String)], options: &Extraction) -> io::Result<()> {
     for (inside, destination) in links {
         let mut current = folder.to_path_buf();
         for name in inside.parent().into_iter().flat_map(Path::components) {
@@ -255,20 +262,55 @@ fn make_links(folder: &Path, links: &[(PathBuf, String)]) -> io::Result<()> {
             }
         }
         let target = folder.join(inside);
-        std::os::unix::fs::symlink(destination, &target).map_err(|error| about(&target, error))?;
+        make_room(options, &target)?;
+        link(destination, &target).map_err(|error| about(&target, error))?;
     }
     Ok(())
 }
 
-#[cfg(not(unix))]
-fn make_links(_folder: &Path, links: &[(PathBuf, String)]) -> io::Result<()> {
-    match links.first() {
-        Some((inside, _)) => Err(invalid(format!(
-            "{} is a link, which the archive does not make here",
-            inside.display()
-        ))),
-        None => Ok(()),
+#[cfg(unix)]
+fn link(destination: &str, target: &Path) -> io::Result<()> {
+    std::os::unix::fs::symlink(destination, target)
+}
+
+// Windows tells a link to a folder from one to a file when it is made; one to nothing is a file's.
+#[cfg(windows)]
+fn link(destination: &str, target: &Path) -> io::Result<()> {
+    use std::os::windows::fs::{symlink_dir, symlink_file};
+    let destination = PathBuf::from(destination.replace('/', "\\"));
+    if target
+        .parent()
+        .is_some_and(|parent| parent.join(&destination).is_dir())
+    {
+        symlink_dir(&destination, target)
+    } else {
+        symlink_file(&destination, target)
     }
+}
+
+// The file or link an entry replaces goes first, so that nothing is written through a link; a folder stays.
+fn make_room(options: &Extraction, target: &Path) -> io::Result<()> {
+    if !options.replaces {
+        return Ok(());
+    }
+    let kind = match fs::symlink_metadata(target) {
+        Ok(metadata) => metadata.file_type(),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(about(target, error)),
+    };
+    if kind.is_dir() {
+        return Ok(());
+    }
+    fs::remove_file(target)
+        .or_else(|error| {
+            // A link to a folder is removed as a folder in Windows.
+            if kind.is_symlink() {
+                fs::remove_dir(target)
+            } else {
+                Err(error)
+            }
+        })
+        .map_err(|error| about(target, error))
 }
 
 // A GNU sparse entry would land as its map and data blocks; the Mac's bsdtar packs none (ADR-0045 point 5).
@@ -605,10 +647,14 @@ fn composed(name: &str) -> Option<String> {
     Some(name.to_string())
 }
 
-fn create(output: &mut impl Write, groups: &[(PathBuf, Vec<String>)]) -> io::Result<()> {
+fn create(
+    output: &mut impl Write,
+    groups: &[(PathBuf, Vec<String>)],
+    links: bool,
+) -> io::Result<()> {
     for (folder, names) in groups {
         for name in names {
-            add(output, &folder.join(name), name)?;
+            add(output, &folder.join(name), name, links)?;
         }
     }
     output.write_all(&[0u8; 2 * BLOCK])
@@ -629,9 +675,9 @@ fn file_mode(_metadata: &fs::Metadata) -> u64 {
     0o644
 }
 
-// Junctions, symbolic links and mount points are left out, as the helper's walk does not follow them; OneDrive's
-// placeholders are files.
-fn add(output: &mut impl Write, path: &Path, name: &str) -> io::Result<()> {
+// Junctions, symbolic links and mount points are left out unless asked for as links, as the helper's walk does not
+// follow them; OneDrive's placeholders are files.
+fn add(output: &mut impl Write, path: &Path, name: &str, links: bool) -> io::Result<()> {
     let metadata = fs::symlink_metadata(path).map_err(|error| about(path, error))?;
     let kind = metadata.file_type();
     let modified = metadata
@@ -640,7 +686,20 @@ fn add(output: &mut impl Write, path: &Path, name: &str) -> io::Result<()> {
         .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
         .map_or(0, |since| since.as_secs());
     if kind.is_symlink() {
-        return Ok(());
+        if !links {
+            return Ok(());
+        }
+        let destination = fs::read_link(path)
+            .map_err(|error| about(path, error))?
+            .into_os_string()
+            .into_string()
+            .map_err(|_| invalid(format!("the target of {} is not Unicode", path.display())))?;
+        let destination = if cfg!(windows) {
+            destination.replace('\\', "/")
+        } else {
+            destination
+        };
+        return link_entry(output, name, &destination, modified);
     }
     if kind.is_dir() {
         entry(output, &format!("{name}/"), b'5', 0, 0o755, modified)?;
@@ -664,7 +723,12 @@ fn add(output: &mut impl Write, path: &Path, name: &str) -> io::Result<()> {
                 .file_name()
                 .into_string()
                 .map_err(|_| invalid(format!("a name in {} is not Unicode", path.display())))?;
-            add(output, &child.path(), &format!("{name}/{child_name}"))?;
+            add(
+                output,
+                &child.path(),
+                &format!("{name}/{child_name}"),
+                links,
+            )?;
         }
     } else if kind.is_file() {
         let size = metadata.len();
@@ -703,19 +767,43 @@ fn entry(
     mode: u64,
     modified: u64,
 ) -> io::Result<()> {
-    let mut records = Vec::new();
+    let fields = header(&ascii(name), kind, size.min(MAX_OCTAL_SIZE), mode, modified);
+    described(output, name, size, fields, Vec::new())
+}
+
+// The target is always in the pax header; the field holds a stand-in, as bsdtar passes over the target where it is
+// empty.
+fn link_entry(
+    output: &mut impl Write,
+    name: &str,
+    destination: &str,
+    modified: u64,
+) -> io::Result<()> {
+    let mut fields = header(&ascii(name), b'2', 0, 0o777, modified);
+    let stand_in = ascii(destination);
+    let length = stand_in.len().min(100);
+    fields[157..157 + length].copy_from_slice(&stand_in.as_bytes()[..length]);
+    seal(&mut fields);
+    let records = pax_record("linkpath", destination);
+    described(output, name, 0, fields, records)
+}
+
+fn described(
+    output: &mut impl Write,
+    name: &str,
+    size: u64,
+    fields: [u8; BLOCK],
+    mut records: Vec<u8>,
+) -> io::Result<()> {
     if !name.is_ascii() || name.len() > 100 {
         records.extend(pax_record("path", name));
     }
     if size > MAX_OCTAL_SIZE {
         records.extend(pax_record("size", &size.to_string()));
     }
-    let fallback: String = name
-        .chars()
-        .map(|c| if c.is_ascii() { c } else { '_' })
-        .collect();
     if !records.is_empty() {
-        let pax_name = format!("PaxHeader/{}", fallback.trim_end_matches('/'));
+        let pax_name = format!("PaxHeader/{}", ascii(name).trim_end_matches('/'));
+        let modified = octal(&fields[136..148])?;
         output.write_all(&header(
             &pax_name,
             b'x',
@@ -726,13 +814,13 @@ fn entry(
         output.write_all(&records)?;
         output.write_all(&[0u8; BLOCK][..padding(records.len() as u64) as usize])?;
     }
-    output.write_all(&header(
-        &fallback,
-        kind,
-        size.min(MAX_OCTAL_SIZE),
-        mode,
-        modified,
-    ))
+    output.write_all(&fields)
+}
+
+fn ascii(name: &str) -> String {
+    name.chars()
+        .map(|c| if c.is_ascii() { c } else { '_' })
+        .collect()
 }
 
 fn pax_record(key: &str, value: &str) -> Vec<u8> {
@@ -757,10 +845,14 @@ fn header(name: &str, kind: u8, size: u64, mode: u64, modified: u64) -> [u8; BLO
     block[156] = kind;
     block[257..263].copy_from_slice(b"ustar\0");
     block[263..265].copy_from_slice(b"00");
-    let sum = checksum(&block);
+    seal(&mut block);
+    block
+}
+
+fn seal(block: &mut [u8; BLOCK]) {
+    let sum = checksum(block);
     put_octal(&mut block[148..155], sum);
     block[155] = b' ';
-    block
 }
 
 // Zero-padded digits and a NUL; a number too large for the field keeps its low digits, which the caller avoids.
@@ -827,6 +919,7 @@ mod tests {
                 "empty",
             ])
             .unwrap(),
+            false,
         )
         .unwrap();
         assert_eq!(bytes.len() % BLOCK, 0);
@@ -866,6 +959,7 @@ mod tests {
         assert_eq!(guest_name("a\u{7}"), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn macos_keeps_names_as_they_are() {
         let target = scratch("macos-names");
@@ -1223,7 +1317,7 @@ mod tests {
             fs::write(&file, "a").unwrap();
             fs::set_permissions(&file, fs::Permissions::from_mode(given)).unwrap();
             let mut archive = Vec::new();
-            create(&mut archive, &[(folder.clone(), vec![name.into()])]).unwrap();
+            create(&mut archive, &[(folder.clone(), vec![name.into()])], false).unwrap();
             assert_eq!(octal(&archive[100..108]).unwrap(), packed, "{name}");
         }
         fs::remove_dir_all(folder).unwrap();
@@ -1240,6 +1334,95 @@ mod tests {
         assert_eq!(find(&["Đ", "đ"]), Some(("Đ".into(), "đ".into())));
     }
 
+    #[test]
+    fn a_folder_copied_again_replaces_its_files_and_links() {
+        let source = scratch("again-source");
+        fs::create_dir_all(source.join("thư mục")).unwrap();
+        fs::write(source.join("thư mục").join("日本.txt"), "new").unwrap();
+        link("thư mục/日本.txt", &source.join("file")).unwrap();
+        link("thư mục", &source.join("folder")).unwrap();
+        link("nowhere", &source.join("nothing")).unwrap();
+        let mut named = Vec::new();
+        create(
+            &mut named,
+            &[(
+                source.parent().unwrap().to_path_buf(),
+                vec![source.file_name().unwrap().to_str().unwrap().into()],
+            )],
+            true,
+        )
+        .unwrap();
+
+        let target = scratch("again-target");
+        let copy = target.join(source.file_name().unwrap());
+        fs::create_dir_all(copy.join("thư mục")).unwrap();
+        fs::write(copy.join("thư mục").join("日本.txt"), "older and longer").unwrap();
+        fs::write(copy.join("mine"), "kept").unwrap();
+        let outside = target.join("outside");
+        fs::write(&outside, "untouched").unwrap();
+        link(outside.to_str().unwrap(), &copy.join("file")).unwrap();
+
+        let refused = extract_with(
+            &mut named.as_slice(),
+            &target,
+            &Extraction {
+                keeps_links: true,
+                ..Extraction::default()
+            },
+        );
+        assert!(refused.is_err(), "over a file only when asked");
+        let options = Extraction {
+            keeps_links: true,
+            replaces: true,
+            ..Extraction::default()
+        };
+        for _ in 0..2 {
+            extract_with(&mut named.as_slice(), &target, &options).unwrap();
+        }
+        let read = |name: &str| fs::read_to_string(copy.join(name)).unwrap();
+        assert_eq!(read("file"), "new");
+        assert_eq!(
+            fs::read_to_string(copy.join("folder").join("日本.txt")).unwrap(),
+            "new"
+        );
+        assert_eq!(read("mine"), "kept");
+        assert_eq!(fs::read_to_string(&outside).unwrap(), "untouched");
+        assert!(
+            fs::symlink_metadata(copy.join("nothing"))
+                .unwrap()
+                .is_symlink()
+        );
+    }
+
+    // As the Mac unpacks a folder's copy out of a guest.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn bsdtar_reads_the_links_create_writes() {
+        let source = scratch("links-out");
+        fs::create_dir(source.join("thư mục")).unwrap();
+        fs::write(source.join("thư mục").join("日本.txt"), "x").unwrap();
+        link("thư mục/日本.txt", &source.join("liên kết")).unwrap();
+        let mut bytes = Vec::new();
+        create(
+            &mut bytes,
+            &groups(&["-C", source.to_str().unwrap(), "."]).unwrap(),
+            true,
+        )
+        .unwrap();
+        let target = scratch("links-in");
+        let mut tar = std::process::Command::new("/usr/bin/tar")
+            .args(["-x", "-f", "-", "-C"])
+            .arg(&target)
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        tar.stdin.take().unwrap().write_all(&bytes).unwrap();
+        assert!(tar.wait().unwrap().success());
+        let copy = target.join("liên kết");
+        assert!(fs::symlink_metadata(&copy).unwrap().is_symlink());
+        assert_eq!(fs::read_to_string(copy).unwrap(), "x");
+    }
+
     #[cfg(unix)]
     #[test]
     fn leaves_out_symbolic_links() {
@@ -1251,6 +1434,7 @@ mod tests {
         create(
             &mut bytes,
             &groups(&["-C", source.to_str().unwrap(), "folder"]).unwrap(),
+            false,
         )
         .unwrap();
         let target = scratch("links-target");
@@ -1326,6 +1510,7 @@ mod tests {
         create(
             &mut bytes,
             &groups(&["-C", source.to_str().unwrap(), "Báo cáo 😀"]).unwrap(),
+            false,
         )
         .unwrap();
         let target = scratch("from-create");
@@ -1400,6 +1585,7 @@ mod tests {
         create(
             &mut to_mac,
             &groups(&[&["-C", source_text][..], &names[..]].concat()).unwrap(),
+            false,
         )
         .unwrap();
         let mac = scratch("ansi-to-mac");

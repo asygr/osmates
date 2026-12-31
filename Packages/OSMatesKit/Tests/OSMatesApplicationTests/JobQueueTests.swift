@@ -204,6 +204,18 @@ import Testing
         #expect(status.failure == ServiceFailure(explanation: ServiceError.noSuchMachine("nope").explanation))
     }
 
+    @Test func aCopyToAStoppedMachineSaysItIsNotRunning() async throws {
+        _ = try await supervisor.createMachine(
+            MachineRequest(name: "dev", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30))
+        let status = try await finished(
+            jobs.startJob(
+                .transfer(
+                    FileTransfer(machine: "dev", direction: .pull, paths: FileCopy(host: "/tmp/a", guest: "/etc/hosts"))
+                )))
+
+        #expect(status.failure == ServiceFailure(explanation: ServiceError.machineNotRunning("dev").explanation))
+    }
+
     @Test func cancelsAJobThatWaits() async throws {
         _ = try await supervisor.createMachine(
             MachineRequest(name: "slow", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30))
@@ -311,6 +323,33 @@ import Testing
         #expect(tar.user == "me")
         #expect(tar.standardInput == Data("tar of /Users/me/project as project".utf8))
         #expect(host.fromGuest.isEmpty)
+    }
+
+    // Windows' tar takes names only in the ANSI code page, so the agent's archive packs and unpacks there.
+    @Test func copiesAWindowsFolderThroughTheAgentsArchive() async throws {
+        _ = try await runningMachine()
+        host.addFolder("/Users/me/dự án")
+        control.guest[file: "C:\\Users\\me\\資料/報告.txt"] = Data()
+
+        _ = try await finished(
+            jobs.startJob(
+                .transfer(
+                    FileTransfer(
+                        machine: "dev", direction: .push,
+                        paths: FileCopy(host: "/Users/me/dự án", guest: "C:\\Users\\me\\")))))
+        #expect(
+            control.guest.commands.last?.arguments
+                == ["osmates-agent", "archive", "extract", "--links", "--replace", "C:\\Users\\me"])
+
+        _ = try await finished(
+            jobs.startJob(
+                .transfer(
+                    FileTransfer(
+                        machine: "dev", direction: .pull,
+                        paths: FileCopy(host: "/Users/me/out", guest: "C:\\Users\\me\\資料")))))
+        #expect(
+            control.guest.commands.last?.arguments
+                == ["osmates-agent", "archive", "create", "--links", "-C", "C:\\Users\\me\\資料", "."])
     }
 
     @Test func pullsAFileAndAFolder() async throws {

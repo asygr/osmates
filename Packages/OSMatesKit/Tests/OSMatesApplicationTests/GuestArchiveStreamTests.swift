@@ -53,14 +53,15 @@ import Testing
         #expect(host.extracted(into: "/out") == nil, "nothing is kept")
     }
 
-    @Test func reportsWhatTheGuestsTarSaid() async throws {
-        let guest = FakeGuestAgent { _ in GuestCommandResult(exitCode: 2, standardError: Data("no such file".utf8)) }
+    @Test(arguments: [("no such file\n", "no such file"), ("", "exit status 2")])
+    func reportsWhatTheGuestSaid(said: String, reason: String) async throws {
+        let guest = FakeGuestAgent { _ in GuestCommandResult(exitCode: 2, standardError: Data(said.utf8)) }
         let from = try await channel(guest, ["tar", "-c", "-f", "-"])
 
-        await #expect(throws: ServiceError.guestRequestFailed("The guest's tar could not pack: no such file")) {
+        await #expect(throws: ServiceError.guestRequestFailed("The guest could not pack: \(reason)")) {
             _ = try await GuestArchiveStream.receive(
                 into: try host.extractFromGuest(into: "/out", .tree), from: from,
-                failure: "The guest's tar could not pack"
+                failure: "The guest could not pack"
             ) { _ in }
         }
     }

@@ -40,7 +40,7 @@ public enum GuestArchiveStream {
             throw error
         }
         guard exit.exitCode == 0 else {
-            throw ServiceError.guestRequestFailed("\(failure): \(String(decoding: said, as: UTF8.self))")
+            throw refusal(failure, said: said, exit)
         }
         return sent
     }
@@ -77,10 +77,16 @@ public enum GuestArchiveStream {
         }
         guard exit.exitCode == 0 else {
             await sink.cancel()
-            throw ServiceError.guestRequestFailed("\(failure): \(String(decoding: errors, as: UTF8.self))")
+            throw refusal(failure, said: errors, exit)
         }
         _ = try await sink.finish()
         return received
+    }
+
+    private static func refusal(_ failure: String, said: Data, _ exit: GuestProcessState) -> ServiceError {
+        let reason = String(decoding: said, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        let ending = exit.exitCode.map { "exit status \($0)" } ?? "it was killed"
+        return .guestRequestFailed("\(failure): \(reason.isEmpty ? ending : reason)")
     }
 
     private static func collect(_ stream: GuestOutputStream, of channel: some GuestProcessChannel) async throws -> Data
