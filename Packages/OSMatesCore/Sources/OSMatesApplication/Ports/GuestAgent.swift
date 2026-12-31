@@ -77,6 +77,9 @@ public protocol GuestAgent: Sendable {
     func accessibilityTree(
         _ request: AccessibilityTreeRequest, epoch: UInt64, display: (width: Int, height: Int)?
     ) async throws -> AccessibilityTree
+    // Which way the guest turned its screen, once it has started: only Android does, which tells of changes alone
+    // (ADR-0296).
+    func screenTurn() async throws -> ScreenTurn
     // An action on a ref of an accessibility tree read with the same epoch.
     func act(_ action: ElementAction, epoch: UInt64) async throws -> ElementActionResult
 
@@ -210,6 +213,8 @@ extension GuestAgent {
 }
 
 extension GuestAgent {
+    public func screenTurn() async throws -> ScreenTurn { .none }
+
     public func watchWindows(after generation: UInt64?, waiting wait: Duration) async throws -> GuestWindowList {
         throw Self.noDesktop
     }

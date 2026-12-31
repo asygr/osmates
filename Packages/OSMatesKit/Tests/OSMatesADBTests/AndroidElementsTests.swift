@@ -44,6 +44,7 @@ import Testing
 
         func connect() async throws -> any GuestAgent {
             try await AndroidGuestTests.connect { name in
+                if name.hasSuffix(":wm size") { return { $0.answer("Physical size: 720x1280\n") } }
                 guard name.contains("uiautomator") || name.contains("input tap") else { return nil }
                 self.scripts.withLock { $0.append(name) }
                 let answer = name.contains("uiautomator") ? self.shown.withLock(\.self) : ""
@@ -89,7 +90,22 @@ import Testing
         #expect(part.elements.map(\.role) == [.generic, .button, .textbox, .text])
         let turned = try await Phone(Self.screen(rotation: 1)).connect()
         let tree = try await turned.accessibilityTree(AccessibilityTreeRequest(), epoch: 1, display: Self.display)
-        #expect(tree.elements.dropFirst().allSatisfy { $0.box == nil })
+        #expect(tree.elements.count > 1 && tree.elements.allSatisfy { $0.box == nil }, "the picture has yet to turn")
+    }
+
+    // The boxes are the picture's, as an agent sees it and clicks on it.
+    @Test func aTurnedScreensElementsAreWhereItsPictureHasThem() async throws {
+        let turned = (width: 1280, height: 720)
+        let guest = try await Phone(Self.screen(rotation: 1)).connect()
+        let tree = try await guest.accessibilityTree(AccessibilityTreeRequest(), epoch: 1, display: turned)
+        #expect(tree.displayWidth == 1280)
+        #expect(tree.elements.first { $0.role == .button }?.box == ElementBox(x: 100, y: 200, width: 200, height: 60))
+        let upright = try await Phone(Self.screen()).connect()
+        let old = try await upright.accessibilityTree(AccessibilityTreeRequest(), epoch: 1, display: turned)
+        #expect(old.elements.allSatisfy { $0.box == nil })
+        for quarters in ["4", "-1", "x"] {
+            #expect(try UIDump(Data("<hierarchy rotation=\"\(quarters)\"/>".utf8)).turn == nil)
+        }
     }
 
     @Test func anActionTapsTheElementWhereItIsNow() async throws {

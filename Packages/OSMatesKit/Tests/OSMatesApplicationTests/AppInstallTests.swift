@@ -12,12 +12,17 @@ import Testing
         let commands = Mutex<[[String]]>([])
         let written = Mutex<[Data]>([])
         let refusal: String?
+        let starts: Bool
 
-        init(refusal: String? = nil) {
+        init(refusal: String? = nil, starts: Bool = true) {
             self.refusal = refusal
+            self.starts = starts
         }
 
         func answer(_ command: GuestCommand) -> GuestCommandResult {
+            if command.arguments.last?.contains("sys.boot_completed") == true {
+                return GuestCommandResult(exitCode: starts ? 0 : nil, timedOut: !starts)
+            }
             guard command.arguments.starts(with: ["cmd", "package"]) else { return GuestCommandResult(exitCode: 127) }
             let arguments = Array(command.arguments.dropFirst(2))
             commands.withLock { $0.append(arguments) }
@@ -94,6 +99,15 @@ import Testing
         #expect(job.state == .failed)
         #expect(job.failure?.description.contains("INSTALL_FAILED_NO_MATCHING_ABIS") == true)
         #expect(manager.commands.withLock(\.last) == ["install-abandon", "42"])
+    }
+
+    @Test func installsNothingBeforeAndroidHasStarted() async throws {
+        host[file: "/Users/me/base.apk"] = Data("base".utf8)
+        let manager = PackageManager(starts: false)
+        let job = try await install(["/Users/me/base.apk"], with: manager)
+        #expect(job.failure?.description.contains("hasn't finished starting") == true)
+        let commands = manager.commands.withLock(\.self)
+        #expect(commands.isEmpty)
     }
 
     @Test(arguments: ["/Users/me/missing.apk", "/Users/me/notes.txt"])

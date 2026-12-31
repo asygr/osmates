@@ -732,7 +732,7 @@ import Testing
         #expect(
             afterThePress.reason
                 == "macOS did not shut down within 300 milliseconds of the power button, pressed when the guest "
-                + "agent's power/off failed: The guest agent could not carry out the request: shutdown failed (exit "
+                + "agent's power/off failed: The guest could not carry out the request: shutdown failed (exit "
                 + "status: 1): it said nothing")
     }
 
@@ -765,7 +765,7 @@ import Testing
             #expect(text.utf8.count <= GuestText.maximumLength, "\(text.utf8.count)")
             #expect(!GuestText.hasControlCharacters(text))
             #expect(
-                text.hasPrefix("The guest agent could not carry out the request: shutdown failed:\\u{1b}]52;c;aGk="))
+                text.hasPrefix("The guest could not carry out the request: shutdown failed:\\u{1b}]52;c;aGk="))
         }
         #expect(!GuestText.hasControlCharacters(failure.description))
     }

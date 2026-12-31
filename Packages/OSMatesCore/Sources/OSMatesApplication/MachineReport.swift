@@ -23,6 +23,7 @@ public struct MachineReport: Hashable, Sendable {
     // The guest still ran when the window's shut-down notice ended (ADR-0060).
     public var isShutDownUnanswered: Bool
     public var shutDownObstacle: ShutDownObstacle?
+    public var unfinishedStart: UnfinishedStart?
     // The agent that drives the machine, while one does (ADR-0077 point 12).
     public var control: ControlState?
     // The worker's last check of the guest's network while it runs (ADR-0078).
@@ -114,5 +115,21 @@ public struct MachineReport: Hashable, Sendable {
     // The window's subtitle says Basic Display while Windows draws on the firmware framebuffer (ADR-0114).
     public var showsBasicDisplay: Bool {
         isBasicDisplay || displaySource == .firmware
+    }
+}
+
+// Android has been starting for far longer than a start takes. An update that no start has finished since is named by
+// the snapshot saved before it.
+public struct UnfinishedStart: Hashable, Sendable, CustomStringConvertible {
+    public var snapshotBeforeUpdate: String?
+
+    public init(snapshotBeforeUpdate: String? = nil) {
+        self.snapshotBeforeUpdate = snapshotBeforeUpdate
+    }
+
+    public var description: String {
+        guard let snapshotBeforeUpdate else { return "Android hasn't finished starting." }
+        return "Android hasn't finished starting since its update. The snapshot \"\(snapshotBeforeUpdate)\" is from "
+            + "before the update."
     }
 }

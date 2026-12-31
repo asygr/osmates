@@ -33,23 +33,32 @@ date: 2026-12-28
    external entities. An action is a tap in the middle of the element's bounds, and only what a tap does is offered.
 7. **`vm_install_app` and `osmates vm install-app`** send an app's APK files to `cmd package` in one install session,
    closed when it fails. They need the machine's permission and, for an agent, the files' folder, as `vm_push` does.
-8. **OSMates turns Bluetooth off once.** The machine has no controller, and Bluetooth's app crashes every 25 seconds
-   while it looks for one. The first connection to a booted guest runs `cmd bluetooth_manager disable` and notes it in
-   Android's settings, so Bluetooth that a person turns on later stays on.
+   Files dropped on the machine's window take the same way: the APK files of one drop are one app, and the others are
+   unpacked into Downloads, where a name that is taken gets a number.
+8. **The first start sets the time zone and turns Bluetooth off.** Android takes its zone from a phone network, which
+   the machine lacks, so it takes the Mac's with `cmd alarm set-timezone`. The machine has no Bluetooth controller, and
+   Bluetooth's app crashes every 25 seconds while it looks for one, so `cmd bluetooth_manager disable` turns it off. The
+   first connection to a booted guest does both and notes it in Android's settings, so a person's later choice stays.
 9. **The clock is set through the alarm service**, for which the shell user has the right, at each new connection and
    after a pause, a snapshot and a sleep of the Mac, as other guests' clocks are. After a restore Android's clock was
    behind by the time the machine was suspended.
 10. **Shut Down runs `svc power shutdown`**, Android's own shutdown. On an Android 17 image it kept a setting written
     just before it in five tries of five. `reboot -p`, which goes straight to init, lost it in two of three. Android
     refuses the command until it has started, so before that a process in the guest waits for the start and then
-    sends it. The engine cuts the power only after the machine's grace, also when Android never finishes starting.
-11. **Back, Home and recent apps are keys** of the virtio keyboard: `android-back`, `android-home` and `android-recents`
-    are `KEY_BACK`, `KEY_HOMEPAGE` and `KEY_APPSELECT`, which Android's generic key layout maps. They go in order with
-    other input and need no adbd. Another machine's keyboard refuses them.
+    sends it. The machine's power button does nothing in Android, so a shutdown asked for before adbd answers waits
+    for adbd. The engine cuts the power only after the machine's grace, also when Android never finishes starting.
+11. **Android's buttons are keys** of the virtio keyboard: `android-back`, `android-home`, `android-recents`,
+    `android-volume-up`, `android-volume-down` and `android-power` are `KEY_BACK`, `KEY_HOMEPAGE`, `KEY_APPSELECT`,
+    `KEY_VOLUMEUP`, `KEY_VOLUMEDOWN` and `KEY_POWER`, which Android's generic key layout maps. They go in order with
+    other input and need no adbd. Another machine's keyboard refuses them. The window's toolbar presses each for a
+    moment, so Power turns the screen off and on and never opens Android's power menu.
 12. **The rest answers that Android has no such feature**: the clipboard, which the image's SELinux policy keeps from
-    the shell, shared folders, the agent's network check, the disk's growth, accounts and desktop sessions.
+    the shell, shared folders, the disk's growth, accounts and desktop sessions.
     `GuestOperatingSystem.answersRequests` tells a system with something to answer from FreeBSD, and `hasGuestAgent`
     stays about OSMates' own agent.
+13. **The network check of ADR-0078 uses the shell's tools.** `nc -z` connects to the Mac's name servers. Nothing in the
+    image names Android's own servers or asks one, so `ping` has Android's resolver look up `a.root-servers.net`, and
+    the line with the address it found is the answer. An echo reply isn't needed: the Mac's stealth mode drops it.
 
 ## Consequences
 

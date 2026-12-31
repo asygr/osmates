@@ -303,7 +303,12 @@ public actor MachineLibrary {
 
     // With a Windows machine's VM generation. Never provisioning: the creation's set-up boot used it (ADR-0080).
     public func startSpec(for machine: MachineConfiguration) async throws -> VirtualMachineSpec {
-        spec(for: try await withGeneration(withImageSize(machine)))
+        var spec = spec(for: try await withGeneration(withImageSize(machine)))
+        // One the person deleted, or left behind with a clone's source, isn't named.
+        if let saved = machine.source?.androidSavedAs {
+            spec.snapshotBeforeUpdate = try? await snapshots(of: machine).first { $0.id == saved }?.name
+        }
+        return spec
     }
 
     // A growth cut before the image grew never happened; one cut after it happened, and the guest is asked for it
@@ -671,9 +676,12 @@ public actor MachineLibrary {
 
     // A machine whose disk was never written has nothing to boot but its disc, and neither has a Linux machine whose
     // disk gives the firmware no program to start, as an installation that stopped before its boot loader leaves it.
-    // A disk the check cannot read starts as before (ADR-0204).
+    // A disk the check cannot read starts as before (ADR-0204). Android starts from its system disk, and its first start
+    // finds an empty data disk (ADR-0299).
     public func startsFromDisc(_ machine: MachineConfiguration) async -> Bool {
-        guard let usage = await store.diskUsage(of: machine.id) else { return false }
+        guard machine.operatingSystem != .android, let usage = await store.diskUsage(of: machine.id) else {
+            return false
+        }
         if usage.allocated == 0 { return true }
         guard machine.operatingSystem == .linux else { return false }
         return await store.rootDiskHoldsLoader(of: machine.id) == false
@@ -924,6 +932,7 @@ public actor MachineLibrary {
         clone.usbDevices = nil
         // The camera is the person's choice for one machine, so a clone has none on (ADR-0198).
         clone.camera = nil
+        clone.guestLocation = nil
         // The microphone is off on every clone, and an agent's clone is muted (ADR-0099, ADR-0144).
         if source.takesSound {
             let quiet = muted ?? (creator != nil || (source.sound ?? .quiet).muted)
@@ -1497,6 +1506,13 @@ public actor MachineLibrary {
         guard var current = try await machines().first(where: { $0.id == id }) else { return }
         current.windowsDrivers = record
         current.windowsDriversUndone = nil
+        try await storing { [current] in try await store.update(current) }
+    }
+
+    public func recordAndroidStarted(_ id: VirtualMachineID) async throws {
+        guard var current = try await machines().first(where: { $0.id == id }), current.source?.androidSavedAs != nil
+        else { return }
+        current.source?.androidSavedAs = nil
         try await storing { [current] in try await store.update(current) }
     }
 

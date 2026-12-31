@@ -89,6 +89,19 @@ struct LibraryTrial {
         describe(machine)
     }
 
+    // Without a snapshot's name, only lists them.
+    func revert(_ name: String, to snapshot: String?) async throws {
+        for taken in try await supervisor.snapshots(of: name, includingReclaimableBytes: false) {
+            print("snapshot: \(taken.record.name)")
+        }
+        guard let snapshot else { return }
+        _ = try await supervisor.revert(name, to: snapshot)
+        guard let machine = try await store.machines().first(where: { $0.name == name }) else {
+            throw ProbeError.usage("no machine is named \(name)")
+        }
+        describe(machine)
+    }
+
     private func handed(_ zip: URL) throws -> HandedFile {
         HandedFile(handle: try FileHandle(forReadingFrom: zip), name: zip.lastPathComponent)
     }

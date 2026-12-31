@@ -22,7 +22,8 @@ public struct DisplaySpec: Codable, Hashable, Sendable {
     // display at 2 is drawn by macOS in a HiDPI mode on a Retina screen (ADR-0048), and a Linux display at 2, on either
     // engine, by a desktop that picks its scale from the display's size (ADR-0157).
     public var scale: Int
-    // A Mac display's density, which macOS picks its modes by; nil is 80 per point of the scale.
+    // A Mac display's density, which macOS picks its modes by; nil is 80 per point of the scale. Android's is the size
+    // it draws at, which it reads at a start.
     public var pixelsPerInch: Int?
 
     public init(width: Int, height: Int, scale: Int = 1, pixelsPerInch: Int? = nil) {
@@ -38,6 +39,11 @@ public struct DisplaySpec: Codable, Hashable, Sendable {
     // Their indices, from 0.
     public static let indices = 0..<counts.upperBound
     public static let pixelsPerInchRange = 50...500
+    // DisplayMetrics' low and xxxhigh densities.
+    public static let androidPixelsPerInchRange = 120...640
+
+    public static let androidPhone = DisplaySpec(width: 1080, height: 2400, pixelsPerInch: 420)
+    public static let androidTablet = DisplaySpec(width: 2560, height: 1600, pixelsPerInch: 320)
 
     // The density a Mac display is made with.
     public var macPixelsPerInch: Int {
@@ -158,11 +164,18 @@ public struct DisplaySpec: Codable, Hashable, Sendable {
 
     public func validate(engine: VirtualMachineEngineKind, system: GuestOperatingSystem?) throws {
         guard Self.scales.contains(scale) else { throw DisplayError.unsupportedScale(scale) }
-        guard scale == 1 || system != nil else { throw DisplayError.scaleUnavailable(scale) }
+        guard scale == 1 || system?.takesDisplayScale == true else { throw DisplayError.scaleUnavailable(scale) }
         if let pixelsPerInch {
-            guard system == .macOS else { throw DisplayError.densityNeedsMacOS }
-            guard Self.pixelsPerInchRange.contains(pixelsPerInch) else {
-                throw DisplayError.unsupportedDensity(pixelsPerInch)
+            switch system {
+            case .macOS:
+                guard Self.pixelsPerInchRange.contains(pixelsPerInch) else {
+                    throw DisplayError.unsupportedDensity(pixelsPerInch)
+                }
+            case .android:
+                guard Self.androidPixelsPerInchRange.contains(pixelsPerInch) else {
+                    throw DisplayError.unsupportedAndroidDensity(pixelsPerInch)
+                }
+            case .linux, .windows, .freeBSD, nil: throw DisplayError.densityNeedsMacOS
             }
         }
         let limits = Self.limits(engine: engine, system: system, scale: scale)
@@ -418,6 +431,7 @@ public enum DisplayError: Error, Codable, Hashable, Sendable {
     case scaleUnavailable(Int)
     case densityNeedsMacOS
     case unsupportedDensity(Int)
+    case unsupportedAndroidDensity(Int)
     case unsupportedCount(Int)
     // The machine shows one display, for this reason (ADR-0226).
     case countUnavailable(OneDisplayReason)
@@ -438,12 +452,19 @@ extension DisplayError: Worded {
         case .scaleUnavailable(let scale):
             words("A scale of \(scale) is for Windows, macOS, and Linux machines; other machines use 1.")
         case .densityNeedsMacOS:
-            words("Only a macOS machine's display has a density.")
+            words("Only a macOS or an Android machine's display has a density.")
         case .unsupportedDensity(let density):
             words(
                 """
                 A density of \(density) pixels per inch is not supported; use \
                 \(DisplaySpec.pixelsPerInchRange.lowerBound) to \(DisplaySpec.pixelsPerInchRange.upperBound).
+                """)
+        case .unsupportedAndroidDensity(let density):
+            words(
+                """
+                A density of \(density) pixels per inch is not supported; use \
+                \(DisplaySpec.androidPixelsPerInchRange.lowerBound) to \
+                \(DisplaySpec.androidPixelsPerInchRange.upperBound).
                 """)
         case .unsupportedCount(let count):
             words(
@@ -569,6 +590,8 @@ public enum DisplayResizePending: Codable, Hashable, Sendable, CustomStringConve
     // Nobody's desktop is on the screen: the login screen, or a secure desktop such as the elevation prompt.
     case noDesktop
     case machineStopped
+    // Android takes its size and density as it starts.
+    case nextStart
 
     public var description: String {
         switch self {
@@ -584,6 +607,8 @@ public enum DisplayResizePending: Codable, Hashable, Sendable, CustomStringConve
         case .machineStopped:
             "the machine is stopped, and starts with this display; Windows takes a new scale at the first sign-in "
                 + "and draws at it from the second."
+        case .nextStart:
+            "the machine is running or shut down, and takes this display the next time it starts."
         }
     }
 }
@@ -628,7 +653,7 @@ public struct DisplayPreset: Hashable, Sendable {
             case .linux: [nil, DisplaySpec(width: 1280, height: 800), DisplaySpec(width: 1920, height: 1200)]
             // Its console is the way in besides ssh, so it has a display unless the person leaves it out (ADR-0207).
             case .freeBSD: [DisplaySpec(width: 1280, height: 800), DisplaySpec(width: 1920, height: 1200), nil]
-            case .android: [DisplaySpec(width: 720, height: 1280)]
+            case .android: [.androidPhone, .androidTablet]
             case .macOS: [DisplaySpec(width: 2880, height: 1800, scale: 2), DisplaySpec(width: 1920, height: 1200)]
             case .windows: [DisplaySpec(width: 2880, height: 1800, scale: 2), DisplaySpec(width: 1920, height: 1200)]
             }
@@ -646,6 +671,7 @@ public struct DisplayPreset: Hashable, Sendable {
     public static func screen(
         width: Int, height: Int, backingScale: Int, for template: MachineTemplate
     ) -> DisplayPreset? {
+        guard template.system.takesDisplayScale else { return nil }
         var scale = min(max(backingScale, 1), DisplaySpec.scales.upperBound)
         if template.system == .linux {
             scale = min(scale, template.display?.scale ?? 1)
@@ -701,7 +727,7 @@ extension DisplayPreset {
 
 extension DisplayResizePending: EncodedCases {
     public enum EncodedCase: String, CaseIterable, Hashable, Sendable {
-        case noDriver, noAgent, noDesktop, machineStopped
+        case noDriver, noAgent, noDesktop, machineStopped, nextStart
     }
 
     public var encodedCase: EncodedCase {
@@ -710,6 +736,7 @@ extension DisplayResizePending: EncodedCases {
         case .noAgent: .noAgent
         case .noDesktop: .noDesktop
         case .machineStopped: .machineStopped
+        case .nextStart: .nextStart
         }
     }
 }
@@ -722,12 +749,13 @@ extension DisplayResizePending {
         case .noAgent: self = .noAgent
         case .noDesktop: self = .noDesktop
         case .machineStopped: self = .machineStopped
+        case .nextStart: self = .nextStart
         }
     }
 
     public func encode(to encoder: any Encoder) throws {
         switch self {
-        case .noAgent, .noDesktop, .machineStopped: try CaseEncoder.name(encodedCase, to: encoder)
+        case .noAgent, .noDesktop, .machineStopped, .nextStart: try CaseEncoder.name(encodedCase, to: encoder)
         case .noDriver(let reason):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(reason: reason, "reason")

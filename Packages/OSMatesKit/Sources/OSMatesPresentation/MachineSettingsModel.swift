@@ -16,7 +16,7 @@ public final class MachineSettingsModel {
         case keepsMacAwake, startsAtLogin, suspendsAfterIdle, timeLimit, watchdog, rosetta, acceleratedGraphics,
             displayCount, secureBoot, egress
         case securityKey
-        case camera, cameraDevice
+        case camera, cameraDevice, location
         case nestedVirtualization
         case highDynamicRange
         case restart
@@ -261,7 +261,7 @@ public final class MachineSettingsModel {
     // Programs in This Machine: whether programs in it may ask for its snapshots, reverts and restarts, offered for a
     // library machine that is not temporary (ADR-0131).
     public var offersGuestRequests: Bool {
-        configuration.map { !$0.isEphemeral } ?? false
+        configuration.map { !$0.isEphemeral && $0.operatingSystem.hasGuestAgent } ?? false
     }
 
     public var guestRequests: Bool {
@@ -462,9 +462,10 @@ public final class MachineSettingsModel {
         await enqueue(.setting(.memorySize(bytes)), field: .memory)
     }
 
-    // Only an engine machine has a processor to name (ADR-0096).
+    // Only an engine machine has a processor to name (ADR-0096), and Android doesn't read it.
     public var processorName: String? {
-        configuration?.processor?.name
+        guard configuration?.operatingSystem.showsProcessorName != false else { return nil }
+        return configuration?.processor?.name
     }
 
     // A text field's value, on Return or when it loses focus. A name the guest's firmware tables cannot carry is
@@ -547,6 +548,10 @@ public final class MachineSettingsModel {
         guard let configuration, let display = configuration.display else {
             return DisplayChoices(sizes: [], screen: nil, current: nil)
         }
+        if configuration.operatingSystem.isMobile {
+            let sizes: [DisplaySpec] = [.androidPhone, .androidTablet]
+            return DisplayChoices(sizes: sizes, screen: nil, current: sizes.contains(display) ? nil : display)
+        }
         let sizes = displaySizes(screenWidth: fittingWidth, screenHeight: fittingHeight)
         let scale = display.scale
         let fitted = DisplaySpec.fitted(
@@ -566,7 +571,7 @@ public final class MachineSettingsModel {
     // Linux, whose desktop draws at it when it picks its scale from the display's size (ADR-0157). A macOS machine's
     // window sets its own scale (ADR-0048).
     public var offersRetina: Bool {
-        configuration.map { $0.operatingSystem != .macOS } ?? false
+        configuration.map { $0.operatingSystem != .macOS && $0.operatingSystem.takesDisplayScale } ?? false
     }
 
     // The same size in points at the other scale, fitted to the engine's rule (ADR-0044).
@@ -589,7 +594,16 @@ public final class MachineSettingsModel {
     // Change in Custom…, which sends only a size the machine takes.
     public func setDisplay(_ custom: CustomDisplaySize) async {
         guard custom.canChange, let display = custom.display else { return }
-        await setDisplay(width: display.width, height: display.height, scale: display.scale)
+        await setDisplay(display)
+    }
+
+    // Android's goes with its density, for the next start.
+    public func setDisplay(_ display: DisplaySpec) async {
+        guard let configuration, configuration.operatingSystem.isMobile else {
+            return await setDisplay(width: display.width, height: display.height, scale: display.scale)
+        }
+        guard display != configuration.display else { return }
+        await enqueue(.setting(.androidDisplay(display)), field: .display)
     }
 
     public func setDisplay(width: Int, height: Int, scale: Int) async {
@@ -606,7 +620,7 @@ public final class MachineSettingsModel {
     public var displayProblem: DisplayResizeResult? {
         guard let displayResult, isRunning else { return nil }
         switch displayResult.outcome {
-        case .shown, .pending(reason: .machineStopped): return nil
+        case .shown, .pending(reason: .machineStopped), .pending(reason: .nextStart): return nil
         case .failed: return displayResult
         case .pending:
             let shown = info?.status.display.map { $0.sameSize(as: displayResult.display) } ?? false
@@ -916,7 +930,6 @@ public final class MachineSettingsModel {
         await enqueue(.setting(.clipboard(sharing)), field: .clipboard)
     }
 
-    // Windows and macOS guests take files dragged across their window; absent is on (ADR-0043, ADR-0243).
     public var offersDragAndDrop: Bool {
         configuration.map { DragAndDrop.takesFiles($0.operatingSystem) } == true
     }
@@ -984,6 +997,10 @@ public final class MachineSettingsModel {
     // Every library machine has a share device: the engine's, or Virtualization.framework's (ADR-0082).
     public var offersShares: Bool {
         configuration != nil
+    }
+
+    public var isMobile: Bool {
+        configuration?.operatingSystem.isMobile == true
     }
 
     // What the worker serves while the machine runs, else the configuration's, with the window's share changes since:
@@ -1279,7 +1296,8 @@ public final class MachineSettingsModel {
 
     // Why the machine has one display, which the pane says in place of the picker.
     public var oneDisplayReason: OneDisplayReason? {
-        configuration.flatMap { MachineInfo.oneDisplay(of: $0, on: limits?.macOS ?? .everyFeature) }
+        guard !isMobile else { return nil }
+        return configuration.flatMap { MachineInfo.oneDisplay(of: $0, on: limits?.macOS ?? .everyFeature) }
     }
 
     // A machine with display ports connects them while it runs, as monitors plug in.
@@ -1388,6 +1406,22 @@ public final class MachineSettingsModel {
     // Nil follows the camera macOS prefers.
     public func setCameraDevice(_ device: String?) async {
         await enqueue(.setting(.cameraDevice(device)), field: .cameraDevice)
+    }
+
+    // MARK: - Location (ADR-0296)
+
+    public var hasLocation: Bool {
+        configuration?.operatingSystem.takesLocation == true
+    }
+
+    public var location: MachineLocation? {
+        configuration?.guestLocation
+    }
+
+    // Nil is off.
+    public func setLocation(_ location: MachineLocation?) async {
+        guard location != self.location else { return }
+        await enqueue(.setting(.location(location)), field: .location)
     }
 
     // MARK: - Power (ADR-0109)

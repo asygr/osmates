@@ -102,6 +102,7 @@ extension VirtualMachineToolbox {
         info.sound = info.sound?.withoutMacDevices
         info.camera = info.camera?.withoutMacDevices
         info.configuration?.camera?.device = nil
+        info.configuration?.guestLocation = nil
         return info
     }
 
@@ -186,11 +187,12 @@ extension VirtualMachineToolbox {
             lines.append("Its host name is \(host: hostName).")
         }
         if let machine = info.configuration {
+            let account = machine.account.user.isEmpty ? "not known yet" : machine.account.user
             lines.append(
                 HostText(
                     host: "\(machine.operatingSystem.rawValue), \(machine.cpuCount) CPUs, "
-                        + "\(machine.memorySize >> 30) GiB memory, \(machine.diskSize >> 30) GiB disk, account "
-                        + (machine.account.user.isEmpty ? "not known yet" : machine.account.user)
+                        + "\(machine.memorySize >> 30) GiB memory, \(machine.diskSize >> 30) GiB disk"
+                        + (machine.operatingSystem == .android ? "" : ", account \(account)")
                         + (machine.source.map { ", from \($0.location ?? $0.image)" } ?? "") + "."))
             if let imported = machine.imported {
                 lines +=
@@ -247,7 +249,7 @@ extension VirtualMachineToolbox {
                                 + "is refused unless forced" : "")
                         + ". Run `osmates vm compact \(host: machine.name)` while it is stopped to rewrite it.")
             }
-            if let processor = machine.processor {
+            if let processor = machine.processor, machine.operatingSystem.showsProcessorName {
                 lines.append(HostText(host: describe(processor)))
             }
             if let address = info.fixedAddress, let network = machine.daemonNetwork {
@@ -1015,6 +1017,8 @@ extension VirtualMachineToolbox {
                         ? "\(guest: user)'s screen is locked"
                         : "\(guest: user) is signed in"
                             + (session.isLocked == nil ? " (the guest cannot tell whether the screen is locked)" : "")
+                } else if system == .android {
+                    "Android is still starting"
                 } else {
                     "nobody is signed in, and no login screen shows yet"
                 }

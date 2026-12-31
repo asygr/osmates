@@ -141,6 +141,16 @@
         }
       }
     },
+    "Android didn’t install the app." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể cài đặt ứng dụng trên Android."
+          }
+        }
+      }
+    },
     "Attach" : {
       "comment" : "A button that attaches a disk to the machine",
       "localizations" : {
@@ -293,6 +303,40 @@
         }
       }
     },
+    "Copied %lld files to Downloads" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Copied 1 file to Downloads"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Copied %lld files to Downloads"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Đã sao chép %lld tệp vào Downloads"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Copy" : {
       "comment" : "A menu command",
       "localizations" : {
@@ -320,6 +364,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sao chép từ máy ảo: %@"
+          }
+        }
+      }
+    },
+    "Copying to Downloads" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang sao chép vào Downloads"
+          }
+        }
+      }
+    },
+    "Copying to Downloads: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang sao chép vào Downloads: %@"
           }
         }
       }
@@ -622,6 +686,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đưa vào"
+          }
+        }
+      }
+    },
+    "Installed the app" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã cài đặt ứng dụng"
+          }
+        }
+      }
+    },
+    "Installed the app and copied %lld files to Downloads" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Installed the app and copied 1 file to Downloads"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Installed the app and copied %lld files to Downloads"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Đã cài đặt ứng dụng và sao chép %lld tệp vào Downloads"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Installing the app" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang cài đặt ứng dụng"
+          }
+        }
+      }
+    },
+    "Installing the app: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang cài đặt ứng dụng: %@"
           }
         }
       }
@@ -1194,6 +1322,16 @@
         }
       }
     },
+    "The Mac’s print system refused it (error %lld)." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hệ thống in của máy Mac đã từ chối (lỗi %lld)."
+          }
+        }
+      }
+    },
     "The agent was not resumed" : {
       "localizations" : {
         "vi" : {
@@ -1370,16 +1508,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ứng dụng của máy ảo không thể hiển thị trong cửa sổ riêng"
-          }
-        }
-      }
-    },
-    "The Mac’s print system refused it (error %lld)." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hệ thống in của máy Mac đã từ chối (lỗi %lld)."
           }
         }
       }
@@ -1579,16 +1707,6 @@
         }
       }
     },
-    "“%@” could not be force quit" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Không thể bắt buộc “%@” thoát"
-          }
-        }
-      }
-    },
     "“%@” changed in Windows too" : {
       "localizations" : {
         "vi" : {
@@ -1605,6 +1723,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@” đã thay đổi trên máy Mac này và trong Windows"
+          }
+        }
+      }
+    },
+    "“%@” could not be force quit" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể bắt buộc “%@” thoát"
           }
         }
       }

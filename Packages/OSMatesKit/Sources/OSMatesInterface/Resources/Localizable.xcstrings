@@ -402,62 +402,6 @@
         }
       }
     },
-    "%@ already runs Android build %@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ already runs Android build %2$@."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ đã chạy Android bản dựng %2$@."
-          }
-        }
-      }
-    },
-    "%@ are deleted." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ sẽ bị xóa."
-          }
-        }
-      }
-    },
-    "%@ belongs to the agent or program that started it, and is deleted with its work." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” thuộc về agent hoặc chương trình đã khởi động máy ảo và bị xóa khi công việc đó kết thúc."
-          }
-        }
-      }
-    },
-    "%@ does not match the verified boot data: it was changed or is damaged." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ không khớp với dữ liệu khởi động đã xác minh: tệp đã bị thay đổi hoặc bị hỏng."
-          }
-        }
-      }
-    },
-    "%@ does not run Android from a public build." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ không chạy Android từ một bản dựng công khai."
-          }
-        }
-      }
-    },
     "%@ Downloads go to %@ until it's back." : {
       "localizations" : {
         "en" : {
@@ -470,86 +414,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ Các mục tải về được lưu vào %2$@ cho đến khi thư mục này có lại."
-          }
-        }
-      }
-    },
-    "%@ is already temporary: it is deleted when it stops." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” đã là máy ảo tạm thời: máy ảo bị xóa khi dừng."
-          }
-        }
-      }
-    },
-    "%@ is damaged." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ bị hỏng."
-          }
-        }
-      }
-    },
-    "%@ is larger than OSMates takes." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ lớn hơn mức OSMates nhận."
-          }
-        }
-      }
-    },
-    "%@ is not a zip archive." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ không phải là tệp zip."
-          }
-        }
-      }
-    },
-    "%@ is not temporary, so it is kept already." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” không phải là máy ảo tạm thời nên vốn đã được giữ lại."
-          }
-        }
-      }
-    },
-    "%@ is on, and its Android is replaced while it is off." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ đang bật, mà Android của máy chỉ được thay khi máy đã tắt."
-          }
-        }
-      }
-    },
-    "%@ is signed with another key than the public test key of Android's virtual devices." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ được ký bằng khóa khác với khóa thử nghiệm công khai của các thiết bị ảo Android."
-          }
-        }
-      }
-    },
-    "%@ is suspended. Resume it and shut it down first: a start without saving changes begins from the disk." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” đang ngủ đông. Hãy tiếp tục rồi tắt máy ảo trước: khi khởi động không lưu thay đổi, máy ảo bắt đầu từ ổ đĩa."
           }
         }
       }
@@ -581,16 +445,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ Trình ảo hóa OSMates có tính năng này."
-          }
-        }
-      }
-    },
-    "%@ turns Android's verified boot off." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ tắt tính năng khởi động đã xác minh của Android."
           }
         }
       }
@@ -639,6 +493,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ đã chuyển tiếp đến “%2$@”."
+          }
+        }
+      }
+    },
+    "%@ already runs Android build %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ already runs Android build %2$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ đã chạy Android bản dựng %2$@."
           }
         }
       }
@@ -719,6 +589,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ sẽ bị xóa cùng ổ đĩa, snapshot và mật khẩu đã lưu. Bạn không thể hoàn tác tác vụ này."
+          }
+        }
+      }
+    },
+    "%@ are deleted." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sẽ bị xóa."
           }
         }
       }
@@ -811,6 +691,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@” thuộc một chương trình trên máy Mac này và dừng khi chương trình đó thoát."
+          }
+        }
+      }
+    },
+    "%@ belongs to the agent or program that started it, and is deleted with its work." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” thuộc về agent hoặc chương trình đã khởi động máy ảo và bị xóa khi công việc đó kết thúc."
           }
         }
       }
@@ -1429,6 +1319,16 @@
         }
       }
     },
+    "%@ does not match the verified boot data: it was changed or is damaged." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ không khớp với dữ liệu khởi động đã xác minh: tệp đã bị thay đổi hoặc bị hỏng."
+          }
+        }
+      }
+    },
     "%@ does not restart %@, so it is no macOS update. Install it from Software Update in the machine." : {
       "localizations" : {
         "en" : {
@@ -1441,6 +1341,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ không khởi động lại “%2$@” nên không phải là bản cập nhật macOS. Hãy cài đặt từ Cập nhật phần mềm trong máy ảo."
+          }
+        }
+      }
+    },
+    "%@ does not run Android from a public build." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ không chạy Android từ một bản dựng công khai."
           }
         }
       }
@@ -2827,6 +2737,16 @@
         }
       }
     },
+    "%@ is already temporary: it is deleted when it stops." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” đã là máy ảo tạm thời: máy ảo bị xóa khi dừng."
+          }
+        }
+      }
+    },
     "%@ is already this PC: it has the same system UUID." : {
       "localizations" : {
         "vi" : {
@@ -3051,6 +2971,16 @@
         }
       }
     },
+    "%@ is damaged." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bị hỏng."
+          }
+        }
+      }
+    },
     "%@ is damaged: %@." : {
       "localizations" : {
         "en" : {
@@ -3241,6 +3171,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@” lớn hơn 1 GB. Hãy đặt tệp vào thư mục bạn chia sẻ với máy ảo."
+          }
+        }
+      }
+    },
+    "%@ is larger than OSMates takes." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ lớn hơn mức OSMates nhận."
           }
         }
       }
@@ -3621,6 +3561,16 @@
         }
       }
     },
+    "%@ is not a zip archive." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ không phải là tệp zip."
+          }
+        }
+      }
+    },
     "%@ is not among the USB devices given to OSMates: %@." : {
       "localizations" : {
         "en" : {
@@ -3760,6 +3710,16 @@
         }
       }
     },
+    "%@ is not temporary, so it is kept already." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” không phải là máy ảo tạm thời nên vốn đã được giữ lại."
+          }
+        }
+      }
+    },
     "%@ is not the absolute path of a file." : {
       "localizations" : {
         "vi" : {
@@ -3871,6 +3831,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ nằm trên ổ đĩa khác với máy ảo, và Apple Virtualization chỉ đọc đĩa từ ổ đĩa chứa máy ảo: hãy sao chép tệp sang đó trước."
+          }
+        }
+      }
+    },
+    "%@ is on, and its Android is replaced while it is off." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ đang bật, mà Android của máy chỉ được thay khi máy đã tắt."
           }
         }
       }
@@ -4025,6 +3995,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@” đang chạy."
+          }
+        }
+      }
+    },
+    "%@ is signed with another key than the public test key of Android's virtual devices." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ được ký bằng khóa khác với khóa thử nghiệm công khai của các thiết bị ảo Android."
           }
         }
       }
@@ -4271,6 +4251,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@” đang ngủ đông."
+          }
+        }
+      }
+    },
+    "%@ is suspended. Resume it and shut it down first: a start without saving changes begins from the disk." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” đang ngủ đông. Hãy tiếp tục rồi tắt máy ảo trước: khi khởi động không lưu thay đổi, máy ảo bắt đầu từ ổ đĩa."
           }
         }
       }
@@ -4970,6 +4960,16 @@
         }
       }
     },
+    "%@ runs Android, which has no ssh server. Run commands in it with osmates vm exec." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” chạy Android, hệ thống không có máy chủ ssh. Hãy chạy lệnh trong máy ảo bằng osmates vm exec."
+          }
+        }
+      }
+    },
     "%@ runs FreeBSD, which has no OSMates guest agent to set up OSMates' ssh. Its account %@ takes the keys it was made with: run ssh %@@<address>, with the address after \"bound to\" in its console log." : {
       "localizations" : {
         "en" : {
@@ -5533,6 +5533,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Công cụ %@"
+          }
+        }
+      }
+    },
+    "%@ turns Android's verified boot off." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tắt tính năng khởi động đã xác minh của Android."
           }
         }
       }
@@ -7374,22 +7384,6 @@
         }
       }
     },
-    "%lld of %lld snapshots weren’t deleted" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld of %2$lld snapshots weren’t deleted"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Không thể xóa %1$lld trên %2$lld snapshot"
-          }
-        }
-      }
-    },
     "%lld Problems Found" : {
       "localizations" : {
         "en" : {
@@ -7417,6 +7411,40 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "Tìm thấy %lld sự cố"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld Snapshots Selected" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Snapshot Selected"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Snapshots Selected"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Đã chọn %lld snapshot"
                 }
               }
             }
@@ -7721,6 +7749,22 @@
         }
       }
     },
+    "%lld of %lld snapshots weren’t deleted" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld snapshots weren’t deleted"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể xóa %1$lld trên %2$lld snapshot"
+          }
+        }
+      }
+    },
     "%lld of %lld snapshots weren’t taken" : {
       "localizations" : {
         "en" : {
@@ -7982,40 +8026,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld snapshot trước trạng thái hiện tại"
-          }
-        }
-      }
-    },
-    "%lld Snapshots Selected" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Snapshot Selected"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Snapshots Selected"
-                }
-              }
-            }
-          }
-        },
-        "vi" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Đã chọn %lld snapshot"
-                }
-              }
-            }
           }
         }
       }
@@ -8643,16 +8653,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Khóa bảo mật FIDO2 cho mã khóa trong Windows và Linux. Mỗi lần một trang web dùng khóa này, OSMates hỏi bạn trên máy Mac này bằng Touch ID hoặc mật khẩu."
-          }
-        }
-      }
-    },
-    "A file in the zip archive does not match its checksum." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Một tệp trong tệp zip không khớp với mã kiểm tra của nó."
           }
         }
       }
@@ -9329,6 +9329,16 @@
         }
       }
     },
+    "A file in the zip archive does not match its checksum." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một tệp trong tệp zip không khớp với mã kiểm tra của nó."
+          }
+        }
+      }
+    },
     "A fixed address needs a shared or host-only network, not the machine's own NAT." : {
       "localizations" : {
         "vi" : {
@@ -9453,6 +9463,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yêu cầu sau đó về kích cỡ %1$@ x %2$@ đã thay thế yêu cầu này."
+          }
+        }
+      }
+    },
+    "A latitude is -90 to 90 degrees, and a longitude -180 to 180." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vĩ độ từ -90 đến 90 độ, và kinh độ từ -180 đến 180."
           }
         }
       }
@@ -10411,102 +10431,6 @@
         }
       }
     },
-    "And %lld more snapshots." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "And %lld more snapshot."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "And %lld more snapshots."
-                }
-              }
-            }
-          }
-        },
-        "vi" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Và %lld snapshot khác."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Add Port Forward" : {
-      "comment" : "A button, and the sheet it opens",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thêm chuyển tiếp cổng"
-          }
-        }
-      }
-    },
-    "Address in the Machine" : {
-      "comment" : "A field's label",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Địa chỉ trong máy ảo"
-          }
-        }
-      }
-    },
-    "Android does not grow its data into a larger disk. Create a machine with the size you need." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Android không mở rộng dữ liệu sang ổ đĩa lớn hơn. Tạo máy ảo với kích cỡ bạn cần."
-          }
-        }
-      }
-    },
-    "Android has no account that OSMates makes." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Android không có tài khoản nào do OSMates tạo."
-          }
-        }
-      }
-    },
-    "Android has no account that OSMates makes: leave out the user name, password and SSH keys." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Android không có tài khoản nào do OSMates tạo: bỏ trống tên người dùng, mật khẩu và khóa SSH."
-          }
-        }
-      }
-    },
-    "Android starts from the zip of a public Android build." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Android khởi động từ tệp zip của một bản dựng Android công khai."
-          }
-        }
-      }
-    },
     "API keys" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -10770,6 +10694,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thêm khóa…"
+          }
+        }
+      }
+    },
+    "Add Port Forward" : {
+      "comment" : "A button, and the sheet it opens",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm chuyển tiếp cổng"
           }
         }
       }
@@ -11043,6 +10978,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Địa chỉ"
+          }
+        }
+      }
+    },
+    "Address in the Machine" : {
+      "comment" : "A field's label",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Địa chỉ trong máy ảo"
           }
         }
       }
@@ -11900,6 +11846,40 @@
         }
       }
     },
+    "And %lld more snapshots." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "And %lld more snapshot."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "And %lld more snapshots."
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Và %lld snapshot khác."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "And %lld more." : {
       "localizations" : {
         "vi" : {
@@ -11917,6 +11897,96 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Android"
+          }
+        }
+      }
+    },
+    "Android apps with permission get this place, never this Mac’s location. While it is off, they get the last place or, after a start, one in California that Android makes up. Clones start with it off." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các ứng dụng Android được cấp quyền nhận địa điểm này, không bao giờ nhận vị trí của máy Mac này. Khi tắt, chúng nhận địa điểm gần nhất hoặc, sau một lần khởi động, một địa điểm ở California do Android tự đặt. Bản sao khởi động với vị trí tắt."
+          }
+        }
+      }
+    },
+    "Android does not grow its data into a larger disk. Create a machine with the size you need." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android không mở rộng dữ liệu sang ổ đĩa lớn hơn. Tạo máy ảo với kích cỡ bạn cần."
+          }
+        }
+      }
+    },
+    "Android doesn't read a processor's name, so an Android machine has none to set." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android không đọc tên CPU, nên máy ảo Android không có tên nào để đặt."
+          }
+        }
+      }
+    },
+    "Android has no account that OSMates makes." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android không có tài khoản nào do OSMates tạo."
+          }
+        }
+      }
+    },
+    "Android has no account that OSMates makes: leave out the user name, password and SSH keys." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android không có tài khoản nào do OSMates tạo: bỏ trống tên người dùng, mật khẩu và khóa SSH."
+          }
+        }
+      }
+    },
+    "Android hasn’t finished starting since its update. The snapshot “%@” is from before the update." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android chưa khởi động xong kể từ khi cập nhật. Snapshot “%@” có từ trước lần cập nhật."
+          }
+        }
+      }
+    },
+    "Android hasn’t finished starting. If it stays like this, force it to stop and start it again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android chưa khởi động xong. Nếu vẫn như vậy, hãy buộc dừng rồi khởi động lại."
+          }
+        }
+      }
+    },
+    "Android starts from the zip of a public Android build." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android khởi động từ tệp zip của một bản dựng Android công khai."
+          }
+        }
+      }
+    },
+    "Android’s Power button: turns the screen off, or on again" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nút nguồn của Android: tắt màn hình, hoặc bật lại"
           }
         }
       }
@@ -13533,46 +13603,6 @@
         }
       }
     },
-    "Changes to files in shared folders, and to this Mac’s files opened in the copy, stay, and so does what was sent over the network." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thay đổi đối với tệp trong thư mục dùng chung, đối với tệp của máy Mac này được mở trong bản sao và những gì đã gửi qua mạng thì vẫn còn."
-          }
-        }
-      }
-    },
-    "Changes to files in shared folders stay, and so does what was sent over the network." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thay đổi đối với tệp trong thư mục dùng chung và những gì đã gửi qua mạng thì vẫn còn."
-          }
-        }
-      }
-    },
-    "Choose the zip of a newer build." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chọn tệp zip của một bản dựng mới hơn."
-          }
-        }
-      }
-    },
-    "Choose the zip of a newer build. An older Android can't open this machine's data." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chọn tệp zip của một bản dựng mới hơn. Android cũ hơn không thể mở dữ liệu của máy ảo này."
-          }
-        }
-      }
-    },
     "CLI" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -14210,6 +14240,26 @@
         }
       }
     },
+    "Changes to files in shared folders stay, and so does what was sent over the network." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thay đổi đối với tệp trong thư mục dùng chung và những gì đã gửi qua mạng thì vẫn còn."
+          }
+        }
+      }
+    },
+    "Changes to files in shared folders, and to this Mac’s files opened in the copy, stay, and so does what was sent over the network." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thay đổi đối với tệp trong thư mục dùng chung, đối với tệp của máy Mac này được mở trong bản sao và những gì đã gửi qua mạng thì vẫn còn."
+          }
+        }
+      }
+    },
     "Change…" : {
       "comment" : "A button that opens a value to change it",
       "localizations" : {
@@ -14778,6 +14828,16 @@
         }
       }
     },
+    "Choose a Place…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn địa điểm…"
+          }
+        }
+      }
+    },
     "Choose a System" : {
       "localizations" : {
         "vi" : {
@@ -15204,6 +15264,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chọn thứ tự của các snapshot"
+          }
+        }
+      }
+    },
+    "Choose the zip of a newer build." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn tệp zip của một bản dựng mới hơn."
+          }
+        }
+      }
+    },
+    "Choose the zip of a newer build. An older Android can't open this machine's data." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn tệp zip của một bản dựng mới hơn. Android cũ hơn không thể mở dữ liệu của máy ảo này."
+          }
+        }
+      }
+    },
+    "Choose the zip of a newer build. To go back after an update, revert to the snapshot from before it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn tệp zip của một bản dựng mới hơn. Để quay lại sau khi cập nhật, hãy khôi phục về snapshot trước lần cập nhật đó."
           }
         }
       }
@@ -16910,128 +17000,6 @@
         }
       }
     },
-    "Delete %lld Snapshots" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Delete %lld Snapshot"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Delete %lld Snapshots"
-                }
-              }
-            }
-          }
-        },
-        "vi" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Xóa %lld snapshot"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Delete %lld snapshots?" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Delete %lld snapshot?"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Delete %lld snapshots?"
-                }
-              }
-            }
-          }
-        },
-        "vi" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Xóa %lld snapshot?"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Delete %lld Snapshots…" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Delete %lld Snapshot…"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Delete %lld Snapshots…"
-                }
-              }
-            }
-          }
-        },
-        "vi" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Xóa %lld snapshot…"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Deleted When It Stops" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bị xóa khi dừng"
-          }
-        }
-      }
-    },
-    "Deleting them frees at least %@." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Khi xóa, ít nhất %@ dung lượng được giải phóng."
-          }
-        }
-      }
-    },
     "DHCP reservations need an explicit subnet." : {
       "localizations" : {
         "vi" : {
@@ -17172,6 +17140,74 @@
         }
       }
     },
+    "Delete %lld Snapshots" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Snapshot"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Snapshots"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Xóa %lld snapshot"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Delete %lld Snapshots…" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Snapshot…"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Snapshots…"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Xóa %lld snapshot…"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Delete %lld machines?" : {
       "localizations" : {
         "en" : {
@@ -17199,6 +17235,40 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "Xóa %lld máy ảo?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Delete %lld snapshots?" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld snapshot?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld snapshots?"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Xóa %lld snapshot?"
                 }
               }
             }
@@ -17357,6 +17427,16 @@
         }
       }
     },
+    "Deleted When It Stops" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bị xóa khi dừng"
+          }
+        }
+      }
+    },
     "Deleted when it stops." : {
       "localizations" : {
         "vi" : {
@@ -17437,6 +17517,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Xóa một snapshot của “%1$@” khi Windows đang chạy có thể làm máy ảo bị treo: ảnh đĩa bị chia thành %2$@ mảnh trên máy Mac. Sau khoảng 40 giây, Windows báo lỗi đọc và có thể dừng với màn hình xanh."
+          }
+        }
+      }
+    },
+    "Deleting them frees at least %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khi xóa, ít nhất %@ dung lượng được giải phóng."
           }
         }
       }
@@ -18000,6 +18090,16 @@
         }
       }
     },
+    "Download %@ of the newest build on the public build page of the Android Open Source Project." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tải về %@ của bản dựng mới nhất trên trang bản dựng công khai của Android Open Source Project."
+          }
+        }
+      }
+    },
     "Download Ahead" : {
       "localizations" : {
         "vi" : {
@@ -18445,6 +18545,16 @@
         }
       }
     },
+    "Drop files on the machine’s window. APK files install, and other files go to Downloads." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thả tệp vào cửa sổ của máy ảo. Tệp APK được cài đặt, các tệp khác vào Downloads."
+          }
+        }
+      }
+    },
     "Duplicate" : {
       "localizations" : {
         "vi" : {
@@ -18502,17 +18612,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thời lượng"
-          }
-        }
-      }
-    },
-    "Edit Port Forward" : {
-      "comment" : "A sheet's heading",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sửa chuyển tiếp cổng"
           }
         }
       }
@@ -18595,6 +18694,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Các cuộc hội thoại trước"
+          }
+        }
+      }
+    },
+    "Edit Port Forward" : {
+      "comment" : "A sheet's heading",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sửa chuyển tiếp cổng"
           }
         }
       }
@@ -19667,16 +19777,6 @@
         }
       }
     },
-    "Forward a port" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chuyển tiếp một cổng"
-          }
-        }
-      }
-    },
     "Forward Port %@…" : {
       "comment" : "A button: opens a sheet to forward the port",
       "localizations" : {
@@ -19684,6 +19784,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chuyển tiếp cổng %@…"
+          }
+        }
+      }
+    },
+    "Forward a port" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển tiếp một cổng"
           }
         }
       }
@@ -19987,6 +20097,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "GB"
+          }
+        }
+      }
+    },
+    "GPS" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS"
           }
         }
       }
@@ -20838,6 +20958,16 @@
         }
       }
     },
+    "Home" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Màn hình chính"
+          }
+        }
+      }
+    },
     "Homebrew" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -21274,6 +21404,16 @@
         }
       }
     },
+    "In degrees, such as 21.0285 and 105.8542." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tính bằng độ, ví dụ 21.0285 và 105.8542."
+          }
+        }
+      }
+    },
     "In its app, turn off the encryption of its disk, or limit it to the TPM's files, then import it again." : {
       "localizations" : {
         "vi" : {
@@ -21550,6 +21690,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cài đặt một agent hỗ trợ Agent Client Protocol, chẳng hạn bộ chuyển đổi ACP của Claude Code hoặc Codex, rồi tìm lại."
+          }
+        }
+      }
+    },
+    "Install an app" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài đặt một ứng dụng"
           }
         }
       }
@@ -21851,6 +22001,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cô lập"
+          }
+        }
+      }
+    },
+    "Isolate turns off drag and drop and port forwards, and blocks the network or keeps its allowed destinations." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cô lập sẽ tắt kéo và thả và chuyển tiếp cổng, đồng thời chặn mạng hoặc giữ lại các đích được phép."
           }
         }
       }
@@ -23704,6 +23864,26 @@
         }
       }
     },
+    "Its drag and drop and port forwards turn off, and its network is blocked. You turn each part back on in the machine’s settings." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kéo và thả và chuyển tiếp cổng của máy ảo sẽ tắt và mạng bị chặn. Bạn tự bật lại từng phần trong cài đặt của máy ảo."
+          }
+        }
+      }
+    },
+    "Its drag and drop and port forwards turn off. Isolate also blocks its network, and Keep Allowed Destinations leaves its network as it is. You turn each part back on in the machine’s settings." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kéo và thả và chuyển tiếp cổng của máy ảo sẽ tắt. Cô lập cũng chặn mạng, còn Giữ các đích được phép để mạng như hiện tại. Bạn tự bật lại từng phần trong cài đặt của máy ảo."
+          }
+        }
+      }
+    },
     "Its shared folders, clipboard, drag and drop, printing to this Mac’s printers, USB devices and port forwards turn off, and its network is blocked. Credentials stay granted. You turn each part back on in the machine’s settings." : {
       "localizations" : {
         "vi" : {
@@ -24042,26 +24222,6 @@
         }
       }
     },
-    "Keep the temporary machine when it stops" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Giữ lại máy ảo tạm thời khi máy ảo dừng"
-          }
-        }
-      }
-    },
-    "Keep This Machine" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Giữ lại máy ảo này"
-          }
-        }
-      }
-    },
     "KVM" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -24145,6 +24305,16 @@
         }
       }
     },
+    "Keep This Machine" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giữ lại máy ảo này"
+          }
+        }
+      }
+    },
     "Keep a snapshot" : {
       "localizations" : {
         "vi" : {
@@ -24181,6 +24351,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Giữ yên chuột và nhấn ⌃⌥ để nhả con trỏ và bàn phím"
+          }
+        }
+      }
+    },
+    "Keep the temporary machine when it stops" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giữ lại máy ảo tạm thời khi máy ảo dừng"
           }
         }
       }
@@ -24490,6 +24670,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Để sau"
+          }
+        }
+      }
+    },
+    "Latitude" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vĩ độ"
           }
         }
       }
@@ -25130,404 +25320,6 @@
         }
       }
     },
-    "Matches its own verified boot data. Android %@, build %@, security patch %@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Matches its own verified boot data. Android %1$@, build %2$@, security patch %3$@."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Khớp với dữ liệu khởi động đã xác minh của chính nó. Android %1$@, bản dựng %2$@, bản vá bảo mật %3$@."
-          }
-        }
-      }
-    },
-    "Matches its own verified boot data. Android %@, build %@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Matches its own verified boot data. Android %1$@, build %2$@."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Khớp với dữ liệu khởi động đã xác minh của chính nó. Android %1$@, bản dựng %2$@."
-          }
-        }
-      }
-    },
-    "Newest" : {
-      "comment" : "The newest macOS, in a pop-up of versions",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mới nhất"
-          }
-        }
-      }
-    },
-    "Newest (%@)" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mới nhất (%@)"
-          }
-        }
-      }
-    },
-    "Only an Android machine is updated from a zip." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chỉ máy ảo Android mới được cập nhật từ tệp zip."
-          }
-        }
-      }
-    },
-    "OSMates has no macOS %@. It has %@. For another one, use its IPSW file." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "OSMates has no macOS %1$@. It has %2$@. For another one, use its IPSW file."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OSMates không có macOS %1$@. Các phiên bản hiện có: %2$@. Với phiên bản khác, hãy dùng tệp IPSW của phiên bản đó."
-          }
-        }
-      }
-    },
-    "Only a macOS machine takes a version of macOS." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chỉ máy ảo macOS mới chọn được phiên bản macOS."
-          }
-        }
-      }
-    },
-    "OSMates is updating the Android of %@." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OSMates đang cập nhật Android của %@."
-          }
-        }
-      }
-    },
-    "OSMates offers no nested virtualization for Android machines." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OSMates không hỗ trợ ảo hóa lồng nhau cho máy ảo Android."
-          }
-        }
-      }
-    },
-    "Public Android Builds" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Các bản dựng Android công khai"
-          }
-        }
-      }
-    },
-    "Shut it down, then update it again." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tắt máy rồi cập nhật lại."
-          }
-        }
-      }
-    },
-    "Starts from the zip of a public Android build." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Khởi động từ tệp zip của một bản dựng Android công khai."
-          }
-        }
-      }
-    },
-    "The file holds Android %@, and %@ runs Android %@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "The file holds Android %1$@, and %2$@ runs Android %3$@."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tệp này chứa Android %1$@, còn %2$@ chạy Android %3$@."
-          }
-        }
-      }
-    },
-    "The file holds Android %@, which this version of OSMates does not know." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tệp này chứa Android %@, phiên bản mà OSMates này chưa biết."
-          }
-        }
-      }
-    },
-    "The file is a %@ build of Android. OSMates runs the userdebug build." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tệp này là bản dựng %@ của Android. OSMates chạy bản dựng userdebug."
-          }
-        }
-      }
-    },
-    "The file is an Android image for %@. OSMates runs %@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "The file is an Android image for %1$@. OSMates runs %2$@."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tệp này là ảnh Android cho %1$@. OSMates chạy %2$@."
-          }
-        }
-      }
-    },
-    "The file is not a complete Android image: it has no %@." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tệp này không phải là ảnh Android đầy đủ: thiếu %@."
-          }
-        }
-      }
-    },
-    "The file is not a zip archive." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tệp này không phải là tệp zip."
-          }
-        }
-      }
-    },
-    "The file mixes parts of different Android builds." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tệp này trộn các phần của nhiều bản dựng Android khác nhau."
-          }
-        }
-      }
-    },
-    "The file's security patch is %@, and %@ has %@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "The file's security patch is %1$@, and %2$@ has %3$@."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bản vá bảo mật của tệp là %1$@, còn %2$@ có %3$@."
-          }
-        }
-      }
-    },
-    "The verified boot data does not name the image's Android version, build and security patch." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dữ liệu khởi động đã xác minh không nêu phiên bản Android, bản dựng và bản vá bảo mật của ảnh."
-          }
-        }
-      }
-    },
-    "The verified boot data of %@ does not match its signature." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dữ liệu khởi động đã xác minh của %@ không khớp với chữ ký của nó."
-          }
-        }
-      }
-    },
-    "The verified boot data of %@ is damaged." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dữ liệu khởi động đã xác minh của %@ bị hỏng."
-          }
-        }
-      }
-    },
-    "The verified boot data of %@ is not signed." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dữ liệu khởi động đã xác minh của %@ không được ký."
-          }
-        }
-      }
-    },
-    "The verified boot data says nothing of %@." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dữ liệu khởi động đã xác minh không nhắc đến %@."
-          }
-        }
-      }
-    },
-    "The verified boot data says nothing of the %@ partition." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dữ liệu khởi động đã xác minh không nhắc đến phân vùng %@."
-          }
-        }
-      }
-    },
-    "The zip archive ends early. Its download may not have finished." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tệp zip bị cụt. Có thể tệp chưa tải về xong."
-          }
-        }
-      }
-    },
-    "The zip archive holds more than an Android image does." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tệp zip chứa nhiều hơn một ảnh Android."
-          }
-        }
-      }
-    },
-    "The zip archive is damaged." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tệp zip bị hỏng."
-          }
-        }
-      }
-    },
-    "The zip archive is encrypted, split or compressed in a way OSMates does not read." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tệp zip được mã hóa, chia nhỏ hoặc nén theo cách OSMates không đọc được."
-          }
-        }
-      }
-    },
-    "The zip archive names a file outside its own folder." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tệp zip trỏ đến một tệp nằm ngoài thư mục của nó."
-          }
-        }
-      }
-    },
-    "This Mac doesn’t install or run macOS %lld, which needs macOS 26.6 or later. Update this Mac, or choose macOS 26 in Other Systems." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Máy Mac này không cài đặt hoặc chạy được macOS %lld, vì cần macOS 26.6 trở lên. Hãy cập nhật máy Mac này hoặc chọn macOS 26 trong Hệ thống khác."
-          }
-        }
-      }
-    },
-    "This version asks for these in Setup Assistant." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Phiên bản này hỏi các mục này trong Trợ lý thiết lập."
-          }
-        }
-      }
-    },
-    "Update Android" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cập nhật Android"
-          }
-        }
-      }
-    },
-    "Update this Mac in System Settings > General > Software Update, or install an older macOS." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cập nhật máy Mac này trong Cài đặt hệ thống > Cài đặt chung > Cập nhật phần mềm, hoặc cài đặt bản macOS cũ hơn."
-          }
-        }
-      }
-    },
-    "listening" : {
-      "comment" : "A search word for ports",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "lắng nghe"
-          }
-        }
-      }
-    },
     "Listening on port %@" : {
       "localizations" : {
         "vi" : {
@@ -25747,6 +25539,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nhật ký từ"
+          }
+        }
+      }
+    },
+    "Longitude" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kinh độ"
           }
         }
       }
@@ -26516,6 +26318,38 @@
         }
       }
     },
+    "Matches its own verified boot data. Android %@, build %@, security patch %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Matches its own verified boot data. Android %1$@, build %2$@, security patch %3$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khớp với dữ liệu khởi động đã xác minh của chính nó. Android %1$@, bản dựng %2$@, bản vá bảo mật %3$@."
+          }
+        }
+      }
+    },
+    "Matches its own verified boot data. Android %@, build %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Matches its own verified boot data. Android %1$@, build %2$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khớp với dữ liệu khởi động đã xác minh của chính nó. Android %1$@, bản dựng %2$@."
+          }
+        }
+      }
+    },
     "Measuring the space it needs…" : {
       "localizations" : {
         "vi" : {
@@ -26686,6 +26520,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thêm"
+          }
+        }
+      }
+    },
+    "More pixels per inch draw everything larger." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Càng nhiều điểm ảnh mỗi inch, mọi thứ hiện càng lớn."
           }
         }
       }
@@ -27093,17 +26937,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "NAT"
-          }
-        }
-      }
-    },
-    "Not reachable from this Mac" : {
-      "comment" : "A port in the machine that no forward reaches",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Không truy cập được từ máy Mac này"
           }
         }
       }
@@ -27637,6 +27470,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bản phát hành mới hơn"
+          }
+        }
+      }
+    },
+    "Newest" : {
+      "comment" : "The newest macOS, in a pop-up of versions",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mới nhất"
+          }
+        }
+      }
+    },
+    "Newest (%@)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mới nhất (%@)"
           }
         }
       }
@@ -28497,6 +28351,17 @@
         }
       }
     },
+    "Not reachable from this Mac" : {
+      "comment" : "A port in the machine that no forward reaches",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không truy cập được từ máy Mac này"
+          }
+        }
+      }
+    },
     "Not responding" : {
       "localizations" : {
         "vi" : {
@@ -29024,39 +28889,6 @@
         }
       }
     },
-    "Only this Mac reaches them, at localhost." : {
-      "comment" : "Under a machine's port forwards",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chỉ máy Mac này truy cập được, tại localhost."
-          }
-        }
-      }
-    },
-    "Open Ports in the Machine" : {
-      "comment" : "Ports programs in the machine listen on",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cổng đang mở trong máy ảo"
-          }
-        }
-      }
-    },
-    "Opened by the System" : {
-      "comment" : "Ports the machine's own operating system listens on",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Do hệ thống mở"
-          }
-        }
-      }
-    },
     "OSMates" : {
       "comment" : "The app's name: stays as it is",
       "localizations" : {
@@ -29306,16 +29138,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OSMates Remote"
-          }
-        }
-      }
-    },
-    "OSMates starts a temporary copy of it. When the copy stops, it is deleted with everything done in it, and “%@” is as it was." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OSMates khởi động một bản sao tạm thời. Khi dừng, bản sao bị xóa cùng mọi thứ đã làm trong đó, còn “%@” vẫn như cũ."
           }
         }
       }
@@ -29721,6 +29543,22 @@
         }
       }
     },
+    "OSMates has no macOS %@. It has %@. For another one, use its IPSW file." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates has no macOS %1$@. It has %2$@. For another one, use its IPSW file."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates không có macOS %1$@. Các phiên bản hiện có: %2$@. Với phiên bản khác, hãy dùng tệp IPSW của phiên bản đó."
+          }
+        }
+      }
+    },
     "OSMates has no password for %@." : {
       "localizations" : {
         "vi" : {
@@ -29837,6 +29675,16 @@
         }
       }
     },
+    "OSMates is updating the Android of %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates đang cập nhật Android của %@."
+          }
+        }
+      }
+    },
     "OSMates is updating the firmware of %@ already (job %@)." : {
       "localizations" : {
         "en" : {
@@ -29949,6 +29797,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OSMates hiện niêm phong TPM của các máy ảo Windows bằng khóa mà chỉ máy Mac này mở được. Khóa khôi phục cũng mở được TPM trên máy Mac khác, chẳng hạn sau khi khôi phục từ bản sao lưu."
+          }
+        }
+      }
+    },
+    "OSMates offers no nested virtualization for Android machines." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates không hỗ trợ ảo hóa lồng nhau cho máy ảo Android."
           }
         }
       }
@@ -30185,6 +30043,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OSMates không đăng nhập vào máy ảo %@ nên không giữ mật khẩu. Hãy thay đổi mật khẩu của tài khoản bằng passwd trong máy ảo."
+          }
+        }
+      }
+    },
+    "OSMates starts a temporary copy of it. When the copy stops, it is deleted with everything done in it, and “%@” is as it was." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates khởi động một bản sao tạm thời. Khi dừng, bản sao bị xóa cùng mọi thứ đã làm trong đó, còn “%@” vẫn như cũ."
           }
         }
       }
@@ -30786,6 +30654,16 @@
         }
       }
     },
+    "Only Android machines have a location." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ máy ảo Android có vị trí."
+          }
+        }
+      }
+    },
     "Only Linux from an ISO starts with a disc in its drive; any machine's drive takes one once it is made." : {
       "localizations" : {
         "vi" : {
@@ -30836,32 +30714,12 @@
         }
       }
     },
-    "Only Windows and macOS guests take files dragged across their window." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chỉ máy ảo Windows và macOS nhận tệp được kéo vào cửa sổ."
-          }
-        }
-      }
-    },
     "Only Windows and Linux machines on the OSMates engine have a camera." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chỉ máy ảo Windows và Linux trên trình ảo hóa OSMates có camera."
-          }
-        }
-      }
-    },
-    "Only Windows, Linux and Android machines on the OSMates engine have a camera." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chỉ máy ảo Windows, Linux và Android trên trình ảo hóa OSMates có camera."
           }
         }
       }
@@ -30886,12 +30744,32 @@
         }
       }
     },
+    "Only Windows, Linux and Android machines on the OSMates engine have a camera." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ máy ảo Windows, Linux và Android trên trình ảo hóa OSMates có camera."
+          }
+        }
+      }
+    },
     "Only Windows, Linux and macOS guests share their clipboard with the Mac." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chỉ máy ảo Windows, Linux và macOS chia sẻ bảng nhớ tạm với máy Mac."
+          }
+        }
+      }
+    },
+    "Only Windows, macOS and Android guests take files dragged across their window." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ máy ảo Windows, macOS và Android nhận tệp được kéo vào cửa sổ."
           }
         }
       }
@@ -30926,12 +30804,22 @@
         }
       }
     },
-    "Only a macOS machine's display has a density." : {
+    "Only a macOS machine takes a version of macOS." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chỉ màn hình của máy ảo macOS có mật độ điểm ảnh."
+            "value" : "Chỉ máy ảo macOS mới chọn được phiên bản macOS."
+          }
+        }
+      }
+    },
+    "Only a macOS or an Android machine's display has a density." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ màn hình của máy ảo macOS hoặc Android có mật độ điểm ảnh."
           }
         }
       }
@@ -31006,6 +30894,16 @@
         }
       }
     },
+    "Only an Android machine is updated from a zip." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ máy ảo Android mới được cập nhật từ tệp zip."
+          }
+        }
+      }
+    },
     "Only machines in the OSMates library open files between Windows and the Mac." : {
       "localizations" : {
         "vi" : {
@@ -31043,6 +30941,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chỉ hiển thị phần đầu của đầu ra."
+          }
+        }
+      }
+    },
+    "Only this Mac reaches them, at localhost." : {
+      "comment" : "Under a machine's port forwards",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ máy Mac này truy cập được, tại localhost."
           }
         }
       }
@@ -31195,6 +31104,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trước tiên, mở Ghép đôi máy Mac trên máy đó, trong Cài đặt > Từ xa."
+          }
+        }
+      }
+    },
+    "Open Ports in the Machine" : {
+      "comment" : "Ports programs in the machine listen on",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cổng đang mở trong máy ảo"
           }
         }
       }
@@ -31388,6 +31308,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenSSH Server trong “%1$@” chưa tạo khóa máy chủ; hãy khởi động lại phần mềm: trong PowerShell với quyền quản trị viên trong “%2$@”, chạy: %3$@."
+          }
+        }
+      }
+    },
+    "Opened by the System" : {
+      "comment" : "Ports the machine's own operating system listens on",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do hệ thống mở"
           }
         }
       }
@@ -32168,6 +32099,42 @@
         }
       }
     },
+    "Phone (%@ × %@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Phone (%1$@ × %2$@)"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Điện thoại (%1$@ × %2$@)"
+          }
+        }
+      }
+    },
+    "Pixels per Inch" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Điểm ảnh mỗi inch"
+          }
+        }
+      }
+    },
+    "Place" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Địa điểm"
+          }
+        }
+      }
+    },
     "Plan" : {
       "comment" : "The steps an agent means to take",
       "localizations" : {
@@ -32469,42 +32436,12 @@
         }
       }
     },
-    "printer" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "máy in"
-          }
-        }
-      }
-    },
-    "printing" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "in ấn"
-          }
-        }
-      }
-    },
     "Printing to this Mac’s printers stayed on: %@" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "In bằng máy in của máy Mac này vẫn bật: %@"
-          }
-        }
-      }
-    },
-    "prints to this Mac’s printers" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "in bằng máy in của máy Mac này"
           }
         }
       }
@@ -32733,6 +32670,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nhà cung cấp"
+          }
+        }
+      }
+    },
+    "Public Android Builds" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các bản dựng Android công khai"
           }
         }
       }
@@ -33439,6 +33386,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang nhận “%1$@”: %2$@ trong tổng số %3$@"
+          }
+        }
+      }
+    },
+    "Recents" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gần đây"
           }
         }
       }
@@ -35650,27 +35607,6 @@
         }
       }
     },
-    "macOS asks for these in Setup Assistant when its version or this Mac’s is older than macOS 27." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS hỏi các mục này trong Trợ lý thiết lập khi phiên bản này hoặc macOS của máy Mac này cũ hơn macOS 27."
-          }
-        }
-      }
-    },
-    "servers" : {
-      "comment" : "A search word for ports",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "máy chủ"
-          }
-        }
-      }
-    },
     "SSH" : {
       "comment" : "The protocol to reach a machine with, as a label: stays as it is",
       "localizations" : {
@@ -36612,6 +36548,16 @@
         }
       }
     },
+    "Set" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đặt"
+          }
+        }
+      }
+    },
     "Set Password…" : {
       "localizations" : {
         "vi" : {
@@ -36809,6 +36755,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thư mục được chia sẻ chỉ dành cho máy ảo trong thư viện."
+          }
+        }
+      }
+    },
+    "Shared folders need OSMates' guest agent, which FreeBSD and Android machines run without." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thư mục được chia sẻ cần phần mềm hỗ trợ của OSMates, mà máy ảo FreeBSD và Android không có."
+          }
+        }
+      }
+    },
+    "Shared folders need OSMates' guest agent, which FreeBSD machines run without." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thư mục được chia sẻ cần phần mềm hỗ trợ của OSMates, mà máy ảo FreeBSD không có."
           }
         }
       }
@@ -37603,6 +37569,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tắt máy ảo, đưa đĩa vào rồi khởi động."
+          }
+        }
+      }
+    },
+    "Shut it down, then update it again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tắt máy rồi cập nhật lại."
           }
         }
       }
@@ -38425,16 +38401,6 @@
         }
       }
     },
-    "Start a temporary copy, which is deleted with its changes when it stops" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Khởi động một bản sao tạm thời, bản sao này bị xóa cùng các thay đổi khi dừng"
-          }
-        }
-      }
-    },
     "Start Again" : {
       "localizations" : {
         "vi" : {
@@ -38475,6 +38441,26 @@
         }
       }
     },
+    "Start Without Saving" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khởi động không lưu"
+          }
+        }
+      }
+    },
+    "Start Without Saving Changes…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khởi động không lưu thay đổi…"
+          }
+        }
+      }
+    },
     "Start a cloud client’s sign-in" : {
       "localizations" : {
         "vi" : {
@@ -38501,6 +38487,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Khởi động chương trình"
+          }
+        }
+      }
+    },
+    "Start a temporary copy, which is deleted with its changes when it stops" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khởi động một bản sao tạm thời, bản sao này bị xóa cùng các thay đổi khi dừng"
           }
         }
       }
@@ -38826,26 +38822,6 @@
         }
       }
     },
-    "Start Without Saving" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Khởi động không lưu"
-          }
-        }
-      }
-    },
-    "Start Without Saving Changes…" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Khởi động không lưu thay đổi…"
-          }
-        }
-      }
-    },
     "Start “%@” from its disk?" : {
       "localizations" : {
         "vi" : {
@@ -39035,6 +39011,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ban đầu lấy theo cài đặt của máy Mac này. User-data có đặt locale, timezone hoặc keyboard được ưu tiên hơn các mục này."
+          }
+        }
+      }
+    },
+    "Starts from the zip of a public Android build." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khởi động từ tệp zip của một bản dựng Android công khai."
           }
         }
       }
@@ -39647,26 +39633,6 @@
         }
       }
     },
-    "The snapshots could not be read" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Không thể đọc danh sách snapshot"
-          }
-        }
-      }
-    },
-    "This Mac reaches a port here only once you forward it." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Máy Mac này chỉ truy cập được một cổng ở đây sau khi bạn chuyển tiếp cổng đó."
-          }
-        }
-      }
-    },
     "TPM" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -39674,6 +39640,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "TPM"
+          }
+        }
+      }
+    },
+    "Tablet (%@ × %@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Tablet (%1$@ × %2$@)"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy tính bảng (%1$@ × %2$@)"
           }
         }
       }
@@ -41266,6 +41248,22 @@
         }
       }
     },
+    "The density is %lld to %lld pixels per inch." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The density is %1$lld to %2$lld pixels per inch."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mật độ từ %1$lld đến %2$lld điểm ảnh mỗi inch."
+          }
+        }
+      }
+    },
     "The desktop keeps its %@ x %@ mode: the guest did not take the new size." : {
       "localizations" : {
         "en" : {
@@ -41581,12 +41579,100 @@
         }
       }
     },
+    "The file holds Android %@, and %@ runs Android %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The file holds Android %1$@, and %2$@ runs Android %3$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp này chứa Android %1$@, còn %2$@ chạy Android %3$@."
+          }
+        }
+      }
+    },
+    "The file holds Android %@, which this version of OSMates does not know." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp này chứa Android %@, phiên bản mà OSMates này chưa biết."
+          }
+        }
+      }
+    },
+    "The file holds Android build %@, and %@ runs the newer build %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The file holds Android build %1$@, and %2$@ runs the newer build %3$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp này chứa Android bản dựng %1$@, còn %2$@ chạy bản dựng mới hơn %3$@."
+          }
+        }
+      }
+    },
+    "The file is a %@ build of Android. OSMates runs the userdebug build." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp này là bản dựng %@ của Android. OSMates chạy bản dựng userdebug."
+          }
+        }
+      }
+    },
+    "The file is an Android image for %@. OSMates runs %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The file is an Android image for %1$@. OSMates runs %2$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp này là ảnh Android cho %1$@. OSMates chạy %2$@."
+          }
+        }
+      }
+    },
     "The file is in OSMates' library." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tệp nằm trong thư viện của OSMates."
+          }
+        }
+      }
+    },
+    "The file is not a complete Android image: it has no %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp này không phải là ảnh Android đầy đủ: thiếu %@."
+          }
+        }
+      }
+    },
+    "The file is not a zip archive." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp này không phải là tệp zip."
           }
         }
       }
@@ -41601,12 +41687,38 @@
         }
       }
     },
+    "The file mixes parts of different Android builds." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp này trộn các phần của nhiều bản dựng Android khác nhau."
+          }
+        }
+      }
+    },
     "The file to export into cannot be emptied: %@." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Không thể làm trống tệp cần xuất vào: %@."
+          }
+        }
+      }
+    },
+    "The file's security patch is %@, and %@ has %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The file's security patch is %1$@, and %2$@ has %3$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản vá bảo mật của tệp là %1$@, còn %2$@ có %3$@."
           }
         }
       }
@@ -41901,12 +42013,12 @@
         }
       }
     },
-    "The guest agent could not carry out the request: %@" : {
+    "The guest could not carry out the request: %@" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Phần mềm hỗ trợ trong máy ảo không thực hiện được yêu cầu: %@"
+            "value" : "Máy ảo không thực hiện được yêu cầu: %@"
           }
         }
       }
@@ -42859,16 +42971,6 @@
         }
       }
     },
-    "The machine gets the camera the next time it starts" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Máy ảo có camera từ lần khởi động sau"
-          }
-        }
-      }
-    },
     "The machine ID is derived from this Mac’s hardware UUID, which never leaves the Mac. The file holds this Mac’s plan, and its place on the account, until the day it names." : {
       "localizations" : {
         "vi" : {
@@ -42955,6 +43057,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy ảo không khởi động được."
+          }
+        }
+      }
+    },
+    "The machine gets the camera the next time it starts" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo có camera từ lần khởi động sau"
           }
         }
       }
@@ -44389,6 +44501,16 @@
         }
       }
     },
+    "The snapshots could not be read" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể đọc danh sách snapshot"
+          }
+        }
+      }
+    },
     "The snapshot’s screen could not be shown" : {
       "localizations" : {
         "vi" : {
@@ -44709,6 +44831,76 @@
         }
       }
     },
+    "The verified boot data does not name the image's Android version, build and security patch." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu khởi động đã xác minh không nêu phiên bản Android, bản dựng và bản vá bảo mật của ảnh."
+          }
+        }
+      }
+    },
+    "The verified boot data names the %@ partition, which OSMates does not check." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu khởi động đã xác minh nêu phân vùng %@ mà OSMates không kiểm tra."
+          }
+        }
+      }
+    },
+    "The verified boot data of %@ does not match its signature." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu khởi động đã xác minh của %@ không khớp với chữ ký của nó."
+          }
+        }
+      }
+    },
+    "The verified boot data of %@ is damaged." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu khởi động đã xác minh của %@ bị hỏng."
+          }
+        }
+      }
+    },
+    "The verified boot data of %@ is not signed." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu khởi động đã xác minh của %@ không được ký."
+          }
+        }
+      }
+    },
+    "The verified boot data says nothing of %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu khởi động đã xác minh không nhắc đến %@."
+          }
+        }
+      }
+    },
+    "The verified boot data says nothing of the %@ partition." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu khởi động đã xác minh không nhắc đến phân vùng %@."
+          }
+        }
+      }
+    },
     "The virtual machine needs a name." : {
       "localizations" : {
         "vi" : {
@@ -44897,6 +45089,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tiến trình từ lần chạy trước của “%1$@” (tiến trình %2$d) chưa kết thúc."
+          }
+        }
+      }
+    },
+    "The zip archive ends early. Its download may not have finished." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp zip bị cụt. Có thể tệp chưa tải về xong."
+          }
+        }
+      }
+    },
+    "The zip archive holds more than an Android image does." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp zip chứa nhiều hơn một ảnh Android."
+          }
+        }
+      }
+    },
+    "The zip archive is damaged." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp zip bị hỏng."
+          }
+        }
+      }
+    },
+    "The zip archive is encrypted, split or compressed in a way OSMates does not read." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp zip được mã hóa, chia nhỏ hoặc nén theo cách OSMates không đọc được."
+          }
+        }
+      }
+    },
+    "The zip archive names a file outside its own folder." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp zip trỏ đến một tệp nằm ngoài thư mục của nó."
           }
         }
       }
@@ -45162,6 +45404,22 @@
         }
       }
     },
+    "This Android build is older than OSMates runs. Its security patch is %@, and the oldest OSMates takes is %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This Android build is older than OSMates runs. Its security patch is %1$@, and the oldest OSMates takes is %2$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản dựng Android này cũ hơn các bản OSMates chạy được. Bản vá bảo mật của nó là %1$@, còn bản cũ nhất OSMates nhận là %2$@."
+          }
+        }
+      }
+    },
     "This ISO holds %@." : {
       "localizations" : {
         "vi" : {
@@ -45352,6 +45610,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy Mac này không chạy được mẫu phần cứng Mac của máy ảo."
+          }
+        }
+      }
+    },
+    "This Mac doesn’t install or run macOS %lld, which needs macOS 26.6 or later. Update this Mac, or choose macOS 26 in Other Systems." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac này không cài đặt hoặc chạy được macOS %lld, vì cần macOS 26.6 trở lên. Hãy cập nhật máy Mac này hoặc chọn macOS 26 trong Hệ thống khác."
           }
         }
       }
@@ -45682,6 +45950,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy Mac này không có bố cục bàn phím đó nên OSMates dán văn bản tại đó."
+          }
+        }
+      }
+    },
+    "This Mac reaches a port here only once you forward it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac này chỉ truy cập được một cổng ở đây sau khi bạn chuyển tiếp cổng đó."
           }
         }
       }
@@ -46084,6 +46362,16 @@
         }
       }
     },
+    "This Mac’s Printers" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy in của máy Mac này"
+          }
+        }
+      }
+    },
     "This Mac’s Region" : {
       "localizations" : {
         "vi" : {
@@ -46241,16 +46529,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chính sách mật khẩu của máy Mac này yêu cầu thêm: %@"
-          }
-        }
-      }
-    },
-    "This Mac’s Printers" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Máy in của máy Mac này"
           }
         }
       }
@@ -46911,6 +47189,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bản cập nhật này thay đổi trình ảo hóa OSMates, và bản mới không nạp được bộ nhớ do bản cũ lưu."
+          }
+        }
+      }
+    },
+    "This version asks for these in Setup Assistant." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phiên bản này hỏi các mục này trong Trợ lý thiết lập."
           }
         }
       }
@@ -48116,6 +48404,16 @@
         }
       }
     },
+    "Update Android" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cập nhật Android"
+          }
+        }
+      }
+    },
     "Update Firmware…" : {
       "localizations" : {
         "vi" : {
@@ -48232,6 +48530,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cập nhật vi chương trình của “%@”?"
+          }
+        }
+      }
+    },
+    "Update this Mac in System Settings > General > Software Update, or install an older macOS." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cập nhật máy Mac này trong Cài đặt hệ thống > Cài đặt chung > Cập nhật phần mềm, hoặc cài đặt bản macOS cũ hơn."
           }
         }
       }
@@ -49047,32 +49355,32 @@
         }
       }
     },
+    "Volume Down" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giảm âm lượng"
+          }
+        }
+      }
+    },
+    "Volume Up" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tăng âm lượng"
+          }
+        }
+      }
+    },
     "Vulkan Off Until Restart" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vulkan tắt đến khi khởi động lại"
-          }
-        }
-      }
-    },
-    "Wait until it ends." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Đợi đến khi xong."
-          }
-        }
-      }
-    },
-    "Windows may ask you to activate it in the copy." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Windows có thể yêu cầu bạn kích hoạt lại trong bản sao."
           }
         }
       }
@@ -49205,6 +49513,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chờ để khởi động"
+          }
+        }
+      }
+    },
+    "Wait until it ends." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đợi đến khi xong."
           }
         }
       }
@@ -50112,6 +50430,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy ảo Windows giữ TPM được niêm phong bằng khóa mà chỉ máy Mac này mở được. Khóa khôi phục mở được TPM cả trên máy Mac khác, như sau khi khôi phục từ bản sao lưu."
+          }
+        }
+      }
+    },
+    "Windows may ask you to activate it in the copy." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Windows có thể yêu cầu bạn kích hoạt lại trong bản sao."
           }
         }
       }
@@ -54582,6 +54910,24 @@
         }
       }
     },
+    "key.androidPower" : {
+      "comment" : "Android’s Power button",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Power"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nguồn"
+          }
+        }
+      }
+    },
     "key.insert" : {
       "comment" : "The Insert key",
       "extractionState" : "extracted_with_value",
@@ -54673,6 +55019,16 @@
         }
       }
     },
+    "latitude" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vĩ độ"
+          }
+        }
+      }
+    },
     "launch" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -54724,6 +55080,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "liên kết"
+          }
+        }
+      }
+    },
+    "listening" : {
+      "comment" : "A search word for ports",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lắng nghe"
           }
         }
       }
@@ -54790,6 +55157,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ngôn ngữ cửa sổ đăng nhập %@"
+          }
+        }
+      }
+    },
+    "longitude" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinh độ"
           }
         }
       }
@@ -54902,6 +55279,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS hỏi tài khoản trong Trợ lý thiết lập, còn bạn cài đặt phần mềm hỗ trợ từ My Shared Files trong máy ảo."
+          }
+        }
+      }
+    },
+    "macOS asks for these in Setup Assistant when its version or this Mac’s is older than macOS 27." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS hỏi các mục này trong Trợ lý thiết lập khi phiên bản này hoặc macOS của máy Mac này cũ hơn macOS 27."
           }
         }
       }
@@ -56156,6 +56543,16 @@
         }
       }
     },
+    "place" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "địa điểm"
+          }
+        }
+      }
+    },
     "placeholder" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -56258,6 +56655,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "bản thử nghiệm"
+          }
+        }
+      }
+    },
+    "printer" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "máy in"
+          }
+        }
+      }
+    },
+    "printing" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in ấn"
+          }
+        }
+      }
+    },
+    "prints to this Mac’s printers" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in bằng máy in của máy Mac này"
           }
         }
       }
@@ -56734,6 +57161,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "đã gửi"
+          }
+        }
+      }
+    },
+    "servers" : {
+      "comment" : "A search word for ports",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "máy chủ"
           }
         }
       }
@@ -60305,46 +60743,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "⌘Tab, ⌘Space và Mission Control vẫn thuộc về máy Mac. I/O > Phím tắt > Cho phép phím tắt hệ thống…"
-          }
-        }
-      }
-    },
-    "Shared folders need OSMates' guest agent, which FreeBSD machines run without." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thư mục được chia sẻ cần phần mềm hỗ trợ của OSMates, mà máy ảo FreeBSD không có."
-          }
-        }
-      }
-    },
-    "Shared folders need OSMates' guest agent, which FreeBSD and Android machines run without." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thư mục được chia sẻ cần phần mềm hỗ trợ của OSMates, mà máy ảo FreeBSD và Android không có."
-          }
-        }
-      }
-    },
-    "Install an app" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cài đặt một ứng dụng"
-          }
-        }
-      }
-    },
-    "%@ runs Android, which has no ssh server. Run commands in it with osmates vm exec." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” chạy Android, hệ thống không có máy chủ ssh. Hãy chạy lệnh trong máy ảo bằng osmates vm exec."
           }
         }
       }

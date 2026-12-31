@@ -99,12 +99,30 @@ import Testing
         #expect(clone.source == machine.source)
     }
 
+    @Test func namesTheSnapshotBeforeAnUpdateUntilAndroidStarts() async throws {
+        _ = try await create()
+        await world.images.setAndroid(image(build: "17999998"))
+        _ = try await update()
+        await world.images.setAndroid(image(build: "17999999"))
+        // The first update never started, so the way back is still the snapshot before it.
+        let updated = try await update()
+        let spec = try await world.library.startSpec(for: updated)
+        #expect(spec.snapshotBeforeUpdate == "Before Android 17, build 17999998")
+
+        _ = try await world.run(updated)
+        try await world.supervisor.record(.signedIn(user: "Owner"), for: updated.id)
+        let started = try await world.library.machine(named: "phone")
+        #expect(started.source?.androidSavedAs == nil)
+        #expect(try await world.library.startSpec(for: started).snapshotBeforeUpdate == nil)
+    }
+
     @Test func refusesAnOlderAndroidAndTheSameOne() async throws {
         let machine = try await create()
         let refusals: [(AndroidImage, AndroidUpdateProblem)] = [
             (FakeImageProvider.androidImage, .sameBuild("17174557")),
             (image(version: "16", build: "2"), .olderVersion("16", than: "17")),
             (image(build: "3", patch: "2026-11-05"), .olderSecurityPatch("2026-11-05", than: "2026-12-05")),
+            (image(build: "17087704"), .olderBuild("17087704", than: "17174557")),
         ]
         for (image, problem) in refusals {
             await world.images.setAndroid(image)
@@ -113,6 +131,23 @@ import Testing
             }
         }
         #expect(try await world.library.snapshots(of: machine).isEmpty)
+    }
+
+    // Both as the boot data signs them, with one version and patch.
+    @Test(arguments: [
+        ("17174557", "17087704", AndroidUpdateProblem.olderBuild("17087704", than: "17174557")),
+        ("17174557", "9999999", .olderBuild("9999999", than: "17174557")),
+        ("17174557", "17174557", .sameBuild("17174557")), ("17087704", "17174557", nil),
+        ("17174557", "eng.me.20261201", nil), ("eng.me.20261201", "17087704", nil),
+    ]) func ordersBuildsOfOnePatchByTheirNumbers(_ own: String, _ new: String, _ problem: AndroidUpdateProblem?) {
+        #expect(AndroidUpdateProblem(from: image(build: own), to: image(build: new)) == problem)
+    }
+
+    @Test func aRefusedOlderBuildNamesBothAndTheWayBack() {
+        let explanation = AndroidUpdateProblem.olderBuild("17087704", than: "17174557").explanation(machine: "phone")
+        let words = explanation.problem.description
+        #expect(words.contains("17087704") && words.contains("17174557"))
+        #expect(explanation.suggestion?.contains("snapshot from before") == true)
     }
 
     @Test func updatesNoRunningMachineAndNoOther() async throws {

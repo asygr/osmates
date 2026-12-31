@@ -20,7 +20,7 @@ public struct MachineInfoInspector: View {
             DiscSection(facts: facts)
             GuestSection(facts: facts)
             Section(String(localized: "System", bundle: .module)) {
-                ValueRow(entry.systemTitle ?? LibraryWords.system(entry.system), identifier: "info.system") {
+                ValueRow(OverviewWords.system(entry), identifier: "info.system") {
                     Text("System", bundle: .module)
                 }
                 if let build = entry.build {
@@ -45,7 +45,7 @@ public struct MachineInfoInspector: View {
                     }
                 }
             }
-            if let disks = facts.info?.dataDisks, !disks.isEmpty {
+            if entry.system?.isMobile != true, let disks = facts.info?.dataDisks, !disks.isEmpty {
                 // The disks an import brought beside the machine's own (ADR-0147 point 7).
                 Section(String(localized: "Other Disks", bundle: .module)) {
                     ForEach(disks, id: \.number) { disk in
@@ -65,7 +65,7 @@ public struct MachineInfoInspector: View {
             LocaleSection(
                 configuration: entry.configuration,
                 guest: entry.state == .running ? facts.info?.agent : nil, layoutNames: facts.keyboardLayoutNames)
-            if let configuration = entry.configuration {
+            if let configuration = entry.configuration, configuration.operatingSystem.hasAccount {
                 Section(String(localized: "Account", bundle: .module)) {
                     ValueRow(configuration.account.user) { Text("User", bundle: .module) }
                 }

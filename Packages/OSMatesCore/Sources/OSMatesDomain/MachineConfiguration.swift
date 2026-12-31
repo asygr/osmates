@@ -84,6 +84,8 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
     public var sound: SoundSettings?
     // An engine machine's camera; absent is off (ADR-0198).
     public var camera: CameraSettings?
+    // Only an Android machine's; absent is off.
+    public var guestLocation: MachineLocation?
     // An engine machine's security key; absent is off, and a clone starts without it (ADR-0199).
     public var securityKey: Bool?
     // Its worker keeps the Mac from idle sleep while it runs; absent is off (ADR-0109).
@@ -205,6 +207,7 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
         recording: RecordingSetting? = nil,
         sound: SoundSettings? = nil,
         camera: CameraSettings? = nil,
+        guestLocation: MachineLocation? = nil,
         securityKey: Bool? = nil,
         keepsMacAwake: Bool? = nil,
         startsAtLogin: Bool? = nil,
@@ -274,6 +277,7 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
         self.recording = recording
         self.sound = sound
         self.camera = camera
+        self.guestLocation = guestLocation
         self.securityKey = securityKey
         self.keepsMacAwake = keepsMacAwake
         self.startsAtLogin = startsAtLogin
@@ -342,6 +346,7 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
         spec.forwards = forwards.flatMap { $0.isEmpty ? nil : $0 }
         spec.sound = takesSound ? sound ?? .quiet : nil
         spec.camera = takesCamera ? camera ?? .off : nil
+        spec.location = operatingSystem.takesLocation ? guestLocation : nil
         spec.securityKey = securityKey == true && takesSecurityKey ? bundle.securityKey : nil
         spec.keepsMacAwake = keepsMacAwake
         spec.rosetta = rosetta
@@ -365,7 +370,7 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
         }
         spec.partitionGrowth = partitionGrowth.flatMap { $0.retries ? $0.diskSize : nil }
         // Every library machine has one DVD drive on either engine, empty or not (ADR-0152).
-        spec.discDrives = [DiscDrive(disc: disc)]
+        spec.discDrives = operatingSystem.isMobile ? nil : [DiscDrive(disc: disc)]
         // A throwaway clone ends when it stops, so it has nothing to suspend to (ADR-0064).
         spec.suspension = isEphemeral ? nil : bundle.suspension.url
         // A macOS machine's agent installs from the share, an imported Windows or Linux machine's and one installed by
@@ -678,6 +683,8 @@ public struct ImageSource: Codable, Hashable, Sendable {
     public var linuxLocale: LinuxLocale?
     // What the image of an Android machine's system disk says of itself, which an update replaces (ADR-0298).
     public var android: AndroidImage?
+    // The snapshot saved before that update, until Android has started once since (ADR-0299).
+    public var androidSavedAs: UUID?
     // The Mac's Xcode that the template for Xcode work copied in (ADR-0179).
     public var xcode: XcodeApp?
 

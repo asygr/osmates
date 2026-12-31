@@ -680,6 +680,7 @@ public enum ServiceErrorSamples {
         case .androidUpdateRefused:
             [
                 .androidUpdateRefused(machine: "phone", .olderVersion("16", than: "17")),
+                .androidUpdateRefused(machine: "phone", .olderBuild("17087704", than: "17174557")),
                 .androidUpdateRefused(machine: "phone", .running),
             ]
         case .notTypeable:

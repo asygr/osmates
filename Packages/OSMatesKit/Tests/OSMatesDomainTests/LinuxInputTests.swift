@@ -44,7 +44,8 @@ import Testing
         .f17: ("KEY_F17", 187), .f18: ("KEY_F18", 188), .f19: ("KEY_F19", 189), .f20: ("KEY_F20", 190),
         .f21: ("KEY_F21", 191), .f22: ("KEY_F22", 192), .f23: ("KEY_F23", 193), .f24: ("KEY_F24", 194),
         .androidBack: ("KEY_BACK", 158), .androidHome: ("KEY_HOMEPAGE", 172),
-        .androidRecents: ("KEY_APPSELECT", 580),
+        .androidRecents: ("KEY_APPSELECT", 580), .androidVolumeDown: ("KEY_VOLUMEDOWN", 114),
+        .androidVolumeUp: ("KEY_VOLUMEUP", 115), .androidPower: ("KEY_POWER", 116),
     ]
 
     @Test func everyKeyHasTheCodeLinuxGivesItsUSBUsage() {

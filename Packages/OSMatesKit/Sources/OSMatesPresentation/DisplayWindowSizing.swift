@@ -50,6 +50,8 @@ public struct DisplayWindowSizing: Sendable {
     private var settling: (deadline: ContinuousClock.Instant, content: Size)?
     // The size the window's own change gave it, until another: AppKit reports a frame it sets more than once.
     private var ownChange: Size?
+    // The content before the last change of shape and after it, so that a screen turned back has the size it had.
+    private var beforeTurn: (before: Size, after: Size)?
     // The Mac's displays are changing, outside full screen: a change of the content is theirs, not a request, and
     // whether one came (ADR-0170).
     private var screensMoving = false
@@ -87,8 +89,45 @@ public struct DisplayWindowSizing: Sendable {
         DisplaySpec.limits(engine: engine, system: system, scale: requestScale)
     }
 
+    // The display keeps its size, and the window its shape.
+    public var keepsShape: Bool {
+        system?.resizesWithItsWindow == false
+    }
+
+    // Points, of the content's shorter side.
+    static let smallestShapedSide = 240.0
+
+    public var contentAspectRatio: Size? {
+        keepsShape ? points(of: shown) : nil
+    }
+
+    // About the content's area in the display's shape, which a turned screen or a saved frame doesn't have.
+    public func shaped(_ content: Size, screen: Size?) -> Size {
+        if let (before, after) = beforeTurn, Self.matches(after, content), hasShape(before) {
+            return fitted(before, into: screen)
+        }
+        let whole = points(of: shown)
+        let isTurned = (content.width < content.height) != (whole.width < whole.height)
+        let room = isTurned ? Size(width: content.height, height: content.width) : content
+        return fitted(fitted(whole, into: room), into: screen)
+    }
+
+    private func hasShape(_ size: Size) -> Bool {
+        let whole = points(of: shown)
+        return Self.matches(fitted(whole, into: size), size)
+    }
+
     // The rule's smallest display, in points: 1024 x 720 for Windows.
     public var minimumContentSize: Size {
+        if keepsShape {
+            let whole = points(of: shown)
+            let share = Self.smallestShapedSide / min(whole.width, whole.height)
+            return Size(width: (whole.width * share).rounded(), height: (whole.height * share).rounded())
+        }
+        return ruledContentSize
+    }
+
+    private var ruledContentSize: Size {
         Size(
             width: Double(limits.widths.lowerBound) / Double(requestScale),
             height: Double(limits.heights.lowerBound) / Double(requestScale))
@@ -169,9 +208,11 @@ public struct DisplayWindowSizing: Sendable {
             return []
         }
         shown = display
+        // A turned screen's sides are the display's, which the rule had the other way round.
         guard
-            DisplaySpec.limits(engine: engine, system: system, scale: display.scale)
-                .contains(width: display.width, height: display.height)
+            keepsShape
+                || DisplaySpec.limits(engine: engine, system: system, scale: display.scale)
+                    .contains(width: display.width, height: display.height)
         else { return [] }
         requests = []
         return follow(content: content, screen: screen)
@@ -238,9 +279,15 @@ public struct DisplayWindowSizing: Sendable {
         return request(display(for: content))
     }
 
+    // Full screen kept the window's frame of before, whose shape the screen may have left (ADR-0296).
+    public mutating func leftFullScreen(content: Size, screen: Size?) -> [Action] {
+        keepsShape && isOpen ? follow(content: content, screen: screen) : []
+    }
+
     private mutating func follow(content: Size, screen: Size?) -> [Action] {
-        let target = fitted(points(of: shown), into: screen)
+        let target = keepsShape ? shaped(content, screen: screen) : fitted(points(of: shown), into: screen)
         guard !Self.matches(target, content) else { return [] }
+        if keepsShape { beforeTurn = (content, target) }
         ownChange = target
         return [.resizeWindow(target)]
     }
@@ -254,7 +301,7 @@ public struct DisplayWindowSizing: Sendable {
     }
 
     private mutating func request(_ display: DisplaySpec) -> [Action] {
-        guard !(requests.last ?? shown).sameSize(as: display) else { return [] }
+        guard !keepsShape, !(requests.last ?? shown).sameSize(as: display) else { return [] }
         requests.append(display)
         return [.request(display)]
     }

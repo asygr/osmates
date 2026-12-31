@@ -102,6 +102,17 @@ import Testing
         #expect(keys() == ["158 down", "158 up", "172 down", "172 up", "580 down", "580 up"])
     }
 
+    // Android's power menu needs the button held; the window's button never is.
+    @Test func powerIsATapFarFromALongPress() async throws {
+        let longest = Mutex(Duration.zero)
+        let input = TouchInput(screens: screens.map(\.device), keyboard: keyboard.device) { pause in
+            longest.withLock { $0 = max($0, pause) }
+        }
+        try await input.perform([.press(SendKeys.androidPower.keystroke)], sizes: Self.sizes)
+        #expect(keys() == ["116 down", "116 up"])
+        #expect(longest.withLock { $0 } < .milliseconds(250))
+    }
+
     @Test func aRightClickIsALongPress() async throws {
         let longest = Mutex(Duration.zero)
         let input = TouchInput(screens: screens.map(\.device), keyboard: keyboard.device) { pause in
@@ -228,6 +239,67 @@ import Testing
         input.releaseAll()
         #expect(touches().map(\.isUp) == [true, true])
         #expect(keys() == ["30 up", "42 up"])
+    }
+
+    // MARK: - A turned screen (ADR-0296)
+
+    static let turnedSizes: TouchInput.Sizes = [0: (size.height, size.width)]
+
+    @Test func aTapOnATurnedScreenLandsUnderThePicture() async throws {
+        let input = input()
+        input.turn(to: .quarter)
+        input.displayShows(width: Self.size.height, height: Self.size.width)
+        try await input.perform(
+            [.click(at: DisplayPoint(x: 1500, y: 20), button: .left, count: 1, modifiers: [])], sizes: Self.turnedSizes)
+        #expect(touches() == [Touch(places: [[979, 1500]], isUp: true)])
+        #expect(input.pointer == DisplayPoint(x: 1500, y: 20))
+    }
+
+    @Test func aTurnLiftsTheFingerAndEndsTheDrag() async throws {
+        let turner = Mutex<TouchInput?>(nil)
+        let input = input { step in if step == 3 { turner.withLock { $0?.turn(to: .quarter) } } }
+        turner.withLock { $0 = input }
+        let path = [DisplayPoint(x: 100, y: 100), DisplayPoint(x: 100, y: 900)]
+        await #expect(throws: InputError.screenTurned) {
+            try await input.perform(
+                [
+                    .drag(path: path, button: .left, modifiers: []),
+                    .click(at: path[0], button: .left, count: 1, modifiers: []),
+                ], sizes: Self.sizes)
+        }
+        let made = touches()
+        #expect(made.count == 1 && made[0].isUp && made[0].places.allSatisfy { $0[0] == 100 && $0[1] < 900 })
+        // Sizes read before the turn are of the picture before it.
+        await #expect(throws: InputError.screenTurned) {
+            try await input.perform(
+                [.click(at: path[0], button: .left, count: 1, modifiers: [])], sizes: Self.sizes, turns: input.turns - 1
+            )
+        }
+        #expect(touches().isEmpty)
+    }
+
+    // The window sends each step by itself: the finger is up, and the button's own release is nothing more.
+    @Test func aHeldButtonIsOverWhenTheScreenTurns() async throws {
+        let input = input()
+        try await input.perform([.buttonDown(.left, at: DisplayPoint(x: 5, y: 5))], sizes: Self.sizes)
+        input.turn(to: .half)
+        for action: InputAction in [
+            .move(to: DisplayPoint(x: 9, y: 9)), .buttonUp(.left, at: DisplayPoint(x: 9, y: 9)),
+        ] {
+            try await input.perform([action], sizes: Self.sizes)
+        }
+        #expect(touches() == [Touch(places: [[5, 5]], isUp: true)])
+    }
+
+    @Test func aGesturesFingersStayUpUntilItsNext() throws {
+        let input = input()
+        try input.touch([DisplayPoint(x: 5, y: 5)], sizes: Self.sizes)
+        input.turn(to: .half)
+        try input.touch([DisplayPoint(x: 6, y: 6)], sizes: Self.sizes)
+        #expect(touches() == [Touch(places: [[5, 5]], isUp: true)])
+        try input.touch([], sizes: Self.sizes)
+        try input.touch([DisplayPoint(x: 6, y: 6)], sizes: Self.sizes)
+        #expect(touches() == [Touch(places: [[993, 1993]])])
     }
 
     // A view that ended moves nothing more, and what it held still goes up.

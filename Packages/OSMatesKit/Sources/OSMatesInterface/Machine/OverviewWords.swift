@@ -272,6 +272,12 @@ public enum OverviewWords {
         }
     }
 
+    // Android's version is its image's, which an update changes.
+    static func system(_ entry: LibraryEntry) -> String {
+        let title = entry.systemTitle ?? LibraryWords.system(entry.system)
+        return entry.configuration?.source?.android.map { "\(title) \($0.version)" } ?? title
+    }
+
     // A guest agent that answered says which it is; one that is updating, has a problem or never connected says so.
     public static func agent(_ agent: GuestAgentStatus, in words: Wording = .app) -> String {
         if agent.guest != nil, let identity = agent.identity {

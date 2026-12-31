@@ -260,6 +260,8 @@ extension VirtualMachineSupervisor {
             throw ServiceError.soundNotOnThisMachine(FailureReason(error))
         } catch let error as CameraError {
             throw ServiceError.settingOutOfRange(FailureReason(error))
+        } catch let error as LocationError {
+            throw ServiceError.settingOutOfRange(FailureReason(error))
         } catch let error as RosettaError {
             throw ServiceError.rosettaNotOnThisMachine(FailureReason(error))
         } catch let error as AcceleratedGraphicsError {
@@ -407,6 +409,12 @@ extension VirtualMachineSupervisor {
             case .recording:
                 if leases.lease(of: configuration.id) != nil {
                     await showControl(on: configuration.id)
+                }
+            // A stopped machine's record says what it starts with.
+            case .androidDisplay(let display) where !isActive(configuration.id):
+                records[configuration.id]?.spec.display = display
+                if await suspendedRefusal(of: configuration) == nil {
+                    records[configuration.id]?.status.display = display
                 }
             default:
                 break

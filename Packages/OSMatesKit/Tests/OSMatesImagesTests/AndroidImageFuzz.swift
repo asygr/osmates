@@ -58,8 +58,8 @@ enum ZIPFuzz {
     }
 }
 
-// An Android image's signed parts, patched and then signed again so that the descriptors are read, and its sparse
-// images: nothing is written past the size the header gives.
+// An Android image's signed parts, patched and then signed again so that the descriptors are read, alone and in a whole
+// zip, and its sparse images: nothing is written past the size the header gives.
 enum AndroidImageFuzz {
     static let descriptors: [UInt8] = [UInt8](
         Data(
@@ -72,19 +72,49 @@ enum AndroidImageFuzz {
     static let sparse = [UInt8](
         AndroidFixture.sparse([.raw(Data(repeating: 1, count: 4096)), .fill(7, 2), .skip(3), .raw(Data(count: 4096))]))
     static let largest: UInt64 = 1 << 20
+    // A build with every partition and one from before pvmfw, with the root's descriptors.
+    static let builds: [(images: [AndroidImage.Partition: Data], root: [UInt8])] = [
+        AndroidFixture.whole, AndroidFixture.withoutFirmware,
+    ].map { images in
+        guard let root = images[.vbmeta] else { fatalError("android-image: no root in the fixture") }
+        // The descriptors' size, from the header, and their place behind it and the signature.
+        let size = root[104..<112].reduce(0) { $0 << 8 | Int($1) }
+        return (images, [UInt8](root[832..<832 + size]))
+    }
+
+    static func readBuild(_ input: inout FuzzInput) {
+        let build = builds[input.choice(builds.count)]
+        var root = build.root
+        input.patch(&root, regions: [0..<root.count])
+        var images = build.images
+        images[.vbmeta] = AndroidFixture.trusted.metadata(Data(root))
+        FuzzFiles.reading([UInt8](AndroidFixture.zip(images, deflated: false))) { zip in
+            guard
+                let read = try? AndroidImageReader.image(zip, output: nil, trusting: AndroidFixture.trusted.digest)
+            else { return }
+            guard read.partitions == Set(images.keys), let signed = images[.vbmeta],
+                let data = try? AndroidBootData(
+                    of: .vbmeta, in: signed, hasFooter: false, trusting: AndroidFixture.trusted.digest)
+            else { fatalError("android-image: another set of partitions than the zip's") }
+            let named = data.chains.union(data.hashes.keys)
+            guard named.isSubset(of: read.partitions.map(\.rawValue)),
+                read.partitions.contains(.pvmfw) == named.contains("pvmfw")
+            else { fatalError("android-image: other partitions than its boot data names") }
+        }
+    }
 
     static let target: FuzzTarget = {
         var target = FuzzTarget(
             name: "android-image", maximumSize: 2048,
             words: [0, 1, 2, 4, 8, 12, 28, 32, 64, 256, 4096, 65_536, UInt64(UInt32.max), UInt64.max],
-            tokens: ["AVB0", "AVBf", "sha256", "boot"].map { Array($0.utf8) } + [
+            tokens: ["AVB0", "AVBf", "sha256", "boot", "pvmfw"].map { Array($0.utf8) } + [
                 [0xC1, 0xCA], [0xC2, 0xCA], [0xC3, 0xCA],
             ],
             seeds: seeds
         ) { bytes in
             var input = FuzzInput(bytes)
             let key = AndroidFixture.trusted
-            switch input.choice(3) {
+            switch input.choice(4) {
             case 0:
                 var descriptors = descriptors
                 input.patch(&descriptors, regions: [0..<descriptors.count])
@@ -95,7 +125,7 @@ enum AndroidImageFuzz {
                 let start = AndroidFixture().content(.boot).count
                 input.patch(&image, regions: [start..<start + 256, image.count - 64..<image.count])
                 _ = try? AndroidBootData(of: .boot, in: Data(image), hasFooter: true, trusting: key.digest)
-            default:
+            case 2:
                 var image = sparse
                 input.patch(&image, regions: [0..<28, 0..<image.count])
                 var rest = Data(image)[...]
@@ -110,17 +140,25 @@ enum AndroidImageFuzz {
                         fatalError("android-image: a write past the sparse image")
                     }
                 }
+            default:
+                readBuild(&input)
             }
         }
-        target.prepare = { _ = AndroidFixture.trusted }
+        target.prepare = { _ = (AndroidFixture.trusted, boot, builds) }
         return target
     }()
 
     static var seeds: [FuzzSeed] {
         ["descriptors", "footer", "sparse"].enumerated().map { index, label in
             var program = FuzzProgram()
-            program.choice(index, of: 3)
+            program.choice(index, of: 4)
             return FuzzSeed(label, program.bytes)
         }
+            + ["build", "build-without-pvmfw"].enumerated().map { index, label in
+                var program = FuzzProgram()
+                program.choice(3, of: 4)
+                program.choice(index, of: builds.count)
+                return FuzzSeed(label, program.bytes)
+            }
     }
 }

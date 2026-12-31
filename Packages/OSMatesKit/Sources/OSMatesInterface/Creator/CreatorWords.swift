@@ -756,6 +756,11 @@ public enum CreatorWords {
         guard let display else { return String(localized: "None (headless)", bundle: .module) }
         let width = display.width.formatted(.number.grouping(.never))
         let height = display.height.formatted(.number.grouping(.never))
+        switch display {
+        case .androidPhone: return String(localized: "Phone (\(width) × \(height))", bundle: .module)
+        case .androidTablet: return String(localized: "Tablet (\(width) × \(height))", bundle: .module)
+        default: break
+        }
         return display.scale > 1
             ? String(localized: "\(width) × \(height) at \(display.scale * 100)%", bundle: .module)
             : String(localized: "\(width) × \(height)", bundle: .module)

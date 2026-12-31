@@ -168,7 +168,8 @@ enum Confirmation {
         let library = NSApp.windows.first { $0.identifier?.rawValue == OSMatesApp.libraryWindow }
         let window = (library ?? NSApp.keyWindow)?.frontmostSheet
         let mode = item.configuration?.egress?.mode ?? .open
-        IsolateQuestion.ask(machine: item.name, mode: mode, on: window) { network in
+        IsolateQuestion.ask(machine: item.name, isMobile: item.system?.isMobile == true, mode: mode, on: window) {
+            network in
             guard let network else { return }
             Task { _ = await model.isolate(item, network: network) }
         }

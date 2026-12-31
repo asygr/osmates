@@ -67,6 +67,9 @@ struct DisplayPane: View {
                         if model.isSuspended {
                             Text("“\(model.name)” is suspended. Resume it to change its display.", bundle: .module)
                         }
+                        if model.isMobile {
+                            Text(verbatim: MachineSettingsWords.soundApplies(atNextStart: true))
+                        }
                         if model.offersRetina, model.configuration?.operatingSystem == .linux, model.offersDisplayCount
                         {
                             Text(
@@ -253,11 +256,11 @@ struct DisplayPane: View {
         let choices = self.choices
         let all = choices.sizes + [choices.screen, choices.current].compactMap(\.self)
         return Binding(
-            get: { .size(all.first { $0.sameSize(as: display) } ?? display) },
+            get: { .size(all.first { $0 == display } ?? all.first { $0.sameSize(as: display) } ?? display) },
             set: { choice in
                 switch choice {
                 case .size(let size):
-                    Task { await model.setDisplay(width: size.width, height: size.height, scale: size.scale) }
+                    Task { await model.setDisplay(size) }
                 case .custom:
                     custom = model.customDisplaySize
                 }
@@ -294,6 +297,13 @@ public struct CustomDisplaySheet: View {
                 }
                 .accessibilityIdentifier("settings.customDisplay.height")
                 .onSubmit(change)
+                if let density = Binding($size.pixelsPerInch) {
+                    TextField(text: density) {
+                        Text("Pixels per Inch", bundle: .module)
+                    }
+                    .accessibilityIdentifier("settings.customDisplay.density")
+                    .onSubmit(change)
+                }
                 if let problem = size.problem, !size.width.isEmpty, !size.height.isEmpty {
                     Label {
                         Text(verbatim: MachineSettingsWords.customDisplay(problem))
@@ -308,8 +318,13 @@ public struct CustomDisplaySheet: View {
             } header: {
                 Text("Custom Size", bundle: .module)
             } footer: {
-                Text(verbatim: MachineSettingsWords.customDisplayLimits(size))
-                    .foregroundStyle(.primary)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: MachineSettingsWords.customDisplayLimits(size))
+                    if size.pixelsPerInch != nil {
+                        Text("More pixels per inch draw everything larger.", bundle: .module)
+                    }
+                }
+                .foregroundStyle(.primary)
             }
         }
         .formStyle(.grouped)

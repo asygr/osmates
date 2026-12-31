@@ -12,8 +12,8 @@ extension VirtualMachineCommand {
             discussion: """
                 OSMates checks the zip as it does for a new machine, saves the machine as a snapshot named "Before \
                 Android <version>, build <number>", and replaces the system disk. Apps and data stay. An older \
-                Android version or security patch is refused, as it can't open the machine's data. The machine must \
-                be shut down first. To go back, revert to the snapshot.
+                Android version, security patch or build is refused, as it may not open the machine's data. The \
+                machine must be shut down first. To go back, revert to the snapshot.
                 """)
 
         @Argument(help: MachineArgument.help, completion: .names(.machines))

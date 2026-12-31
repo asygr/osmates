@@ -300,6 +300,9 @@ public enum AuditDetail {
         case .camera(let on): ["camera": AuditValue(on)]
         // The Mac's camera by what the person named, which is no secret of the guest's.
         case .cameraDevice(let device): ["cameraDevice": AuditValue(device ?? "default")]
+        case .location(let location): ["location": AuditValue(location != nil)]
+        case .androidDisplay(let display):
+            ["display": .object(["width": AuditValue(display.width), "height": AuditValue(display.height)])]
         case .keepsMacAwake(let on): ["keepsMacAwake": AuditValue(on)]
         case .startsAtLogin(let on): ["startsAtLogin": AuditValue(on)]
         case .watchdog(let on): ["watchdog": AuditValue(on)]

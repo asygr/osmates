@@ -278,6 +278,10 @@ public enum MachineSettingsWords {
         case .outsideLimits:
             String(
                 localized: "This machine doesn’t take that size. Choose one within the sizes below.", bundle: .module)
+        case .outsideDensities(let densities):
+            String(
+                localized: "The density is \(densities.lowerBound) to \(densities.upperBound) pixels per inch.",
+                bundle: .module)
         }
     }
 
@@ -319,8 +323,15 @@ public enum MachineSettingsWords {
             String(
                 localized: "The machine changes to \(size) once someone’s desktop is on its screen again.",
                 bundle: .module)
-        case .pending(.machineStopped), .shown:
+        case .pending(.machineStopped), .pending(.nextStart), .shown:
             String(localized: "The machine starts with \(size).", bundle: .module)
+        }
+    }
+
+    static func location(_ location: MachineLocation) -> String {
+        switch location {
+        case .place(let latitude, let longitude):
+            "\(PlaceDraft.text(latitude)), \(PlaceDraft.text(longitude))"
         }
     }
 

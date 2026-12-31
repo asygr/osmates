@@ -8,8 +8,29 @@ extension VirtualMachineRunner {
         return spec.boot.engine == .hypervisor && spec.guestSystem == .windows
     }
 
+    // Android leaves the power button alone: only adbd takes a shutdown, some seconds into the start (ADR-0297).
+    var takesNoPowerButton: Bool {
+        assignment?.spec.guestSystem == .android
+    }
+
+    // A request from before adbd answered.
+    func passShutDownRequest(to agent: any GuestAgent) async {
+        guard takesNoPowerButton, isShutDownAsked, !isShuttingDown else { return }
+        await askAndroidToPowerOff(agent)
+    }
+
+    private func askAndroidToPowerOff(_ agent: any GuestAgent) async {
+        if case .failed(let reason) = await askToPowerOff(agent) {
+            log("Android did not take the shutdown: \(GuestText.printable(reason))")
+        }
+    }
+
     // With its display off, Windows takes a press only as a request to turn the display on (ADR-0049).
     func pressPowerButton(_ machine: any RunningMachine) async throws {
+        if takesNoPowerButton {
+            if let agent = readyAgent() { await askAndroidToPowerOff(agent) }
+            return
+        }
         if isWindowsOnEngine {
             await wakeDisplay(machine)
         }

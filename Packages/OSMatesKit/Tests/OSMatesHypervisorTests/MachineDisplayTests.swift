@@ -140,8 +140,8 @@ import Testing
         gpu.shape.withLock { $0 = (2880, 1800) }
         gpu.enabled.withLock { $0 = true }
         try display.restore(MachineDisplay.SavedState(showsGPU: false, scale: 2, ramfb: ramfb.mode))
-        display.announceRestoredScanout()
-        display.announceRestoredScanout()
+        display.announceScanout()
+        display.announceScanout()
         #expect(sizes.reported.withLock { $0 } == ["2880x1800"])
         #expect(display.size?.width == 64, "the ramfb, as saved")
     }
@@ -273,6 +273,20 @@ import Testing
         present(width: 1600, height: 1000)
         #expect(sizes.reported.withLock { $0 } == ["5120x2880", "1600x1000"])
         #expect(display.size?.width == 1600, "it still shows what the guest presents")
+    }
+
+    // On its side, a screen's width is any height the rule has.
+    @Test func takesTheSizeOfAScreenOnItsSide() {
+        let screen = AndroidScreen(panel: { nil }, turned: { _ in })
+        let sizes = sizes
+        display.attach(TurnedDisplay(gpu, screen: screen)) { width, height in
+            sizes.reported.withLock { $0.append("\(width)x\(height)") }
+        }
+        screen.restore(.quarter)
+        present(width: 1080, height: 2342)
+        display.turned()
+        present(width: 1601, height: 1001)
+        #expect(sizes.reported.withLock { $0 } == ["1080x2342", "2342x1080"])
     }
 
     // Windows draws its stop error on the ramfb, whatever the GPU's driver last showed.

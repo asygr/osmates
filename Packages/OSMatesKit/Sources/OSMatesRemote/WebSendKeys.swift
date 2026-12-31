@@ -29,6 +29,12 @@ enum WebSendKeys {
         case .forceQuit: "Force Quit Applications"
         case .screenshot: "Screenshot"
         case .lockScreen: "Lock Screen"
+        case .androidBack: "Back"
+        case .androidHome: "Home"
+        case .androidRecents: "Recents"
+        case .androidVolumeUp: "Volume Up"
+        case .androidVolumeDown: "Volume Down"
+        case .androidPower: "Power"
         case .console(let number): "Ctrl+Alt+F\(number) (Console \(number))"
         }
     }

@@ -1,5 +1,6 @@
 import AppKit
 import OSMatesApplication
+import OSMatesDomain
 import OSMatesPresentation
 
 // The machine window's toolbar: the engine's actions for the window, then Send Keys and the worker's Clipboard and Sound
@@ -31,6 +32,8 @@ public final class MachineToolbar: NSObject, NSToolbarDelegate {
     private let offersAllDisplays: Bool
     // Apps Only, in the palette of a Windows machine on the engine (ADR-0249 point 2).
     private let offersAppsOnly: Bool
+    // An Android machine's buttons, each an item of its own.
+    private let buttons: [[SendKeys]]
     private var primaryItem: NSToolbarItem?
     private var captureItem: NSToolbarItem?
     private var primary: MachineAction = .pause
@@ -38,11 +41,12 @@ public final class MachineToolbar: NSObject, NSToolbarDelegate {
 
     public init(
         trailing: [NSToolbarItem.Identifier], offersAllDisplays: Bool = false, offersAppsOnly: Bool = false,
-        keysMenu: @escaping () -> NSMenu
+        buttons: [[SendKeys]] = [], keysMenu: @escaping () -> NSMenu
     ) {
         self.trailing = trailing
         self.offersAllDisplays = offersAllDisplays
         self.offersAppsOnly = offersAppsOnly
+        self.buttons = buttons
         self.keysMenu = keysMenu
     }
 
@@ -50,6 +54,10 @@ public final class MachineToolbar: NSObject, NSToolbarDelegate {
         ActionPlacement.machineWindowToolbar.groups.joined().compactMap { slot in
             identifier(of: slot.choice).map { ($0, slot.choice) }
         }
+    }
+
+    private static func identifier(_ keys: SendKeys) -> NSToolbarItem.Identifier {
+        NSToolbarItem.Identifier("com.osmates.OSMates.machine.\(keys.keystroke.key.rawValue)")
     }
 
     private static func identifier(of choice: ActionPlacement.Choice) -> NSToolbarItem.Identifier? {
@@ -64,12 +72,15 @@ public final class MachineToolbar: NSObject, NSToolbarDelegate {
     }
 
     public func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        Self.actions.filter { Self.shownByDefault.contains($0.choice) }.map(\.identifier) + [.flexibleSpace, Self.keys]
+        Self.actions.filter { Self.shownByDefault.contains($0.choice) }.map(\.identifier) + [.flexibleSpace]
+            + (buttons.isEmpty
+                ? [Self.keys] : Array(buttons.map { $0.map(Self.identifier) }.joined(separator: [.space])))
             + trailing
     }
 
     public func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        Self.actions.map(\.identifier) + [Self.capture, Self.keys] + (offersAllDisplays ? [Self.allDisplays] : [])
+        Self.actions.map(\.identifier) + [Self.capture, Self.keys] + buttons.joined().map(Self.identifier)
+            + (offersAllDisplays ? [Self.allDisplays] : [])
             + (offersAppsOnly ? [Self.appsOnly] : []) + trailing + [.flexibleSpace, .space]
     }
 
@@ -132,6 +143,9 @@ public final class MachineToolbar: NSObject, NSToolbarDelegate {
             item.menu = keysMenu()
             return item
         default:
+            if let keys = buttons.joined().first(where: { Self.identifier($0) == itemIdentifier }) {
+                return SendKeysToolbarItem(keys, identifier: itemIdentifier, target: target)
+            }
             return makeItem(itemIdentifier)
         }
     }
@@ -175,5 +189,24 @@ public final class MachineToolbar: NSObject, NSToolbarDelegate {
     public func update(captureHelp help: String) {
         captureHelp = help
         captureItem?.toolTip = help
+    }
+}
+
+// One of Android's buttons, which presses it for as long as a tap.
+public final class SendKeysToolbarItem: NSToolbarItem {
+    public let keys: SendKeys
+
+    init(_ keys: SendKeys, identifier: NSToolbarItem.Identifier, target: AnyObject?) {
+        self.keys = keys
+        super.init(itemIdentifier: identifier)
+        self.target = target
+        action = #selector(MachineWindowActions.sendKeys(_:))
+        isBordered = true
+        // A phone's window is too narrow for every item.
+        visibilityPriority = [.androidBack, .androidHome, .androidRecents].contains(keys) ? .high : .standard
+        label = SendKeysWords.title(keys)
+        paletteLabel = label
+        toolTip = SendKeysWords.help(keys, system: .android) ?? label
+        image = NSImage(systemSymbolName: SendKeysWords.symbolName(keys), accessibilityDescription: label)
     }
 }

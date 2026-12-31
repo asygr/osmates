@@ -130,10 +130,13 @@ public enum KeyboardUsage {
         case .nonConvert: 0x8B
         case .lang1: 0x90
         case .lang2: 0x91
-        // The page has no such keys: these three are reserved ones, which name them between OSMates' own programs.
+        // The page has no such keys: these are reserved ones, which name them between OSMates' own programs.
         case .androidBack: 0xA5
         case .androidHome: 0xA6
         case .androidRecents: 0xA7
+        case .androidVolumeUp: 0xA8
+        case .androidVolumeDown: 0xA9
+        case .androidPower: 0xAA
         case .control: 0xE0
         case .shift: 0xE1
         case .option: 0xE2

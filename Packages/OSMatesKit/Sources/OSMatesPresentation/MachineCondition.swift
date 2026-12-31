@@ -24,7 +24,7 @@ extension MachineCondition {
             hasWorker: entry.worker != nil,
             agent: entry.control.map { Agent(name: $0.name, isPaused: $0.isPaused) },
             canUndoAgentSession: info?.sessionSnapshot != nil, canSuspendNow: entry.workerCanSuspend,
-            hasDiscDrive: entry.configuration != nil, hasDisc: entry.disc != nil,
+            hasDiscDrive: entry.configuration?.operatingSystem.isMobile == false, hasDisc: entry.disc != nil,
             isCompacting: entry.compaction != nil, isExporting: entry.export != nil, isMoving: entry.move != nil,
             isDuplicating: entry.isDuplicating,
             isInstallationPaused: entry.installationPause != nil, shutdownWait: entry.shutdownWait,

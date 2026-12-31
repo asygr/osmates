@@ -242,3 +242,72 @@ import Testing
         return sizing
     }
 }
+
+// Android draws one size for a whole run (ADR-0296).
+@Suite struct DisplayWindowSizingAndroidTests {
+    typealias Size = DisplayWindowSizing.Size
+
+    var phone: DisplayWindowSizing {
+        var sizing = DisplayWindowSizing(display: .androidPhone, engine: .hypervisor, system: .android)
+        sizing.opened()
+        return sizing
+    }
+
+    @Test func aResizeAsksAndroidForNothing() throws {
+        var sizing = phone
+        sizing.liveResizeStarted()
+        #expect(sizing.liveResizeEnded(content: Size(width: 540, height: 1200)) == [])
+        let deadline = sizing.contentChanged(to: Size(width: 400, height: 889), at: .now)
+        #expect(sizing.settle(at: try #require(deadline)) == [])
+        #expect(sizing.screenScaleChanged(to: 2, content: Size(width: 400, height: 889)) == [])
+    }
+
+    @Test func theWindowKeepsTheScreensShape() {
+        #expect(phone.contentAspectRatio == Size(width: 1080, height: 2400))
+        #expect(phone.minimumContentSize == Size(width: 240, height: 533))
+        #expect(phone.shaped(Size(width: 700, height: 800), screen: nil) == Size(width: 360, height: 800))
+        let windows = DisplayWindowSizing(
+            display: DisplaySpec(width: 1280, height: 800), engine: .hypervisor, system: .windows)
+        #expect(windows.contentAspectRatio == nil)
+    }
+
+    // Turned on its side, the window keeps its area as far as the screen has room, and turned back its size.
+    @Test func aTurnedScreenTurnsTheWindow() {
+        let screen = Size(width: 1512, height: 920)
+        var sizing = phone
+        let turned = Size(width: 889, height: 400)
+        #expect(
+            sizing.shows(DisplaySpec(width: 2400, height: 1080), content: Size(width: 400, height: 889), screen: screen)
+                == [.resizeWindow(turned)])
+        #expect(sizing.contentAspectRatio == Size(width: 2400, height: 1080))
+        #expect(sizing.minimumContentSize == Size(width: 533, height: 240))
+        #expect(
+            sizing.shows(.androidPhone, content: turned, screen: screen)
+                == [.resizeWindow(Size(width: 400, height: 889))])
+
+        var tablet = DisplayWindowSizing(display: .androidTablet, engine: .hypervisor, system: .android)
+        tablet.opened()
+        let wide = Size(width: 1200, height: 750)
+        let upright = DisplaySpec(width: 1600, height: 2560)
+        #expect(
+            tablet.shows(upright, content: wide, screen: screen) == [.resizeWindow(Size(width: 575, height: 920))])
+        #expect(
+            tablet.shows(.androidTablet, content: Size(width: 575, height: 920), screen: screen)
+                == [.resizeWindow(wide)])
+        // Sized by a person meanwhile, the window keeps that area.
+        _ = tablet.shows(upright, content: wide, screen: screen)
+        #expect(
+            tablet.shows(.androidTablet, content: Size(width: 400, height: 640), screen: screen)
+                == [.resizeWindow(Size(width: 640, height: 400))])
+    }
+
+    @Test func outOfFullScreenTheWindowTakesTheTurn() {
+        let screen = Size(width: 1512, height: 920)
+        var sizing = phone
+        _ = sizing.shows(DisplaySpec(width: 2400, height: 1080), content: screen, screen: screen)
+        #expect(
+            sizing.leftFullScreen(content: Size(width: 400, height: 889), screen: screen)
+                == [.resizeWindow(Size(width: 889, height: 400))])
+        #expect(sizing.leftFullScreen(content: Size(width: 889, height: 400), screen: screen) == [])
+    }
+}

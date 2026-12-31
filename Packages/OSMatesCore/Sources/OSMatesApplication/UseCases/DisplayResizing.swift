@@ -197,8 +197,7 @@ actor DisplayResizing {
 
     private func unchanged(_ display: DisplaySpec) async -> DisplayResizeResult? {
         guard !isWorking, queued == nil, display == target, lastOutcome == .shown, guestWaits == nil,
-            let state = try? await machine.displayState(display: index), state.width == display.width,
-            state.height == display.height
+            let state = try? await machine.displayState(display: index), shows(state, display)
         else { return nil }
         return DisplayResizeResult(display: display, outcome: .shown, guest: guestDisplay)
     }
@@ -329,7 +328,7 @@ actor DisplayResizing {
         guard let shown = other else {
             steps.append("shown in \(Self.elapsed(since: shownStarted))")
             // Windows moves its pointer when its mode changes, after the GPU shows the size.
-            if index == 0, before.map({ ($0.width, $0.height) != (display.width, display.height) }) ?? true {
+            if index == 0, before.map({ !shows($0, display) }) ?? true {
                 await placePointer(display)
             }
             return finish(display, .shown, steps: steps)
@@ -447,12 +446,18 @@ actor DisplayResizing {
         var last: DisplayState?
         while true {
             if let state = try? await machine.displayState(display: index) {
-                if state.width == display.width, state.height == display.height { return nil }
+                if shows(state, display) { return nil }
                 last = state
             }
             guard ContinuousClock.now < deadline, !isPaused else { return last }
             try? await Task.sleep(for: timing.pollInterval)
         }
+    }
+
+    // Android's screen may be turned, and its size then has its sides swapped.
+    private func shows(_ state: DisplayState, _ display: DisplaySpec) -> Bool {
+        let isTurned = system == .android && (state.height, state.width) == (display.width, display.height)
+        return isTurned || (state.width, state.height) == (display.width, display.height)
     }
 
     private func finish(_ display: DisplaySpec, _ outcome: DisplayResizeResult.Outcome, steps: [String])

@@ -50,6 +50,21 @@ import Testing
         #expect(without == first, "a resumed creation needs no file")
     }
 
+    // What an update of a machine from the one to the other puts in place.
+    @Test func keepsADiskOfItsOwnForABuildWithAnotherLayout() async throws {
+        var disks: [AndroidSystemDisk] = []
+        for images in [AndroidFixture.withoutFirmware, AndroidFixture.whole] {
+            disks.append(
+                try await cache.androidSystem(
+                    file: try file(AndroidFixture.zip(images)), name: "phone.zip", digest: nil, limit: 1 << 30
+                ) { _ in })
+        }
+        #expect(disks.map(\.image.build) == ["17000000", "17174557"])
+        let name = try #require("pvmfw_a".data(using: .utf16LittleEndian))
+        let named = try disks.map { try Data(contentsOf: $0.url).prefix(64 << 10).range(of: name) != nil }
+        #expect(named == [false, true])
+    }
+
     @Test func leavesNothingOfARefusedZip() async throws {
         var images = AndroidFixture.whole
         images[.boot]?[0] ^= 1

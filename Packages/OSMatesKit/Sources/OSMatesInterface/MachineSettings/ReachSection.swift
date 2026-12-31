@@ -11,7 +11,9 @@ struct ReachSection: View {
 
     var body: some View {
         Section {
-            row(MachineSettingsWords.reachShares, MachineSettingsWords.shares(reach.shares))
+            if !model.isMobile {
+                row(MachineSettingsWords.reachShares, MachineSettingsWords.shares(reach.shares))
+            }
             if let clipboard = reach.clipboard {
                 row(MachineSettingsWords.reachClipboard, clipboard.title)
             }
@@ -22,8 +24,10 @@ struct ReachSection: View {
                 row(MachineSettingsWords.reachMacPrinter, MachineSettingsWords.onOff(macPrinter))
             }
             row(MachineSettingsWords.reachNetwork, MachineSettingsWords.network(reach.network))
-            row(MachineSettingsWords.reachCredentials, MachineSettingsWords.listed(reach.credentials))
-            row(MachineSettingsWords.reachUSB, MachineSettingsWords.listed(reach.usbDevices.map(\.displayName)))
+            if !model.isMobile {
+                row(MachineSettingsWords.reachCredentials, MachineSettingsWords.listed(reach.credentials))
+                row(MachineSettingsWords.reachUSB, MachineSettingsWords.listed(reach.usbDevices.map(\.displayName)))
+            }
             row(MachineSettingsWords.reachForwards, MachineSettingsWords.forwards(reach.forwards))
             if let agents = reach.agents {
                 row(MachineSettingsWords.reachAgents, MachineSettingsWords.listed(agents.map(\.client)))
@@ -47,7 +51,7 @@ struct ReachSection: View {
         } header: {
             Text(MachineSettingsItem.reach.title)
         } footer: {
-            Text(verbatim: MachineSettingsWords.reachFooter(reach, machine: model.name))
+            Text(verbatim: MachineSettingsWords.reachFooter(reach, machine: model.name, isMobile: model.isMobile))
                 .foregroundStyle(.secondary)
         }
         .settingsItem(.reach)
@@ -65,7 +69,9 @@ struct ReachSection: View {
 
     private func ask() {
         let model = model
-        IsolateQuestion.ask(machine: model.name, mode: reach.network.mode, on: NSApp.keyWindow) { network in
+        IsolateQuestion.ask(
+            machine: model.name, isMobile: model.isMobile, mode: reach.network.mode, on: NSApp.keyWindow
+        ) { network in
             guard let network else { return }
             Task { await model.isolate(network) }
         }

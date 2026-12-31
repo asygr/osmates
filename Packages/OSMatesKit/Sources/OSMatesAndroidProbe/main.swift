@@ -8,6 +8,7 @@
 //            [open-bridge-port] [microphone] [camera]
 //        osmates-android-probe create <zip> <u-boot.bin> <library> <name>
 //        osmates-android-probe update-android <zip> <library> <name> [recorded-build=N]
+//        osmates-android-probe revert <library> <name> [snapshot]
 //        osmates-android-probe clone <library> <name> <copy>
 // `prepare` writes a new machine folder: the bootloader's flash and the three disks; `configure` writes the machine's
 // own disk again. `run` prints what happens and reads commands, one a line, from <logs>/commands:
@@ -32,12 +33,17 @@ do {
     let arguments = Array(CommandLine.arguments.dropFirst())
     let counts = [
         "prepare": 4, "configure": 3, "replace-system": 3, "run": 3, "create": 5, "update-android": 4, "clone": 4,
+        "revert": 3,
     ]
     guard let command = arguments.first, let count = counts[command], arguments.count >= count else {
         throw ProbeError.usage(
             "prepare | configure | replace-system | run | create | update-android | clone; main.swift says with what")
     }
     let paths = arguments[1..<count].map { URL(filePath: $0) }
+    if command == "revert" {
+        try await LibraryTrial(folder: paths[0]).revert(arguments[2], to: arguments.dropFirst(3).first)
+        exit(0)
+    }
     let options = try ProbeOptions(arguments[count...])
     switch command {
     case "prepare": try MachineFolder(url: paths[2]).prepare(images: paths[0], hostPackage: paths[1], options: options)

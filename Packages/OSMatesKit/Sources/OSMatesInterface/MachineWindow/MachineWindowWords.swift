@@ -6,11 +6,10 @@ import OSMatesPresentation
 // What the machine's window says in its title bar and to VoiceOver: the subtitle, how to release the keyboard, the
 // agent's lease and the display's help (ADR-0048, ADR-0085).
 public enum MachineWindowWords {
-    // Under the title: how to release while the machine holds the keyboard, which full screen keeps on screen too; else
-    // what the machine is busy with or why it does not simply run, else the agent, else how to type in a window the
-    // person has not come to. That a temporary machine is deleted joins it always, and so does a copy to or from the
-    // guest. The network shows only while the window's model has
-    // a notice of it (ADR-0078).
+    // Under the title: a copy to or from the guest first, as a narrow window cuts the rest; then how to release while
+    // the machine holds the keyboard, which full screen keeps on screen too; else what the machine is busy with or why
+    // it does not simply run, else the agent, else how to type in a window the person has not come to. That a temporary
+    // machine is deleted joins it always. The network shows only while the window's model has a notice of it (ADR-0078).
     public static func subtitle(
         _ report: MachineReport, showsNetwork: Bool, capture: CaptureState.Cue?, releasesWithChord: Bool,
         transfer: String?
@@ -25,7 +24,7 @@ public enum MachineWindowWords {
             holds.map { release($0, withChord: releasesWithChord) } ?? status.windowSubtitle ?? agent?.title
             ?? capture.map { release($0, withChord: releasesWithChord) }
         let temporary = status.overlays.contains(.temporary) ? MachineStatus.Overlay.temporary.title : nil
-        return [first, temporary, transfer].compactMap(\.self).formatted(.list(type: .and, width: .narrow))
+        return [transfer, first, temporary].compactMap(\.self).formatted(.list(type: .and, width: .narrow))
     }
 
     public static func release(_ cue: CaptureState.Cue, withChord: Bool) -> String {
@@ -245,8 +244,37 @@ public enum MachineWindowWords {
     public static let recorded = String(localized: "Recorded", bundle: .module)
     public static let recordedHelp = String(localized: "This session is recorded", bundle: .module)
 
+    public struct Warning: Hashable, Sendable {
+        public var sentence: String
+        public var offersSnapshots: Bool
+    }
+
+    // What the row under the toolbar says while the machine is on.
+    public static func warning(_ report: MachineReport) -> Warning? {
+        guard !report.state.isFinal else { return nil }
+        if let shortfall = report.memoryShortfall {
+            return Warning(sentence: memoryShort(shortfall), offersSnapshots: true)
+        }
+        return report.unfinishedStart.map {
+            Warning(sentence: startUnfinished($0), offersSnapshots: $0.snapshotBeforeUpdate != nil)
+        }
+    }
+
+    private static func startUnfinished(_ start: UnfinishedStart) -> String {
+        guard let snapshot = start.snapshotBeforeUpdate else {
+            return String(
+                localized:
+                    "Android hasn’t finished starting. If it stays like this, force it to stop and start it again.",
+                bundle: .module)
+        }
+        return String(
+            localized:
+                "Android hasn’t finished starting since its update. The snapshot “\(snapshot)” is from before the update.",
+            bundle: .module)
+    }
+
     // A macOS guest that an update inside it left less than half of the machine's memory (ADR-0177).
-    public static func memoryShort(_ shortfall: MacOSMemoryShortfall) -> String {
+    static func memoryShort(_ shortfall: MacOSMemoryShortfall) -> String {
         let usable = Formats.size(shortfall.usable)
         let configured = Formats.size(shortfall.configured)
         return String(

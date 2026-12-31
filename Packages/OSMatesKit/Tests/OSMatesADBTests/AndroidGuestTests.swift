@@ -310,6 +310,39 @@ import Testing
         #expect(ports[1].guest?.endpoint(8081) == "10.0.2.15:8081")
     }
 
+    @Test func theNetworkIsCheckedWithTheShellsTools() async throws {
+        let targets = ["8.8.8.8:53", "1.1.1.1:53", "192.0.2.1:53", "192.0.2.2:53", "192.0.2.3:53"]
+        let (guest, _) = try await Self.connect(
+            services: Self.answering(
+                "connect 4 192.0.2.3 53 &",
+                """
+                1 nc: connect: Connection refused
+                0 connected
+                PING a.root-servers.net (198.41.0.4) 56(84) bytes of data.
+                3 nc: connect: Network is unreachable
+                2 nc: Timeout
+
+                """))
+        let check = try await guest.checkNetwork(targets, lookup: true, timeout: .seconds(3))
+        #expect(check.probes.map(\.target) == targets)
+        #expect(check.probes.map(\.outcome) == [.connected, .refused, .timedOut, .unreachable, .timedOut])
+        #expect(check.lookups.map(\.outcome) == [.answered])
+    }
+
+    @Test func aNameThatIsntFoundIsNoAnswer() async throws {
+        let (guest, _) = try await Self.connect(services: Self.answering("a.root-servers.net", "0 connected\n"))
+        let check = try await guest.checkNetwork(["8.8.8.8:53"], lookup: true, timeout: .seconds(3))
+        #expect(check.probes.map(\.outcome) == [.connected] && check.lookups.map(\.outcome) == [.timedOut])
+    }
+
+    @Test(arguments: ["8.8.8.8", "8.8.8.8:0", "8.8.8.8:53;reboot", "$(reboot):53", "::1:53"])
+    func aTargetThatIsntAnAddressAndPortNeverReachesTheShell(_ target: String) async throws {
+        let (guest, _) = try await Self.connect(services: Self.answering("nc -z", "0 connected\n"))
+        await #expect(throws: ServiceError.self) {
+            _ = try await guest.checkNetwork([target], lookup: false, timeout: .seconds(3))
+        }
+    }
+
     @Test func theClockIsSetThroughTheAlarmService() async throws {
         let (guest, _) = try await Self.connect(services: Self.answering("cmd alarm set-time 1798000000123"))
         try await guest.setClock(to: Date(timeIntervalSince1970: 1_798_000_000.123))
@@ -319,7 +352,21 @@ import Testing
         #expect(error?.description.contains("SET_TIME") == true)
     }
 
-    @Test func bluetoothIsTurnedOffOnceAfterTheBoot() async throws {
+    @Test(arguments: ScreenTurn.allCases) func saysWhichWayTheScreenIsTurned(_ turn: ScreenTurn) async throws {
+        let words = "mCurrentRotation=ROTATION_\(turn.rawValue)\n"
+        let (guest, _) = try await Self.connect(services: Self.answering("dumpsys window displays", words))
+        #expect(try await guest.screenTurn() == turn)
+    }
+
+    @Test func aRotationThatIsntOneClosesTheConnection() async throws {
+        for words in ["", "mCurrentRotation=ROTATION_45\n", "mCurrentRotation=ROTATION_90 \n"] {
+            let (guest, _) = try await Self.connect(services: Self.answering("dumpsys window displays", words))
+            await #expect(throws: (any Error).self) { try await guest.screenTurn() }
+            #expect(!guest.isConnected)
+        }
+    }
+
+    @Test func theFirstStartSetsTheTimeZoneAndTurnsBluetoothOffOnce() async throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         // The guest's commands, with `folder` as what it keeps; the second check finds it booted.
@@ -347,7 +394,8 @@ import Testing
             let (guest, connection) = try await Self.connect(services: services)
             _ = await runs.next()
             let lines = try String(contentsOf: folder.appending(path: "asked"), encoding: .utf8).split(separator: "\n")
-            #expect(lines == Array(repeating: "bluetooth_manager disable", count: asked))
+            let once = ["alarm set-timezone \(TimeZone.current.identifier)", "bluetooth_manager disable"]
+            #expect(lines.map(String.init) == Array(repeating: once, count: asked).flatMap(\.self))
             #expect(guest.isConnected)
             connection.updater.close()
             try? FileManager.default.removeItem(at: folder.appending(path: "refuses"))

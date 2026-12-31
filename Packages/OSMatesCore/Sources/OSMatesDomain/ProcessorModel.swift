@@ -49,6 +49,7 @@ public enum ProcessorModelError: Error, Codable, Hashable, Sendable {
     case unknownClockSpeed
     case invalidMIDR(UInt32)
     case notOnThisEngine
+    case notInAndroid
 }
 
 extension ProcessorModelError: Worded {
@@ -76,6 +77,7 @@ extension ProcessorModelError: Worded {
                 Apple Virtualization sets its guests' processor; only machines on the OSMates engine have a \
                 processor to name.
                 """)
+        case .notInAndroid: words("Android doesn't read a processor's name, so an Android machine has none to set.")
         }
     }
 }

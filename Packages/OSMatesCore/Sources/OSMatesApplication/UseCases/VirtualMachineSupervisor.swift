@@ -2485,6 +2485,10 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             throw ServiceError.invalidInput(
                 "\(spec.name) is a macOS machine, whose window sets its scale; resize it without a scale.")
         }
+        if spec.guestSystem == .android {
+            return try await setAndroidDisplay(
+                width: width, height: height, scale: scale, density: configuration?.display?.pixelsPerInch, of: name)
+        }
         let display = DisplaySpec(
             width: width, height: height, scale: scale ?? current.scale,
             pixelsPerInch: spec.guestSystem == .macOS ? current.macPixelsPerInch : nil)
@@ -2534,7 +2538,16 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         return result
     }
 
-    // The worker reports a display the guest shows that the machine's rule takes; the machine keeps it.
+    private func setAndroidDisplay(width: Int, height: Int, scale: Int?, density: Int?, of name: String) async throws
+        -> DisplayResizeResult
+    {
+        let display = DisplaySpec(width: width, height: height, scale: scale ?? 1, pixelsPerInch: density)
+        _ = try await changeInTurn(.androidDisplay(display), of: name)
+        return DisplayResizeResult(display: display, outcome: .pending(reason: .nextStart))
+    }
+
+    // The worker reports a display the guest shows that the machine's rule takes; the machine keeps it. Android shows
+    // what it started with, and the machine may have another for its next start.
     func displayShows(_ shown: DisplaySpec, on id: VirtualMachineID) async {
         guard let record = records[id], record.spec.display != nil else { return }
         let current = record.spec.display
@@ -2542,7 +2555,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             return
         }
         records[id]?.status.display = shown
-        guard shown != current else { return }
+        guard shown != current, record.spec.guestSystem != .android else { return }
         records[id]?.spec.display = shown
         guard let configuration = try? await library.machines().first(where: { $0.id == id }),
             (try? await library.setDisplay(shown, of: configuration)) != nil

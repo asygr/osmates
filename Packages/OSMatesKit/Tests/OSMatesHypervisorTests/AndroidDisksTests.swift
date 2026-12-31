@@ -108,14 +108,15 @@ import Testing
     }
 
     @Test func keepsThePersonsDataOnADiskOfItsOwn() throws {
-        for (index, name) in (AndroidDisks.slotted + ["super"]).enumerated() {
-            try Data(repeating: UInt8(index + 1), count: 4096).write(to: folder.appending(path: "\(name).img"))
+        let partitions = AndroidImage.Partition.allCases
+        for (index, partition) in partitions.enumerated() {
+            try Data(repeating: UInt8(index + 1), count: 4096).write(to: folder.appending(path: partition.fileName))
         }
         let key = try #require(Self.key)
         let configuration = AndroidBootConfiguration(
             settings: .init(serialNumber: "ONE", memorySize: 4 << 30, density: 320))
         let disks = ["system", "instance", "data"].map { folder.appending(path: "\($0).disk") }
-        try AndroidDisks.writeSystem(images: folder, to: disks[0])
+        try AndroidDisks.writeSystem(Set(partitions), images: folder, to: disks[0])
         try AndroidDisks.writeInstance(
             configuration: configuration, signer: AndroidVerifiedBoot(pem: key.pem, publicKey: key.publicKey),
             to: disks[1])
@@ -415,9 +416,10 @@ import Testing
     }
 
     @Test func keepsTheLockAndTheReportsOverASave() {
-        let services = AndroidServices(lock: .init(), reply: { _, _ in }, report: { _, _ in })
+        let screen = AndroidScreen(panel: { nil }, turned: { _ in })
+        let services = AndroidServices(lock: .init(), screen: screen, reply: { _, _ in }, report: { _, _ in })
         let saved = AndroidServices.SavedState(
-            lock: .init(allowedByDevice: true, isLocked: false), reportsSensors: true)
+            lock: .init(allowedByDevice: true, isLocked: false), reportsSensors: true, turn: .quarter)
         services.restore(saved)
         #expect(services.saved == saved)
         services.reset()
@@ -425,7 +427,7 @@ import Testing
         services.stop()
     }
 
-    func location(_ place: AndroidLocation?) -> AndroidLocationService {
+    func location(_ place: MachineLocation?) -> AndroidLocationService {
         AndroidLocationService(
             place: place, now: { Date(timeIntervalSince1970: 1_800_000_000.5) },
             reply: { [answers] bytes in answers.withLock { $0 += bytes } })
@@ -443,10 +445,10 @@ import Testing
         return String(decoding: answers.value, as: UTF8.self)
     }
 
-    static let fix = "Fix,GPS,10.7769,-106.7009,12.0,0,5.0,0,1800000000500,0,0,0\n\n\n\n"
+    static let fix = "Fix,GPS,10.7769,-106.7009,0.0,0,5.0,0,1800000000500,0,0,0\n\n\n\n"
 
     @Test func answersWithAFixedPlace() async throws {
-        let place = try #require(AndroidLocation(latitude: 10.7769, longitude: -106.7009, altitude: 12))
+        let place = MachineLocation.place(latitude: 10.7769, longitude: -106.7009)
         let service = location(place)
         // The terminal's echo of the last answer comes before the next command, and a write may end inside one.
         write("Fix,GPS,1\r\nCMD_GET_LOC", to: service)
@@ -458,7 +460,7 @@ import Testing
     }
 
     @Test func saysNothingWithoutAPlace() async throws {
-        let place = try #require(AndroidLocation(latitude: 10.7769, longitude: -106.7009, altitude: 12))
+        let place = MachineLocation.place(latitude: 10.7769, longitude: -106.7009)
         let service = location(nil)
         write("CMD_GET_LOCATION", to: service)
         write("CMD_GET_", to: service)
@@ -467,10 +469,5 @@ import Testing
         write("LOCATION", to: service)
         write("CMD_GET_LOCATION", to: service)
         #expect(try await answer(expecting: Self.fix.utf8.count) == Self.fix, "only the last command had a place")
-    }
-
-    @Test(arguments: [(90.1, 0.0), (0, -180.5), (.nan, 0), (0, .infinity)])
-    func refusesAPlaceOffTheGlobe(latitude: Double, longitude: Double) {
-        #expect(AndroidLocation(latitude: latitude, longitude: longitude) == nil)
     }
 }

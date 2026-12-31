@@ -51,6 +51,9 @@ import Testing
         #expect(subtitle(offline) == "No Network")
         #expect(subtitle(offline, capture: .keyboard) == "Press ⌃⌥ to release the keyboard")
         #expect(
+            subtitle(offline, capture: .keyboard, transfer: "Installed the app")
+                == "Installed the app, Press ⌃⌥ to release the keyboard")
+        #expect(
             subtitle(MachineReport(state: .running), capture: .pointer)
                 == "Keep the mouse still and press ⌃⌥ to release the pointer and keyboard")
     }
@@ -79,13 +82,25 @@ import Testing
         #expect(subtitle(MachineReport(state: .running, network: .off), network: false) == "")
     }
 
-    // A copy is never hidden behind the status.
-    @Test func aCopyJoinsAsASecondClause() {
+    // A narrow window cuts the end of the subtitle, so a copy is never there.
+    @Test func aCopyComesBeforeTheStatus() {
         let snapshot = MachineReport(state: .running, isTakingSnapshot: true)
         #expect(
-            subtitle(snapshot, transfer: "Copying to the guest 40%") == "Taking Snapshot, Copying to the guest 40%")
+            subtitle(snapshot, transfer: "Copying to the guest 40%") == "Copying to the guest 40%, Taking Snapshot")
         #expect(
             subtitle(MachineReport(state: .running), transfer: "Copying from the guest") == "Copying from the guest")
+    }
+
+    @Test func aStartThatDoesNotFinishOffersTheSnapshotOfItsUpdateAlone() {
+        var report = MachineReport(state: .running)
+        #expect(MachineWindowWords.warning(report) == nil)
+        report.unfinishedStart = UnfinishedStart()
+        #expect(MachineWindowWords.warning(report)?.offersSnapshots == false)
+        report.unfinishedStart?.snapshotBeforeUpdate = "Before Android 17"
+        #expect(MachineWindowWords.warning(report)?.offersSnapshots == true)
+        #expect(MachineWindowWords.warning(report)?.sentence.contains("“Before Android 17”") == true)
+        report.state = .stopped
+        #expect(MachineWindowWords.warning(report) == nil)
     }
 
     @Test func theAnnouncementAndTheHelpTagSayWhatStaysWithTheMac() {

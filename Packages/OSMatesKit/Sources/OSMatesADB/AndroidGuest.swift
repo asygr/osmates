@@ -14,6 +14,8 @@ public final class AndroidGuest: GuestAgent, GuestAgentUpdater {
     let shell: AndroidShell
     let dumps = Turnstile(1)
     let refs = Mutex(ElementRefs())
+    // The display's own size, which holds for the run; nil until asked for.
+    private let panelSize = Mutex<(width: Int, height: Int)?>(nil)
     private let deadline: GuestDeadline
     private let replyTimeout: Duration
     private let processes = Mutex<[String: AndroidProcess]>([:])
@@ -32,7 +34,8 @@ public final class AndroidGuest: GuestAgent, GuestAgentUpdater {
 
     public static func connect(
         over handle: FileHandle, replyTimeout: Duration = .seconds(30),
-        frozenTime: @escaping @Sendable () -> Duration = { .zero }, clock: any Clock<Duration> = SuspendingClock()
+        timeZone: TimeZone = .current, frozenTime: @escaping @Sendable () -> Duration = { .zero },
+        clock: any Clock<Duration> = SuspendingClock()
     ) async throws -> GuestAgentConnection {
         let deadline = GuestDeadline(clock: clock, frozenTime: frozenTime)
         let connection = try await ADBConnection.connect(over: handle, within: replyTimeout, on: deadline)
@@ -40,17 +43,21 @@ public final class AndroidGuest: GuestAgent, GuestAgentUpdater {
         let identity = try await guest.identity()
         let shell = guest.shell
         // A failure leaves no note in the guest, so the next connection tries again.
-        Task { try? await shell.succeed(Self.bluetoothOff, within: .seconds(900)) }
+        Task { try? await shell.succeed(Self.firstStart(in: timeZone), within: .seconds(900)) }
         return GuestAgentConnection(identity: identity, agent: guest, updater: guest)
     }
 
-    // The machine has no Bluetooth controller, and Android's app for it crashes every 25 s while Bluetooth is on. Done
-    // once: Android keeps the note with its settings, so a person can turn Bluetooth on again.
-    private static let bluetoothOff = """
-        until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done
-        [ "$(settings get global osmates_bluetooth_off)" = null ] || exit 0
-        cmd bluetooth_manager disable && settings put global osmates_bluetooth_off 1
+    // Without a phone network Android stays in GMT, so it takes the Mac's time zone. The machine has no Bluetooth
+    // controller, and Android's app for it crashes every 25 s while Bluetooth is on. Done once: Android keeps the note
+    // with its settings, so a person can change both.
+    static func firstStart(in timeZone: TimeZone) -> String {
         """
+        until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done
+        [ "$(settings get global osmates_first_start)" = null ] || exit 0
+        cmd alarm set-timezone '\(timeZone.identifier)'
+        cmd bluetooth_manager disable && settings put global osmates_first_start 1
+        """
+    }
 
     private func identity() async throws -> GuestAgentIdentity {
         try await answer(to: "getprop ro.build.version.release && getprop ro.build.fingerprint && uname -m") {
@@ -279,12 +286,51 @@ public final class AndroidGuest: GuestAgent, GuestAgentUpdater {
 
     public func info() async throws -> GuestInfo {
         try await answer(
-            to: "uname -n && getprop ro.build.version.release && uname -r && date +%s.%N && ip -o addr show"
+            to:
+                "uname -n && getprop ro.build.version.release && uname -r && date +%s.%N && ip -o addr show scope global"
         ) { try AndroidAnswers.info($0) }
+    }
+
+    // Its console tells of changes alone, so a screen that starts turned or comes back from a suspend is asked for.
+    public func screenTurn() async throws -> ScreenTurn {
+        try await answer(
+            to: """
+                until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done
+                dumpsys window displays | grep -o -m1 'mCurrentRotation=ROTATION_[0-9]*'
+                """, within: .seconds(900)
+        ) { try AndroidAnswers.screenTurn($0) }
+    }
+
+    func panel(within timeout: Duration) async throws -> (width: Int, height: Int) {
+        if let known = panelSize.withLock(\.self) { return known }
+        let size = try await answer(to: "wm size", within: timeout) { try AndroidAnswers.panel($0) }
+        panelSize.withLock { $0 = size }
+        return size
     }
 
     public func listeningPorts() async throws -> ListeningPorts {
         try await answer(to: "cat /proc/net/tcp /proc/net/tcp6", limit: 4 << 20) { AndroidAnswers.listeningPorts($0) }
+    }
+
+    // No tool names Android's name servers or asks one, so ping has Android's resolver look a name up. ping's own answer
+    // isn't awaited: a firewall may drop it.
+    public func checkNetwork(_ targets: [String], lookup: Bool, timeout: Duration) async throws -> NetworkCheck {
+        let hosts = try targets.map { target -> (address: IPv4Address, port: UInt16) in
+            let parts = target.split(separator: ":", omittingEmptySubsequences: false)
+            guard parts.count == 2, let address = IPv4Address(String(parts[0])), let port = UInt16(parts[1]), port > 0
+            else { throw ServiceError.invalidGuestRequest("\(target) is not an IPv4 address and a port.") }
+            return (address, port)
+        }
+        let seconds = max(1, Int(timeout.components.seconds))
+        let connects = hosts.enumerated().map { "connect \($0) \($1.address) \($1.port) &" }
+        let script = """
+            connect() { e=$(nc -z -w \(seconds) "$2" "$3" 2>&1 </dev/null) && e=connected; echo "$1 $e"; }
+            \(connects.joined(separator: "\n"))
+            \(lookup ? "timeout \(seconds) ping -c 1 -w 1 a.root-servers.net 2>/dev/null | grep '^PING ' &" : "")
+            wait
+            """
+        return AndroidAnswers.networkCheck(
+            try await shell.succeed(script, within: .seconds(seconds + 5)), targets: targets, lookup: lookup)
     }
 
     public func sessionState() async throws -> GuestSessionState {
@@ -356,10 +402,6 @@ public final class AndroidGuest: GuestAgent, GuestAgentUpdater {
 extension AndroidGuest {
     public func homeFiles(_ request: HomeFileRequest) async throws -> HomeFileReply {
         throw Self.unavailable("there is no home folder")
-    }
-
-    public func checkNetwork(_ targets: [String], lookup: Bool, timeout: Duration) async throws -> NetworkCheck {
-        throw Self.unavailable("no tool asks the name servers")
     }
 
     public func loginFocus(waiting wait: Duration) async throws -> LoginFocus {

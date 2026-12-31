@@ -74,7 +74,11 @@ public struct MachineTraits: Hashable, Sendable {
     // The engine's Windows and Linux machines have the relative mouse; whether the window shows a display is the
     // window's (ADR-0113).
     public var capturesPointer: Bool {
-        engine == .hypervisor && system != .macOS
+        engine == .hypervisor && system != .macOS && !isMobile
+    }
+
+    public var isMobile: Bool {
+        system?.isMobile == true
     }
 
     public var sendKeys: [[SendKeys]] {

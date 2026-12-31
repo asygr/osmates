@@ -19,7 +19,7 @@ struct OverviewConnect: View {
         if entry.isInLibrary || agent?.guest != nil || neverAnswered != nil {
             PageSection(String(localized: "Connect", bundle: .module)) {
                 addresses(agent)
-                if entry.isInLibrary {
+                if entry.isInLibrary, takesSSH {
                     buttons
                     if let note = OverviewWords.sshNote(entry) {
                         Text(verbatim: note)
@@ -40,11 +40,15 @@ struct OverviewConnect: View {
         }
     }
 
+    private var takesSSH: Bool { facts.entry.system?.hasAccount != false }
+
     private func addresses(_ agent: GuestAgentStatus?) -> some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 8) {
             if facts.entry.isInLibrary {
-                row(Text("SSH", bundle: .module)) {
-                    command(facts.ssh.command, identifier: "overview.ssh.command")
+                if takesSSH {
+                    row(Text("SSH", bundle: .module)) {
+                        command(facts.ssh.command, identifier: "overview.ssh.command")
+                    }
                 }
                 row(Text("Address", bundle: .module)) {
                     if let address = facts.ssh.address {

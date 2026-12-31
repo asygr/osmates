@@ -278,7 +278,7 @@ extension VirtualMachineRunner {
         }
         try await policy.require(.allowDragAndDrop)
         // A drag that leaves the window of a machine with drag and drop off carries nothing, without an alert.
-        guard pauseReason == nil, assignment?.spec.dragAndDrop != false else { return [] }
+        guard pauseReason == nil, system != .android, assignment?.spec.dragAndDrop != false else { return [] }
         return try await withInputTurn {
             guard pauseReason == nil else { return [] }
             return try await withGuestAgent(waiting: timing.pasteWait) { agent in

@@ -32,7 +32,12 @@ final class TouchInput: Sendable {
         // The buttons' finger, in the first slot, and the gesture's, in those after it.
         var finger: DisplayPoint?
         var gesture: [DisplayPoint] = []
+        // The screen turned under the gesture, whose fingers stay up until it ends.
+        var isGestureOver = false
         var pointer: DisplayPoint?
+        // Display 0's, whose points are the upright picture's and the touchscreen's are not (ADR-0296).
+        var turn = ScreenTurn.none
+        var turns = 0
     }
 
     init(
@@ -46,22 +51,49 @@ final class TouchInput: Sendable {
 
     typealias Sizes = [Int: (width: Int, height: Int)]
 
+    // The displays' sizes, and the turns of the screen when they were read.
+    private struct Glass {
+        var sizes: Sizes
+        var turns: Int
+    }
+
     var pointer: DisplayPoint? {
         held.withLock { $0.pointer }
     }
 
     // Display 0 took another size: a finger counts anew where it is next, and the next driver reads the size.
     func displayShows(width: Int, height: Int) {
-        held.withLock { $0.pointer = nil }
-        screens.first?.resize(width: width, height: height)
+        let size = held.withLock { held in
+            held.pointer = nil
+            return held.turn.turned((width, height))
+        }
+        screens.first?.resize(width: size.width, height: size.height)
     }
 
-    // `sizes` has each display's current size, which the points are in.
-    func perform(_ actions: [InputAction], sizes: Sizes, deadline: InputDeadline? = nil) async throws {
+    // How often the screen turned, to be read before the sizes given with it.
+    var turns: Int {
+        held.withLock { $0.turns }
+    }
+
+    // The fingers go up where they are, before the same points are elsewhere.
+    func turn(to turn: ScreenTurn) {
+        held.withLock { held in
+            guard turn != held.turn else { return }
+            held = Held(
+                keys: held.keys, isGestureOver: held.isGestureOver || !held.gesture.isEmpty, turn: turn,
+                turns: held.turns + 1)
+            for screen in screens { screen.releaseAll() }
+        }
+    }
+
+    // `sizes` has each display's current size, which the points are in, read when the screen had turned `turns` times.
+    func perform(_ actions: [InputAction], sizes: Sizes, turns: Int? = nil, deadline: InputDeadline? = nil) async throws
+    {
+        let glass = Glass(sizes: sizes, turns: turns ?? self.turns)
         let typing = USBInput.Typing(actions)
         typing.deadline = deadline
         for action in actions {
-            try await send(action, sizes, typing)
+            try await send(action, glass, typing)
         }
     }
 
@@ -70,12 +102,16 @@ final class TouchInput: Sendable {
         for point in points {
             try check(point, sizes)
         }
-        place(sizes) { $0.gesture = Array(points.prefix(VirtioTouchscreen.fingers - 1)) }
+        try place(Glass(sizes: sizes, turns: turns)) { held in
+            if points.isEmpty { held.isGestureOver = false }
+            held.gesture = held.isGestureOver ? [] : Array(points.prefix(VirtioTouchscreen.fingers - 1))
+        }
     }
 
     func releaseAll() {
         held.withLock { held in
-            held = Held(pointer: held.pointer)
+            held = Held(
+                isGestureOver: held.isGestureOver, pointer: held.pointer, turn: held.turn, turns: held.turns)
             for screen in screens {
                 screen.releaseAll()
             }
@@ -92,17 +128,16 @@ final class TouchInput: Sendable {
         }
     }
 
-    private func send(_ action: InputAction, _ sizes: Sizes, _ typing: USBInput.Typing) async throws {
+    private func send(_ action: InputAction, _ glass: Glass, _ typing: USBInput.Typing) async throws {
         // A finger goes up wherever its button does, also on a display that shrank or left.
         if case .buttonUp(let button, let point) = action {
-            return place(sizes) { held in
+            return lift(glass) { held in
                 held.buttons.remove(button)
                 held.pointer = point
-                if held.buttons.isEmpty { held.finger = nil }
             }
         }
         for point in action.points {
-            try check(point, sizes)
+            try check(point, glass.sizes)
         }
         switch action {
         case .press(let keystroke):
@@ -121,11 +156,11 @@ final class TouchInput: Sendable {
         case .paste:
             throw HypervisorError.unsupported("pasting without the guest agent")
         case .move(let point):
-            try Self.admit(typing.deadline) { move(to: point, sizes) }
+            try Self.admit(typing.deadline) { try move(to: point, glass) }
         case .buttonDown(let button, let point):
             try Self.check(button)
             try Self.admit(typing.deadline) {
-                place(sizes) { held in
+                try place(glass) { held in
                     held.buttons.insert(button)
                     held.finger = held.finger ?? point
                     held.pointer = point
@@ -138,7 +173,7 @@ final class TouchInput: Sendable {
             try await holding(KeyModifier.allCases.filter(modifiers.contains).map(\.key), typing) {
                 for tap in 0..<count {
                     if tap > 0 { try await pause(Pace.betweenTaps) }
-                    try await holding(point, sizes, typing) {
+                    try await holding(point, glass, typing) {
                         try await pause(button == .right ? Pace.longPress : Pace.tap)
                     }
                 }
@@ -146,14 +181,14 @@ final class TouchInput: Sendable {
         case .drag(let path, let button, let modifiers):
             try Self.check(button)
             try await holding(KeyModifier.allCases.filter(modifiers.contains).map(\.key), typing) {
-                try await drag(path, sizes, typing)
+                try await drag(path, glass, typing)
             }
         case .scroll(let point, let deltaX, let deltaY, let modifiers):
-            guard let size = sizes[point.display] else { return }
+            guard let size = glass.sizes[point.display] else { return }
             let travel = (x: -deltaX * InputAction.pixelsPerNotch, y: -deltaY * InputAction.pixelsPerNotch)
             try await holding(KeyModifier.allCases.filter(modifiers.contains).map(\.key), typing) {
                 for swipe in Self.swipes(from: point, by: travel, width: size.width, height: size.height) {
-                    try await drag(swipe, sizes, typing)
+                    try await drag(swipe, glass, typing)
                 }
             }
         }
@@ -187,45 +222,61 @@ final class TouchInput: Sendable {
     }
 
     // A finger stays on the display it went down on.
-    private func move(to point: DisplayPoint, _ sizes: Sizes) {
-        place(sizes) { held in
+    private func move(to point: DisplayPoint, _ glass: Glass) throws {
+        try place(glass) { held in
             held.pointer = point
             if held.finger?.display == point.display { held.finger = point }
         }
     }
 
-    private func place(_ sizes: Sizes, _ change: (inout Held) -> Void) {
-        held.withLock { held in
+    private func place(_ glass: Glass, _ change: (inout Held) -> Void) throws {
+        try held.withLock { held in
+            guard held.turns == glass.turns else { throw InputError.screenTurned }
             change(&held)
-            for (index, screen) in screens.enumerated() {
-                var places: [Int: (x: Int, y: Int)] = [:]
-                for (slot, point) in ([held.finger] + held.gesture).enumerated() {
-                    if let point, point.display == index { places[slot] = (point.x, point.y) }
-                }
-                let size = sizes[index] ?? (0, 0)
-                screen.touch(places, width: size.width, height: size.height)
+            touch(held, glass.sizes)
+        }
+    }
+
+    // The finger goes up once no button holds it, unless the screen's turn lifted it.
+    private func lift(_ glass: Glass, _ change: (inout Held) -> Void) {
+        held.withLock { held in
+            guard held.turns == glass.turns else { return }
+            change(&held)
+            if held.buttons.isEmpty { held.finger = nil }
+            touch(held, glass.sizes)
+        }
+    }
+
+    private func touch(_ held: Held, _ sizes: Sizes) {
+        for (index, screen) in screens.enumerated() {
+            let turn = index == 0 ? held.turn : .none
+            let size = turn.turned(sizes[index] ?? (0, 0))
+            var places: [Int: (x: Int, y: Int)] = [:]
+            for (slot, point) in ([held.finger] + held.gesture).enumerated() {
+                if let point, point.display == index { places[slot] = turn.place(x: point.x, y: point.y, on: size) }
             }
+            screen.touch(places, width: size.width, height: size.height)
         }
     }
 
     // One finger down around `body`, which goes up however it ends.
     private func holding(
-        _ point: DisplayPoint, _ sizes: Sizes, _ typing: USBInput.Typing, _ body: () async throws -> Void
+        _ point: DisplayPoint, _ glass: Glass, _ typing: USBInput.Typing, _ body: () async throws -> Void
     ) async throws {
         try Self.admit(typing.deadline) {
-            place(sizes) { held in
+            try place(glass) { held in
                 held.finger = point
                 held.pointer = point
             }
         }
-        defer { place(sizes) { $0.finger = nil } }
+        defer { lift(glass) { $0.finger = nil } }
         try await body()
     }
 
     // The finger rests where it ends, so that the guest doesn't fling on.
-    private func drag(_ path: [DisplayPoint], _ sizes: Sizes, _ typing: USBInput.Typing) async throws {
+    private func drag(_ path: [DisplayPoint], _ glass: Glass, _ typing: USBInput.Typing) async throws {
         guard let first = path.first else { return }
-        try await holding(first, sizes, typing) {
+        try await holding(first, glass, typing) {
             for (start, end) in zip(path, path.dropFirst()) {
                 for step in 1...USBInput.dragSteps {
                     try await pause(Pace.step)
@@ -233,7 +284,7 @@ final class TouchInput: Sendable {
                     let point = DisplayPoint(
                         x: start.x + Int((Double(end.x - start.x) * fraction).rounded()),
                         y: start.y + Int((Double(end.y - start.y) * fraction).rounded()), display: start.display)
-                    try Self.admit(typing.deadline) { move(to: point, sizes) }
+                    try Self.admit(typing.deadline) { try move(to: point, glass) }
                 }
             }
             try await pause(Pace.rest)

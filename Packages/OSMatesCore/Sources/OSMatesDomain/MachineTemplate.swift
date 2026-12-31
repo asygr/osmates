@@ -498,7 +498,7 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
         id: androidID, title: "Android", system: .android, engine: .hypervisor, source: .androidImage,
         defaults: MachineResources(cpuCount: 4, memorySize: 4 << 30, diskSize: 32 << 30),
         minimums: MachineResources(cpuCount: 2, memorySize: 4 << 30, diskSize: 8 << 30),
-        display: DisplaySpec(width: 720, height: 1280), downloadSize: 0, unpackedSize: 7 << 30,
+        display: .androidPhone, downloadSize: 0, unpackedSize: 7 << 30,
         installedSize: 1 << 30)
 
     // What a request names to import another app's machine: osmatesd takes the template of the system its survey

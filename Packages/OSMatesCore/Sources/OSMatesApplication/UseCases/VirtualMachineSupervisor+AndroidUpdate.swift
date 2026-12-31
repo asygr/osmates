@@ -35,11 +35,11 @@ extension VirtualMachineSupervisor {
             append(.settingsChanged, for: machine.id, name: machine.name)
         }
         await progress("Saving \(host: machine.name) as a snapshot")
-        _ = try await takeSnapshot(
+        let snapshot = try await takeSnapshot(
             of: machine, origin: .manual, named: try await snapshotName(before: system.image, of: machine),
             includingMemory: false, excepting: job)
         await progress("Replacing the Android of \(host: machine.name)")
-        return try await library.updateAndroid(of: machine, to: system, named: file.name)
+        return try await library.updateAndroid(of: machine, to: system, named: file.name, savedAs: snapshot.id)
     }
 
     private func androidToUpdate(named name: String) async throws -> (MachineConfiguration, AndroidImage) {

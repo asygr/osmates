@@ -30,11 +30,20 @@ struct MachineFolder {
         guard loader.count <= flash else { throw ProbeError.usage("the bootloader is larger than the flash") }
         try (loader + Data(count: flash - loader.count)).write(to: firmware)
         try Data(count: flash).write(to: variables)
-        try AndroidDisks.writeSystem(images: images, to: system)
+        try AndroidDisks.writeSystem(Self.partitions(in: images), images: images, to: system)
         try AndroidDisks.writeData(size: Self.dataSize, to: data)
         try configure(hostPackage: hostPackage, options: options)
         print("prepared \(url.path) in \(ContinuousClock.now - started)")
         printSizes()
+    }
+
+    // An unpacked build's, which nothing checked.
+    private static func partitions(in images: URL) -> Set<AndroidImage.Partition> {
+        Set(
+            AndroidImage.Partition.allCases.filter {
+                AndroidImage.Partition.required.contains($0)
+                    || FileManager.default.fileExists(atPath: images.appending(path: $0.fileName).path)
+            })
     }
 
     // This machine's own disk anew.
@@ -53,7 +62,7 @@ struct MachineFolder {
     // As an update does: the image's partitions anew, beside this machine's own and the person's data.
     func replaceSystem(images: URL) throws {
         try FileManager.default.removeItem(at: system)
-        try AndroidDisks.writeSystem(images: images, to: system)
+        try AndroidDisks.writeSystem(Self.partitions(in: images), images: images, to: system)
         printSizes()
     }
 

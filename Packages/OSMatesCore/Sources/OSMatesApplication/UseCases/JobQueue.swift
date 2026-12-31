@@ -305,9 +305,15 @@ public actor JobQueue {
             return .clipboard(try await copyClipboardFiles(transfer, progress: progress))
         case .installApp(let name, let files):
             let machine = try await running(name)
-            return .installedApp(
-                try await AppInstall(service: service, host: host, note: silenceNote(of: id, machine: machine.name))
-                    .install(files, in: machine, progress: progress))
+            guard try await service.info(of: machine.id.description).configuration?.operatingSystem == .android else {
+                throw ServiceError.invalidGuestRequest("\(machine.name) does not run Android.")
+            }
+            let note = silenceNote(of: id, machine: machine.name)
+            try await service.waitForGuest(machine.id, rule: .exec, note: note)
+            let install = AppInstall(host: host) { [service] request in
+                try await service.startFollowing(request, in: machine.id, machine: machine.name, note: note)
+            }
+            return .installedApp(try await install.install(files, in: machine.name, progress: progress))
         case .compactDisk(let machine):
             let message: HostText = "Compacting the disk of \(host: machine)"
             await progress(JobProgress(fraction: 0, message: message))

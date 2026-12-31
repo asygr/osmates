@@ -9,6 +9,7 @@ import AppKit
     func restartMachine(_ sender: Any?)
     func takeSnapshot(_ sender: Any?)
     func toggleKeyboardCapture(_ sender: Any?)
+    func sendKeys(_ sender: Any?)
     func takeControl(_ sender: Any?)
     func resumeAgent(_ sender: Any?)
     func endAgentSession(_ sender: Any?)

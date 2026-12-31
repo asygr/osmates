@@ -98,6 +98,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     // Off in a trial, which brings its own board and settings.
     private let writesAndroidSettings: Bool
     private var androidServices: AndroidServices?
+    private var androidScreen: AndroidScreen?
     private var entropy: VirtioEntropy?
     // Takes back the memory a Linux guest no longer uses (ADR-0294).
     private var balloon: VirtioBalloon?
@@ -558,13 +559,15 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             framebuffer = gpu.framebuffer
             functions[slot] = gpu
         } else if let display, let size = spec.display, let slot = slots.gpu(of: spec) {
+            let screen = spec.guestSystem == .android ? makeAndroidScreen() : nil
             let gpu = VirtioGPU(
                 memory: ram, width: size.width, height: size.height, scale: size.scale, system: spec.guestSystem,
                 highDynamicRange: spec.highDynamicRange == true, scanouts: displays.count,
                 ports: spec.hasDisplayPorts, connected: connectedDisplays.count,
                 blobs: spec.guestSystem == .android,
-                presented: { [weak self] scanout, width, height, isDrawn in
-                    self?.displays[scanout].gpuPresented(width: width, height: height, isDrawn: isDrawn)
+                presented: { [weak self, screen] scanout, width, height, isDrawn in
+                    let shown = (screen?.turn ?? .none).turned((width, height))
+                    self?.displays[scanout].gpuPresented(width: shown.width, height: shown.height, isDrawn: isDrawn)
                 },
                 changed: { [weak self] scanout in self?.displays[scanout].changed() },
                 cursorChanged: { [cursorShapes] scanout, shape in
@@ -573,7 +576,9 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
                 }, powerManaged: virtioPowerManaged, interruptLine: interruptLine(forSlot: slot),
                 sendMessage: sendMessage)
             // Only the first display's size is the machine's (ADR-0044, ADR-0188).
-            display.attach(gpu) { [weak self] width, height in self?.displayShows(width: width, height: height) }
+            display.attach(screen.map { TurnedDisplay(gpu, screen: $0) } ?? gpu) { [weak self] width, height in
+                self?.displayShows(width: width, height: height)
+            }
             for (index, other) in displays.enumerated().dropFirst() {
                 other.attach(gpu.display(index))
             }
@@ -678,12 +683,28 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
 
     private func consolePorts(of board: AndroidBoard, lock: AndroidOemLock.Settings) -> [VirtioConsole.Output] {
         let services = AndroidServices(
-            lock: lock, location: board.location,
+            lock: lock, location: spec.location, screen: makeAndroidScreen(),
             reply: { [weak self] port, bytes in self?.virtioConsole?.receive(bytes, onPort: port.rawValue) },
             report: { [weak self] port, bytes in self?.virtioConsole?.offer(bytes, onPort: port.rawValue) })
         androidServices = services
         let ignored: VirtioConsole.Output = { _ in }
         return AndroidConsole.allCases.map { services.output(of: $0) ?? board.outputs[$0] ?? ignored }
+    }
+
+    // One for the display and the console, whichever is made first.
+    private func makeAndroidScreen() -> AndroidScreen {
+        if let androidScreen { return androidScreen }
+        let made = AndroidScreen(
+            panel: { [weak self] in
+                guard let self else { return nil }
+                return (gpu as? VirtioGPU)?.size ?? specSize
+            },
+            turned: { [weak self] turn in
+                self?.touch?.turn(to: turn)
+                self?.display?.turned()
+            })
+        androidScreen = made
+        return made
     }
 
     // Without them the guest is told of no cache, as before ADR-0076.
@@ -1068,7 +1089,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             resumeDevices()
             gate.releaseSnapshot()
             for display in displays {
-                display.announceRestoredScanout()
+                display.announceScanout()
             }
             sound.announce()
             followCameraSetting()
@@ -1209,7 +1230,10 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             try display.restore(state)
         }
         let notifies = try saved.generation.map { try generationCounter?.restore($0) ?? false } ?? false
-        if let state = saved.android { androidServices?.restore(state) }
+        if let state = saved.android {
+            androidServices?.restore(state)
+            touch?.turn(to: state.turn)
+        }
         input.releaseAfterRestore()
         followTheBattery()
         return notifies
@@ -1360,16 +1384,20 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
 
     // The frame is compared in the read whose size scales the points: the frame's display's, the first point's.
     public func perform(_ actions: [InputAction], shown frame: FrameID?) async throws {
+        let turns = touch?.turns
         let map = try checkFrame(of: actions, frame)
-        if let touch { return try await touch.perform(actions, sizes: map.sizes) }
+        if let touch { return try await touch.perform(actions, sizes: map.sizes, turns: turns) }
         try await input.perform(actions, map: map)
     }
 
     // In the read whose size scales the points, as the window's; each press, move and scroll's report inside the gate.
     public func performViewInput(_ actions: [InputAction], shown frame: FrameID?, deadline: InputDeadline) async throws
     {
+        let turns = touch?.turns
         let map = try checkFrame(of: actions, frame)
-        if let touch { return try await touch.perform(actions, sizes: map.sizes, deadline: deadline) }
+        if let touch {
+            return try await touch.perform(actions, sizes: map.sizes, turns: turns, deadline: deadline)
+        }
         try await input.perform(actions, map: map, deadline: deadline)
     }
 
@@ -1810,8 +1838,15 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     }
 
     // Where an Android machine says it is (ADR-0296).
-    func setLocation(_ place: AndroidLocation?) {
-        androidServices?.set(place)
+    public func setLocation(_ location: MachineLocation?) async throws {
+        guard let androidServices else { throw LocationError.notOnThisMachine }
+        androidServices.set(location)
+    }
+
+    public func confirmScreenTurn(_ read: @Sendable () async throws -> ScreenTurn) async throws {
+        guard let androidScreen else { return }
+        let told = androidScreen.told
+        androidScreen.take(try await read(), askedAt: told)
     }
 
     // MARK: - Security key (ADR-0199)

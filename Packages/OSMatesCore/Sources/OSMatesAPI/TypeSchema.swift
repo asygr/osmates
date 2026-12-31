@@ -34,7 +34,7 @@ public final class TypeSchema {
         self.offersAndroid = offersAndroid
     }
 
-    private static let onlyAndroidHas: Set = ["install-app", "installedApp", "cameraDevice"]
+    private static let onlyAndroidHas: Set = ["install-app", "installedApp", "cameraDevice", "guestLocation"]
 
     // An enum's value, a case or a property that only an Android machine has is in no schema while OSMates doesn't
     // offer Android.

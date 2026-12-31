@@ -81,6 +81,22 @@ extension VirtualMachineSupervisorTests {
         #expect(assignment.startsFromDisc && assignment.spec.discDrives == [DiscDrive(disc: Self.disc)])
     }
 
+    // Android boots from its system disk and formats an empty data disk itself (ADR-0299).
+    @Test func androidStartsWithAnEmptyDataDisk() async throws {
+        let supervisor = makeSupervisor()
+        var machine = try await libraryMachine(supervisor)
+        machine.operatingSystem = .android
+        machine.display = .androidPhone
+        machine.processor = .standard
+        machine.clipboard = .off
+        try await store.update(machine)
+        await store.setDiskUsage(DiskUsage(size: 32 << 30, allocated: 0), of: machine.id)
+
+        _ = try await supervisor.startMachine(named: "dev")
+        let assignment = try await supervisor.checkIn(machine.id, worker: 7, control: control)
+        #expect(!assignment.startsFromDisc && assignment.spec.discDrives == nil)
+    }
+
     @Test func aMachineWithAWrittenDiskStartsWithoutItsDisc() async throws {
         let supervisor = makeSupervisor()
         let machine = try await libraryMachine(supervisor)
