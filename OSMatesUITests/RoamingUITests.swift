@@ -53,6 +53,7 @@ final class RoamingUITests: UITestCase {
         XCTAssertFalse(add.isEnabled, "a name with a space and a !")
 
         let name = sheet.textFields["roaming.addStore.name"]
+        UITestSupport.reveal(name, in: sheet)
         name.click()
         name.typeKey("a", modifierFlags: .command)
         name.typeText("ui-store")

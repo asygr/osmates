@@ -127,6 +127,15 @@ enum UITestSupport {
         (element.value as? String).flatMap { $0.isEmpty ? nil : $0 } ?? element.label
     }
 
+    // A notice's texts, each its own element so that VoiceOver reads them.
+    @MainActor
+    static func words(in element: XCUIElement) -> String {
+        guard element.exists else { return "" }
+        let own = text(of: element)
+        return own.isEmpty
+            ? element.staticTexts.allElementsBoundByIndex.map(text(of:)).joined(separator: " ") : own
+    }
+
     // Only a static text's value is compared: a predicate's string operator throws on a switch's number.
     static func texts(_ comparison: String, _ words: String) -> NSPredicate {
         NSPredicate(
@@ -193,8 +202,13 @@ enum UITestSupport {
     static func disclose(in container: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         let triangle = container.disclosureTriangles.firstMatch
         XCTAssertTrue(triangle.waitForExistence(timeout: 10), "the disclosure", file: file, line: line)
-        // Its frame holds the label too, which opens nothing.
-        triangle.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 6, dy: 0)).click()
+        // Its frame starts where the form's column does and holds the label too, neither of which opens it.
+        let edge = triangle.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+        for offset in stride(from: 6, through: 30, by: 6) {
+            edge.withOffset(CGVector(dx: offset, dy: 0)).click()
+            if waitUntil(timeout: 1, { triangle.value as? Int == 1 }) { return }
+        }
+        XCTFail("the disclosure opens", file: file, line: line)
     }
 
     // XCTest probes hundreds of points around a control out of view, a minute each (ADR-0047 point 16).
@@ -479,6 +493,12 @@ enum UITestSupport {
         }
     }
 
+    // The app the test launched last: an installed copy may run beside it.
+    static func process() -> NSRunningApplication? {
+        NSRunningApplication.runningApplications(withBundleIdentifier: "com.osmates.OSMates")
+            .max { ($0.launchDate ?? .distantPast) < ($1.launchDate ?? .distantPast) }
+    }
+
     // The window list goes from front to back; a menu or a status item is on a layer above windows.
     static func frontWindow(of process: pid_t) -> CGRect? {
         let windows =
@@ -655,6 +675,17 @@ enum UITestSupport {
         return .success
     }
 
+    private static func moveFrontWindow(of process: pid_t, to origin: CGPoint) -> AXError {
+        var value: CFTypeRef?
+        let read = AXUIElementCopyAttributeValue(
+            AXUIElementCreateApplication(process), kAXMainWindowAttribute as CFString, &value)
+        guard read == .success, let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return read }
+        var point = origin
+        guard let position = AXValueCreate(.cgPoint, &point) else { return .failure }
+        return AXUIElementSetAttributeValue(
+            unsafeDowncast(value, to: AXUIElement.self), kAXPositionAttribute as CFString, position)
+    }
+
     // The worker's lines for each time it became active before the person came to its window, which name the app in
     // use before it (ADR-0074).
     static func activationsWithoutThePerson(of machine: String) -> [String] {
@@ -713,13 +744,44 @@ enum UITestSupport {
         let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
         let icon = finder.windows.firstMatch.descendants(matching: .any)[file.lastPathComponent].firstMatch
         XCTAssertTrue(icon.waitForExistence(timeout: 10), "\(file.lastPathComponent) in Finder")
+        // Finder may open it over the drop point.
+        if let process = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first,
+            let screen = NSScreen.main
+        {
+            let width = finder.windows.firstMatch.frame.width
+            XCTAssertEqual(
+                moveFrontWindow(
+                    of: process.processIdentifier, to: CGPoint(x: screen.frame.maxX - width, y: 40)), .success)
+        }
         return icon
+    }
+
+    // Once a test deletes the folder, Finder's window goes to the temporary folder above it, where Finder's memory grew
+    // to 405 GB. Other Finder windows stay.
+    private static func closeFinderWindow(showing folder: URL) {
+        guard
+            let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+        else { return }
+        var value: CFTypeRef?
+        AXUIElementCopyAttributeValue(
+            AXUIElementCreateApplication(finder.processIdentifier), kAXWindowsAttribute as CFString, &value)
+        for window in value as? [AXUIElement] ?? [] {
+            var title: CFTypeRef?
+            var button: CFTypeRef?
+            AXUIElementCopyAttributeValue(window, kAXTitleAttribute as CFString, &title)
+            guard title as? String == folder.lastPathComponent,
+                AXUIElementCopyAttributeValue(window, kAXCloseButtonAttribute as CFString, &button) == .success,
+                let button, CFGetTypeID(button) == AXUIElementGetTypeID()
+            else { continue }
+            AXUIElementPerformAction(unsafeDowncast(button, to: AXUIElement.self), kAXPressAction as CFString)
+        }
     }
 
     // A window over the icon or the drop point fails the test by name instead of taking the drag.
     @MainActor
     static func drag(_ file: URL, to target: XCUIElement, inTheApp: Bool = true) throws {
         let icon = try finderIcon(of: file)
+        defer { closeFinderWindow(showing: file.deletingLastPathComponent()) }
         let end = CGPoint(x: target.frame.midX, y: target.frame.midY)
         expectOnTop("com.apple.finder", at: CGPoint(x: icon.frame.midX, y: icon.frame.midY))
         if inTheApp {
@@ -733,6 +795,7 @@ enum UITestSupport {
     @MainActor
     static func drag(_ file: URL, to target: XCUICoordinate) throws {
         let icon = try finderIcon(of: file)
+        defer { closeFinderWindow(showing: file.deletingLastPathComponent()) }
         expectOnTop("com.apple.finder", at: CGPoint(x: icon.frame.midX, y: icon.frame.midY))
         expectOnTop("com.osmates.OSMates", at: target.screenPoint)
         dragging(file, from: icon.frame, to: target.screenPoint, inTheApp: true) {

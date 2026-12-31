@@ -21,7 +21,12 @@ final class OnboardingUITests: UITestCase {
         restoresDefault(UITestSupport.appDomain, WelcomeRecord.goalKey)
         // A registration records the same build again; a test that ended before it leaves the build make uitest wrote.
         restoresDefault(UITestSupport.appDomain, "RegisteredDaemonBuild")
-        let app = await MainActor.run { XCUIApplication() }
+        // A library window macOS restores opens instead of the welcome.
+        let app = await MainActor.run {
+            let app = XCUIApplication()
+            app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"]
+            return app
+        }
         self.app = app
         // Last in, first out: the build registering records is put back by the blocks above.
         addTeardownBlock {

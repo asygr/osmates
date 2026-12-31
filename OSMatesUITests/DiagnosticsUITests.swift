@@ -192,7 +192,12 @@ final class DiagnosticsUITests: UITestCase {
         let commandLineRequest = try XCTUnwrap(try Self.manifest(fromCommandLine)["request"] as? [String: Any])
         XCTAssertEqual(appRequest["parts"] as? [String], commandLineRequest["parts"] as? [String])
         let versions = try XCTUnwrap(fromApp.text("versions.json"))
-        XCTAssertEqual(versions, try XCTUnwrap(fromCommandLine.text("versions.json")))
+        // UITestSupport.launch gives the app a locale of its own.
+        let withoutLocale = { (text: String) in
+            text.split(separator: "\n").filter { !$0.contains("\"locale\"") }
+        }
+        XCTAssertEqual(
+            withoutLocale(versions), withoutLocale(try XCTUnwrap(fromCommandLine.text("versions.json"))))
         let system = ProcessInfo.processInfo.operatingSystemVersion
         XCTAssertTrue(versions.contains(#""macOS" : "\#(system.majorVersion).\#(system.minorVersion)"#), versions)
         // Reports are named in this Mac's zone; the fixtures' stamps are UTC+7.

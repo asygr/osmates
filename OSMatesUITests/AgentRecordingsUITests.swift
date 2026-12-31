@@ -74,10 +74,11 @@ final class AgentRecordingsUITests: UITestCase {
         }
         let next = app.buttons["agents.recording.next"]
         let slider = app.sliders["agents.recording.slider"]
-        let before = slider.value as? String
+        let step = { slider.value.map { "\($0)" } }
+        let before = step()
         next.click()
         XCTAssertTrue(
-            UITestSupport.waitUntil(timeout: 5) { slider.value as? String != before }, "the slider follows the step")
+            UITestSupport.waitUntil(timeout: 5) { step() != before }, "the slider follows the step")
         app.buttons["agents.recording.previous"].click()
         app.buttons["agents.recording.info"].click()
         let header = app.descendants(matching: .any)["agents.recording.header"].firstMatch

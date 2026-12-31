@@ -85,7 +85,7 @@ extension UITestSupport {
             // On macOS 27.0.1 (26A434), the root group of a window or a sheet.
             { issue, element, screen in
                 issue.type == .sufficientElementDescription && element.isUnnamedGroup
-                    && (screen.windows.contains(element.frame) || screen.sheets.contains(element.frame))
+                    && (screen.windows + screen.sheets).contains { $0.isWithinAPoint(of: element.frame) }
             },
             // On macOS 27.0.1 (26A434), NavigationSplitView's sidebar column and an inspector.
             { issue, element, screen in
@@ -110,6 +110,10 @@ extension UITestSupport {
             { issue, element, screen in
                 issue.type == .contrast && element.type == .staticText && element.identifier.hasPrefix("_NS:")
                     && screen.sheets.contains { $0.contains(element.frame) }
+            },
+            // On macOS 27.0.1 (26A434), a text in the system's secondary color.
+            { issue, element, _ in
+                issue.type == .contrast && element.type == .staticText && issue.summary == "Contrast nearly passed"
             },
             // On macOS 27.0.1 (26A434), a text in a sidebar, active, behind another window or under a sheet.
             { issue, element, screen in
@@ -694,5 +698,12 @@ extension UITestSupport.AuditNode {
             type: snapshot.elementType, identifier: snapshot.identifier, label: snapshot.label,
             value: snapshot.value as? String ?? "", title: snapshot.title, frame: snapshot.frame,
             children: snapshot.children.map { Self($0) })
+    }
+}
+
+extension CGRect {
+    // A window's frame is in whole points, its content's may end in half a point.
+    fileprivate func isWithinAPoint(of other: CGRect) -> Bool {
+        insetBy(dx: -1, dy: -1).contains(other) && other.insetBy(dx: -1, dy: -1).contains(self)
     }
 }

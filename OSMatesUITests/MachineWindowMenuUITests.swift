@@ -10,8 +10,9 @@ final class VirtualizationMenuUITests: TestGuestWindowUITestCase {
             machineMenuTitles(),
             [
                 "Pause", "Suspend", "Shut Down", "Restart", "Force Stop…", "Take Snapshot…", "Show Snapshots",
-                "Machine Settings…", "Show in Library", "Show Agent Activity", "Show Recordings", "Take Control",
-                "Resume Agent", "End Agent Session", "Undo Agent Session…",
+                "Keep This Machine", "Machine Settings…", "Isolate…", "Show in Library", "Show Console",
+                "Show Agent Activity", "Show Recordings", "Ask Your Agent", "Take Control", "Resume Agent",
+                "End Agent Session", "Undo Agent Session…",
             ])
         _ = openMachineMenu()
         for title in ["Pause", "Shut Down", "Force Stop…", "Show in Library", "Show Agent Activity", "Show Recordings"]
@@ -62,9 +63,10 @@ final class VirtualizationMenuUITests: TestGuestWindowUITestCase {
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { self.status?.state == .running })
     }
 
+    // The spec names no system, so the machine has no clipboard to share.
     func testTheIOMenuHoldsTheWindowsInput() {
         let menu = openIOMenu()
-        for title in ["Capture Keyboard", "Send Keys", "Keyboard Shortcuts", "Clipboard", "Disc", "Network Access"] {
+        for title in ["Capture Keyboard", "Send Keys", "Keyboard Shortcuts", "Disc", "Network Access"] {
             XCTAssertTrue(menu.menuItems[title].exists, "I/O > \(title)")
         }
         XCTAssertFalse(worker.menuBars.menuBarItems["Machine"].menuItems["Send Keys"].exists)

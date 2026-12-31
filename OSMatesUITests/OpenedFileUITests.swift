@@ -149,6 +149,8 @@ final class OpenedFileUITests: UITestCase {
         restoresDefault(UITestSupport.appDomain, WelcomeRecord.finishedKey)
         UITestSupport.SavedDefault.remove(domain: UITestSupport.appDomain, key: WelcomeRecord.finishedKey)
         app = XCUIApplication()
+        // A library window macOS restores opens instead of the welcome.
+        app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"]
         app.launch()
         let welcome = element("welcome.window")
         XCTAssertTrue(welcome.waitForExistence(timeout: 30))
@@ -162,8 +164,8 @@ final class OpenedFileUITests: UITestCase {
         let line = element("creator.openedFile")
         XCTAssertTrue(line.waitForExistence(timeout: 10))
         XCTAssertTrue(
-            UITestSupport.text(of: line).hasPrefix("notes.txt is neither an ISO image nor an IPSW file"),
-            UITestSupport.text(of: line))
+            UITestSupport.words(in: line).hasPrefix("notes.txt is neither an ISO image nor an IPSW file"),
+            UITestSupport.words(in: line))
         element("creator.cancel").click()
         XCTAssertTrue(line.waitForNonExistence(timeout: 10), "the creator of notes.txt goes")
         XCTAssertTrue(welcome.exists, "the welcome stays")
@@ -247,7 +249,8 @@ final class OpenedFileUITests: UITestCase {
         try UITestSupport.drag(try notes(), to: element("creation.interruption"))
         let dropped = element("creation.droppedFile")
         XCTAssertTrue(dropped.waitForExistence(timeout: 5))
-        XCTAssertTrue(UITestSupport.text(of: dropped).contains("is not an IPSW file"), UITestSupport.text(of: dropped))
+        XCTAssertTrue(
+            UITestSupport.words(in: dropped).contains("is not an IPSW file"), UITestSupport.words(in: dropped))
         XCTAssertEqual(try resumes(of: machine), [], "another kind resumes nothing")
 
         // The drop resumes the creation, which copies the file again and refuses it again.
@@ -311,15 +314,15 @@ final class OpenedFileUITests: UITestCase {
         XCTAssertTrue(line.waitForExistence(timeout: 10))
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) {
-                UITestSupport.text(of: line).contains("holds no Windows Setup, and a Linux machine would not start")
-            }, UITestSupport.text(of: line))
+                UITestSupport.words(in: line).contains("holds no Windows Setup, and a Linux machine would not start")
+            }, UITestSupport.words(in: line))
         XCTAssertFalse(element("creator.name").exists, "no system is chosen")
 
         try UITestSupport.open(notes())
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 5) {
-                UITestSupport.text(of: line).hasPrefix("notes.txt is neither an ISO image nor an IPSW file")
-            }, UITestSupport.text(of: line))
+                UITestSupport.words(in: line).hasPrefix("notes.txt is neither an ISO image nor an IPSW file")
+            }, UITestSupport.words(in: line))
         try UITestSupport.audit(app)
         XCTAssertEqual(try creations(), before.0)
         XCTAssertEqual(stagedBundles(), before.1)

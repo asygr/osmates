@@ -71,9 +71,7 @@ final class AppLinkUITests: UITestCase {
         let machine = try machine()
         app.launch()
         let library = UITestSupport.library(of: app)
-        let process = try XCTUnwrap(
-            NSRunningApplication.runningApplications(withBundleIdentifier: "com.osmates.OSMates").first?
-                .processIdentifier)
+        let process = try XCTUnwrap(UITestSupport.process()).processIdentifier
         app.typeKey(",", modifierFlags: .command)
         XCTAssertTrue(SettingsUITestSupport.sidebar(of: app).waitForExistence(timeout: 10))
         let settings = SettingsUITestSupport.window(of: app)
@@ -97,9 +95,7 @@ final class AppLinkUITests: UITestCase {
         app.open(try link(machine, "settings?pane=hardware"))
         let window = UITestSupport.machineSettingsWindow(in: app)
         XCTAssertTrue(window.waitForExistence(timeout: 30))
-        let process = try XCTUnwrap(
-            NSRunningApplication.runningApplications(withBundleIdentifier: "com.osmates.OSMates").first?
-                .processIdentifier)
+        let process = try XCTUnwrap(UITestSupport.process()).processIdentifier
         app.typeKey(",", modifierFlags: .command)
         XCTAssertTrue(SettingsUITestSupport.sidebar(of: app).waitForExistence(timeout: 10))
         let network = window.popUpButtons["settings.network"]

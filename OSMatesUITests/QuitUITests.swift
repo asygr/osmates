@@ -479,12 +479,10 @@ final class QuitSettingsUITests: UITestCase {
         let picker = openGeneral()
         XCTAssertEqual(picker.value as? String, "Ask")
 
-        picker.click()
-        app.menuItems["Suspend"].click()
+        UITestSupport.choose("Suspend", in: picker)
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { QuitChoiceDefaults.read() == "suspend" })
 
-        picker.click()
-        app.menuItems["Ask"].click()
+        UITestSupport.choose("Ask", in: picker)
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { QuitChoiceDefaults.read() == "ask" })
     }
 
