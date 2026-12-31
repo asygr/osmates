@@ -3,7 +3,7 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// Page 1: what the person came for, as three extra-large toggle tiles that VoiceOver reads as one radio group
+// Page 1: what the person came for, as three extra-large toggle tiles that VoiceOver reads as one group
 // (visual-design §7, ADR-0236 point 4).
 struct WelcomeStartPage: View {
     let journey: WelcomeJourney
@@ -71,6 +71,9 @@ struct WelcomeGoalTiles: View {
                     }
                 }
                 .focused($focused, equals: goal)
+                .accessibilityLabel(Text(verbatim: WelcomeWords.title(of: goal)))
+                .accessibilityHint(Text(verbatim: WelcomeWords.detail(of: goal)))
+                .accessibilityIdentifier("welcome.goal.\(goal.rawValue)")
             }
         }
         .toggleStyle(.button)
@@ -86,19 +89,8 @@ struct WelcomeGoalTiles: View {
             focused = goals[next]
             return .handled
         }
-        .accessibilityRepresentation {
-            Picker(selection: $journey.goal) {
-                ForEach(WelcomeGoal.allCases, id: \.self) { goal in
-                    Text(verbatim: WelcomeWords.title(of: goal))
-                        .tag(goal)
-                        .accessibilityHint(Text(verbatim: WelcomeWords.detail(of: goal)))
-                        .accessibilityIdentifier("welcome.goal.\(goal.rawValue)")
-                }
-            } label: {
-                Text(verbatim: WelcomeWords.goalQuestion)
-            }
-            .pickerStyle(.radioGroup)
-        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(verbatim: WelcomeWords.goalQuestion))
     }
 
     // The same width for each tile's symbol, so the three titles line up.

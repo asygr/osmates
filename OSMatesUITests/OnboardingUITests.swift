@@ -288,7 +288,10 @@ final class OnboardingUITests: UITestCase {
     @MainActor
     func testGetStartedOpensTheFirstMachine() throws {
         try UITestSupport.run(Self.defaults, ["write", "com.osmates.OSMates", WelcomeRecord.goalKey, "agents"])
-        app.launchArguments += ["-\(WelcomeRecord.finishedKey)", "YES", "-TestEmptyLibrary", "YES"]
+        app.launchArguments += [
+            "-\(WelcomeRecord.finishedKey)", "YES", "-TestEmptyLibrary", "YES", "-\(LibraryNavigation.selectionKey)",
+            "",
+        ]
         app.launch()
         let getStarted = element("library.getStarted")
         XCTAssertTrue(getStarted.waitForExistence(timeout: 30))
