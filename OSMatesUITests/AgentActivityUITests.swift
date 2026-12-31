@@ -503,6 +503,8 @@ final class AgentActivityUITests: UITestCase {
         let window = UITestSupport.openAgents(app, section: "activity")
         _ = table()
         UITestSupport.choose("Last Hour", in: UITestSupport.activityRange(in: window))
+        // The audit below asks after every row behind the sheet, 14 minutes of the last hour's.
+        UITestSupport.choose(name, in: UITestSupport.activityMachine(in: window))
         let verify = window.buttons["agents.activity.verify"]
         XCTAssertTrue(verify.waitForExistence(timeout: 10))
         verify.click()
