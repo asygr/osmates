@@ -679,11 +679,11 @@ public enum ImportDetail: String, Codable, Hashable, Sendable {
     case seSparse, vmfsSparse, rawDeviceMap, noAccessExtent, customDevice, vmdkVersion, vmdkCompression
     case splitStorage, paddedImage, vhd, vhdx, vdi, xz, gzip
     case qcow2Version, qcow2BackingFile, qcow2ExternalDataFile, qcow2Zstd, qcow2Features
-    case layeredImage, kernelBoot, asifAlone
+    case layeredImage, kernelBoot, asifAlone, sectorSize
     // Malformed.
     case vmdkDescriptor, vmdkHeader, grainTable, compressedGrain, extentSizes, chain, expandingHeader, bat
     case diskDescriptor, vmxFile, settingsPlist, partitionTable, qcow2Image, diskSize, survey
-    case macPlatform, auxiliaryStorage
+    case macPlatform, auxiliaryStorage, unreadable
 
     public var words: String { words(in: .english) }
 
@@ -711,6 +711,7 @@ public enum ImportDetail: String, Codable, Hashable, Sendable {
         case .layeredImage: words("A disk with snapshot layers beside it, which hold its current state")
         case .kernelBoot: words("A machine its app starts from a kernel file")
         case .asifAlone: words("An ASIF disk without the settings that say which system it holds")
+        case .sectorSize: words("A disk with 4096-byte sectors")
         case .vmdkDescriptor: words("a VMDK descriptor does not read as one")
         case .vmdkHeader: words("a sparse VMDK extent's header does not read as one")
         case .grainTable: words("a VMDK grain table lies outside its file")
@@ -728,6 +729,7 @@ public enum ImportDetail: String, Codable, Hashable, Sendable {
         case .survey: words("the import read it into something OSMates does not take")
         case .macPlatform: words("its hardware model or machine identifier does not read as one")
         case .auxiliaryStorage: words("its auxiliary storage is not a file of 1 to 256 MiB")
+        case .unreadable: words("the drive that holds it returned an error")
         }
     }
 
@@ -742,6 +744,7 @@ public enum ImportDetail: String, Codable, Hashable, Sendable {
             Choose the machine's whole folder if it has a config.plist. Otherwise, convert the disk with \
             diskutil image create from --format RAW <file> disk.img, then import disk.img.
             """
+        case .sectorSize: "Install the system on a disk with 512-byte sectors in its app, then import that machine."
         default: "Convert it with qemu-img convert -O raw <file> disk.raw, or to VMDK or qcow2 in its app."
         }
     }

@@ -8687,6 +8687,16 @@
         }
       }
     },
+    "A disk with 4096-byte sectors" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ổ đĩa dùng sector 4096 byte"
+          }
+        }
+      }
+    },
     "A FIDO2 security key for passkeys in Windows and Linux. Each time a site uses it, OSMates asks you on this Mac, with Touch ID or your password." : {
       "localizations" : {
         "vi" : {
@@ -21780,6 +21790,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cài đặt phiên bản arm64 của bản phân phối này trong một máy ảo mới."
+          }
+        }
+      }
+    },
+    "Install the system on a disk with 512-byte sectors in its app, then import that machine." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy cài hệ điều hành trên ổ đĩa dùng sector 512 byte trong ứng dụng cũ rồi nhập máy ảo đó."
           }
         }
       }
@@ -40456,6 +40476,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Các máy Mac của tài khoản"
+          }
+        }
+      }
+    },
+    "the drive that holds it returned an error" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ổ chứa máy ảo báo lỗi"
           }
         }
       }

@@ -43,7 +43,8 @@ import Testing
             .nothingStarts(file: nil), .nothingStarts(file: "d.img"), .x86System(.windows), .x86System(.linux),
             .linuxBootEntryOnly, .macOSFilesMissing, .hardwareModelUnsupported, .unsupported(.seSparse),
             .unsupported(.layeredImage), .unsupported(.kernelBoot), .unsupported(.asifAlone), .malformed(.grainTable),
-            .malformed(.macPlatform), .malformed(.auxiliaryStorage), .tooLarge(4 << 40),
+            .malformed(.macPlatform), .malformed(.auxiliaryStorage), .malformed(.unreadable), .unsupported(.sectorSize),
+            .tooLarge(4 << 40),
             .changedWhileRead(file: "d.vmdk"), .librarySource, .identityInUse(machine: "win11"), .systemUUIDUnknown,
             .tooManyFiles(2000), .otherMachine,
         ]
@@ -67,6 +68,7 @@ import Testing
         #expect(suggestion(.kernelBoot).contains("UEFI"))
         #expect(suggestion(.asifAlone).contains("diskutil image create from --format RAW <file> disk.img"))
         #expect(suggestion(.vhdx).contains("qemu-img convert"))
+        #expect(suggestion(.sectorSize).contains("512-byte sectors"))
         #expect(ImportProblem.x86System(.linux).explanation.description.contains("BOOTX64.EFI"))
         #expect(ImportProblem.linuxBootEntryOnly.explanation.description.contains("--force-extra-removable"))
     }
