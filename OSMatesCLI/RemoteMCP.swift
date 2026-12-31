@@ -21,7 +21,8 @@ enum RemoteMCP {
         let isDone: Bool
         do throws(MacFailure) {
             isDone = try await lines.run(input: StandardInputLines().lines) { line in
-                FileHandle.standardOutput.write(line + Data("\n".utf8))
+                // An agent that quit reads no more; the end of its input then ends this.
+                try? FileHandle.standardOutput.write(contentsOf: line + Data("\n".utf8))
             }
         } catch {
             throw ServiceError.remoteUnavailable(error.reason(mac))

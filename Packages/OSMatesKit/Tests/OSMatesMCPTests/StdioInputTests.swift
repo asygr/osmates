@@ -31,6 +31,21 @@ import Testing
         try await withDeadline(.seconds(10)) { await input.next() }
     }
 
+    // FileHandle.write(_:) raises an Objective-C exception there, which ends the process.
+    @Test func aClientThatQuitGetsNoMoreAnswers() async throws {
+        let pipe = Pipe()
+        #expect(fcntl(pipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1) == 0)
+        let output = StdioTransport.Output(handle: pipe.fileHandleForWriting)
+
+        await output.write(["id": 1])
+        #expect(await !output.isGone)
+        try pipe.fileHandleForReading.close()
+        await output.write(["id": 2])
+        await output.write(["id": 3])
+
+        #expect(await output.isGone)
+    }
+
     @Test func aRegularFileEndsAfterItsLastLine() async throws {
         let file = try Self.file(Data("first\nsecond\n\nlast".utf8))
         defer { try? FileManager.default.removeItem(at: file) }

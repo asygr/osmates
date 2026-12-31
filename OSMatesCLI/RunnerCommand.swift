@@ -204,7 +204,8 @@ extension RunnerCommand {
                 try await GitLab.stage(environment) {
                     let config = try await GitLab.executor().config(
                         source: from, shell: shell?.shell, environment: environment)
-                    FileHandle.standardOutput.write(try JSONEncoder.sorted().encode(config) + Data("\n".utf8))
+                    try FileHandle.standardOutput.write(
+                        contentsOf: JSONEncoder.sorted().encode(config) + Data("\n".utf8))
                 }
             }
         }
@@ -263,7 +264,9 @@ extension RunnerCommand {
                 let running = Task {
                     await GitLab.executor().run(script: contents, stage: stage, environment: environment) {
                         stream, data in
-                        (stream == .standardError ? FileHandle.standardError : FileHandle.standardOutput).write(data)
+                        let output: FileHandle = stream == .standardError ? .standardError : .standardOutput
+                        // The runner ends a job it no longer reads with a signal.
+                        try? output.write(contentsOf: data)
                     }
                 }
                 let signal = SignalNumber()

@@ -63,7 +63,7 @@ extension VirtualMachineCommand {
                     try png.write(to: URL(filePath: VirtualMachineCommand.Copy.absolute(image)))
                     print("Saved the \(content.image?.width ?? 0) x \(content.image?.height ?? 0) image to \(image).")
                 } else {
-                    FileHandle.standardOutput.write(Data((content.text ?? "").utf8))
+                    try FileHandle.standardOutput.write(contentsOf: Data((content.text ?? "").utf8))
                 }
             }
         }

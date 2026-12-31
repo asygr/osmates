@@ -70,7 +70,7 @@ extension VirtualMachineCommand {
                 let service = makeService()
                 if let listing = try? await service.usbDevices(of: machine) {
                     for warning in VirtualMachineToolbox.warnings(attaching: selector, in: listing) {
-                        FileHandle.standardError.write(Data("Warning: \(warning)\n".utf8))
+                        printError("Warning: \(warning)")
                     }
                 }
                 let change = try await service.attachUSB(selector, to: machine)

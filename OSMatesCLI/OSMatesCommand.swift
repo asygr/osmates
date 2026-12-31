@@ -137,7 +137,7 @@ func onFirstSignal(of signals: [Int32], _ action: @escaping @Sendable (Int32) ->
 
 // Written at once: print buffers until exit when the output is not a terminal.
 func printNow(_ message: String, to handle: FileHandle = .standardOutput) {
-    handle.write(Data((message + "\n").utf8))
+    try? handle.write(contentsOf: Data((message + "\n").utf8))
 }
 
 func printError(_ message: String) {
@@ -235,7 +235,7 @@ private func copy(
     while true {
         let chunk = try await service.jobOutput(
             job, stream: stream, at: offset, length: GuestProcessLimits.maximumChunk, waiting: .seconds(30))
-        handle.write(chunk.data)
+        try handle.write(contentsOf: chunk.data)
         offset += UInt64(chunk.data.count)
         if chunk.isEnd { return }
     }

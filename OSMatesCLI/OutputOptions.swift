@@ -10,15 +10,15 @@ struct JSONOutput<Output: Codable, Alternative: Codable>: ParsableArguments {
     var json = false
 
     func printJSON(_ value: Output) throws {
-        FileHandle.standardOutput.write(try CommandLineJSON.document(value) + Data("\n".utf8))
+        try FileHandle.standardOutput.write(contentsOf: CommandLineJSON.document(value) + Data("\n".utf8))
     }
 
     func printLine(_ value: Output) throws {
-        FileHandle.standardOutput.write(try CommandLineJSON.line(value) + Data("\n".utf8))
+        try FileHandle.standardOutput.write(contentsOf: CommandLineJSON.line(value) + Data("\n".utf8))
     }
 
     func printJSON(alternative value: Alternative) throws {
-        FileHandle.standardOutput.write(try CommandLineJSON.document(value) + Data("\n".utf8))
+        try FileHandle.standardOutput.write(contentsOf: CommandLineJSON.document(value) + Data("\n".utf8))
     }
 }
 
@@ -34,7 +34,7 @@ extension JSONOutput where Output == AuditTrailLine {
 extension JSONOutput where Output == TrajectoryDocument {
     // ATIF's own encoder, with its key order and `schema_version`.
     func printDocument(_ document: TrajectoryDocument) throws {
-        FileHandle.standardOutput.write(GuestText.escapedJSON(try document.json))
+        try FileHandle.standardOutput.write(contentsOf: GuestText.escapedJSON(document.json))
     }
 }
 

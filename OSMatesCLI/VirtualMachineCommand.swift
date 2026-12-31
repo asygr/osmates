@@ -662,8 +662,7 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 guard let tail = try? await service.log(.egress, of: machine, limit: bytes) else { continue }
                 let (lines, missedSome) = follower.next(tail)
                 if missedSome {
-                    FileHandle.standardError.write(
-                        Data("More records came in a second than --bytes holds; some are not printed.\n".utf8))
+                    printError("More records came in a second than --bytes holds; some are not printed.")
                 }
                 for line in lines {
                     print(line)

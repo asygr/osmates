@@ -79,7 +79,8 @@ struct JobCommand: AsyncParsableCommand {
                 while true {
                     let chunk = try await service.jobOutput(
                         job, stream: stream, at: offset, length: GuestProcessLimits.maximumChunk, waiting: .zero)
-                    (stream == .standardOutput ? FileHandle.standardOutput : .standardError).write(chunk.data)
+                    let output: FileHandle = stream == .standardOutput ? .standardOutput : .standardError
+                    try output.write(contentsOf: chunk.data)
                     offset += UInt64(chunk.data.count)
                     if chunk.data.isEmpty || chunk.isEnd { break }
                 }

@@ -38,7 +38,7 @@ struct APIReferenceCommand: ParsableCommand {
                 try .teamMacReport(in: .commandLine),
             ]
                 + (try APIDocument.File.trajectoryFiles(in: .commandLine)))
-        FileHandle.standardOutput.write(try CommandLineJSON.document(document) + Data("\n".utf8))
+        try FileHandle.standardOutput.write(contentsOf: CommandLineJSON.document(document) + Data("\n".utf8))
     }
 
     static func commands(below types: [any ParsableCommand.Type], path: [String]) throws -> [APIDocument.Command] {
