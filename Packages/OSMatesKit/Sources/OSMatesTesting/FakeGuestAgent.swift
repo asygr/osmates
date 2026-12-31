@@ -1071,7 +1071,7 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
 
     public func homeFiles(_ request: HomeFileRequest) async throws -> HomeFileReply {
         try await answer("home")
-        return state.withLock { $0.home.answer(request) }
+        return try state.withLock { try $0.home.answer(request) }
     }
 
     public func changeHome(_ change: HomeFileChange) async throws -> String? {

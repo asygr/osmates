@@ -168,23 +168,23 @@ public actor OpenedFiles {
     private func copy(
         _ handed: Handed, version: MacFileVersion, path: String, as user: String, agent: any GuestAgent
     ) async throws -> HomePlace {
-        if let open = records.files.first(where: { record in
+        // The newest: an older one, which a Windows app may still have open, goes on taking its saves.
+        if let open = records.files.last(where: { record in
             record.home == .mac && record.guest.user == user && record.mac == path
         }) {
-            let inGuest = try? await self.version(of: open.guest, agent: agent)
-            // A copy the guest changed stays, as its save is still to come.
-            if let inGuest, open.macVersion == version || inGuest != open.guestVersion {
+            switch await guestCopy(of: open, agent: agent) {
+            case .gone:
+                forget(open.id)
+            case .there(let isChanged) where isChanged || open.macVersion == version:
                 handles[open.id] = handed.file
                 update(open.id) {
                     $0.isWritable = handed.isWritable
                     $0.usedAt = timing.date()
                 }
                 return open.guest
+            case .there:
+                break
             }
-            if inGuest != nil, !open.isUnsaved {
-                _ = try? await agent.changeHome(.remove(open.guest, version: open.guestVersion))
-            }
-            forget(open.id)
         }
         try makeRoom()
         let folder = HomePlace(user: user, folder: .home, path: OpenedFileLimits.folder)
@@ -203,6 +203,24 @@ public actor OpenedFiles {
         records.files.append(record)
         save()
         return place
+    }
+
+    private enum GuestCopy {
+        case gone
+        // `isChanged`: a save of it is still to come.
+        case there(isChanged: Bool)
+    }
+
+    private func guestCopy(of open: FileOnBothSides, agent: any GuestAgent) async -> GuestCopy {
+        do {
+            return .there(isChanged: try await version(of: open.guest, agent: agent) != open.guestVersion)
+        } catch HomeFileRefusal.noSuchFile {
+            return .gone
+        } catch {
+            // An app that has it open can keep others from reading it.
+            log("An open file could not be read in the guest: \(error)")
+            return .there(isChanged: false)
+        }
     }
 
     // The longest unused of the files that are the same on both sides goes.
