@@ -187,16 +187,15 @@ struct ActivityToolbar: ToolbarContent {
     }
 }
 
+// The words in its help: beside the spinner they pushed the filters into the toolbar's overflow while it read.
 struct ActivityReading: View {
     @Environment(ActivityModel.self) private var model
 
     var body: some View {
-        ProgressView {
-            Text(verbatim: ActivityWords.reading(model.records))
-        }
-        .progressViewStyle(.circular)
-        .controlSize(.small)
-        .help(ActivityWords.reading(model.records))
+        ProgressView()
+            .controlSize(.small)
+            .help(ActivityWords.reading(model.records))
+            .accessibilityLabel(Text(verbatim: ActivityWords.reading(model.records)))
     }
 }
 
