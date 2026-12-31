@@ -166,6 +166,11 @@ extension UITestSupport {
                 issue.type == .parentChild && element.isUnnamedGroup && element.holdsOnlyAStaticText
                     && screen.outlines.contains { $0.contains(element.frame) }
             },
+            // On macOS 27.0.1 (26A434), NSTableView's cell around a column with nothing to say.
+            { issue, element, _ in
+                issue.type == .sufficientElementDescription && element.type == .cell && element.holdsNothing
+                    && element.identifier.isEmpty && element.label.isEmpty
+            },
             // On macOS 27.0.1 (26A434), a help tag, which AppKit draws.
             { issue, element, _ in
                 issue.type == .sufficientElementDescription && element.type == .helpTag
@@ -206,6 +211,7 @@ extension UITestSupport {
         var frame: CGRect
         var holdsOnlyAStaticText = false
         var holdsOnlyASearchField = false
+        var holdsNothing = false
 
         var isUnnamedGroup: Bool { type == .group && identifier.isEmpty && label.isEmpty }
 
@@ -731,6 +737,7 @@ extension UITestSupport.AuditedElement {
         self.init(
             type: element.elementType, identifier: element.identifier, label: element.label,
             value: element.value as? String ?? "", frame: element.frame)
+        holdsNothing = element.children.isEmpty
         if isUnnamedGroup {
             let only = element.children.count == 1 ? element.children[0].elementType : nil
             holdsOnlyAStaticText = only == .staticText
