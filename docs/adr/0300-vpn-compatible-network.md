@@ -41,8 +41,9 @@ programs have. That takes a TCP/IP stack, and OSMates writes none of its own
    place of a Network.framework connection. The helper keeps its own copy of that end until the worker confirms it with
    a byte: macOS sometimes shuts down a socket whose only reference is a message on its way. A socket pair carries no
    reset, so the filter sends the guest one.
-7. A helper that ends during a run gets a successor. It has the same addresses, so the guest keeps its lease and loses
-   only the connections it had open. A change of the Mac's route makes no new network.
+7. A helper that ends during a run gets a successor: at once when it had run for 30 seconds, and after a longer wait
+   each time, up to 15 seconds, when it had not. The successor has the same addresses, so the guest keeps its lease and
+   loses only the connections it had open. A change of the Mac's route makes no new network.
 
 ## Consequences
 
