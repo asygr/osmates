@@ -218,7 +218,7 @@ final class OpenedFileUITests: UITestCase {
         try UITestSupport.resetDownloadsDecisions()
         let downloads = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Downloads")
         let ipsw = try fakeIPSW(in: downloads, named: "\(UITestSupport.uniqueName("uiopen")).ipsw")
-        defer { try? FileManager.default.removeItem(at: ipsw) }
+        addTeardownBlock { try? FileManager.default.removeItem(at: ipsw) }
         started = Date.now
         app.launch()
         waitForTheLibrary()
@@ -349,7 +349,8 @@ final class OpenedFileUITests: UITestCase {
         try UITestSupport.drag(ipsw, to: element("creator.fileRow"))
         let refusal = element("creator.fileRowRefusal")
         XCTAssertTrue(refusal.waitForExistence(timeout: 5))
-        XCTAssertTrue(UITestSupport.text(of: refusal).contains("is not an ISO image"), UITestSupport.text(of: refusal))
+        let words = UITestSupport.words(in: refusal)
+        XCTAssertTrue(words.contains("is not an ISO image"), words)
         XCTAssertEqual(name.value as? String, "typed")
 
         element("creator.openNextFile").click()

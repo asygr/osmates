@@ -840,13 +840,18 @@ enum UITestSupport {
             ends.lifetime = .keepAlways
             activity.add(ends)
             let before = drops().count
-            drag()
-            guard inTheApp else { return }
             var taken: [Drop] = []
-            _ = waitUntil(timeout: 5) {
-                taken = Array(drops().dropFirst(before))
-                return !taken.isEmpty
+            // Finder at times doesn't pick the file up, and the pointer goes to the app without it.
+            for _ in 0..<(inTheApp ? 3 : 1) where taken.isEmpty {
+                drag()
+                _ =
+                    inTheApp
+                    && waitUntil(timeout: 5) {
+                        taken = Array(drops().dropFirst(before))
+                        return !taken.isEmpty
+                    }
             }
+            guard inTheApp else { return }
             let log = XCTAttachment(
                 string: taken.isEmpty
                     ? "no view of OSMates took a drop"
@@ -857,7 +862,7 @@ enum UITestSupport {
             let dragged = file.resolvingSymlinksInPath()
             XCTAssertTrue(
                 taken.contains { $0.files.contains { URL(filePath: $0).resolvingSymlinksInPath() == dragged } },
-                "no view of OSMates took \(file.lastPathComponent) within 5 s of the drag; it took "
+                "no view of OSMates took \(file.lastPathComponent) within 5 s of each drag; it took "
                     + (taken.isEmpty ? "nothing" : taken.map { "\($0.files) at \($0.target)" }.joined(separator: ", ")))
         }
     }
