@@ -72,7 +72,9 @@ What the platforms give:
        `socketpair(AF_UNIX, SOCK_DGRAM)`, MTU 1500, `SO_SNDBUF` 1 MiB and `SO_RCVBUF` 4 MiB. The worker pumps the other
        end through a filter port to a vmnet interface without offloads, on a shared-mode network of its own for NAT, or
        on the shared network. One pump thread per direction decides each batch of frames inline; everything that waits
-       runs on the filter's own queue.
+       runs on the filter's own queue. The pump to the guest has vmnet call it only while it waits for frames, as the
+       engine's device does: vmnet calls again and again while frames wait unread, which kept a core busy through every
+       download.
 
    Engine runs are always filtered. A Virtualization.framework run is filtered when the machine's policy is
    `allowlist` or `blocked` as it starts from its disk, and direct when the policy is `open`. `blocked` is the allowlist
@@ -291,7 +293,9 @@ What the platforms give:
   macOS's kernel lets through from the network, and on a shared network the other machines there. `vm info` and
   `vm egress` say which a direct run is on.
 - A limited Linux or macOS machine runs at the fraction of its unfiltered speed with the Mac that the probe measured,
-  about a sixth without the filter, and its downloads cost the Mac more CPU.
+  about a sixth without the filter, and its downloads cost the Mac more CPU. On 2027-01-01 a Release build on macOS
+  27.0.1 moved 9.1 Gbit/s to a Debian 13 guest and 9.9 back, for 2.8 and 3.6 s of CPU per GiB in the worker and
+  Virtualization.framework's process together; the filter's own decisions are 0.1 s of it.
 - Limiting a running Linux or macOS machine to an allowlist takes a restart by OSMates; one from inside the guest does
   not apply it. Blocking it and opening it again do not.
 - A machine started blocked accepts connections the Mac opens; one blocked while it runs on the direct path does not.

@@ -496,6 +496,12 @@ struct SeededGenerator: RandomNumberGenerator {
         #expect(table.holds.count == 0 && table.holds.bytes == 0)
         flow.decision = .held
         _ = table.insert(flow, for: Self.key(2))
+        #expect(table.holds.count == 1 && table.holds.bytes == 200)
+        #expect(table.update(Self.key(2)) { $0.decision = .allowed } != nil)
+        #expect(table.holds.count == 0 && table.holds.bytes == 0)
+        #expect(table.update(Self.key(2)) { $0.decision = .held } != nil)
+        #expect(table.holds.count == 1 && table.holds.bytes == 200)
+        #expect(table.update(Self.key(3)) { $0.decision = .held } == nil, "no flow to change")
         _ = table.removeAll()
         #expect(table.holds.count == 0 && table.holds.bytes == 0)
     }

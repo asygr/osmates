@@ -508,6 +508,20 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
             return .drop
         }
         endReplacedFlow(key, ip, &state, now: now)
+        // Nearly every frame: a flow let through, with nothing held.
+        let passes = state.flows.update(key) { flow -> Bool in
+            guard flow.decision == .allowed, flow.hold == nil else { return false }
+            flow.lastSeen = now
+            flow.bytesOut &+= UInt64(ip.payloadLength)
+            track(&flow, ip, fromGuest: true)
+            return true
+        }
+        if passes == true {
+            if state.unansweredSince == nil, !(state.guardian?.isOnLink(ip.destination) ?? true) {
+                state.unansweredSince = now
+            }
+            return .pass
+        }
         if var flow = state.flows[key] {
             flow.lastSeen = now
             let outcome = continueFromGuest(frame, parsed, ip, key: key, &flow, &state, now: now, injected: &injected)
@@ -1170,10 +1184,13 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
     ) -> Int? {
         let frame = UnsafeMutableRawBufferPointer(rebasing: buffer[0..<length])
         let bytes = UnsafeRawBufferPointer(frame)
-        guard let parsed = FrameParser.parse(bytes), var guardian = state.guardian else { return nil }
-        let policy = state.policy
-        guardian.learn(bytes, parsed, allowsPeer: policy.allowsPeer)
-        state.guardian = guardian
+        guard let parsed = FrameParser.parse(bytes) else { return nil }
+        // TCP teaches the guard nothing.
+        if parsed.tcp == nil {
+            let policy = state.policy
+            state.guardian?.learn(bytes, parsed, allowsPeer: policy.allowsPeer)
+        }
+        guard let guardian = state.guardian else { return nil }
         if case .drop(let reason) = guardian.fromNetwork(parsed) {
             refuse(&state, reason: reason, parsed: parsed)
             return nil
@@ -1239,7 +1256,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
             else { return nil }
             return frame.count
         }
-        if var flow = state.flows[key] {
+        let passes = state.flows.update(key) { flow -> Bool in
             flow.lastSeen = now
             flow.bytesIn &+= UInt64(ip.payloadLength)
             track(&flow, ip, fromGuest: false)
@@ -1248,9 +1265,11 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
             {
                 flow.hold = nil
             }
-            state.flows[key] = flow
-            if case .refused = flow.decision { return nil }
-            return clampFromNetwork(frame, ip, key: key, &state, now: now)
+            if case .refused = flow.decision { return false }
+            return true
+        }
+        if let passes {
+            return passes ? clampFromNetwork(frame, ip, key: key, &state, now: now) : nil
         }
         // Something the other end opens: the Mac in every mode, peers with a rule.
         let fromMac =

@@ -88,12 +88,28 @@ struct FlowTable: Sendable {
         return true
     }
 
+    // Changes a flow where it lies, which hashes its key once; nil without one.
+    mutating func update<Result>(_ key: FlowKey, _ body: (inout Flow) -> Result) -> Result? {
+        guard let index = flows.index(forKey: key) else { return nil }
+        let (result, before, after) = Self.change(&flows.values[index], body)
+        count(from: before, to: after)
+        return result
+    }
+
+    private static func change<Result>(_ flow: inout Flow, _ body: (inout Flow) -> Result) -> (Result, Int?, Int?) {
+        let before = flow.heldBytes
+        let result = body(&flow)
+        return (result, before, flow.heldBytes)
+    }
+
     private mutating func put(_ flow: Flow?, for key: FlowKey) {
-        let before = flows[key]?.heldBytes
-        let after = flow?.heldBytes
+        count(from: flows[key]?.heldBytes, to: flow?.heldBytes)
+        flows[key] = flow
+    }
+
+    private mutating func count(from before: Int?, to after: Int?) {
         holds.count += (after == nil ? 0 : 1) - (before == nil ? 0 : 1)
         holds.bytes += (after ?? 0) - (before ?? 0)
-        flows[key] = flow
     }
 
     func isExpired(_ flow: Flow, key: FlowKey, at now: UInt64) -> Bool {

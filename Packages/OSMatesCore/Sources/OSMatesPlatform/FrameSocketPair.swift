@@ -112,7 +112,6 @@ private final class Pumps: @unchecked Sendable {
             pumpToGuest(link)
             ended.leave()
         }
-        link.onReadable { [wake] in wake.signal() }
     }
 
     func stop() {
@@ -158,7 +157,8 @@ private final class Pumps: @unchecked Sendable {
         }
     }
 
-    // On each wake, the link's frames until none wait, a send each; ENOBUFS waits a moment and tries again.
+    // The link's frames until none wait, a send each; ENOBUFS waits a moment and tries again. The link calls only while
+    // the pump waits: vmnet calls again and again while frames wait unread, which kept a core busy.
     private func pumpToGuest(_ link: FrameSocketPair.Link) {
         let size = max(link.maximumFrameSize, 1)
         let count = max(link.readLimit, 1)
@@ -167,11 +167,25 @@ private final class Pumps: @unchecked Sendable {
         let buffers = (0..<count).map {
             UnsafeMutableRawBufferPointer(rebasing: storage[($0 * size)..<(($0 + 1) * size)])
         }
+        var listens = false
         while !isStopping {
             let lengths = link.read(buffers)
-            guard !lengths.isEmpty else {
-                wake.wait()
+            if lengths.isEmpty {
+                if listens {
+                    wake.wait()
+                    link.onReadable(nil)
+                    // What the link called meanwhile would each cost an empty read.
+                    while wake.wait(timeout: .now()) == .success {}
+                } else {
+                    // A frame that came before the link listened is read next.
+                    link.onReadable { [wake] in wake.signal() }
+                }
+                listens.toggle()
                 continue
+            }
+            if listens {
+                link.onReadable(nil)
+                listens = false
             }
             for (index, length) in lengths.enumerated() where length > 0 {
                 while !isStopping {
