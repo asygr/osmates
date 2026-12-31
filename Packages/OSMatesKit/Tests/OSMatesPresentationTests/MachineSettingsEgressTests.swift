@@ -78,4 +78,22 @@ extension MachineSettingsModelTests {
         control.egressRun = EgressStatus(policy: .blocked, path: .direct, run: .detached, pathFollowsPolicy: true)
         #expect(try await model(machine).egressNotes.last == .reaches(.none))
     }
+
+    @Test func showsTheNetworkAccessTheOrganizationsKeysLeave() async throws {
+        let rules = [try EgressRule("preset:github"), try EgressRule("example.com")]
+        let model = try await model(try await machine())
+        model.managedPolicy = ManagedPolicy(requiredEgress: .allowlist, egressRules: rules)
+        #expect(model.egress.policy == EgressPolicy(mode: .allowlist, rules: rules))
+        #expect(model.usesPreset(.github) && model.takesManagedDestinations)
+        #expect(model.egressNotes == [.appliesAtStart, .relayed(now: true), .reachesAtStart(.none)])
+    }
+
+    @Test func aMachineWithinTheOrganizationsKeysKeepsItsOwnDestinations() async throws {
+        var machine = try await machine()
+        machine.egress = EgressPolicy(mode: .allowlist, rules: [try EgressRule("example.com")])
+        try await store.update(machine)
+        let model = try await model(machine)
+        model.managedPolicy = ManagedPolicy(requiredEgress: .allowlist)
+        #expect(model.egress.policy == machine.egress && !model.takesManagedDestinations)
+    }
 }
