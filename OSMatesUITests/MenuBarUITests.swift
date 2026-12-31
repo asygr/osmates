@@ -61,9 +61,16 @@ final class MenuBarUITests: UITestCase {
     private func closeMenu() {
         app.typeKey(.escape, modifierFlags: [])
         // An open submenu took it. With the menu closed, or on its way out, Escape would answer a question's panel.
-        if !UITestSupport.statusItem(of: app).menuItems.firstMatch.waitForNonExistence(timeout: 1) {
+        if !menuCloses() {
             app.typeKey(.escape, modifierFlags: [])
         }
+    }
+
+    // macOS 27.0.1 keeps a closed menu's items in the hierarchy, without a size.
+    @MainActor
+    private func menuCloses() -> Bool {
+        let first = UITestSupport.statusItem(of: app).menuItems.firstMatch
+        return UITestSupport.waitUntil(timeout: 1) { !first.exists || first.frame.isEmpty }
     }
 
     // The machine's item in a menu opened now, with its submenu open.
@@ -500,9 +507,9 @@ final class MenuBarUITests: UITestCase {
         app.typeKey(.return, modifierFlags: [])
 
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 2) { self.state(of: name) == .paused })
-        let menu = UITestSupport.openMenuBarExtra(app)
+        UITestSupport.openMenuBarExtra(app)
         app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(item("menuBar.showLibrary", title: "Show Library", in: menu).waitForNonExistence(timeout: 2))
+        XCTAssertTrue(menuCloses())
     }
 
     @MainActor
