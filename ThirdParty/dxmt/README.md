@@ -196,9 +196,12 @@ OSMates doesn't do ([ADR-0251](../../docs/adr/0251-windows-compatibility-pack-le
     fills such a texture only as it makes it. virglrenderer makes it empty and fills it with an UpdateSubresource, so a
     copy right after could read zeros: Windows' Start menu copies a white texel into its icons' texture that way, and
     showed no labels when the copy came first.
+  - `4597ca2` releases a texture opened from a shared handle. Upstream's import takes one reference too many, so the
+    texture and its memory stayed for the life of the process. Windows' compositor opens one for each buffer of each
+    window, menu and size, so a Windows machine's 3D filled its memory limit, and then no program got a device.
 
   The series' own tests are in `tests/native`, offscreen suites that run on the Mac, here on an empty shader cache: on
-  `1c1fc27` the Direct3D 11 suite's 21610 checks and the Direct3D 12 suite's 3631 pass. Their README in the fork says
+  `4597ca2` the Direct3D 11 suite's 21611 checks and the Direct3D 12 suite's 3631 pass. Their README in the fork says
   what each covers. All 159 compute and 148 graphics programs of Godot 4.8's Truck Town make a pipeline on `96409b7`;
   on `71adb00`, 13 of the compute ones crashed Metal's compiler when compiled fresh.
 - What the library does without a guest: `RenderServerTests` checks that the built library answers the interface
