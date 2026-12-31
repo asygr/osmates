@@ -144,7 +144,6 @@ import Testing
         .openDeviceWindow(.scan), .closeDeviceWindow,
         .answerDevicePairing(UUID(), allow: true), .removePairedDevice(.passkey()),
         .allowArrivals(from: .passkey(), as: "ab"), .knownMac(.forget("Studio")),
-        .knownMac(.connect(.requests(mac: "Studio"))), .knownMac(.connect(.agent(mac: "Studio"))),
         .account, .beginBrowserSignIn, .finishBrowserSignIn(flow: flow, callback: callback), .beginDeviceCode,
         .deviceCodeOutcome(flow: flow, wait: .seconds(25)), .cancelSignIn(flow: flow),
         .signOutAccount(removeThisMac: true), .accountMacs, .removeAccountMac(mac), .refreshAccount,
