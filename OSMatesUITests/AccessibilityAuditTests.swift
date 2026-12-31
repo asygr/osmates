@@ -483,6 +483,9 @@ final class MachineWindowAccessibilityAuditTests: MachineWindowUITestCase {
         try UITestSupport.audit(worker, window: window, surface: "the stopped page")
 
         try UITestSupport.osmates("vm", "start", machineName, "--wait", "agent")
+        // The proxy stays bound to the worker that ended.
+        worker = XCUIApplication(url: Self.workerApp)
+        XCTAssertTrue(window.waitForExistence(timeout: 30))
         XCTAssertTrue(page.waitForNonExistence(timeout: 30))
         try UITestSupport.osmates(
             "vm", "exec", "--detach", machineName, "--", "sh", "-c",

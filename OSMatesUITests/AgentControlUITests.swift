@@ -106,6 +106,10 @@ extension MachineWindowUITestCase {
         return [color.redComponent, color.greenComponent, color.blueComponent].map { Int(($0 * 255).rounded()) }
     }
 
+    static func difference(_ first: [Int], _ second: [Int]) -> Int {
+        zip(first, second).map { abs($0 - $1) }.max() ?? 0
+    }
+
     static func near(_ first: [Int], _ second: [Int], within tolerance: Int) -> Bool {
         first.count == second.count && zip(first, second).allSatisfy { abs($0 - $1) <= tolerance }
     }

@@ -468,18 +468,17 @@ final class VirtualizationWindowUITests: TestGuestWindowUITestCase {
 
         let paused = try screenshot("paused")
 
-        // The page's window background, one grey in the corners and where the pattern was, around its symbol; a
-        // desktop picture's tint stays well inside the pattern's blue.
-        let corners = [(4, 4), (1019, 4), (4, 763), (1019, 763), (100, 600), (250, 150)].map {
-            Self.channels(paused, $0.0, $0.1)
-        }
-        for corner in corners {
-            XCTAssertTrue(Self.near(corner, corners[0], within: 4), "\(corners)")
-            XCTAssertLessThanOrEqual(
-                (corner.max() ?? 255) - (corner.min() ?? 0), 16, "grey, not the guest's: \(corner)")
-        }
+        // The page over the guest's last screen under a material (ADR-0256): the pattern's colors are washed out where
+        // they were, and its square's edge hardly shows.
+        let washed = Self.channels(paused, 100, 600)
+        let washedMarker = Self.channels(paused, 250, 150)
+        XCTAssertFalse(Self.near(washed, background, within: 40), "the guest's own blue: \(washed)")
+        XCTAssertFalse(Self.near(washedMarker, marker, within: 40), "the guest's own yellow: \(washedMarker)")
+        XCTAssertLessThan(
+            Self.difference(washed, washedMarker), Self.difference(background, marker) / 2,
+            "\(washed) beside \(washedMarker)")
         let drawn = stride(from: 200, to: 568, by: 2).contains {
-            !Self.near(Self.channels(paused, 512, $0), corners[0], within: 40)
+            !Self.near(Self.channels(paused, 512, $0), washed, within: 60)
         }
         XCTAssertTrue(drawn, "the page's symbol, title and Resume down the middle")
 
