@@ -447,7 +447,7 @@ extension RoamCommand {
     // On standard error, which leaves standard output to --json; a no fails the command.
     static func ask(_ question: String, otherwise flag: String = "--yes") throws {
         guard isatty(STDIN_FILENO) != 0 else { throw ValidationError("Pass \(flag) without a terminal to ask on.") }
-        FileHandle.standardError.write(Data((question + " [y/N] ").utf8))
+        try FileHandle.standardError.write(contentsOf: Data((question + " [y/N] ").utf8))
         guard readLine()?.lowercased().hasPrefix("y") == true else {
             printError("Nothing changed.")
             throw ExitCode.failure

@@ -51,16 +51,22 @@ public enum StdioTransport {
     }
 
     // Writes whole messages, one at a time, so that concurrent responses never interleave.
-    private actor Output {
+    actor Output {
         private let handle: FileHandle
+        private(set) var isGone = false
 
         init(handle: FileHandle) {
             self.handle = handle
         }
 
+        // A client that quit reads no more; the end of its input then ends the server.
         func write(_ message: JSONValue) {
-            guard let data = StdioTransport.encoded(message) else { return }
-            handle.write(data + Data("\n".utf8))
+            guard !isGone, let data = StdioTransport.encoded(message) else { return }
+            do {
+                try handle.write(contentsOf: data + Data("\n".utf8))
+            } catch {
+                isGone = true
+            }
         }
     }
 }

@@ -150,8 +150,10 @@ extension VirtualMachineCommand {
         // Output streams as the program writes it, and input goes to it no faster than it reads.
         private func stream(_ channel: FollowedProcess) async throws -> GuestProcessState {
             async let feeding: Void = feedInput(to: channel)
-            async let errors: Void = channel.receiveOutput(.standardError) { FileHandle.standardError.write($0) }
-            try await channel.receiveOutput(.standardOutput) { FileHandle.standardOutput.write($0) }
+            async let errors: Void = channel.receiveOutput(.standardError) {
+                try FileHandle.standardError.write(contentsOf: $0)
+            }
+            try await channel.receiveOutput(.standardOutput) { try FileHandle.standardOutput.write(contentsOf: $0) }
             try await errors
             try await feeding
             return try await channel.waitForExit()

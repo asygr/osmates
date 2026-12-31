@@ -1275,7 +1275,7 @@ struct Handle {
         if let current { return current }
         guard let stream else { return nil }
         while let item = Darwin.readdir(stream) {
-            let name = withUnsafeBytes(of: item.pointee.d_name) { Array($0.prefix(Int(item.pointee.d_namlen))) }
+            let name = Array(item.nameBytes)
             guard !FUSE.isDots(name) else { continue }
             current = ListedEntry(
                 name: name, inode: slot << 56 | item.pointee.d_ino & 0x00FF_FFFF_FFFF_FFFF,

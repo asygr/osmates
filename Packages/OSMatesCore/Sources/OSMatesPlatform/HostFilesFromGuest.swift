@@ -485,9 +485,7 @@ struct GuestUnpacker {
         defer { closedir(stream) }
         var names: [String] = []
         while let entry = readdir(stream) {
-            let name = withUnsafeBytes(of: entry.pointee.d_name) { bytes in
-                String(decoding: bytes.prefix(Int(entry.pointee.d_namlen)), as: UTF8.self)
-            }
+            let name = String(decoding: entry.nameBytes, as: UTF8.self)
             if name != ".", name != ".." {
                 names.append(name)
             }

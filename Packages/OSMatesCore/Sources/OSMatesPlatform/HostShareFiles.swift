@@ -28,9 +28,7 @@ public struct HostShareFiles: ShareFiles {
                 if errno != 0 { throw HostFileError.unreadable(path, Self.reason()) }
                 return ShareListing(entries: entries)
             }
-            let name = withUnsafeBytes(of: item.pointee.d_name) { bytes in
-                String(decoding: bytes.prefix(Int(item.pointee.d_namlen)), as: UTF8.self)
-            }
+            let name = String(decoding: item.nameBytes, as: UTF8.self)
             if name == "." || name == ".." { continue }
             guard entries.count < limit else { return ShareListing(entries: entries, isCut: true) }
             var status = stat()
