@@ -502,7 +502,7 @@ final class MenuBarUITests: UITestCase {
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 2) { self.state(of: name) == .paused })
         let menu = UITestSupport.openMenuBarExtra(app)
         app.typeKey(.escape, modifierFlags: [])
-        XCTAssertFalse(item("menuBar.showLibrary", title: "Show Library", in: menu).waitForExistence(timeout: 1))
+        XCTAssertTrue(item("menuBar.showLibrary", title: "Show Library", in: menu).waitForNonExistence(timeout: 2))
     }
 
     @MainActor
