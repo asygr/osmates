@@ -51,6 +51,8 @@ test)
     helper=$developer/Toolchains/XcodeDefault.xctoolchain/usr/libexec/swift/pm/swiftpm-testing-helper
     mkdir -p "$results"
     export SAMPLE_DIR="$results"
+    # Started all at once on the runner's 3 cores, the tests queue behind each other past their time limits.
+    export SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=3
     failed=0
     while read -r bundle filter; do
         binary=$products/$bundle.xctest/Contents/MacOS/$bundle
@@ -58,8 +60,6 @@ test)
         rm -f "$events"
         set -- --event-stream-version 0 --event-stream-output-path "$events"
         [ -n "$filter" ] && set -- "$@" --filter "$filter"
-        # As in swift-tests.sh; it is the last of SUITES.
-        [ "$bundle" = OSMatesRoamingTests ] && export SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=3
         # Through env: /bin/sh, as a protected program, drops DYLD_ variables before its children see them.
         scripts/test/with-deadline.sh 600 env \
             DYLD_FRAMEWORK_PATH="$testing:$platform/Library/Frameworks:$platform/Library/PrivateFrameworks" \
