@@ -25,15 +25,13 @@ extension HostFilesFromGuestTests {
         _ = try await archive.finish()
         let list = Process()
         list.executableURL = URL(filePath: "/usr/bin/tar")
-        list.arguments = ["-t", "-f", "-"]
+        let archive = root.appending(path: "\(UUID().uuidString).tar")
+        try bytes.write(to: archive)
+        list.arguments = ["-t", "-f", archive.path]
         list.environment = ["LC_ALL": "en_US.UTF-8"]
-        let input = Pipe()
         let output = Pipe()
-        list.standardInput = input
         list.standardOutput = output
         try list.run()
-        try input.fileHandleForWriting.write(contentsOf: bytes)
-        try input.fileHandleForWriting.close()
         let names = output.fileHandleForReading.readDataToEndOfFile()
         list.waitUntilExit()
         try #require(list.terminationStatus == 0)
