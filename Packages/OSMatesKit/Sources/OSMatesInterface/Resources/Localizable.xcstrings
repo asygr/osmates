@@ -8437,22 +8437,22 @@
         }
       }
     },
-    "1 disk in its settings that isn't in its folder." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 ổ đĩa có trong cài đặt của máy ảo nhưng không có trong thư mục."
-          }
-        }
-      }
-    },
     "1 Hour" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 giờ"
+          }
+        }
+      }
+    },
+    "1 disk in its settings that isn't in its folder." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 ổ đĩa có trong cài đặt của máy ảo nhưng không có trong thư mục."
           }
         }
       }
@@ -8707,16 +8707,6 @@
         }
       }
     },
-    "A disk with 4096-byte sectors" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ổ đĩa dùng sector 4096 byte"
-          }
-        }
-      }
-    },
     "A FIDO2 security key for passkeys in Windows and Linux. Each time a site uses it, OSMates asks you on this Mac, with Touch ID or your password." : {
       "localizations" : {
         "vi" : {
@@ -8793,16 +8783,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Một máy Mac của kho lưu trữ sẽ niêm phong lại cho mọi máy Mac khi máy đó mở nội dung này."
-          }
-        }
-      }
-    },
-    "A machine from a UTM version before 4" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Máy ảo từ phiên bản UTM trước 4"
           }
         }
       }
@@ -9369,6 +9349,16 @@
         }
       }
     },
+    "A disk with 4096-byte sectors" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ổ đĩa dùng sector 4096 byte"
+          }
+        }
+      }
+    },
     "A disk with snapshot layers beside it, which hold its current state" : {
       "localizations" : {
         "vi" : {
@@ -9613,6 +9603,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Một máy ảo đang được tạo có tên “%@”."
+          }
+        }
+      }
+    },
+    "A machine from a UTM version before 4" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo từ phiên bản UTM trước 4"
           }
         }
       }
@@ -14548,22 +14548,22 @@
         }
       }
     },
-    "Check the drive, and that OSMates may read it in System Settings > Privacy & Security > Files & Folders." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hãy kiểm tra ổ đĩa và xem OSMates có được phép đọc ổ đĩa đó trong Cài đặt hệ thống > Quyền riêng tư & Bảo mật > Tệp & Thư mục không."
-          }
-        }
-      }
-    },
     "Check the drive in Disk Utility, then try again." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hãy kiểm tra ổ đĩa trong Tiện ích ổ đĩa rồi thử lại."
+          }
+        }
+      }
+    },
+    "Check the drive, and that OSMates may read it in System Settings > Privacy & Security > Files & Folders." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy kiểm tra ổ đĩa và xem OSMates có được phép đọc ổ đĩa đó trong Cài đặt hệ thống > Quyền riêng tư & Bảo mật > Tệp & Thư mục không."
           }
         }
       }
@@ -15074,6 +15074,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chọn ổ đĩa có định dạng APFS hoặc exFAT."
+          }
+        }
+      }
+    },
+    "Choose an APFS volume on this Mac." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn một ổ đĩa APFS trên máy Mac này."
           }
         }
       }
@@ -19678,16 +19688,6 @@
         }
       }
     },
-    "For when a VPN on this Mac cuts the machine off: its connections go out as this Mac’s own. They are slower, and this Mac can’t reach the machine at its address." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dùng khi VPN trên máy Mac này làm máy ảo mất mạng: các kết nối của máy ảo đi ra như của chính máy Mac này. Tốc độ chậm hơn và máy Mac này không truy cập được máy ảo tại địa chỉ của máy ảo."
-          }
-        }
-      }
-    },
     "For Your Agents" : {
       "localizations" : {
         "vi" : {
@@ -19744,6 +19744,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dành cho nhà cung cấp đặt bucket trong đường dẫn."
+          }
+        }
+      }
+    },
+    "For when a VPN on this Mac cuts the machine off: its connections go out as this Mac’s own. They are slower, and this Mac can’t reach the machine at its address." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dùng khi VPN trên máy Mac này làm máy ảo mất mạng: các kết nối của máy ảo đi ra như của chính máy Mac này. Tốc độ chậm hơn và máy Mac này không truy cập được máy ảo tại địa chỉ của máy ảo."
           }
         }
       }
@@ -23482,6 +23492,26 @@
         }
       }
     },
+    "Its drag and drop and port forwards turn off, and its network is blocked. You turn each part back on in the machine’s settings." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kéo và thả và chuyển tiếp cổng của máy ảo sẽ tắt và mạng bị chặn. Bạn tự bật lại từng phần trong cài đặt của máy ảo."
+          }
+        }
+      }
+    },
+    "Its drag and drop and port forwards turn off. Isolate also blocks its network, and Keep Allowed Destinations leaves its network as it is. You turn each part back on in the machine’s settings." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kéo và thả và chuyển tiếp cổng của máy ảo sẽ tắt. Cô lập cũng chặn mạng, còn Giữ các đích được phép để mạng như hiện tại. Bạn tự bật lại từng phần trong cài đặt của máy ảo."
+          }
+        }
+      }
+    },
     "Its drive is empty." : {
       "localizations" : {
         "vi" : {
@@ -23970,26 +24000,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Các cài đặt được giữ nguyên. Gia hạn không thay đổi bản phát hành này; một bản sau đó, phát hành trong năm cập nhật hiện tại, sẽ bật tính năng."
-          }
-        }
-      }
-    },
-    "Its drag and drop and port forwards turn off, and its network is blocked. You turn each part back on in the machine’s settings." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kéo và thả và chuyển tiếp cổng của máy ảo sẽ tắt và mạng bị chặn. Bạn tự bật lại từng phần trong cài đặt của máy ảo."
-          }
-        }
-      }
-    },
-    "Its drag and drop and port forwards turn off. Isolate also blocks its network, and Keep Allowed Destinations leaves its network as it is. You turn each part back on in the machine’s settings." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kéo và thả và chuyển tiếp cổng của máy ảo sẽ tắt. Cô lập cũng chặn mạng, còn Giữ các đích được phép để mạng như hiện tại. Bạn tự bật lại từng phần trong cài đặt của máy ảo."
           }
         }
       }
@@ -28999,16 +29009,6 @@
         }
       }
     },
-    "Open it once in a current UTM, which updates it, then import it again." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hãy mở máy ảo một lần trong phiên bản UTM hiện tại để UTM cập nhật, rồi nhập lại."
-          }
-        }
-      }
-    },
     "OSMates" : {
       "comment" : "The app's name: stays as it is",
       "localizations" : {
@@ -31345,6 +31345,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mở trong VS Code"
+          }
+        }
+      }
+    },
+    "Open it once in a current UTM, which updates it, then import it again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy mở máy ảo một lần trong phiên bản UTM hiện tại để UTM cập nhật, rồi nhập lại."
           }
         }
       }
@@ -40540,32 +40550,6 @@
         }
       }
     },
-    "The disk %@: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "The disk %1$@: %2$@"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ổ đĩa %1$@: %2$@"
-          }
-        }
-      }
-    },
-    "the drive that holds it returned an error" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ổ chứa máy ảo báo lỗi"
-          }
-        }
-      }
-    },
     "The ISO holds %@; another display language needs Microsoft's ISO in that language." : {
       "localizations" : {
         "vi" : {
@@ -41572,6 +41556,22 @@
         }
       }
     },
+    "The disk %@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The disk %1$@: %2$@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ổ đĩa %1$@: %2$@"
+          }
+        }
+      }
+    },
     "The disk can grow larger than the %@ free on the volume." : {
       "localizations" : {
         "vi" : {
@@ -42209,16 +42209,6 @@
         }
       }
     },
-    "The guest could not carry out the request: %@" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Máy ảo không thực hiện được yêu cầu: %@"
-          }
-        }
-      }
-    },
     "The guest agent could not connect (%@): %@" : {
       "localizations" : {
         "en" : {
@@ -42541,6 +42531,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy ảo đã đóng kết nối."
+          }
+        }
+      }
+    },
+    "The guest could not carry out the request: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo không thực hiện được yêu cầu: %@"
           }
         }
       }
@@ -58214,6 +58214,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "trình điều khiển màn hình chưa khởi động"
+          }
+        }
+      }
+    },
+    "the drive that holds it returned an error" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ổ chứa máy ảo báo lỗi"
           }
         }
       }
