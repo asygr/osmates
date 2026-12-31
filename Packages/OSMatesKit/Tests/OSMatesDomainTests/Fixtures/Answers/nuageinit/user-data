@@ -7,6 +7,9 @@ users:
     ssh_authorized_keys: ["ssh-ed25519 AAAAC3Nza me@mac", "ssh-ed25519 AAAAC3Nzb work"]
 ssh_pwauth: false
 write_files:
+  - path: "/etc/dhclient-exit-hooks"
+    content: "case $reason in\nBOUND | REBOOT) echo \"$interface: bound to $new_ip_address\" >/dev/ttyu0 ;;\nesac\n"
+    permissions: "0644"
   - path: "/etc/resolvconf.conf"
     content: "name_servers=\"192.168.50.1 1.1.1.1\"\n"
     permissions: "0644"

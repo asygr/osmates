@@ -120,7 +120,14 @@ Every page and file below was read on 2026-11-13.
   are modules devmatch(8) loads; `acpi_button` and `acpi_cmbat` come with `acpi`. `hms` reads 16 buttons and absolute
   axes.
 - `uart_dev_pl011` attaches `ARMH0011`, and `uart_cpu_acpi` takes the console from the SPCR: the PL011 the engine
-  writes to `serial.log`.
+  writes to `serial.log`. A tty on it sends 12 bytes at a time and waits for the transmit interrupt between them, where
+  Linux's driver writes until the FIFO is full.
+- `vtgpu` asks for the display's size and sets up its screen while it attaches, polling the control queue for each
+  answer. The bus sets DRIVER_OK after the attach returns, so a GPU that waits for it, as 3.1.1 has it, stops the boot
+  there.
+- The loader makes the first console EDK2 lists the primary one, and that is the display's. The kernel's messages go to
+  both; what rc and dhclient print goes to the primary alone. A `login:` prompt comes up on each.
+- dhclient-script(8) sources `/etc/dhclient-exit-hooks` after each lease.
 - `gic_v3_acpi` adds an ITS from the MADT and no GICv2m frame, which `gic_acpi` reads for GICv2 alone. The engine's MSI
   frame goes unused, and its PCI functions interrupt through the `_PRT`'s links.
 - The clock is EDK2's RTC through EFI runtime services, which `efirtc` reads and the engine's PL031 backs.
@@ -186,7 +193,9 @@ Every page and file below was read on 2026-11-13.
    user-data:
    - the account, with the request's name, `/bin/sh`, `wheel`, the password `*` and the person's keys;
    - `ssh_pwauth: false`;
-   - `/etc/resolvconf.conf` with the Mac's DNS servers, as the Linux seed has them.
+   - `/etc/resolvconf.conf` with the Mac's DNS servers, as the Linux seed has them;
+   - `/etc/dhclient-exit-hooks`, which prints the interface and its address on the serial port at the first lease of a
+     boot.
 
    It has no network-config, so the image's DHCP on every interface stays, and no packages. A clone gets a seed of its
    own, which only a disk that never started reads.
@@ -197,8 +206,11 @@ Every page and file below was read on 2026-11-13.
    virtio socket device, as for Windows: the USB serial port every engine machine has is the transport an agent
    would take there.
 10. **What works.** The window, the screen and input tools, the serial console in `vm logs`, ssh with the person's keys
-    to the address DHCP gave, which the console prints after "bound to", Shut Down through the power button,
+    to the address DHCP gave, which the serial console prints after "bound to", Shut Down through the power button,
     snapshots, suspend and clones. A grown disk says to run `service growfs onestart`.
+11. **What the engine does for it.** The 2D GPU answers its queues from FEATURES_OK on, and tells the driver of a new
+    size only after DRIVER_OK. The PL011 raises its interrupt after each byte sent and while input waits, until the
+    driver clears or masks it.
 
 ## Consequences
 
@@ -248,6 +260,8 @@ Every page and file below was read on 2026-11-13.
 - **Building the agent for FreeBSD now:** it needs a serial transport for FreeBSD, an rc.d service and FreeBSD's side
   of the agent's Linux modules, none of it run in a guest yet. The engine already gives the transport it would take.
 - **sudo or doas from `packages`:** they need pkg.FreeBSD.org at the first boot. su through `wheel` needs nothing.
+- **The serial port as FreeBSD's primary console** (`boot_serial` in `/boot/loader.conf`): the window would lose
+  what start-up prints, and a first boot has passed the loader before nuageinit writes the file.
 - **Locking root's password:** with no sudo, root would have no way in.
 - **`osmates ssh` without the agent:** the address from the DHCP lease the egress filter sees, a host key the seed
   carries and the machine's key in the account would do it. That is a change of its own.

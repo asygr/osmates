@@ -44,6 +44,40 @@ import Testing
         #expect(uart.read(at: 0, width: 4) == 0x0D)
         #expect(uart.read(at: 0xFE0, width: 4) == 0x11)
     }
+
+    // FreeBSD writes a FIFO's worth, then waits for the transmit interrupt before the next.
+    @Test func interruptsOnceOutputLeftUntilCleared() {
+        let levels = Mutex<[Bool]>([])
+        let uart = PL011(
+            base: 0x0900_0000, line: { level in levels.withLock { $0.append(level) } }, output: { _ in })
+        uart.write(0x70, at: 0x038, width: 4)
+        #expect(levels.withLock { $0 }.isEmpty, "nothing was sent")
+
+        uart.write(0x41, at: 0, width: 4)
+        uart.write(0x42, at: 0, width: 4)
+        #expect(uart.read(at: 0x040, width: 4) == 0x20)
+        #expect(levels.withLock { $0 } == [true])
+        uart.write(0x50, at: 0x038, width: 4)
+        uart.write(0x70, at: 0x038, width: 4)
+        #expect(levels.withLock { $0 } == [true, false, true], "the mask alone clears nothing")
+        uart.write(0x7FF, at: 0x044, width: 4)
+        #expect(levels.withLock { $0 } == [true, false, true, false])
+    }
+
+    @Test func interruptsWhileInputWaits() {
+        let levels = Mutex<[Bool]>([])
+        let uart = PL011(
+            base: 0x0900_0000, line: { level in levels.withLock { $0.append(level) } }, output: { _ in })
+        uart.receive([0x0D, 0x0A])
+        uart.write(0x10, at: 0x038, width: 4)
+        _ = uart.read(at: 0, width: 4)
+        #expect(levels.withLock { $0 } == [true])
+        _ = uart.read(at: 0, width: 4)
+        #expect(levels.withLock { $0 } == [true, false])
+        uart.receive([0x0D])
+        uart.reset()
+        #expect(levels.withLock { $0 } == [true, false, true, false])
+    }
 }
 
 @Suite struct FlashTests {

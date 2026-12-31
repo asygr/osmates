@@ -28,9 +28,9 @@ import Testing
                 """)
     }
 
-    // One #cloud-config document: the account in wheel with no password and the keys, password logins off, and the
-    // Mac's DNS servers before DHCP's through resolvconf.conf. `users` names no `default`, so the image's freebsd
-    // account with its known password is not made.
+    // One #cloud-config document: the account in wheel with no password and the keys, password logins off, the address
+    // on the serial console, and the Mac's DNS servers before DHCP's through resolvconf.conf. `users` names no
+    // `default`, so the image's freebsd account with its known password is not made.
     @Test func userDataMakesTheAccountAndNothingElse() {
         #expect(
             seed.userData == """
@@ -43,6 +43,10 @@ import Testing
                     ssh_authorized_keys: ["ssh-ed25519 AAAAC3Nza me@mac", "ssh-ed25519 AAAAC3Nzb work"]
                 ssh_pwauth: false
                 write_files:
+                  - path: "/etc/dhclient-exit-hooks"
+                    content: "case $reason in\\nBOUND | REBOOT) echo \
+                \\"$interface: bound to $new_ip_address\\" >/dev/ttyu0 ;;\\nesac\\n"
+                    permissions: "0644"
                   - path: "/etc/resolvconf.conf"
                     content: "name_servers=\\"192.168.50.1 1.1.1.1\\"\\n"
                     permissions: "0644"
@@ -54,8 +58,8 @@ import Testing
 
     @Test func leavesOutWhatItHasNone() {
         let bare = NuageinitSeed(instanceID: "i", hostname: "bsd", user: "me")
-        #expect(!bare.userData.contains("ssh_authorized_keys") && !bare.userData.contains("write_files"))
-        #expect(bare.userData.hasSuffix("    passwd: \"*\"\nssh_pwauth: false\n"))
+        #expect(!bare.userData.contains("ssh_authorized_keys") && !bare.userData.contains("resolvconf"))
+        #expect(bare.userData.contains("    passwd: \"*\"\nssh_pwauth: false\nwrite_files:\n"))
     }
 
     // Every value is a double-quoted scalar, so a name or key cannot add a key of its own.

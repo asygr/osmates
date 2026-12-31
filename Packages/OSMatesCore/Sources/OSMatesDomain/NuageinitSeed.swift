@@ -32,24 +32,21 @@ public struct NuageinitSeed: Hashable, Sendable {
     // `users` without `default` leaves out the image's `freebsd` account and its known password. The files are written
     // before the network starts, and the account is made after it.
     var userData: String {
-        var config: [(String, YAML)] = [
-            ("users", .list([.map(account)])),
-            ("ssh_pwauth", .bool(false)),
-        ]
+        var files = [Self.file(Self.leaseHookPath, Self.leaseHook)]
         if !nameservers.isEmpty {
-            config.append(
-                (
-                    "write_files",
-                    .list([
-                        .map([
-                            ("path", .string(Self.resolverConfigurationPath)),
-                            ("content", .string(Self.resolverConfiguration(nameservers))),
-                            ("permissions", .string("0644")),
-                        ])
-                    ])
-                ))
+            files.append(Self.file(Self.resolverConfigurationPath, Self.resolverConfiguration(nameservers)))
         }
-        return "#cloud-config\n" + YAML.render(.map(config))
+        return "#cloud-config\n"
+            + YAML.render(
+                .map([
+                    ("users", .list([.map(account)])),
+                    ("ssh_pwauth", .bool(false)),
+                    ("write_files", .list(files)),
+                ]))
+    }
+
+    private static func file(_ path: String, _ content: String) -> YAML {
+        .map([("path", .string(path)), ("content", .string(content)), ("permissions", .string("0644"))])
     }
 
     // `*` is no password, which sshd without PAM still lets a key sign in to, where `pw lock`'s `*LOCKED*` would not.
@@ -66,6 +63,16 @@ public struct NuageinitSeed: Hashable, Sendable {
         }
         return account
     }
+
+    // FreeBSD's start-up output goes to the screen alone when there is one. dhclient-script(8) runs this after a lease,
+    // so the serial console's log has the address too.
+    static let leaseHookPath = "/etc/dhclient-exit-hooks"
+    static let leaseHook = """
+        case $reason in
+        BOUND | REBOOT) echo "$interface: bound to $new_ip_address" >/dev/ttyu0 ;;
+        esac
+
+        """
 
     static let resolverConfigurationPath = "/etc/resolvconf.conf"
 
