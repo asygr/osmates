@@ -51,6 +51,7 @@ import Testing
         }
 
         func send(_ bytes: [UInt8]) { guest.yield(Data(bytes)) }
+        func finish() { guest.finish() }
         var written: Data { state.withLock { $0.written } }
         // Whether it closed with a reset, nil while it is open.
         var closed: Bool? { state.withLock { $0.closed } }

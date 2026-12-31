@@ -247,8 +247,7 @@ final class RevocationResponder: DivertedConnection, @unchecked Sendable {
             guard error == nil, let data else { return self.connection.end(reset: true) }
             self.head += data
             if let answer = Self.answer(to: self.head, list: self.filter?.credentialRoutes?.revocationList) {
-                self.connection.send(Data(answer)) { _ in }
-                self.connection.finish()
+                self.connection.send(Data(answer)) { [connection] _ in connection.end(reset: false) }
                 return
             }
             guard self.head.count < Self.headLimit, !isComplete else { return self.connection.end(reset: true) }
