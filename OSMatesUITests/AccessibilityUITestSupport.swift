@@ -135,6 +135,11 @@ extension UITestSupport {
                 issue.type == .parentChild && element.isUnnamedGroup && element.holdsOnlyAStaticText
                     && screen.outlines.contains { $0.contains(element.frame) }
             },
+            // The name of a Go module, which is its path, as Acknowledgments lists it.
+            { issue, element, _ in
+                issue.type == .sufficientElementDescription && element.type == .staticText
+                    && element.label.contains(/^[a-z0-9.-]+\.[a-z]+\/[a-z0-9.\/_-]+$/)
+            },
             // On macOS 27.0.1 (26A434), a sidebar's search field.
             { issue, element, _ in
                 issue.type == .sufficientElementDescription && element.isUnnamedGroup && element.holdsOnlyASearchField

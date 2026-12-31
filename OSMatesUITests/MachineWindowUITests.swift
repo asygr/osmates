@@ -28,7 +28,7 @@ class MachineWindowUITestCase: UITestCase {
             !NSRunningApplication.runningApplications(withBundleIdentifier: Self.workerBundle).isEmpty,
             "Another machine's worker runs; stop it so that the worker's proxy names this test's.")
         toolbars = Self.toolbarConfigurations.map { UITestSupport.SavedDefault(domain: Self.workerBundle, key: $0) }
-        work = FileManager.default.temporaryDirectory.appending(
+        work = UITestSupport.temporaryFolder.appending(
             path: "osmates-ui-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
     }

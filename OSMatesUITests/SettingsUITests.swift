@@ -178,7 +178,7 @@ final class SettingsUITests: UITestCase {
     // The Apps list in a home of the test's own, so no app of the person's is read.
     @MainActor
     private func launchWithClientHome() throws {
-        let home = FileManager.default.temporaryDirectory.appending(
+        let home = UITestSupport.temporaryFolder.appending(
             path: "osmates-settings-\(UUID().uuidString)", directoryHint: .isDirectory
         ).resolvingSymlinksInPath()
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)

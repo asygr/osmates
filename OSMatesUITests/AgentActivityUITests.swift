@@ -99,7 +99,7 @@ final class AgentActivityUITests: UITestCase {
 
     @MainActor
     private func trailFolder() throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "activity-\(UUID().uuidString)")
+        let folder = UITestSupport.temporaryFolder.appending(path: "activity-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
         return folder
@@ -304,7 +304,7 @@ final class AgentActivityUITests: UITestCase {
     func testTenThousandRowsChangeWithoutHoldingTheApp() throws {
         let bound = 1.0
         let stall = 0.25
-        let folder = FileManager.default.temporaryDirectory.appending(path: "activity-\(UUID().uuidString)")
+        let folder = UITestSupport.temporaryFolder.appending(path: "activity-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appending(path: "journal.txt")

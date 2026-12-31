@@ -42,7 +42,7 @@ final class KeyboardAccessUITests: UITestCase {
 
     // A folder of the test's own, deleted after it.
     private func folder(_ prefix: String) throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appending(
+        let folder = UITestSupport.temporaryFolder.appending(
             path: "\(prefix)-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }

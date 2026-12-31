@@ -79,7 +79,7 @@ final class AccessibilityAuditTests: UITestCase {
     func testTheLibraryWithAMachineNotInTheLibrary() async throws {
         continueAfterFailure = true
         let name = UITestSupport.uniqueName("uispec")
-        let work = FileManager.default.temporaryDirectory.appending(
+        let work = UITestSupport.temporaryFolder.appending(
             path: "osmates-ui-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: work) }
@@ -293,7 +293,7 @@ final class AccessibilityAuditTests: UITestCase {
     // a Debug app, with Cursor's folder in it.
     @MainActor
     func testSettingsInEachPane() throws {
-        let home = FileManager.default.temporaryDirectory.appending(
+        let home = UITestSupport.temporaryFolder.appending(
             path: "osmates-audit-home-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: home.appending(path: ".cursor"), withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: home) }
@@ -394,7 +394,7 @@ final class AccessibilityAuditTests: UITestCase {
     // Finish Updating and the library's pending view, over the Debug build's TestUpdatePlan (UpdateSheetUITests).
     @MainActor
     func testFinishUpdatingAndThePendingView() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "update-audit-\(UUID().uuidString)")
+        let folder = UITestSupport.temporaryFolder.appending(path: "update-audit-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let plan = folder.appending(path: "plan.json")

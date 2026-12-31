@@ -400,7 +400,7 @@ final class MenuBarUITests: UITestCase {
     // An update that can be finished, whose sheet the person put off; the plan's file goes with the test.
     @MainActor
     private func launchWithAnUpdateLater() throws -> XCUIElement {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "menu-update-\(UUID().uuidString)")
+        let folder = UITestSupport.temporaryFolder.appending(path: "menu-update-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
         let plan = folder.appending(path: "plan.json")
@@ -458,7 +458,7 @@ final class MenuBarUITests: UITestCase {
         // Async code on the main actor, where a failure must not stop the test (UITestCase).
         continueAfterFailure = true
         launch()
-        let work = FileManager.default.temporaryDirectory.appending(
+        let work = UITestSupport.temporaryFolder.appending(
             path: "osmates-ui-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: work) }

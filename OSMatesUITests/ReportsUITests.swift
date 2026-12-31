@@ -24,7 +24,7 @@ final class ReportsUITests: UITestCase {
         try XCTSkipIf(
             CFPreferencesAppValueIsForced("AllowsReports" as CFString, Self.domain as CFString),
             "A configuration profile sets AllowsReports on this Mac.")
-        folder = FileManager.default.temporaryDirectory.appending(path: "reports-ui-\(UUID().uuidString)")
+        folder = UITestSupport.temporaryFolder.appending(path: "reports-ui-\(UUID().uuidString)")
         let user = folder.appending(path: "diagnostics/user")
         try FileManager.default.createDirectory(at: user, withIntermediateDirectories: true)
         try Self.writeReport(incident: Self.earlier, at: Date().addingTimeInterval(-86400), into: user)

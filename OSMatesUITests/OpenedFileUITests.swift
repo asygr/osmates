@@ -13,7 +13,7 @@ final class OpenedFileUITests: UITestCase {
     private var started = Date.now
 
     override func setUp() async throws {
-        folder = FileManager.default.temporaryDirectory.appending(path: "opened-\(UUID().uuidString)")
+        folder = UITestSupport.temporaryFolder.appending(path: "opened-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         started = Date.now
         app = await UITestSupport.application()

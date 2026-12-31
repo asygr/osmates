@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 import XCTest
 
 // The contrast of a text as the screen shows it: a control app's audit on macOS 27.0.1 (26A434) fails black on white.
@@ -10,10 +10,13 @@ struct MeasuredContrast {
 
     @MainActor
     init?() {
-        let screen = XCUIScreen.main.screenshot().image
-        guard let image = screen.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        let shot = XCUIScreen.main.screenshot().image
+        // The picture's own size is in pixels.
+        guard let image = shot.cgImage(forProposedRect: nil, context: nil, hints: nil),
+            let screen = NSScreen.screens.first
+        else { return nil }
         self.image = image
-        scale = CGFloat(image.width) / screen.size.width
+        scale = CGFloat(image.width) / screen.frame.width
     }
 
     func picture(of frame: CGRect) -> CGImage? {

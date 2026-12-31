@@ -9,7 +9,7 @@ final class AgentAppsUITests: UITestCase {
     private var home: URL!
 
     override func setUp() async throws {
-        let home = FileManager.default.temporaryDirectory.appending(
+        let home = UITestSupport.temporaryFolder.appending(
             path: "osmates-agent-apps-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: home.appending(path: ".cursor"), withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: home.appending(path: ".claude"), withIntermediateDirectories: true)

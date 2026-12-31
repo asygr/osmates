@@ -209,7 +209,7 @@ final class OnboardingUITests: UITestCase {
     // be moved, registers nothing, and quits from its alert, leaving the welcome unfinished (ADR-0213).
     @MainActor
     func testAsksToMoveFromADiskImage() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "onboarding-\(UUID().uuidString)")
+        let folder = UITestSupport.temporaryFolder.appending(path: "onboarding-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder.appending(path: "source"), withIntermediateDirectories: true)
         let mount = try PrivateMountPoint(in: folder)
@@ -301,7 +301,7 @@ final class OnboardingUITests: UITestCase {
     // testers for crash reports (ADR-0216). The links are there, not followed: no browser opens.
     @MainActor
     func testReportSwitchesStartOffAndEachPagePassesTheAudit() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "welcome-reports-\(UUID().uuidString)")
+        let folder = UITestSupport.temporaryFolder.appending(path: "welcome-reports-\(UUID().uuidString)")
         let suite = "com.osmates.tests.\(folder.lastPathComponent)"
         addTeardownBlock {
             try? FileManager.default.removeItem(at: folder)

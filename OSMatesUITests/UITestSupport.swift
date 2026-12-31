@@ -15,6 +15,15 @@ import os
 enum UITestSupport {
     private final class Marker {}
 
+    // The temporary folder itself holds thousands of files: a file panel takes minutes to list them, and a Finder window
+    // left on it once a test's folder is gone took 405 GB of memory.
+    static let temporaryFolder: URL = {
+        let folder = FileManager.default.temporaryDirectory.appending(
+            path: "osmates-ui-tests", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }()
+
     // OSMatesUITests-Runner.app/Contents/PlugIns/OSMatesUITests.xctest, in the build's products.
     static var products: URL {
         Bundle(for: Marker.self).bundleURL.deletingLastPathComponent().deletingLastPathComponent()
@@ -610,7 +619,7 @@ enum UITestSupport {
         try osmates("vm", "clone", source, name, "--tpm", "copy")
         try osmates("vm", "start", name, "--wait", "agent")
         try signIn(name)
-        let script = FileManager.default.temporaryDirectory.appending(path: "\(name)-recorder.ps1")
+        let script = temporaryFolder.appending(path: "\(name)-recorder.ps1")
         try Data(WindowsInputRecorder.script.utf8).write(to: script)
         defer { try? FileManager.default.removeItem(at: script) }
         try osmates("vm", "copy", script.path, "\(name):\(WindowsInputRecorder.path)")

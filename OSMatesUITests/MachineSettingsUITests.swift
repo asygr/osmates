@@ -228,6 +228,7 @@ final class MachineSettingsUITests: UITestCase {
             "OSMATES_UITEST_WINDOWS_MACHINE", "a stopped Windows machine to clone", as: name)
         XCTAssertNotNil(try configuration(of: name)?.processor, "an engine machine has a processor to name")
         let (_, window) = try settingsWindow(of: name)
+        window.pane("Hardware").click()
 
         let processorName = window.textFields["settings.processorName"]
         XCTAssertTrue(processorName.waitForExistence(timeout: 5))
@@ -265,7 +266,7 @@ final class MachineSettingsUITests: UITestCase {
     @MainActor
     func testSharingPaneNamesItsFolderList() throws {
         let (name, window) = try settingsWindow()
-        let folder = FileManager.default.temporaryDirectory.appending(path: "share-\(UUID().uuidString.prefix(8))")
+        let folder = UITestSupport.temporaryFolder.appending(path: "share-\(UUID().uuidString.prefix(8))")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         try UITestSupport.osmates("vm", "set", name, "--share", "src=\(folder.path(percentEncoded: false))")

@@ -131,7 +131,7 @@ final class CreatorUITests: UITestCase {
     // One key is one row, however often its file is added.
     @MainActor
     func testAKeyAddedTwiceIsOneRow() throws {
-        let key = FileManager.default.temporaryDirectory.appending(path: "\(UITestSupport.uniqueName()).pub")
+        let key = UITestSupport.temporaryFolder.appending(path: "\(UITestSupport.uniqueName()).pub")
         try Data((FakeSSHKeys.line(7, comment: "ui@osmates") + "\n").utf8).write(to: key)
         defer { try? FileManager.default.removeItem(at: key) }
         CreatorUITestSupport.open(app)
@@ -284,7 +284,7 @@ final class CreatorUITests: UITestCase {
     func testUserDataReachesTheMachine() throws {
         let machine = UITestSupport.uniqueName()
         made.append(machine)
-        let file = FileManager.default.temporaryDirectory.appending(path: "\(machine)-user-data.yaml")
+        let file = UITestSupport.temporaryFolder.appending(path: "\(machine)-user-data.yaml")
         try Data(
             """
             #cloud-config
@@ -414,7 +414,7 @@ final class CreatorUITests: UITestCase {
     func testAWrongWindowsISOSaysWhatToDo() throws {
         let machine = UITestSupport.uniqueName()
         made.append(machine)
-        let folder = FileManager.default.temporaryDirectory.appending(path: machine, directoryHint: .isDirectory)
+        let folder = UITestSupport.temporaryFolder.appending(path: machine, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let iso = try UITestSupport.windowsDisc(
@@ -437,7 +437,7 @@ final class CreatorUITests: UITestCase {
             "Win11_noboot.iso is not Microsoft's ISO image of Windows 11 for Arm",
             "efi/microsoft/boot/efisys_noprompt.bin",
         ] {
-            XCTAssertTrue(UITestSupport.text(of: interruption).contains(words), UITestSupport.text(of: interruption))
+            XCTAssertTrue(UITestSupport.words(in: interruption).contains(words), UITestSupport.words(in: interruption))
         }
         XCTAssertTrue(app.buttons["creation.downloadPage"].exists)
         XCTAssertEqual(UITestSupport.status(of: machine)?.workerProcessIdentifier, nil)
@@ -457,7 +457,7 @@ final class CreatorUITests: UITestCase {
     func testImportsAMachineFolder() throws {
         let machine = UITestSupport.uniqueName()
         made.append(machine)
-        let folder = FileManager.default.temporaryDirectory.appending(path: machine, directoryHint: .isDirectory)
+        let folder = UITestSupport.temporaryFolder.appending(path: machine, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let disk = SyntheticDisk.windowsDisk()
@@ -499,7 +499,7 @@ final class CreatorUITests: UITestCase {
     func testImportsALinuxFolder() throws {
         let machine = UITestSupport.uniqueName()
         made.append(machine)
-        let folder = FileManager.default.temporaryDirectory.appending(path: machine, directoryHint: .isDirectory)
+        let folder = UITestSupport.temporaryFolder.appending(path: machine, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         try ImportFixtures.sparseVMDK(SyntheticDisk.linuxDisk(), name: "Debian.vmdk").write(

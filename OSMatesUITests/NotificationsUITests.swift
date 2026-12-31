@@ -46,7 +46,7 @@ final class NotificationsUITests: UITestCase {
     private var work: URL!
 
     override func setUp() async throws {
-        work = FileManager.default.temporaryDirectory.appending(
+        work = UITestSupport.temporaryFolder.appending(
             path: "osmates-notifications-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
     }

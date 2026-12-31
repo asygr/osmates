@@ -172,7 +172,7 @@ final class AgentCredentialsUITests: UITestCase {
             "api.example.com", input: value)
         try UITestSupport.osmates("credential", "grant", credential, name)
         app.terminate()
-        let folder = FileManager.default.temporaryDirectory.appending(path: "osmates-edition-\(UUID().uuidString)")
+        let folder = UITestSupport.temporaryFolder.appending(path: "osmates-edition-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         self.folder = folder
         let file = folder.appending(path: "edition.json")

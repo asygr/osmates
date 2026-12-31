@@ -57,7 +57,7 @@ final class ExportDiskUITests: UITestCase {
         XCTAssertFalse(panel.popUpButtons["library.export.disk"].exists, "a machine with one disk")
         try UITestSupport.audit(app)
 
-        let file = FileManager.default.temporaryDirectory.appending(path: "\(name).qcow2")
+        let file = UITestSupport.temporaryFolder.appending(path: "\(name).qcow2")
         files.append(file)
         try UITestSupport.save(as: file.deletingPathExtension(), in: app)
 
@@ -79,7 +79,7 @@ final class ExportDiskUITests: UITestCase {
     func testCancelRemovesTheFileTheExportMade() throws {
         let name = try machine()
         exportDisk().click()
-        let file = FileManager.default.temporaryDirectory.appending(path: "\(name).img")
+        let file = UITestSupport.temporaryFolder.appending(path: "\(name).img")
         files.append(file)
         try UITestSupport.save(as: file, in: app)
 

@@ -122,7 +122,7 @@ final class AgentRecordingsUITests: UITestCase {
         XCTAssertFalse(text.contains("\u{1B}"), "no escape reaches the text")
         try UITestSupport.audit(app)
 
-        let folder = FileManager.default.temporaryDirectory.appending(path: "export-\(UUID().uuidString)")
+        let folder = UITestSupport.temporaryFolder.appending(path: "export-\(UUID().uuidString)")
         exports.append(folder)
         app.buttons["agents.recording.export"].click()
         try UITestSupport.save(as: folder, in: app)
@@ -130,7 +130,7 @@ final class AgentRecordingsUITests: UITestCase {
             UITestSupport.waitUntil(timeout: 30) {
                 FileManager.default.fileExists(atPath: folder.appending(path: "trajectory.json").path)
             })
-        let cli = FileManager.default.temporaryDirectory.appending(path: "export-cli-\(UUID().uuidString)")
+        let cli = UITestSupport.temporaryFolder.appending(path: "export-cli-\(UUID().uuidString)")
         exports.append(cli)
         _ = try? UITestSupport.osmates(
             "recordings", "export", recordingID(name), "--to", cli.path(percentEncoded: false))

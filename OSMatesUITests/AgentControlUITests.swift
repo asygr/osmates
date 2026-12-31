@@ -331,8 +331,8 @@ final class VirtualizationAgentControlUITests: TestGuestWindowUITestCase {
         else {
             return []
         }
-        let scale = Double(representation.pixelsWide) / image.size.width
-        let screen = NSScreen.main?.frame ?? .zero
+        guard let screen = NSScreen.screens.first?.frame else { return [] }
+        let scale = Double(representation.pixelsWide) / screen.width
         return channels(representation, Int(point.x * scale), Int((point.y - screen.minY) * scale))
     }
 }
@@ -484,7 +484,7 @@ final class LibraryAgentControlUITests: MachineWindowUITestCase {
             id: listed.id, name: name, cpuCount: 1, memorySize: 1,
             boot: .uefi(UEFIBoot(variableStore: URL(filePath: "/dev/null"))))
         worker = XCUIApplication(url: Self.workerApp)
-        work = FileManager.default.temporaryDirectory.appending(path: "osmates-ui-\(UUID().uuidString.prefix(8))")
+        work = UITestSupport.temporaryFolder.appending(path: "osmates-ui-\(UUID().uuidString.prefix(8))")
     }
 
     // The machine is the person's: the test leaves it running.

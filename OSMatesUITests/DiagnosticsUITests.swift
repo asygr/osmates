@@ -18,7 +18,7 @@ final class DiagnosticsUITests: UITestCase {
     private var reports: URL { folder.appending(path: "reports") }
 
     override func setUp() async throws {
-        folder = FileManager.default.temporaryDirectory.appending(path: "diagnostics-ui-\(UUID().uuidString)")
+        folder = UITestSupport.temporaryFolder.appending(path: "diagnostics-ui-\(UUID().uuidString)")
         try Self.copyFixtures(to: folder.appending(path: "reports"))
         let reports = reports.path
         app = await MainActor.run {
