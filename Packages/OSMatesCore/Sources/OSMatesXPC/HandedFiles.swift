@@ -89,9 +89,7 @@ public enum HandedFiles {
             defer { closedir(directory) }
             var names: [String] = []
             while let item = readdir(directory) {
-                let name = withUnsafeBytes(of: item.pointee.d_name) { raw in
-                    String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
-                }
+                let name = String(decoding: item.nameBytes, as: UTF8.self)
                 guard name != ".", name != "..", !name.hasPrefix("._") else { continue }
                 names.append(name)
             }
