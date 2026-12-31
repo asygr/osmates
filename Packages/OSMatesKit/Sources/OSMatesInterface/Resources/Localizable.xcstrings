@@ -8677,6 +8677,16 @@
         }
       }
     },
+    "A .pvm, .vmwarevm or .utm machine, another app’s machine folder, or one of its disk files." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo .pvm, .vmwarevm hoặc .utm, thư mục máy ảo của ứng dụng khác hoặc một trong các tệp ổ đĩa của máy ảo."
+          }
+        }
+      }
+    },
     "A FIDO2 security key for passkeys in Windows and Linux. Each time a site uses it, OSMates asks you on this Mac, with Touch ID or your password." : {
       "localizations" : {
         "vi" : {
@@ -23452,16 +23462,6 @@
         }
       }
     },
-    "Its folder, or one of its disk files." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thư mục của máy ảo hoặc một trong các tệp ổ đĩa của máy ảo."
-          }
-        }
-      }
-    },
     "Its guest agent has never answered: the image may lack cloud-init, or systemd and OpenRC. As root in the guest: %@" : {
       "localizations" : {
         "vi" : {
@@ -29398,12 +29398,12 @@
         }
       }
     },
-    "OSMates copies a machine that another Mac app made, and leaves the original as it is." : {
+    "OSMates copies a machine from Parallels Desktop, VMware Fusion, UTM or another Mac app, and leaves the original as it is." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OSMates sao chép máy ảo do ứng dụng Mac khác tạo và giữ nguyên bản gốc."
+            "value" : "OSMates sao chép máy ảo từ Parallels Desktop, VMware Fusion, UTM hoặc ứng dụng Mac khác và giữ nguyên bản gốc."
           }
         }
       }

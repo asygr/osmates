@@ -187,7 +187,9 @@ struct LibraryPerformer {
         panel.treatsFilePackagesAsDirectories = false
         panel.allowsMultipleSelection = false
         panel.resolvesAliases = false
-        panel.message = String(localized: "Choose an ISO or IPSW file, a disk image, or another app’s machine.")
+        panel.message = String(
+            localized:
+                "Choose an ISO or IPSW file, a disk image, or a machine from Parallels Desktop, VMware Fusion or UTM.")
         panel.prompt = String(localized: "Open")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         chosen(url)

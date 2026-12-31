@@ -54,7 +54,11 @@ struct ImportRows: View {
                     ExplanationView(refusal)
                         .accessibilityIdentifier("creator.import.refusal")
                 } else {
-                    FormDetail(String(localized: "Its folder, or one of its disk files.", bundle: .module))
+                    FormDetail(
+                        String(
+                            localized:
+                                "A .pvm, .vmwarevm or .utm machine, another app’s machine folder, or one of its disk files.",
+                            bundle: .module))
                 }
             }
         } label: {

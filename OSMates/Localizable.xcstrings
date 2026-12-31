@@ -405,12 +405,12 @@
         }
       }
     },
-    "Choose an ISO or IPSW file, a disk image, or another app’s machine." : {
+    "Choose an ISO or IPSW file, a disk image, or a machine from Parallels Desktop, VMware Fusion or UTM." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chọn tệp ISO hoặc IPSW, ảnh đĩa hoặc máy ảo của ứng dụng khác."
+            "value" : "Chọn tệp ISO hoặc IPSW, ảnh đĩa hoặc máy ảo của Parallels Desktop, VMware Fusion hoặc UTM."
           }
         }
       }
