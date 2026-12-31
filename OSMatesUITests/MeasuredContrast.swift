@@ -7,18 +7,30 @@ struct MeasuredContrast {
     static let readable = 3.0
     // Less than this holds no text: it moved after the audit read the frame.
     static let blank = 1.2
-    private let image: CGImage
-    private let scale: CGFloat
+    private struct Picture {
+        let image: CGImage
+        let frame: CGRect
+    }
+
+    private let pictures: [Picture]
+
+    // The main screen, and the window by itself when it is on another one.
+    @MainActor
+    init?(window: XCUIElement? = nil) {
+        guard let screen = NSScreen.screens.first?.frame else { return nil }
+        var pictures = [Self.picture(XCUIScreen.main.screenshot(), of: CGRect(origin: .zero, size: screen.size))]
+        if let window, window.exists, case let frame = window.frame,
+            !CGRect(origin: .zero, size: screen.size).contains(frame)
+        {
+            pictures.append(Self.picture(window.screenshot(), of: frame))
+        }
+        self.pictures = pictures.compactMap(\.self)
+        guard !self.pictures.isEmpty else { return nil }
+    }
 
     @MainActor
-    init?() {
-        let shot = XCUIScreen.main.screenshot().image
-        // The picture's own size is in pixels.
-        guard let image = shot.cgImage(forProposedRect: nil, context: nil, hints: nil),
-            let screen = NSScreen.screens.first
-        else { return nil }
-        self.image = image
-        scale = CGFloat(image.width) / screen.frame.width
+    private static func picture(_ shot: XCUIScreenshot, of frame: CGRect) -> Picture? {
+        shot.image.cgImage(forProposedRect: nil, context: nil, hints: nil).map { Picture(image: $0, frame: frame) }
     }
 
     // An issue without an element is of one that went meanwhile.
@@ -64,10 +76,13 @@ struct MeasuredContrast {
     }
 
     private func crop(_ frame: CGRect) -> CGImage? {
-        image.cropping(
+        guard let picture = pictures.first(where: { $0.frame.contains(frame) }) else { return nil }
+        // The picture's own size is in pixels.
+        let scale = CGFloat(picture.image.width) / picture.frame.width
+        return picture.image.cropping(
             to: CGRect(
-                x: frame.minX * scale, y: frame.minY * scale, width: frame.width * scale,
-                height: frame.height * scale))
+                x: (frame.minX - picture.frame.minX) * scale, y: (frame.minY - picture.frame.minY) * scale,
+                width: frame.width * scale, height: frame.height * scale))
     }
 
     private static func linear(_ byte: UInt8) -> Double {

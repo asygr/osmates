@@ -13,11 +13,12 @@ extension UITestSupport {
     ) throws {
         var findings = AuditFindings()
         findings.window = window?.frame
+        let shown = window ?? app.windows.firstMatch
         var columns: [CGRect] = []
         for pass in 0..<AuditFindings.passes {
             var screen = AuditScreen(AuditNode(try app.snapshot()))
             var issues = try Self.issues(of: app, pass: pass)
-            if let contrast = MeasuredContrast(), issues.contains(where: { contrast.moved($0) }) {
+            if let contrast = MeasuredContrast(window: shown), issues.contains(where: { contrast.moved($0) }) {
                 Thread.sleep(forTimeInterval: 1)
                 screen = AuditScreen(AuditNode(try app.snapshot()))
                 issues = try Self.issues(of: app, pass: pass)
@@ -27,7 +28,7 @@ extension UITestSupport {
                 columns = issues.compactMap(\.element).filter { screen.isSidebar($0) }.map(\.frame)
             }
             screen.columns = columns
-            if issues.contains(where: { $0.type == .contrast }), let contrast = MeasuredContrast() {
+            if issues.contains(where: { $0.type == .contrast }), let contrast = MeasuredContrast(window: shown) {
                 issues.removeAll { issue in
                     guard issue.type == .contrast, let frame = issue.element?.frame else { return false }
                     return contrast.ratio(of: frame).map { $0 >= MeasuredContrast.readable } ?? false
@@ -43,7 +44,7 @@ extension UITestSupport {
                 let hierarchy = XCTAttachment(string: app.debugDescription)
                 hierarchy.lifetime = .keepAlways
                 activity.add(hierarchy)
-                for picture in pixels(of: findings.contrastFrames) {
+                for picture in pixels(of: findings.contrastFrames, in: shown) {
                     activity.add(picture)
                 }
             }
@@ -75,8 +76,8 @@ extension UITestSupport {
     }
 
     @MainActor
-    private static func pixels(of frames: [CGRect]) -> [XCTAttachment] {
-        guard !frames.isEmpty, let contrast = MeasuredContrast() else { return [] }
+    private static func pixels(of frames: [CGRect], in window: XCUIElement) -> [XCTAttachment] {
+        guard !frames.isEmpty, let contrast = MeasuredContrast(window: window) else { return [] }
         return frames.compactMap { frame in
             guard let picture = contrast.picture(of: frame) else { return nil }
             let attachment = XCTAttachment(image: NSImage(cgImage: picture, size: .zero))

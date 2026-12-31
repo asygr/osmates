@@ -58,6 +58,13 @@ final class OnboardingUITests: UITestCase {
         element("welcome.page.\(name)")
     }
 
+    // By its words alone: XCTest did not find this heading among the static texts.
+    @MainActor
+    private func title(_ words: String, of name: String) -> XCUIElement {
+        page(name).descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@ OR value == %@ OR title == %@", words, words, words)).firstMatch
+    }
+
     @MainActor
     private var primary: XCUIElement { element("welcome.primary") }
 
@@ -207,9 +214,8 @@ final class OnboardingUITests: UITestCase {
         skipToTheLastPage()
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 600) {
-                self.page("finish").staticTexts.matching(UITestSupport.texts("==", "Your Agents Are Ready")).firstMatch
-                    .exists
-            })
+                self.title("Your Agents Are Ready", of: "finish").exists
+            }, page("finish").debugDescription)
     }
 
     // A copy on a read-only disk image, on an account where nothing registered osmatesd: before any window it asks to
