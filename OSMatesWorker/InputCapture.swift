@@ -4,7 +4,7 @@ import OSMatesPlatform
 import OSMatesPresentation
 import os
 
-// A local monitor, so that captured keys reach the display view's input past the menus (ADR-0048), and only through
+// Before AppKit, so that captured keys reach the display view's input past the menus (ADR-0048), and only through
 // the router, which lets go of everything the guest holds of the person's when capture ends (ADR-0054). The guest is
 // one desktop across the machine's windows, one for each display: capture follows whichever of them is key, with one
 // router and one release chord, and ends when none is (ADR-0226).
@@ -24,7 +24,7 @@ final class InputCapture {
     private var router: KeyRouter<NSEvent>
     private var shared = SharedControl()
     private(set) var state: CaptureState
-    private var monitor: LocalEventMonitor?
+    private var interceptor: EventInterceptor?
     private var voiceOver: NSKeyValueObservation?
     // While captured: a modifier's release that went to another event loop shows in the Mac's state only.
     private var watch: Timer?
@@ -52,7 +52,7 @@ final class InputCapture {
         state = CaptureState(attended: attended)
         router = KeyRouter(
             style: style, system: system, watchesReleaseChord: !NSWorkspace.shared.isVoiceOverEnabled)
-        monitor = LocalEventMonitor(matching: Self.events, owner: self) { capture, event in capture.handle(event) }
+        interceptor = EventInterceptor(matching: Self.events, owner: self) { capture, event in capture.handle(event) }
         voiceOver = NSWorkspace.shared.observe(\.isVoiceOverEnabled) { [weak self] workspace, _ in
             let enabled = workspace.isVoiceOverEnabled
             Task { @MainActor in self?.router.watchesReleaseChord = !enabled }
@@ -104,8 +104,8 @@ final class InputCapture {
     }
 
     func end() {
-        monitor?.remove()
-        monitor = nil
+        interceptor?.remove()
+        interceptor = nil
         voiceOver = nil
         tracking.forEach(NotificationCenter.default.removeObserver)
         tracking = []
@@ -552,12 +552,12 @@ final class InputCapture {
 final class StoppedWindowKeys {
     private weak var window: NSWindow?
     private(set) var state: CaptureState
-    private var monitor: LocalEventMonitor?
+    private var interceptor: EventInterceptor?
 
     init(window: NSWindow, state: CaptureState) {
         self.window = window
         self.state = state
-        monitor = LocalEventMonitor(
+        interceptor = EventInterceptor(
             matching: [.keyDown, .keyUp, .flagsChanged, .leftMouseDown, .rightMouseDown, .otherMouseDown], owner: self
         ) { keys, event in keys.handle(event) }
     }

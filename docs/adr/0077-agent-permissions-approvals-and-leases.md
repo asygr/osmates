@@ -205,7 +205,7 @@ user cannot already do.
    - It ends when it expires, when its session's process exits, when the machine is deleted, and at End Session or
      Undo. It outlives a stop. The worker of a running machine keeps a copy and hands it to a restarted daemon, which
      keeps it while the session's process runs.
-   - The person's click, scroll or key in the machine's display pauses it: the worker's local monitor, which agents'
+   - The person's click, scroll or key in the machine's display pauses it: the worker's input capture, which agents'
      input does not pass, counts them, but not ⌘ shortcuts the menus take; the window's paste counts too. The worker
      refuses the agent's next input action and the rest of its batch, lets go of the keys and buttons the agent held,
      and tells the daemon. An agent's sign-in stops the same way. A lease that starts within 30 seconds of the

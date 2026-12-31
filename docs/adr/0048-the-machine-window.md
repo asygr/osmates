@@ -53,8 +53,7 @@ pixel for pixel only at the display's own size, and show the paused overlay unle
 windows out; Windows shows its menus' key tips when Alt goes up while Control is down.
 
 Not checked on a guest: which mode a macOS guest picks at 160 pixels per inch and for a configuration made for a
-Retina screen; whether presentation options set inside full screen take effect at once; whether the local monitor
-sees the key-up of a key pressed with Command; whether Spotlight takes the key window from the machine's, so that
+Retina screen; whether presentation options set inside full screen take effect at once; whether Spotlight takes the key window from the machine's, so that
 ⌘Space leaves no Windows key tap; whether the Linux console of the library's cloud images keeps its mode inside a new
 size, as the test guest's does.
 
@@ -87,7 +86,9 @@ size, as the test guest's does.
    paused; Send Keys needs a running machine; a full host volume leaves only Force Stop.
 5. **Keyboard.** The keyboard belongs to the guest while the display has focus in the key window and the machine
    runs: after a click into it, Machine > Capture Keyboard, or when the window becomes key with the display focused,
-   as when it opens. A local event monitor routes key events through `KeyRouter`:
+   as when it opens. The worker's `NSApplication.sendEvent` hands key events to `KeyRouter` before any local monitor,
+   since the view of Virtualization.framework adds its own, which takes a running machine's keys, and AppKit calls
+   monitors in no fixed order:
    - captured: every key goes to the display view's responder methods, ⌘Q and ⌘W too, past the menus;
    - Command waits for the next event when the guest is Windows or Linux: a key, button or scroll sends it first; ⌘V
      while ADR-0045's setting carries to the guest never sends it and goes to Edit > Paste; Command let go alone is a

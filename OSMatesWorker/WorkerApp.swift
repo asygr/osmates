@@ -1,4 +1,5 @@
 import AppKit
+import OSMatesPlatform
 
 /// Entry point of the worker app. One instance runs one virtual machine; `osmatesd` launches it with
 /// `--machine <identifier>` (ADR-0005).
@@ -7,7 +8,7 @@ import AppKit
 @main
 enum WorkerApp {
     static func main() {
-        let application = NSApplication.shared
+        let application = InterceptingApplication.shared
         let delegate = WorkerAppDelegate()
         application.delegate = delegate
         withExtendedLifetime(delegate) {

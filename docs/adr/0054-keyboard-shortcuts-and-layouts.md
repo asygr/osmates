@@ -9,7 +9,7 @@ date: 2026-10-14
 
 - A Mac keyboard has Command where a PC has Control for shortcuts and Alt for the app switcher, and no Insert, Print
   Screen, Pause, Scroll Lock or menu key. A Mac user expects ⌘C to copy, ⌘Tab to switch apps and ⌘Space to search.
-- [ADR-0048](0048-the-machine-window.md)'s window holds the keyboard: a local monitor feeds `KeyRouter`, which holds
+- [ADR-0048](0048-the-machine-window.md)'s window holds the keyboard: the worker's app feeds `KeyRouter`, which holds
   Command until the next event and sends it as the GUI key, the Windows or Super key. macOS kept ⌘Tab, ⌘Space and
   Mission Control. Every key goes to the guest while the window holds the keyboard, Mac Style
   is the default for Windows and Linux machines, captured full screen takes ⌘Tab with no permission, and Accessibility
@@ -100,7 +100,7 @@ the held Windows key; the person's ⌘Tab check below would confirm it.
    it.
 4. **The person's keys only.** Agents' keys through MCP, the CLI and Send Keys are input actions and go as named:
    `cmd`, `super` and `win` are the GUI key.
-5. **One path.** Every key event AppKit dispatches while the machine's window is key goes through the monitor to
+5. **One path.** Every key event AppKit dispatches while the machine's window is key goes to
    `KeyRouter`, whatever window it names. The router emits key transitions, with the person's own event when a
    transition is that event. The engine's view takes no keys itself; the transitions go to its keyboard through the
    window's input turns. A Linux guest on Virtualization.framework gets events made from them, in the ANSI codes of

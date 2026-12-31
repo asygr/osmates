@@ -15,7 +15,7 @@ final class AppsOnlyDesktop {
     private let keys: @Sendable (KeyTransition) -> Void
     private let title: String
     private var window: DesktopWindow?
-    private var monitor: LocalEventMonitor?
+    private var interceptor: EventInterceptor?
     private var router: KeyRouter<NSEvent>
 
     init(
@@ -62,9 +62,9 @@ final class AppsOnlyDesktop {
         case .above(nil):
             window.orderFront(nil)
         }
-        if monitor == nil {
-            monitor = LocalEventMonitor(matching: [.keyDown, .keyUp, .flagsChanged], owner: self) { desktop, event in
-                desktop.handle(event)
+        if interceptor == nil {
+            interceptor = EventInterceptor(matching: [.keyDown, .keyUp, .flagsChanged], owner: self) {
+                desktop, event in desktop.handle(event)
             }
         }
     }
@@ -82,8 +82,8 @@ final class AppsOnlyDesktop {
 
     // What the router pressed in the guest goes up.
     func hide() {
-        monitor?.remove()
-        monitor = nil
+        interceptor?.remove()
+        interceptor = nil
         for key in router.captureEnded().keys {
             keys(.up(key))
         }
