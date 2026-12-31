@@ -220,9 +220,11 @@ What OSMates had:
     table's `AddRowSelection` of the element's row, else the parent's `SelectChild`, with no call on a selected element;
     `setValue` focuses first outside menus and popups, a failed focus not stopping it, then `SetTextContents` (Value)
     or sets a number inside its range (RangeValue); `focus` is GrabFocus (SetFocus); `scrollIntoView` is `ScrollTo`
-    anywhere (ScrollItem). The element is read again before (stale when gone or renamed) and after (the effect). A false
-    answer is `-32000` naming the action; at-spi2-atk's DoAction is always true, so the read after gives its effect; an
-    action the element does not list is `-32000` naming those it lists. No synthesized input.
+    anywhere (ScrollItem), answered once two reads 50 ms apart give one place, as Firefox answers before its page moves
+    and then scrolls smoothly; it waits 2 seconds at most, and 300 ms for an element that shows and does not move. The
+    element is read again before (stale when gone or renamed) and after (the effect). A false answer is `-32000` naming
+    the action; at-spi2-atk's DoAction is always true, so the read after gives its effect; an action the element does
+    not list is `-32000` naming those it lists. No synthesized input.
 11. **Refs.** A ref names a bus name and path the helper listed, in walk.rs's table, under its tag and the epoch. One
     whose name left the bus, whose object is gone or defunct, or whose role or name changed is stale.
 12. **Code.** The agent library's `tree` holds the methods' params, `walk.rs`, `refs.rs` and `atspi.rs` (the rules),

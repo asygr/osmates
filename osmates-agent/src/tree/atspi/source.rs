@@ -26,6 +26,11 @@ pub const CHUNK: usize = 64;
 // A first call to an app waits a quarter of a second at most, as on Windows and macOS; any call two seconds.
 pub const PROBE: Duration = Duration::from_millis(250);
 pub const LONGEST: Duration = Duration::from_secs(2);
+// How often a scrolled element's place is read, and how long it may take to start moving when it already shows, and to
+// arrive.
+const SCROLL_POLL: Duration = Duration::from_millis(50);
+const SCROLL_START: Duration = Duration::from_millis(300);
+const SCROLL_LONGEST: Duration = Duration::from_secs(2);
 pub const ROOT_PATH: &str = "/org/a11y/atspi/accessible/root";
 pub const DBUS: &str = "org.freedesktop.DBus";
 pub const DBUS_PATH: &str = "/org/freedesktop/DBus";
@@ -106,6 +111,7 @@ pub enum Acted {
 // What the source needs of the session: the accessibility bus, processes, and the X screen.
 pub trait Bus {
     fn now(&mut self) -> Instant;
+    fn pause(&mut self, time: Duration);
     // Every call is sent before any reply is awaited; each waits `wait` at most.
     fn ask(&mut self, asks: &[Ask], wait: Duration) -> Vec<Answer>;
     fn act(&mut self, to: &str, path: &str, act: &Act, wait: Duration) -> Result<Acted, Failure>;
@@ -1345,6 +1351,33 @@ impl<B: Bus> AtspiSource<B> {
         }
     }
 
+    // Firefox answers ScrollTo before its page moves, then scrolls smoothly: this returns once two reads give one place.
+    fn scroll_to(&mut self, node: &Node) -> Result<(), Fault> {
+        let (_, before, _) = self.read_one(node)?;
+        self.act_yes(&node.to, &node.path, &Act::ScrollTo)?;
+        let started = self.bus.now();
+        // The read after the action needs time of its own.
+        let longest = SCROLL_LONGEST.min(self.deadline.saturating_duration_since(started) / 2);
+        let start = if before.offscreen {
+            longest
+        } else {
+            SCROLL_START
+        };
+        let mut last = before.rect;
+        while self.bus.now() < started + longest {
+            self.bus.pause(SCROLL_POLL);
+            let Ok((_, now, _)) = self.read_one(node) else {
+                break;
+            };
+            let has_started = now.rect != before.rect || self.bus.now() >= started + start;
+            if has_started && now.rect == last {
+                break;
+            }
+            last = now.rect;
+        }
+        Ok(())
+    }
+
     fn parent(node: &Node) -> Result<Rc<Ref>, Fault> {
         node.parent
             .clone()
@@ -1565,7 +1598,7 @@ impl<B: Bus> Source for AtspiSource<B> {
                 self.act_yes(&to, &path, &Act::SetNumber(*number))
             }
             Call::GrabFocus => self.act_yes(&to, &path, &Act::GrabFocus),
-            Call::ScrollTo => self.act_yes(&to, &path, &Act::ScrollTo),
+            Call::ScrollTo => self.scroll_to(node),
             Call::Nothing => Ok(()),
         }
     }
