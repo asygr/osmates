@@ -691,19 +691,35 @@ final class EngineWindowUITests: EngineWindowUITestCase {
 
     // Full screen needs a manual check: no test puts a window in full screen. The item turns the person's
     // saved setting over, whatever it was; FullScreenToolbarPreferenceTests has it on by default.
-    func testViewMenuTurnsAlwaysShowToolbarInFullScreenOver() {
+    func testViewMenuTurnsAlwaysShowToolbarInFullScreenOver() throws {
         restoresDefault(Self.workerBundle, FullScreenToolbarPreference.key)
+        let title = "Always Show Toolbar in Full Screen"
         let view = worker.menuBars.menuBarItems["View"]
         view.click()
-        let item = view.menuItems["Always Show Toolbar in Full Screen"]
-        XCTAssertTrue(item.waitForExistence(timeout: 5))
-        // An item without its check mark has no value.
-        let saved = item.value as? Int ?? 0
+        XCTAssertTrue(view.menuItems[title].waitForExistence(timeout: 5))
+        let saved = try isChecked(title, in: "View")
 
-        item.click()
+        view.menuItems[title].click()
 
         view.click()
-        XCTAssertEqual(view.menuItems["Always Show Toolbar in Full Screen"].value as? Int ?? 0, 1 - saved)
+        XCTAssertTrue(view.menuItems[title].waitForExistence(timeout: 5))
+        XCTAssertEqual(try isChecked(title, in: "View"), !saved)
         worker.typeKey(.escape, modifierFlags: [])
+    }
+
+    // On macOS 27.0.1, XCTest gives a menu item no value for its check mark.
+    private func isChecked(_ title: String, in menu: String) throws -> Bool {
+        func children(_ element: AXUIElement) -> [AXUIElement] { attribute(kAXChildrenAttribute, of: element) ?? [] }
+        func attribute<Value>(_ name: String, of element: AXUIElement) -> Value? {
+            var value: CFTypeRef?
+            AXUIElementCopyAttributeValue(element, name as CFString, &value)
+            return value as? Value
+        }
+        let process = try XCTUnwrap(status?.workerProcessIdentifier)
+        let bar: AXUIElement = try XCTUnwrap(attribute(kAXMenuBarAttribute, of: AXUIElementCreateApplication(process)))
+        let opened = try XCTUnwrap(children(bar).first { attribute(kAXTitleAttribute, of: $0) == menu })
+        let item = try XCTUnwrap(
+            children(opened).flatMap(children).first { attribute(kAXTitleAttribute, of: $0) == title })
+        return (attribute(kAXMenuItemMarkCharAttribute, of: item) as String?) != nil
     }
 }
