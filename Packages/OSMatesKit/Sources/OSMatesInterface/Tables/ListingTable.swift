@@ -465,6 +465,7 @@ public final class ListingTable: NSObject {
             let image = NSImageView()
             image.setAccessibilityElement(false)
             image.translatesAutoresizingMaskIntoConstraints = false
+            image.setContentHuggingPriority(.required, for: .horizontal)
             view.addSubview(image)
             view.imageView = image
             NSLayoutConstraint.activate([
