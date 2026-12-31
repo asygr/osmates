@@ -10,6 +10,7 @@ struct SharingPane: View {
     @Bindable var model: MachineSettingsModel
     @Environment(ManagedPolicyModel.self) private var policy: ManagedPolicyModel?
     @State private var showsImporter = false
+    @FocusState private var sharesFocused: Bool
 
     var body: some View {
         Form {
@@ -93,13 +94,14 @@ struct SharingPane: View {
             if !model.isMobile {
                 Section {
                     if model.offersShares {
-                        List(selection: $model.shareSelection) {
+                        List(selection: $model.shareSelection.focusing($sharesFocused)) {
                             ForEach(model.shares) { row in
                                 ShareRowView(row: row, model: model)
                                     .tag(row.id)
                                     .settingsRecords()
                             }
                         }
+                        .focused($sharesFocused)
                         .contextMenu(forSelectionType: MachineSettingsModel.ShareRow.ID.self) { ids in
                             Button {
                                 model.shareSelection = ids.first

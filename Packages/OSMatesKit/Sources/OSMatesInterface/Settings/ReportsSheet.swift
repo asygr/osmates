@@ -59,7 +59,7 @@ public struct ReportsSheet: View {
                 .safeAreaBar(edge: .bottom) { done }
             } else {
                 NavigationSplitView {
-                    List(selection: $selection) {
+                    List(selection: $selection.focusing($listFocused)) {
                         rows(Text("Waiting", bundle: .module), reports.waitingRows)
                         rows(Text("Sent", bundle: .module), reports.sentRows)
                     }

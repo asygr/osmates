@@ -14,6 +14,7 @@ public struct CredentialsView: View {
     private let model: CredentialsModel
     private let machines: [(id: VirtualMachineID, name: String)]
     @State private var selection: CredentialID?
+    @FocusState private var isFocused: Bool
     @State private var sheet: CredentialSheet?
     @State private var removing: CredentialSummary?
     @State private var revokingEverywhere: CredentialSummary?
@@ -146,7 +147,7 @@ public struct CredentialsView: View {
     }
 
     private var list: some View {
-        List(selection: $selection) {
+        List(selection: $selection.focusing($isFocused)) {
             if let problem = model.problem {
                 ListHeading(String(localized: "Credentials May Be Out of Date", bundle: .module))
                 OutdatedRow(problem: problem) { Task { await model.load() } }
@@ -165,6 +166,7 @@ public struct CredentialsView: View {
             }
         }
         .pageList()
+        .focused($isFocused)
         .contextMenu(forSelectionType: CredentialID.self) { items in
             if let id = items.first {
                 actions(on: id)

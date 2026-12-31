@@ -31,8 +31,7 @@ struct SettingsSplitView<Entry: SettingsIndexEntry, Pane: View>: View {
                     }
                 }
         }
-        // On macOS 27, a field put on the list keeps the list from taking the arrow keys, and Return reaches only an
-        // action inside the field's view.
+        // Return reaches only an action inside the field's view.
         .onSubmit(of: .search) {
             if let first = search.results(for: navigation.query).first?.items.first {
                 navigation.choose(first, focusing: true)
@@ -99,6 +98,7 @@ struct SettingsHistoryButtons<Entry: SettingsIndexEntry>: View {
 // or a double-click also moves the focus to it.
 struct SettingsSidebar<Entry: SettingsIndexEntry>: View {
     @Environment(SettingsSidebarNavigation<Entry>.self) private var navigation
+    @FocusState private var isFocused: Bool
     let panes: [Entry.Pane]
     let search: SettingsSearch<Entry>
     let identifier: String
@@ -106,7 +106,7 @@ struct SettingsSidebar<Entry: SettingsIndexEntry>: View {
     var body: some View {
         @Bindable var navigation = navigation
         let results = search.results(for: navigation.query)
-        List(selection: $navigation.selection) {
+        List(selection: $navigation.selection.focusing($isFocused)) {
             if navigation.query.isEmpty {
                 // In a section of their own: a sidebar list whose rows turn into sections shows those sections
                 // collapsed, so the first results would show only their panes' names.
@@ -129,6 +129,7 @@ struct SettingsSidebar<Entry: SettingsIndexEntry>: View {
                 }
             }
         }
+        .focused($isFocused)
         .accessibilityIdentifier("\(identifier).sidebar")
         .overlay {
             if !navigation.query.isEmpty, results.isEmpty {

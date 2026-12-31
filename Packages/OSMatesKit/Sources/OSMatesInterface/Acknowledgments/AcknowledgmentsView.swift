@@ -12,6 +12,7 @@ public struct AcknowledgmentsView: View {
 
     @Bindable private var model: AcknowledgmentsModel
     @FocusState private var searchFocused: Bool
+    @FocusState private var listFocused: Bool
     @Namespace private var searchField
     @State private var columns = NavigationSplitViewVisibility.automatic
 
@@ -34,7 +35,7 @@ public struct AcknowledgmentsView: View {
 
     private var components: some View {
         NavigationSplitView(columnVisibility: $columns) {
-            List(selection: $model.selection) {
+            List(selection: $model.selection.focusing($listFocused)) {
                 ForEach(model.groups) { group in
                     Section(AcknowledgmentsWords.title(of: group.section)) {
                         ForEach(group.components) { component in
@@ -44,6 +45,7 @@ public struct AcknowledgmentsView: View {
                     }
                 }
             }
+            .focused($listFocused)
             .accessibilityIdentifier("acknowledgments.list")
             .overlay {
                 if model.acknowledgments != nil, model.groups.isEmpty {

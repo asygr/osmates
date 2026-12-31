@@ -125,9 +125,10 @@ struct NetworkAccessFooter: View {
 // The rules a person wrote, by the rules themselves: a selection whose rule went elsewhere is none.
 private struct DestinationsTable: View {
     @Bindable var model: MachineSettingsModel
+    @FocusState private var isFocused: Bool
 
     var body: some View {
-        Table(model.egressRules.map(RuleRow.init), selection: $model.ruleSelection) {
+        Table(model.egressRules.map(RuleRow.init), selection: $model.ruleSelection.focusing($isFocused)) {
             TableColumn(Text("Destination", bundle: .module)) { row in
                 Text(verbatim: MachineSettingsWords.destination(of: row.rule))
             }
@@ -140,6 +141,7 @@ private struct DestinationsTable: View {
             }
             .width(min: 60, ideal: 90)
         }
+        .focused($isFocused)
         .contextMenu(forSelectionType: EgressRule.self) { rules in
             Button {
                 Task { await model.remove(model.egressRules.filter { rules.contains($0) }) }

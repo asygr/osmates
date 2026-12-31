@@ -9,6 +9,7 @@ public struct RemoteMacDetail: View {
     @Environment(\.libraryHandlers) private var handlers
     private let mac: RemoteMacsModel.Mac
     @State private var selection: RemoteMachine.ID?
+    @FocusState private var isFocused: Bool
 
     public init(mac: RemoteMacsModel.Mac) {
         self.mac = mac
@@ -34,7 +35,7 @@ public struct RemoteMacDetail: View {
     }
 
     private var list: some View {
-        List(selection: $selection) {
+        List(selection: $selection.focusing($isFocused)) {
             if !mac.reachable {
                 Notice(
                     warning: "exclamationmark.triangle.fill",
@@ -52,6 +53,7 @@ public struct RemoteMacDetail: View {
             }
         }
         .pageList()
+        .focused($isFocused)
         .contextMenu(forSelectionType: RemoteMachine.ID.self) { chosen in
             if let machine = openable(chosen.first) {
                 Button(RemoteMacWords.open) { handlers.openRemote(mac.id, machine) }

@@ -16,7 +16,7 @@ struct CreatorSystemList: View {
     static let assistantID = "assistant"
 
     var body: some View {
-        List(selection: $selection) {
+        List(selection: $selection.focusing($isFocused)) {
             if offersAssistant {
                 Text("Describe It", bundle: .module)
                     .tag(Self.assistantID)

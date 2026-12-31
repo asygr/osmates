@@ -53,3 +53,17 @@ struct ItemRow<Title: View, Detail: View, Control: View>: View {
         }
     }
 }
+
+extension Binding {
+    // On macOS 27, a click on a list's row selects it and leaves the keyboard where it was, so Return and Delete act on
+    // what the person clicked before. The list gives this as its selection and is `.focused` by the same state.
+    @MainActor
+    func focusing(_ focus: FocusState<Bool>.Binding) -> Binding<Value> {
+        Binding {
+            wrappedValue
+        } set: { selected in
+            wrappedValue = selected
+            focus.wrappedValue = true
+        }
+    }
+}
