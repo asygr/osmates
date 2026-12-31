@@ -4,7 +4,7 @@ import OSMatesDomain
 
 // What the menu bar extra lists: the agents' questions, this Mac's and its paired Macs', each machine a worker runs or
 // is on its way to run, with its actions from the engine, and the library's machines that can start (ADR-0111,
-// ADR-0155).
+// ADR-0155). It holds what the menu shows and no more: a menu bar extra whose view updates closes an open submenu.
 public struct MenuBarContent: Hashable, Sendable {
     public enum Service: Hashable, Sendable {
         case ready, loading, unavailable, updating
@@ -39,14 +39,14 @@ public struct MenuBarContent: Hashable, Sendable {
     }
 
     public struct Row: Identifiable, Hashable, Sendable {
-        public var item: LibraryEntry
+        public var id: VirtualMachineID
+        public var name: String
+        public var system: GuestOperatingSystem?
         public var status: MachineStatus
         // The engine's groups, which separators part.
         public var groups: [[Action]]
         // A name once per view (ADR-0174).
         public var viewers: [String]
-
-        public var id: VirtualMachineID { item.id }
 
         public var actions: [Action] { Array(groups.joined()) }
 
@@ -54,7 +54,9 @@ public struct MenuBarContent: Hashable, Sendable {
         public var usesMicrophone: Bool { status.overlays.contains(.microphone) }
 
         init(_ item: LibraryEntry, viewers: [String] = []) {
-            self.item = item
+            id = item.id
+            name = item.name
+            system = item.system
             self.viewers = viewers
             status = item.status
             groups = item.actions.items(in: .menuBarExtra)
@@ -75,10 +77,27 @@ public struct MenuBarContent: Hashable, Sendable {
         }
     }
 
+    public enum Update: Hashable, Sendable {
+        case finish
+        case pending(UpdateSituation)
+
+        @MainActor
+        init?(_ model: UpdateModel) {
+            if model.canFinish {
+                self = .finish
+            } else if model.showsPending {
+                self = .pending(model.situation)
+            } else {
+                return nil
+            }
+        }
+    }
+
     public var service: Service
     public var running: [Row]
-    public var startable: [LibraryEntry]
+    public var startable: [Row]
     public var questions: Questions?
+    public var update: Update?
 
     // Nothing is listed while osmatesd has not answered, cannot be reached or is of another build. `questions` are in
     // the order the panel shows them.
@@ -104,7 +123,7 @@ public struct MenuBarContent: Hashable, Sendable {
         }
         let ordered = MachineOrder.sorted(items, name: \.name, id: \.id)
         running = ordered.filter(\.isUnderway).map { Row($0, viewers: viewers[$0.id] ?? []) }
-        startable = ordered.filter { $0.condition.origin == .library && $0.canStart }
+        startable = ordered.filter { $0.condition.origin == .library && $0.canStart }.map { Row($0) }
     }
 
     // The new failure the action left, which the library's alert shows on its machine, selected, with a search that

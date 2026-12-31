@@ -12,6 +12,7 @@ final class AppLifetime {
     private let library: LibraryModel
     let questions: AgentQuestions
     private let questionPanel: AgentQuestionPanel
+    private let menuBar: MenuBarModel
     private let update: UpdateModel
     private let registration: ServiceRegistration
     private let commandLine: CommandLineModel
@@ -22,13 +23,14 @@ final class AppLifetime {
     private var menuToolTips: (any NSObjectProtocol)?
 
     init(
-        library: LibraryModel, questions: AgentQuestions, update: UpdateModel, registration: ServiceRegistration,
-        commandLine: CommandLineModel, askToFinishUpdate: @escaping @MainActor () -> Void,
-        showDeviceQuestion: @escaping @MainActor () -> Void
+        library: LibraryModel, questions: AgentQuestions, menuBar: MenuBarModel, update: UpdateModel,
+        registration: ServiceRegistration, commandLine: CommandLineModel,
+        askToFinishUpdate: @escaping @MainActor () -> Void, showDeviceQuestion: @escaping @MainActor () -> Void
     ) {
         self.library = library
         self.questions = questions
         questionPanel = AgentQuestionPanel(questions: questions)
+        self.menuBar = menuBar
         self.update = update
         self.registration = registration
         self.commandLine = commandLine
@@ -44,6 +46,7 @@ final class AppLifetime {
         library.follow()
         questions.approvals.follow()
         questionPanel.follow()
+        Task { await menuBar.follow() }
         activations = NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { [weak self] _ in

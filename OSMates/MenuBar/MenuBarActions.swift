@@ -1,4 +1,5 @@
 import AppKit
+import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
@@ -59,7 +60,8 @@ struct MenuBarActions {
     let library: LibraryModel
     let openWindow: OpenWindowAction
 
-    func perform(_ action: MenuBarContent.Action, on item: LibraryEntry) async {
+    func perform(_ action: MenuBarContent.Action, on machine: VirtualMachineID) async {
+        guard let item = library.items.first(where: { $0.id == machine }) else { return }
         if action == .showWindow || action == .takeControl {
             _ = await PersonActivation.activate()
         }

@@ -5,13 +5,13 @@ import SwiftUI
 
 // What the extra's items ask the app for: each runs as the library's or the question panel's.
 public struct MenuBarHandlers {
-    public var perform: @MainActor (MenuBarContent.Action, LibraryEntry) -> Void
+    public var perform: @MainActor (MenuBarContent.Action, VirtualMachineID) -> Void
     public var answer: @MainActor (WaitingQuestion) -> Void
     public var finishUpdate: @MainActor () -> Void
     public var showLibrary: @MainActor () -> Void
 
     public init(
-        perform: @escaping @MainActor (MenuBarContent.Action, LibraryEntry) -> Void = { _, _ in },
+        perform: @escaping @MainActor (MenuBarContent.Action, VirtualMachineID) -> Void = { _, _ in },
         answer: @escaping @MainActor (WaitingQuestion) -> Void = { _ in },
         finishUpdate: @escaping @MainActor () -> Void = {}, showLibrary: @escaping @MainActor () -> Void = {}
     ) {
@@ -27,12 +27,10 @@ public struct MenuBarHandlers {
 // Identifiers name a machine by its ID, which a rename keeps.
 public struct MenuBarMenu: View {
     private let content: MenuBarContent
-    private let update: UpdateModel
     private let handlers: MenuBarHandlers
 
-    public init(_ content: MenuBarContent, update: UpdateModel, handlers: MenuBarHandlers) {
+    public init(_ content: MenuBarContent, handlers: MenuBarHandlers) {
         self.content = content
-        self.update = update
         self.handlers = handlers
     }
 
@@ -41,12 +39,15 @@ public struct MenuBarMenu: View {
             Button(MenuBarWords.questions(questions)) { handlers.answer(questions.first) }
                 .accessibilityIdentifier("menuBar.question")
         }
-        if update.canFinish {
+        switch content.update {
+        case .finish:
             Button(MenuBarWords.finishUpdating) { handlers.finishUpdate() }
                 .accessibilityIdentifier("menuBar.update")
-        } else if update.showsPending {
-            Text(UpdateWords.title(of: update.situation))
+        case .pending(let situation):
+            Text(UpdateWords.title(of: situation))
                 .accessibilityIdentifier("menuBar.update")
+        case nil:
+            EmptyView()
         }
         switch content.service {
         case .loading:
@@ -71,7 +72,7 @@ public struct MenuBarMenu: View {
         Menu(MachineAction.start.title) {
             ForEach(content.startable) { item in
                 Button {
-                    handlers.perform(.start, item)
+                    handlers.perform(.start, item.id)
                 } label: {
                     Text(verbatim: item.name)
                     Text(verbatim: item.status.phase.title(system: item.system))
@@ -96,7 +97,7 @@ private struct MachineMenu: View {
     var body: some View {
         let id = row.id
         Menu {
-            Text(verbatim: MenuBarWords.status(of: row.status, system: row.item.system))
+            Text(verbatim: MenuBarWords.status(of: row.status, system: row.system))
                 .accessibilityIdentifier("menuBar.status.\(id)")
             ForEach(row.status.overlays, id: \.self) { overlay in
                 Text(verbatim: overlay.title)
@@ -109,13 +110,13 @@ private struct MachineMenu: View {
             ForEach(row.groups, id: \.self) { group in
                 Divider()
                 ForEach(group, id: \.self) { action in
-                    Button(action.machineAction.title) { handlers.perform(action, row.item) }
+                    Button(action.machineAction.title) { handlers.perform(action, id) }
                         .accessibilityIdentifier("menuBar.\(action.machineAction.rawValue).\(id)")
                 }
             }
         } label: {
             Label {
-                Text(verbatim: row.item.name)
+                Text(verbatim: row.name)
             } icon: {
                 Image(systemName: symbol)
             }

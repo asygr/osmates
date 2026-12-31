@@ -119,9 +119,9 @@ extension LibraryModelTests {
         let running = try await run(model)
 
         _ = try await supervisor.startMachine(named: "dev")
-        try await eventually { menu(model).running.first?.item.id == dev.id }
+        try await eventually { menu(model).running.first?.id == dev.id }
 
-        #expect(menu(model).running.map(\.item.id) == [dev.id])
+        #expect(menu(model).running.map(\.id) == [dev.id])
         running.cancel()
     }
 
@@ -347,7 +347,7 @@ extension LibraryModelTests {
         try await runMachine(mac2, worker: 8)
         let model = makeModel()
         let running = try await run(model)
-        let mac3 = try #require(menu(model).startable.first { $0.name == "mac3" })
+        let mac3 = try #require(item(model, "mac3"))
 
         model.selection = mac1.id
         let failure = try #require(await MenuBarContent.perform(.start, on: mac3, in: model))
@@ -402,7 +402,7 @@ extension LibraryModelTests {
         let model = makeModel()
         let running = try await run(model)
         model.searchText = "mac1"
-        let mac3 = try #require(menu(model).startable.first { $0.name == "mac3" })
+        let mac3 = try #require(item(model, "mac3"))
         #expect(!model.visibleItems.contains { $0.id == mac3.id })
 
         let failure = try #require(await MenuBarContent.perform(.start, on: mac3, in: model))

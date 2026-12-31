@@ -3,21 +3,18 @@ import OSMatesPresentation
 import SwiftUI
 
 struct MenuBarHost: View {
-    @Environment(LibraryModel.self) private var library
-    @Environment(AgentQuestions.self) private var questions
-    @Environment(UpdateModel.self) private var update
-    @Environment(RemoteViewersModel.self) private var viewers
+    let model: MenuBarModel
+    let library: LibraryModel
+    let questions: AgentQuestions
+    let update: UpdateModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         let actions = MenuBarActions(library: library, openWindow: openWindow)
         MenuBarMenu(
-            MenuBarContent(
-                items: library.items, isLoaded: library.isLoaded, isUnreachable: library.connectionProblem != nil,
-                isUpdating: library.otherBuild != nil, questions: questions.all, viewers: viewers.names),
-            update: update,
+            model.content,
             handlers: MenuBarHandlers(
-                perform: { action, item in Task { await actions.perform(action, on: item) } },
+                perform: { action, machine in Task { await actions.perform(action, on: machine) } },
                 answer: { questions.show($0.id) },
                 finishUpdate: {
                     Task {

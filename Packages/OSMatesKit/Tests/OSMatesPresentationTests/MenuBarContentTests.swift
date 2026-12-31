@@ -72,8 +72,8 @@ import Testing
         let content = MenuBarContent(
             items: entries, isLoaded: true, isUnreachable: false, isUpdating: false,
             viewers: [dev.id: ["Studio", "iPhone"]])
-        #expect(content.running.first { $0.item.name == "dev" }?.viewers == ["Studio", "iPhone"])
-        #expect(content.running.first { $0.item.name == "win" }?.viewers == [])
+        #expect(content.running.first { $0.name == "dev" }?.viewers == ["Studio", "iPhone"])
+        #expect(content.running.first { $0.name == "win" }?.viewers == [])
     }
 
     @Test func listsMachinesThatRunOrAreOnTheirWay() {
@@ -88,7 +88,7 @@ import Testing
             ], creations: ["creating"])
 
         #expect(
-            content.running.map(\.item.name) == [
+            content.running.map(\.name) == [
                 "paused", "running", "spec", "starting", "stopping", "temp", "waiting",
             ])
         #expect(content.service == .ready)
@@ -198,13 +198,30 @@ import Testing
 
     @Test func ordersTheActions() throws {
         let driving = ControlSummary(holder: "“claude-code”", name: "claude-code", isPaused: false)
-        let row = try row(Machine(name: "desk", state: .running, canSuspend: true, control: driving))
+        let machine = Machine(name: "desk", state: .running, canSuspend: true, control: driving)
+        let row = try row(machine)
         #expect(
             row.groups == [
                 [.showWindow, .openTerminal], [.takeControl, .endAgentSession, .pause, .suspend, .shutDown],
             ])
         // The extra performs every action its placement holds.
-        #expect(row.actions.map(\.machineAction) == row.item.actions.items(in: .menuBarExtra).joined().map(\.action))
+        let actions = try #require(items([machine]).first).actions
+        #expect(row.actions.map(\.machineAction) == actions.items(in: .menuBarExtra).joined().map(\.action))
+    }
+
+    // An update of the menu closes an open submenu, so what it does not show changes nothing.
+    @Test func whatTheMenuDoesNotShowChangesNothing() {
+        let before = items([Machine(name: "dev", state: .running), Machine(name: "off", state: .stopped)])
+        var after = before
+        for index in after.indices {
+            after[index].network = .connected
+            after[index].worker = 9
+            after[index].bundle = URL(filePath: "/m/moved")
+        }
+        let contents = [before, after].map {
+            MenuBarContent(items: $0, isLoaded: true, isUnreachable: false, isUpdating: false)
+        }
+        #expect(before != after && contents[0] == contents[1])
     }
 
     // Control Center names OSMates for every worker; the extra names the machine (ADR-0099 point 10).
