@@ -67,6 +67,7 @@ final class DisplayWindowController: NSWindowController, NSWindowDelegate {
         window.tabbingMode = .disallowed
         window.collectionBehavior.insert(.fullScreenPrimary)
         window.delegate = self
+        window.keepingContentSize = { [weak self] change in self?.sizer.keepingContentSize(change) }
         window.toolbarStyle = .unified
         window.toolbar = machine.makeToolbar()
         window.contentView = container

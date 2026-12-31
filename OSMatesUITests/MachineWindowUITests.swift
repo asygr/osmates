@@ -435,7 +435,19 @@ final class VirtualizationWindowUITests: TestGuestWindowUITestCase {
 
         releaseWithTheChord()
 
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { self.window.title == self.machineName })
+        XCTAssertTrue(showsSubtitle("No Network"), window.title)
+    }
+
+    func testTheToolbarKeepsTheDisplaysSize() {
+        showToolbar()
+        let size = display.frame.size
+        for shows in [false, true] {
+            let view = worker.menuBars.menuBarItems["View"]
+            view.click()
+            view.menuItems[shows ? "Show Toolbar" : "Hide Toolbar"].click()
+            XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { self.window.toolbars.firstMatch.exists == shows })
+            XCTAssertEqual(display.frame.size, size, shows ? "shown" : "hidden")
+        }
     }
 
     // The page is window content: the window's capture shows it while the machine is paused, and the guest's test

@@ -114,6 +114,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         window.tabbingMode = .disallowed
         window.collectionBehavior.insert(.fullScreenPrimary)
         window.delegate = self
+        window.keepingContentSize = { [weak self] change in self?.keepingContentSize(change) }
         toolbarDelegate.target = self
         toolbarDelegate.makeItem = { [weak self] identifier in self?.toolbarItem(identifier) }
         let toolbar = NSToolbar(identifier: model.traits.toolbarIdentifier)

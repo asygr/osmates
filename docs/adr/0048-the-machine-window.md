@@ -128,8 +128,9 @@ size, as the test guest's does.
    F13 to F24 arrive (HID 1.11 section 5.10).
 10. **Display area and sizes.** `DisplayContainerView` keeps the view at the shown size's aspect ratio, centred on
     whole backing pixels with black bars, on both engines. `DisplayWindowSizing` runs in the window for both engines
-    and asks only when a person's live resize ends, and 250 ms after a zoom, a full-screen change, a toolbar shown or
-    hidden, or a move to a screen of another scale. A new window takes the display's size fitted to the screen and
+    and asks only when a person's live resize ends, and 250 ms after a zoom, a full-screen change or a move to a screen
+    of another scale. A toolbar shown or hidden changes the window's height, never the display's size. A new window
+    takes the display's size fitted to the screen and
     shows the guest at its own size: an engine window to 80% of it, and a Virtualization.framework window, whose
     screenshots are taken of it, to all of it, so that a display that fits the screen opens pixel for pixel. A window
     with a saved frame opens at that place with the display's size fitted to all of the screen, never at the saved

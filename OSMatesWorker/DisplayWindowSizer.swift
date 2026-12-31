@@ -156,6 +156,15 @@ final class DisplayWindowSizer {
         sizing.keepsContent(content)
     }
 
+    // Full screen keeps its frame.
+    func keepingContentSize(_ change: () -> Void) {
+        let shown = contentSize
+        change()
+        guard contentSize != shown, !window.styleMask.contains(.fullScreen) else { return }
+        sizing.keepsContent(shown)
+        resize(to: NSSize(width: shown.width, height: shown.height))
+    }
+
     func scalingChanged(to scaling: DisplayWindowSizing.Scaling) {
         perform(sizing.scalingChanged(to: scaling, content: contentSize))
     }
