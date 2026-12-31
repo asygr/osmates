@@ -396,7 +396,8 @@ What the platforms give:
   MAC and a pending validated request's transaction ID grants an address and pins the server MAC. An ACK or NAK
   consumes the request; unsolicited and replayed ACKs cannot learn identity. DHCP fields must fit inside the UDP
   payload. An attachment replacement keeps the validated identity only while the same retained
-  network object, guest MAC, subnet, gateways, prefixes and mode match. A new network learns again; a guest's first
+  network object, guest MAC, subnet, IPv4 gateway, prefix and mode match. The Mac's IPv6 address is not compared: the
+  bridge takes it some 16 seconds after the first interface starts. A new network learns again; a guest's first
   ordinary packet never grants an address. Point 12 starts DNS fallback after one second, checked every 250 ms,
   with four seconds for the resolver and six seconds for the guest's lookup. Policy checks still apply.
 - 2026-11-09: Point 7. In every mode of a filtered run, the filter clamps the MSS option of a TCP SYN or SYN-ACK between

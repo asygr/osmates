@@ -48,10 +48,11 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
             self.hostRead = hostRead
         }
 
+        // Without `gatewayIPv6`, which the bridge takes some 16 seconds after the network's first interface starts.
         func hasSameIdentity(as other: Network) -> Bool {
             identity != nil && identity === other.identity && guestMAC == other.guestMAC
-                && gateway == other.gateway && subnet == other.subnet && gatewayIPv6 == other.gatewayIPv6
-                && ipv6Prefix == other.ipv6Prefix && gatewayMAC == other.gatewayMAC && mode == other.mode
+                && gateway == other.gateway && subnet == other.subnet && ipv6Prefix == other.ipv6Prefix
+                && gatewayMAC == other.gatewayMAC && mode == other.mode
         }
 
         var hostAddresses: HostAddresses {
