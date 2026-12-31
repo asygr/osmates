@@ -905,7 +905,12 @@ extension JobQueue: JobService {
     private func found(_ name: String) async -> Subject? {
         guard !name.isEmpty else { return nil }
         if let status = try? await listed(name) { return Subject(id: status.id, name: status.name) }
-        return try? await service.library(includingSpace: false).machines
+        guard let library = try? await service.library(includingSpace: false) else { return nil }
+        // A creation is no machine yet, and has no events of its own.
+        if let creation = library.creations.map(\.creation).first(where: { $0.id.description == name }) {
+            return Subject(id: nil, name: creation.name)
+        }
+        return library.machines
             .first { $0.configuration?.roaming?.roamingID == name }
             .map { Subject(id: $0.id, name: $0.status.name) }
     }

@@ -184,6 +184,18 @@ import Testing
         #expect(try await supervisor.creations().isEmpty)
     }
 
+    // As the app asks for it.
+    @Test func aResumeByIdentifierIsNamedAfterTheMachine() async throws {
+        let recorded = MachineCreation(request: linux)
+        await store.record(recorded)
+
+        let job = try await jobs.startJob(.resumeCreation(recorded.id.description))
+
+        #expect(job.machine == "dev")
+        #expect(job.summary == "Resume creating dev")
+        #expect(try await jobs.job(job.id, waiting: .seconds(10)).state == .succeeded)
+    }
+
     @Test func resumeCreationTakesTheHandedFile() async throws {
         let recorded = MachineCreation(
             request: windows, phase: .copy,
