@@ -35,7 +35,6 @@ public struct ResourceField: View {
                 HStack {
                     Text(verbatim: count.wrappedValue.formatted())
                         .foregroundStyle(.primary)
-                        .accessibilityHidden(true)
                     Stepper(value: count, in: range) {
                         title
                     }
@@ -57,7 +56,6 @@ public struct ResourceField: View {
                         .accessibilityValue(Text(verbatim: Self.spoken(text)))
                     Text("GB", bundle: .module)
                         .foregroundStyle(.primary)
-                        .accessibilityHidden(true)
                     Stepper {
                         title
                     } onIncrement: {

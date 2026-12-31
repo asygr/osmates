@@ -9,6 +9,9 @@ results=${CURDIR:?}/.build/test-results
 package=${PACKAGE:-Packages/OSMatesKit}
 agent=${AGENT:-osmates-agent}
 mkdir -p "$results"
+# Earlier runs' settings: macOS writes a suite's file seconds after the test removed the suite.
+find "$HOME/Library/Preferences" -maxdepth 1 \
+    \( -name 'com.osmates.tests.*-*-*-*-*.plist' -o -name 'com.osmates.OSMates.Tests.*-*-*-*-*.plist' \) -mmin +60 -delete
 export SAMPLE_DIR="$results"
 
 # run <seconds> <run> <swift test argument>...

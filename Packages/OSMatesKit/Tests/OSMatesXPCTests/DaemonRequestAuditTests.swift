@@ -205,6 +205,13 @@ import Testing
     static let home = HomePlace(user: "me", folder: .downloads, path: "Work")
     static let upload = String(repeating: "0a", count: 16)
 
+    @Test func onlyThePersonsConnectionsToAMacAreChanges() {
+        #expect(!KnownMacRequest.connect(.requests(mac: "Studio")).isChange)
+        #expect(KnownMacRequest.connect(.agent(mac: "Studio")).isChange)
+        #expect(KnownMacRequest.connect(.screen(mac: "Studio", path: "/v1/view")).isChange)
+        #expect(KnownMacRequest.connect(.pair(address: "studio.local")).isChange)
+    }
+
     // Exhaustive, so a new request decides here, and is given a sample above.
     static func expected(_ request: DaemonRequest) -> Expected {
         switch request {

@@ -98,6 +98,15 @@ final class AuditReadingTests: XCTestCase {
         XCTAssertEqual(findings.failures.first?.hasSuffix(Self.unshown), true)
     }
 
+    func testLeavesOutATextThatMovedOutOfViewDuringTheAudit() {
+        let screen = screen([text("Row", y: 570)])
+        var findings = UITestSupport.AuditFindings()
+
+        findings.add([contrast(text("Row", y: 594))], on: screen)
+
+        XCTAssertEqual(findings.failures, [])
+    }
+
     func testMeasuresATextItsWindowShows() {
         let shown = text("Shown", y: 200)
         let screen = screen([shown])
@@ -168,5 +177,16 @@ final class AuditReadingTests: XCTestCase {
         findings.add([contrast(title), contrast(subtitle), contrast(other)], on: screen)
 
         XCTAssertEqual(findings.failures.count, 1, "\(findings.failures)")
+    }
+
+    func testMeasuresTheContrastOfAText() throws {
+        let onWhite = { (text: Double, pixels: Int) in
+            MeasuredContrast.ratio(
+                ofLuminances: Array(repeating: 1, count: 100 - pixels) + Array(repeating: text, count: pixels))
+        }
+        XCTAssertEqual(try XCTUnwrap(onWhite(0, 10)), 21, accuracy: 0.01)
+        XCTAssertLessThan(try XCTUnwrap(onWhite(0.5, 10)), MeasuredContrast.readable)
+        XCTAssertEqual(try XCTUnwrap(onWhite(0, 1)), 1, accuracy: 0.01, "one stray pixel")
+        XCTAssertNil(MeasuredContrast.ratio(ofLuminances: [0, 1]))
     }
 }

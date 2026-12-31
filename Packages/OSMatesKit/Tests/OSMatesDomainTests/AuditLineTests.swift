@@ -29,6 +29,21 @@ import Testing
         #expect(parsed.intact)
     }
 
+    // As the app's calls are in trails up to 0.10.2.
+    @Test func readsAMachineNamedByItsIdentifierAsThatIdentifier() throws {
+        let id = VirtualMachineID()
+        let body = Data(
+            (#"{"detail":{},"machine":{"name":"\#(id)"},"op":"suspend","prev":"\#(AuditLine.genesis)","seq":1,"#
+                + #""time":"2026-10-28T07:03:12.345Z","type":"call"}"#).utf8)
+        let line = body.dropLast() + Data(#","hash":"\#(AuditDigest.sha256Hex(body))"}"#.utf8)
+
+        let parsed = try AuditLine.parse(line).get()
+
+        #expect(parsed.intact)
+        #expect(parsed.record.machine?.id == id && parsed.record.machine?.name == nil)
+        #expect(AuditMachine(name: id.description) == AuditMachine(id: id))
+    }
+
     @Test func refusesALineWithoutItsHashMember() throws {
         let (line, _) = try AuditLine.encode(Self.record)
         #expect(throws: AuditLineProblem.incomplete) { try AuditLine.parse(line.prefix(40)).get() }

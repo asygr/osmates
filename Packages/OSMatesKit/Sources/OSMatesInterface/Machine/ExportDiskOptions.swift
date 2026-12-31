@@ -17,7 +17,7 @@ public struct ExportDiskOptions: View {
         Form {
             Picker(selection: $choice.format) {
                 ForEach(DiskExportFormat.allCases, id: \.self) { format in
-                    Text(verbatim: format.spoken).tag(format)
+                    Text(verbatim: "\(format.spoken) (.\(DiskExportChoice.fileExtension(of: format)))").tag(format)
                 }
             } label: {
                 Text("Format:", bundle: .module)

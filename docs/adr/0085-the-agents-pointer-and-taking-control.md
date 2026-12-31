@@ -8,7 +8,7 @@ date: 2026-10-26
 ## Context
 
 [ADR-0077](0077-agent-permissions-approvals-and-leases.md) gives one agent session at a time a machine's lease. The
-person's click, scroll or key in the machine's display pauses it: the worker's local monitor counts the input and
+person's click, scroll or key in the machine's display pauses it: the worker's input capture counts the input and
 pauses its copy of the lease, the agent's next action and the rest of its batch are refused, and what the agent held
 goes up once the action in flight is done. The window needs more:
 

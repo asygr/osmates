@@ -58,6 +58,7 @@ struct LibraryView: View {
             updatePending: { UpdatePendingView() }
         )
         .environment(\.libraryHandlers, handlers)
+        .modifier(AgentsHost())
         .onVolumesChange { try? await model.reloadListing() }
         // Where an opened file goes (ADR-0122).
         .dropDestination(for: URL.self, isEnabled: model.status != nil) { urls, _ in

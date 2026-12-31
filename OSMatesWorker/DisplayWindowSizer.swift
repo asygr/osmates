@@ -22,6 +22,7 @@ final class DisplayWindowSizer {
     private(set) var isHeld = false
     // The window takes a frame of its own choosing, as it follows a size the guest shows.
     private(set) var isResizing = false
+    private var isPassing = false
     // The Mac's displays began to change, and settled with the window at its frame for them.
     var screensBegan: () -> Void = {}
     var screensSettled: () -> Void = {}
@@ -156,21 +157,40 @@ final class DisplayWindowSizer {
         sizing.keepsContent(content)
     }
 
+    // The change gives the content a size on the way to another, which no display is asked for. AppKit animates a
+    // toolbar's as a live resize.
+    func passing(_ change: () -> Void) {
+        isPassing = true
+        defer { isPassing = false }
+        change()
+    }
+
+    // Full screen keeps its frame.
+    func keepingContentSize(_ change: () -> Void) {
+        let shown = contentSize
+        passing(change)
+        guard contentSize != shown else { return }
+        guard !window.styleMask.contains(.fullScreen) else { return contentChanged() }
+        sizing.keepsContent(shown)
+        resize(to: NSSize(width: shown.width, height: shown.height))
+    }
+
     func scalingChanged(to scaling: DisplayWindowSizing.Scaling) {
         perform(sizing.scalingChanged(to: scaling, content: contentSize))
     }
 
     func liveResizeStarted() {
+        guard !isPassing else { return }
         sizing.liveResizeStarted()
     }
 
     func liveResizeEnded() {
-        guard follows else { return }
+        guard follows, !isPassing else { return }
         perform(sizing.liveResizeEnded(content: contentSize))
     }
 
     func contentChanged() {
-        guard follows, let deadline = sizing.contentChanged(to: contentSize, at: .now) else { return }
+        guard follows, !isPassing, let deadline = sizing.contentChanged(to: contentSize, at: .now) else { return }
         settleTimer?.invalidate()
         settleTimer = Timer.scheduledTimer(withTimeInterval: Self.seconds(deadline - .now), repeats: false) {
             [weak self] _ in

@@ -45,8 +45,16 @@ import Testing
         for await _ in process.channel.lines {}
         let exit = await process.exited()
         #expect(exit.status == 3)
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(await process.exited().errors == "no key\n")
+        #expect(exit.errors == "no key\n")
+    }
+
+    @Test func aLineToAnAgentThatEndedIsRefused() async throws {
+        defer { try? FileManager.default.removeItem(at: home) }
+        let agents = ChildLocalAgents(environment: [:], home: home)
+        let process = try agents.start(
+            LocalAgentProgram(name: "true", executable: "/usr/bin/true"), in: home.path(percentEncoded: false))
+        _ = await process.exited()
+        #expect(await process.channel.send(Data("{}".utf8)) == false)
     }
 
     @Test func terminateEndsAnAgentThatKeepsRunning() async throws {

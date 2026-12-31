@@ -42,6 +42,7 @@ public struct ReportsSheet: View {
                     }
                     .accessibilityIdentifier("reports.tryAgain")
                 }
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("reports.failure")
                 .safeAreaBar(edge: .bottom) { done }
             } else if reports.waitingRows.isEmpty && reports.sentRows.isEmpty {
@@ -63,6 +64,7 @@ public struct ReportsSheet: View {
                         rows(Text("Sent", bundle: .module), reports.sentRows)
                     }
                     .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 360)
+                    .takesKeyboardOnClick()
                     .focused($listFocused)
                     .onAppear { listFocused = true }
                     .accessibilityLabel(Text("Reports", bundle: .module))
@@ -87,7 +89,7 @@ public struct ReportsSheet: View {
     @ViewBuilder private var detail: some View {
         if let selected {
             ReportTextView(json: selected.json, finder: finder)
-                .focusedSceneValue(\.find, FindAction { finder.showFindBar() })
+                .focusedSceneValue(\.find, FindAction(in: ObjectIdentifier(finder)) { finder.showFindBar() })
         } else {
             ContentUnavailableView {
                 Label {

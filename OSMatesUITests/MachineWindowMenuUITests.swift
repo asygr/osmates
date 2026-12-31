@@ -10,8 +10,9 @@ final class VirtualizationMenuUITests: TestGuestWindowUITestCase {
             machineMenuTitles(),
             [
                 "Pause", "Suspend", "Shut Down", "Restart", "Force Stop…", "Take Snapshot…", "Show Snapshots",
-                "Machine Settings…", "Show in Library", "Show Agent Activity", "Show Recordings", "Take Control",
-                "Resume Agent", "End Agent Session", "Undo Agent Session…",
+                "Keep This Machine", "Machine Settings…", "Isolate…", "Show in Library", "Show Console",
+                "Show Agent Activity", "Show Recordings", "Ask Your Agent", "Take Control", "Resume Agent",
+                "End Agent Session", "Undo Agent Session…",
             ])
         _ = openMachineMenu()
         for title in ["Pause", "Shut Down", "Force Stop…", "Show in Library", "Show Agent Activity", "Show Recordings"]
@@ -36,13 +37,14 @@ final class VirtualizationMenuUITests: TestGuestWindowUITestCase {
         defer { app.terminate() }
         XCTAssertTrue(app.row(other).waitForExistence(timeout: 30))
         app.row(other).click()
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { app.row(other).isSelected })
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { UITestSupport.isSelected("machine.\(other)", in: app) })
 
         worker.activate()
         chooseMachineMenu("Show in Library")
 
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { app.row(self.machineName).isSelected })
-        XCTAssertFalse(app.row(other).isSelected)
+        XCTAssertTrue(
+            UITestSupport.waitUntil(timeout: 10) { UITestSupport.isSelected("machine.\(self.machineName)", in: app) })
+        XCTAssertFalse(UITestSupport.isSelected("machine.\(other)", in: app))
     }
 
     // ⌘R is Start or Resume, never Pause: a released keyboard's ⌘R leaves a running machine alone and resumes a
@@ -61,9 +63,10 @@ final class VirtualizationMenuUITests: TestGuestWindowUITestCase {
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { self.status?.state == .running })
     }
 
+    // The spec names no system, so the machine has no clipboard to share.
     func testTheIOMenuHoldsTheWindowsInput() {
         let menu = openIOMenu()
-        for title in ["Capture Keyboard", "Send Keys", "Keyboard Shortcuts", "Clipboard", "Disc", "Network Access"] {
+        for title in ["Capture Keyboard", "Send Keys", "Keyboard Shortcuts", "Disc", "Network Access"] {
             XCTAssertTrue(menu.menuItems[title].exists, "I/O > \(title)")
         }
         XCTAssertFalse(worker.menuBars.menuBarItems["Machine"].menuItems["Send Keys"].exists)

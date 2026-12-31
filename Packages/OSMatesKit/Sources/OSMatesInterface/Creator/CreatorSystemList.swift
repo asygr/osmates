@@ -54,6 +54,7 @@ struct CreatorSystemList: View {
         }
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
+        .takesKeyboardOnClick()
         .focused($isFocused)
         .onAppear { isFocused = true }
         .accessibilityLabel(Text("Choose a System", bundle: .module))

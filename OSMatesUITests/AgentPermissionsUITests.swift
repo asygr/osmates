@@ -35,13 +35,6 @@ final class AgentPermissionsUITests: UITestCase {
         return sheet
     }
 
-    @MainActor
-    private func row(in window: XCUIElement) -> XCUIElement {
-        let row = window.descendants(matching: .any)["agents.permissions.row"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
-        return row
-    }
-
     // The Agent pop-up lists known agents, so the runner must already have contacted OSMates.
     @MainActor
     func testAllowsAheadEditsAndRemoves() throws {
@@ -64,7 +57,7 @@ final class AgentPermissionsUITests: UITestCase {
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) { (try? UITestSupport.runnerGrants(on: name))?.isEmpty == false })
         XCTAssertEqual(try UITestSupport.runnerGrants(on: name).map(\.viewOnly), [false])
-        XCTAssertEqual(try UITestSupport.runnerGrants(on: name).first?.duration, .day, "the runner is signed ad hoc")
+        XCTAssertEqual(try UITestSupport.runnerGrants(on: name).first?.duration, runner.kind.longest)
 
         let row = window.descendants(matching: .any).matching(
             NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "agents.permissions.row", name)
@@ -123,11 +116,15 @@ final class AgentPermissionsUITests: UITestCase {
         window.buttons["agents.permissions.remove"].click()
         XCTAssertTrue(row.waitForNonExistence(timeout: 10))
 
-        self.row(in: window).rightClick()
-        let everything = window.menuItems["agents.permissions.removeEverything"]
+        // The runner's own row: the first one is an agent of the person's.
+        window.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "agents.permissions.row", name)
+        ).firstMatch.rightClick()
+        let runner = try XCTUnwrap(UITestSupport.runnerClient())
+        let everything = app.menuItems["Remove Everything for “\(runner.name)”…"]
         XCTAssertTrue(everything.waitForExistence(timeout: 5))
         everything.click()
-        let remove = app.buttons["Remove Everything"].firstMatch
+        let remove = app.sheets.buttons["Remove Everything"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         remove.click()
         XCTAssertTrue(

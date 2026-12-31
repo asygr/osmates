@@ -165,6 +165,7 @@ public struct CredentialsView: View {
             }
         }
         .pageList()
+        .takesKeyboardOnClick()
         .contextMenu(forSelectionType: CredentialID.self) { items in
             if let id = items.first {
                 actions(on: id)

@@ -40,8 +40,8 @@ struct AddStoreSheet: View {
         } buttons: {
             buttons
         }
-        // Done is the default once it ended; Cancel answers Escape before.
-        .onExitCommand(perform: isDone ? { dismiss() } : nil)
+        // Escape always has an action: with none, SwiftUI keeps the key from Cancel while a text field has the focus.
+        .onExitCommand { dismiss() }
         .onAppear { isNameFocused = true }
         .onDisappear { model.close() }
         // Joined with the key, Add Store is done; Cancel comes back to its choices.
@@ -408,8 +408,8 @@ struct StoreKeySheet: View {
                 send
             }
         }
-        // Done is the default once it ended; Cancel answers Escape before.
-        .onExitCommand(perform: isDone ? { dismiss() } : nil)
+        // Escape always has an action: with none, SwiftUI keeps the key from Cancel while a text field has the focus.
+        .onExitCommand { dismiss() }
         .onAppear {
             if case .replace = purpose, made == nil { made = RecoveryKey.makeSecret() }
         }

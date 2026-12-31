@@ -138,6 +138,19 @@ import Testing
         #expect(table.tableView.rowView(atRow: 2, makeIfNecessary: false)?.accessibilityLabel() == "c, failed")
     }
 
+    @Test func aCellWithoutTextIsNoElementForVoiceOver() throws {
+        func isElement() throws -> Bool {
+            let cell = try #require(view(row: 0, column: 1) as? NSTableCellView)
+            return try #require(cell.textField?.cell).isAccessibilityElement()
+        }
+        show(["a"], generation: 1)
+        #expect(try isElement())
+        show(["a"], generation: 2, state: "", change: (1, .contents([0])))
+        #expect(try !isElement())
+        show(["a"], generation: 3, change: (2, .contents([0])))
+        #expect(try isElement())
+    }
+
     @Test func rowsThatComeAboveKeepTheTopRowOnScreen() {
         let ids = (0..<200).map { "row-\($0)" }
         show(ids, generation: 1)

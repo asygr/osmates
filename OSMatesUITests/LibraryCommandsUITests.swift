@@ -122,7 +122,7 @@ final class LibraryCommandsUITests: UITestCase {
 
         menuItem("Machine", "Show Agent Activity").click()
         XCTAssertTrue(
-            UITestSupport.waitUntil(timeout: 10) { UITestSupport.sidebarRow("activity", in: self.app).isSelected })
+            UITestSupport.waitUntil(timeout: 10) { UITestSupport.isSelected("library.sidebar.activity", in: self.app) })
         _ = UITestSupport.activityTable(of: app, timeout: 30)
         let picker = app.popUpButtons["library.machineFilter"]
         XCTAssertTrue(picker.waitForExistence(timeout: 10))
@@ -132,7 +132,9 @@ final class LibraryCommandsUITests: UITestCase {
         select(name)
         menuItem("Machine", "Show Recordings").click()
         XCTAssertTrue(
-            UITestSupport.waitUntil(timeout: 10) { UITestSupport.sidebarRow("recordings", in: self.app).isSelected })
+            UITestSupport.waitUntil(timeout: 10) {
+                UITestSupport.isSelected("library.sidebar.recordings", in: self.app)
+            })
         UITestSupport.expectRecordings(of: name, without: other, in: app)
     }
 
@@ -158,7 +160,7 @@ final class LibraryCommandsUITests: UITestCase {
         app.typeKey(.escape, modifierFlags: [])
         app.typeKey("o", modifierFlags: .command)
 
-        let panel = app.dialogs.firstMatch
+        let panel = app.dialogs["open-panel"]
         XCTAssertTrue(panel.waitForExistence(timeout: 10))
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
@@ -191,6 +193,6 @@ final class LibraryCommandsUITests: UITestCase {
         app.launch()
 
         XCTAssertTrue(app.descendants(matching: .any)["snapshots.list"].waitForExistence(timeout: 30))
-        XCTAssertTrue(app.row(name).isSelected)
+        XCTAssertTrue(UITestSupport.isSelected("machine.\(name)", in: app))
     }
 }

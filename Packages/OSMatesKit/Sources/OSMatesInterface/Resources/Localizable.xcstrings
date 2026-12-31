@@ -27247,6 +27247,17 @@
         }
       }
     },
+    "Network Activity" : {
+      "comment" : "The list of a machine's connections, for VoiceOver",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoạt động mạng"
+          }
+        }
+      }
+    },
     "Network Blocked" : {
       "localizations" : {
         "vi" : {
@@ -40803,6 +40814,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Các thiết bị của Simulator"
+          }
+        }
+      }
+    },
+    "The step’s screen could not be shown" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể hiển thị màn hình của bước này"
           }
         }
       }

@@ -27,7 +27,7 @@ final class UpdateSheetUITests: UITestCase {
         """
 
     override func setUp() async throws {
-        folder = FileManager.default.temporaryDirectory.appending(path: "update-sheet-\(UUID().uuidString)")
+        folder = UITestSupport.temporaryFolder.appending(path: "update-sheet-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data(Self.plan.utf8).write(to: planFile)
         let plan = planFile.path

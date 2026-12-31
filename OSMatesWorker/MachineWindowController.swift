@@ -114,6 +114,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         window.tabbingMode = .disallowed
         window.collectionBehavior.insert(.fullScreenPrimary)
         window.delegate = self
+        window.keepingContentSize = { [weak self] change in self?.keepingContentSize(change) }
         toolbarDelegate.target = self
         toolbarDelegate.makeItem = { [weak self] identifier in self?.toolbarItem(identifier) }
         let toolbar = NSToolbar(identifier: model.traits.toolbarIdentifier)
@@ -679,8 +680,10 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
         let before = content.frame.height
         let shown = sizer.contentSize
-        change()
-        machineWindow.layoutIfNeeded()
+        sizer.passing {
+            change()
+            machineWindow.layoutIfNeeded()
+        }
         let kept = WindowFrames.keepingContent(
             of: machineWindow.frame, from: before, to: content.frame.height, within: machineWindow.screen?.visibleFrame)
         // The frame below gives the content its size from before, which asks the display for nothing.
@@ -849,8 +852,10 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     // A row that came or went under the toolbar meanwhile changes the window's height, not the display's.
     private func leaveToolbar() {
         guard machineWindow.joinsToolbar else { return }
-        machineWindow.joinToolbar(false)
-        machineWindow.layoutIfNeeded()
+        sizer.passing {
+            machineWindow.joinToolbar(false)
+            machineWindow.layoutIfNeeded()
+        }
         let shown = sizer.contentSize
         if let (frame, content) = displayUnderPage, frame == machineWindow.frame, content != shown,
             !machineWindow.styleMask.contains(.fullScreen)

@@ -12,7 +12,6 @@ struct LibraryActivity: View {
 
     var body: some View {
         ActivityView(isInspectorShown: Bindable(navigation).isInspectorShown)
-            .modifier(AgentsHost())
             #if DEBUG
                 .modifier(TestActivityJournal.Probe(model: activity))
             #endif
@@ -31,7 +30,6 @@ struct LibraryRecordings: View {
 
     var body: some View {
         RecordingsView()
-            .modifier(AgentsHost())
             .onChange(of: navigation.requests[.recordings], initial: true) {
                 guard let request = navigation.take(.recordings) else { return }
                 let name: String? =
@@ -41,8 +39,9 @@ struct LibraryRecordings: View {
     }
 }
 
-// What both ask the app for: osmatesd, the Mac's files, the library's navigation and Machine Settings.
-private struct AgentsHost: ViewModifier {
+// What both ask the app for: osmatesd, the Mac's files, the library's navigation and Machine Settings. The window's
+// split view holds it: a page pushed in a column reads the split view's environment, not the column's.
+struct AgentsHost: ViewModifier {
     @Environment(LibraryNavigation.self) private var navigation
     @Environment(LibraryModel.self) private var library
     @Environment(WindowRequests.self) private var requests
@@ -75,6 +74,6 @@ private struct AgentsHost: ViewModifier {
         let files = HostFiles()
         return RecordingModel(
             id: id, recordings: daemon.recordings, audit: daemon.audit, reader: RecordingFileReader(files: files),
-            files: files, quickLookFolder: RecordingView.quickLookFolder)
+            files: files, quickLookFolder: QuickLookFolders.recordings)
     }
 }

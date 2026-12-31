@@ -199,6 +199,7 @@ struct MachineStateLine: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(verbatim: entry.systemTitle ?? LibraryWords.system(entry.system))
             MachineStatusLabel(entry.status, system: entry.system)
+                .accessibilityAddTraits(.isStaticText)
                 .accessibilityLabel(Text("Status", bundle: .module))
                 .accessibilityValue(Text(verbatim: LibraryWords.accessibilityStatus(of: entry)))
                 .accessibilityIdentifier("overview.status")

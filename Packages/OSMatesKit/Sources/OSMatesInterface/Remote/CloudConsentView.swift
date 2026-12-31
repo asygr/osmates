@@ -26,7 +26,7 @@ public struct CloudConsentView: View {
                 symbol: "globe", title: Self.title(of: consent),
                 lead: String(localized: "Asked from \(consent.passkey)", bundle: .module)
             )
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("cloudConsent.title")
             Form {
                 LabeledContent {

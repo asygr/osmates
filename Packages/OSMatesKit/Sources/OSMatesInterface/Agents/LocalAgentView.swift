@@ -383,6 +383,7 @@ struct LocalAgentEntryView: View {
                             .foregroundStyle(step.status == .pending ? .secondary : .primary)
                     }
                     .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isStaticText)
                     .accessibilityLabel(Text(verbatim: LocalAgentWords.agentText(step.content)))
                     .accessibilityValue(
                         Text(

@@ -19,6 +19,12 @@ public actor JobQueue {
         var arrives = false
     }
 
+    // The machine a request is about, and its name where the job is that machine's own.
+    private struct Subject {
+        var id: VirtualMachineID?
+        var name: String?
+    }
+
     // Asks a running machine's guest to turn off, and returns once it was asked.
     public typealias ShutDownRequest = @Sendable (VirtualMachineID) async throws -> Void
 
@@ -406,7 +412,7 @@ public actor JobQueue {
     // One that comes here for the first time joins the library while its job runs.
     private func findArrival(of id: JobID, _ request: RoamingRequest) async {
         guard let entry = entries[id], entry.arrives, entry.machine == nil else { return }
-        entries[id]?.machine = await subject(of: .roam(request))
+        entries[id]?.machine = await subject(of: .roam(request))?.id
     }
 
     // Only a guest that turns itself off ends this well: nothing here cuts its power, however long it takes.
@@ -646,7 +652,7 @@ public actor JobQueue {
             entry.machine == machine && !entry.status.state.isFinal && ServedJob.Kind(entry.status.kind) != nil
         }
         if let held { return .busy(Self.change(held)) }
-        return .started(begin(request, on: machine, as: JobID(), createdAt: .now, media: nil))
+        return .started(begin(request, on: Subject(id: machine), as: JobID(), createdAt: .now, media: nil))
     }
 
     // One that ended before its caller got an answer, which then is its failure.
@@ -870,30 +876,43 @@ extension JobQueue: JobService {
 
     @discardableResult
     private func begin(
-        _ request: JobRequest, on machine: VirtualMachineID?, as id: JobID, createdAt: Date, media: HandedSource?
+        _ request: JobRequest, on machine: Subject?, as id: JobID, createdAt: Date, media: HandedSource?
     ) -> JobStatus {
+        // The app asks by identifier, and people read the job.
+        let name = machine?.name ?? request.machine
         let status = JobStatus(
-            id: id, kind: request.kind, summary: request.summary, machine: request.machine, createdAt: createdAt)
+            id: id, kind: request.kind, summary: request.summary(of: name), machine: name, createdAt: createdAt)
         let ticket = AuditContext.ticket
         // Kept before the job's task starts, which a fast job can end first.
-        entries[id] = Entry(status: status, ticket: ticket, machine: machine)
+        entries[id] = Entry(status: status, ticket: ticket, machine: machine?.id)
         if case .roam(.moveHere) = request { entries[id]?.arrives = true }
         entries[id]?.task = Task { await execute(id, request, media: media) }
         tellFollower(id)
         return status
     }
 
-    private func subject(of request: JobRequest) async -> VirtualMachineID? {
-        let name: String?
+    private func subject(of request: JobRequest) async -> Subject? {
         switch request {
-        case .createMachine, .resumeCreation, .moveImageCache, .pullTemplate: return nil
-        case .cloneMachine(let clone): name = clone.source
-        default: name = request.machine
+        case .createMachine, .moveImageCache, .pullTemplate: return nil
+        case .resumeCreation(let name): return Subject(id: nil, name: await found(name)?.name)
+        case .cloneMachine(let clone):
+            guard let source = clone.source else { return nil }
+            return Subject(id: await found(source)?.id, name: nil)
+        default: return await found(request.machine)
         }
-        guard let name, !name.isEmpty else { return nil }
-        if let id = (try? await listed(name))?.id { return id }
-        return try? await service.library(includingSpace: false).machines
-            .first { $0.configuration?.roaming?.roamingID == name }?.id
+    }
+
+    private func found(_ name: String) async -> Subject? {
+        guard !name.isEmpty else { return nil }
+        if let status = try? await listed(name) { return Subject(id: status.id, name: status.name) }
+        guard let library = try? await service.library(includingSpace: false) else { return nil }
+        // A creation is no machine yet, and has no events of its own.
+        if let creation = library.creations.map(\.creation).first(where: { $0.id.description == name }) {
+            return Subject(id: nil, name: creation.name)
+        }
+        return library.machines
+            .first { $0.configuration?.roaming?.roamingID == name }
+            .map { Subject(id: $0.id, name: $0.status.name) }
     }
 
     public func job(_ id: JobID, waiting wait: Duration) async throws -> JobStatus {

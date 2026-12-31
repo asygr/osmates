@@ -52,6 +52,7 @@ public struct RemoteMacDetail: View {
             }
         }
         .pageList()
+        .takesKeyboardOnClick()
         .contextMenu(forSelectionType: RemoteMachine.ID.self) { chosen in
             if let machine = openable(chosen.first) {
                 Button(RemoteMacWords.open) { handlers.openRemote(mac.id, machine) }

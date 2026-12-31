@@ -21,7 +21,12 @@ final class OnboardingUITests: UITestCase {
         restoresDefault(UITestSupport.appDomain, WelcomeRecord.goalKey)
         // A registration records the same build again; a test that ended before it leaves the build make uitest wrote.
         restoresDefault(UITestSupport.appDomain, "RegisteredDaemonBuild")
-        let app = await MainActor.run { XCUIApplication() }
+        // A library window macOS restores opens instead of the welcome.
+        let app = await MainActor.run {
+            let app = XCUIApplication()
+            app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"]
+            return app
+        }
         self.app = app
         // Last in, first out: the build registering records is put back by the blocks above.
         addTeardownBlock {
@@ -51,6 +56,13 @@ final class OnboardingUITests: UITestCase {
     @MainActor
     private func page(_ name: String) -> XCUIElement {
         element("welcome.page.\(name)")
+    }
+
+    // By its words alone: XCTest did not find this heading among the static texts.
+    @MainActor
+    private func title(_ words: String, of name: String) -> XCUIElement {
+        page(name).descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@ OR value == %@ OR title == %@", words, words, words)).firstMatch
     }
 
     @MainActor
@@ -111,7 +123,7 @@ final class OnboardingUITests: UITestCase {
         app.launch()
 
         XCTAssertTrue(page("start").waitForExistence(timeout: 30))
-        XCTAssertFalse(UITestSupport.library(of: app).exists, "the library stays hidden while the welcome shows")
+        XCTAssertFalse(app.windows["library"].exists, "the library stays hidden while the welcome shows")
         XCTAssertFalse(element("welcome.back").isEnabled, "Back is there and off on the first page")
         element("welcome.goal.desktop").click()
         primary.click()
@@ -172,13 +184,19 @@ final class OnboardingUITests: UITestCase {
     }
 
     // The template for agents from the agents' goal: the bar follows its creation on the later pages, and the last page
-    // says when agents can use it. Run it with no other machine running.
+    // says when agents can use it. From Help, whose journey starts at the goal whatever machines this Mac has. Run it with
+    // no other machine running.
     @MainActor
     func testCreatesTheTemplateForAgents() throws {
         UITestSupport.forget(GuestImage.defaultID)
+        app.launchArguments += ["-\(WelcomeRecord.finishedKey)", "YES"]
         app.launch()
-        XCTAssertTrue(page("start").waitForExistence(timeout: 30))
+        XCTAssertTrue(UITestSupport.library(of: app).waitForExistence(timeout: 30))
+        help("Welcome to OSMates")
+        XCTAssertTrue(page("start").waitForExistence(timeout: 10))
         element("welcome.goal.agents").click()
+        primary.click()
+        XCTAssertTrue(page("service").waitForExistence(timeout: 10))
         primary.click()
         XCTAssertTrue(page("machine").waitForExistence(timeout: 30))
         XCTAssertTrue(element("welcome.machine.agentsForm").waitForExistence(timeout: 30))
@@ -196,15 +214,15 @@ final class OnboardingUITests: UITestCase {
         skipToTheLastPage()
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 600) {
-                UITestSupport.text(of: self.page("finish").staticTexts.firstMatch) == "Your Agents Are Ready"
-            })
+                self.title("Your Agents Are Ready", of: "finish").exists
+            }, page("finish").debugDescription)
     }
 
     // A copy on a read-only disk image, on an account where nothing registered osmatesd: before any window it asks to
     // be moved, registers nothing, and quits from its alert, leaving the welcome unfinished (ADR-0213).
     @MainActor
     func testAsksToMoveFromADiskImage() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "onboarding-\(UUID().uuidString)")
+        let folder = UITestSupport.temporaryFolder.appending(path: "onboarding-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder.appending(path: "source"), withIntermediateDirectories: true)
         let mount = try PrivateMountPoint(in: folder)
@@ -277,7 +295,10 @@ final class OnboardingUITests: UITestCase {
     @MainActor
     func testGetStartedOpensTheFirstMachine() throws {
         try UITestSupport.run(Self.defaults, ["write", "com.osmates.OSMates", WelcomeRecord.goalKey, "agents"])
-        app.launchArguments += ["-\(WelcomeRecord.finishedKey)", "YES", "-TestEmptyLibrary", "YES"]
+        app.launchArguments += [
+            "-\(WelcomeRecord.finishedKey)", "YES", "-TestEmptyLibrary", "YES", "-\(LibraryNavigation.selectionKey)",
+            "",
+        ]
         app.launch()
         let getStarted = element("library.getStarted")
         XCTAssertTrue(getStarted.waitForExistence(timeout: 30))
@@ -288,7 +309,8 @@ final class OnboardingUITests: UITestCase {
         XCTAssertTrue(element("welcome.machine.agentsForm").waitForExistence(timeout: 30))
         XCTAssertFalse(element("welcome.back").isEnabled)
         window.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(page("finish").waitForExistence(timeout: 10), "Escape is Create Later")
+        XCTAssertTrue(page("machine").waitForNonExistence(timeout: 10), "Escape is Create Later")
+        skipToTheLastPage()
     }
 
     // With osmates.com in a folder the welcome has both report switches, off; nothing is written until one is turned
@@ -296,7 +318,7 @@ final class OnboardingUITests: UITestCase {
     // testers for crash reports (ADR-0216). The links are there, not followed: no browser opens.
     @MainActor
     func testReportSwitchesStartOffAndEachPagePassesTheAudit() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "welcome-reports-\(UUID().uuidString)")
+        let folder = UITestSupport.temporaryFolder.appending(path: "welcome-reports-\(UUID().uuidString)")
         let suite = "com.osmates.tests.\(folder.lastPathComponent)"
         addTeardownBlock {
             try? FileManager.default.removeItem(at: folder)

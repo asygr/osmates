@@ -146,7 +146,7 @@ final class AgentCredentialsUITests: UITestCase {
         assertTheValueShowsNowhere()
         settings.typeKey("w", modifierFlags: .command)
 
-        let library = UITestSupport.library(of: app)
+        let library = UITestSupport.openAgents(app, section: "credentials")
         held.click()
         library.buttons["agents.credentials.revoke"].click()
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { (try? self.credentials())?.first?.grants.isEmpty == true })
@@ -154,7 +154,7 @@ final class AgentCredentialsUITests: UITestCase {
         row.click()
         library.menuButtons["agents.credentials.menu"].click()
         library.menuItems["agents.credentials.remove"].click()
-        let remove = app.buttons["Remove"].firstMatch
+        let remove = app.sheets.buttons["Remove"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         remove.click()
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { (try? self.credentials())?.isEmpty == true })
@@ -172,7 +172,7 @@ final class AgentCredentialsUITests: UITestCase {
             "api.example.com", input: value)
         try UITestSupport.osmates("credential", "grant", credential, name)
         app.terminate()
-        let folder = FileManager.default.temporaryDirectory.appending(path: "osmates-edition-\(UUID().uuidString)")
+        let folder = UITestSupport.temporaryFolder.appending(path: "osmates-edition-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         self.folder = folder
         let file = folder.appending(path: "edition.json")

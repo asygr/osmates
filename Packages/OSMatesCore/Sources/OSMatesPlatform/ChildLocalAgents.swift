@@ -79,6 +79,8 @@ public struct ChildLocalAgents: LocalAgentLauncher, LocalAgentFinder {
         for descriptor in descriptors {
             _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC)
         }
+        // Before the agent can end: macOS refuses the option once the other end closed, and a write would then end the app.
+        _ = Sockets.set(descriptors[0], SOL_SOCKET, SO_NOSIGPIPE, 1)
         let agentEnd = FileHandle(fileDescriptor: descriptors[1], closeOnDealloc: true)
         let appEnd = FileHandle(fileDescriptor: descriptors[0], closeOnDealloc: true)
         let errors = Pipe()
@@ -123,19 +125,28 @@ final class ChildLocalAgent: LocalAgentProcess {
     }
 
     private let state = Mutex(State())
+    private let errors: FileHandle
 
     init(errors: FileHandle) {
+        self.errors = errors
+        Sockets.setNonBlocking(errors.fileDescriptor)
         errors.readabilityHandler = { [weak self] handle in
-            let data = handle.availableData
-            guard !data.isEmpty else {
-                handle.readabilityHandler = nil
-                return
-            }
-            self?.state.withLock { state in
-                state.errors.append(data)
-                if state.errors.count > ChildLocalAgents.errorsKept {
-                    state.errors = Data(state.errors.suffix(ChildLocalAgents.errorsKept))
-                }
+            let more = self?.state.withLock { Self.readErrors(handle, into: &$0) } ?? false
+            if !more { handle.readabilityHandler = nil }
+        }
+    }
+
+    // Reads what is there; false at the end.
+    private static func readErrors(_ handle: FileHandle, into state: inout State) -> Bool {
+        var chunk = [UInt8](repeating: 0, count: ChildLocalAgents.errorsKept)
+        while true {
+            let count = chunk.withUnsafeMutableBytes { Darwin.read(handle.fileDescriptor, $0.baseAddress, $0.count) }
+            if count > 0 {
+                state.errors = Data((state.errors + chunk.prefix(count)).suffix(ChildLocalAgents.errorsKept))
+            } else if count < 0, errno == EINTR {
+                continue
+            } else {
+                return count < 0 && errno == EAGAIN
             }
         }
     }
@@ -160,6 +171,8 @@ final class ChildLocalAgent: LocalAgentProcess {
 
     func ended(_ end: End) {
         let (waiting, exit) = state.withLock { state in
+            // Its last words may still be in the pipe.
+            _ = Self.readErrors(errors, into: &state)
             state.end = end
             state.process = nil
             defer { state.waiting = [] }

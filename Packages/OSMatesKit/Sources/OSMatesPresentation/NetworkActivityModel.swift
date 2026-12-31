@@ -98,7 +98,8 @@ public final class NetworkActivityModel {
     }
 
     public func refresh() async {
-        records = await read()
+        // A run outside the filter records only the names it asks the Mac for while a VPN is on.
+        records = isLimited ? await read() : []
         rows = Self.rows(of: records, shown: filter)
     }
 

@@ -30,8 +30,8 @@ public struct NewTokenSheet: View {
         } buttons: {
             buttons
         }
-        // Done is the default once the token shows; Cancel answers Escape before.
-        .onExitCommand(perform: model.created == nil ? nil : { dismiss() })
+        // Escape always has an action: with none, SwiftUI keeps the key from Cancel while a text field has the focus.
+        .onExitCommand { dismiss() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("settings.remote.tokenSheet")
     }

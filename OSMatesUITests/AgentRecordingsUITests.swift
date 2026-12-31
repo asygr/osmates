@@ -74,10 +74,11 @@ final class AgentRecordingsUITests: UITestCase {
         }
         let next = app.buttons["agents.recording.next"]
         let slider = app.sliders["agents.recording.slider"]
-        let before = slider.value as? String
+        let step = { slider.value.map { "\($0)" } }
+        let before = step()
         next.click()
         XCTAssertTrue(
-            UITestSupport.waitUntil(timeout: 5) { slider.value as? String != before }, "the slider follows the step")
+            UITestSupport.waitUntil(timeout: 5) { step() != before }, "the slider follows the step")
         app.buttons["agents.recording.previous"].click()
         app.buttons["agents.recording.info"].click()
         let header = app.descendants(matching: .any)["agents.recording.header"].firstMatch
@@ -108,20 +109,22 @@ final class AgentRecordingsUITests: UITestCase {
         screen.click()
         screen.typeKey(" ", modifierFlags: [])
         XCTAssertTrue(
-            app.windows.containing(NSPredicate(format: "title BEGINSWITH %@", "\(name) step ")).firstMatch
-                .waitForExistence(timeout: 10))
+            app.descendants(matching: .any).matching(
+                NSPredicate(format: "identifier BEGINSWITH %@", "Image Preview: \(name) step ")
+            ).firstMatch.waitForExistence(timeout: 10))
         app.typeKey(" ", modifierFlags: [])
 
         steps.staticTexts[Self.exec].click()
         app.radioButtons["Output"].click()
-        let output = app.textViews["agents.recording.output"]
+        // macOS 27 gives the identifier to the text's scroll view.
+        let output = app.descendants(matching: .any)["agents.recording.output"].textViews.firstMatch
         XCTAssertTrue(output.waitForExistence(timeout: 10))
         let text = output.value as? String ?? ""
         XCTAssertTrue(text.contains("hello red"), text)
         XCTAssertFalse(text.contains("\u{1B}"), "no escape reaches the text")
         try UITestSupport.audit(app)
 
-        let folder = FileManager.default.temporaryDirectory.appending(path: "export-\(UUID().uuidString)")
+        let folder = UITestSupport.temporaryFolder.appending(path: "export-\(UUID().uuidString)")
         exports.append(folder)
         app.buttons["agents.recording.export"].click()
         try UITestSupport.save(as: folder, in: app)
@@ -129,7 +132,7 @@ final class AgentRecordingsUITests: UITestCase {
             UITestSupport.waitUntil(timeout: 30) {
                 FileManager.default.fileExists(atPath: folder.appending(path: "trajectory.json").path)
             })
-        let cli = FileManager.default.temporaryDirectory.appending(path: "export-cli-\(UUID().uuidString)")
+        let cli = UITestSupport.temporaryFolder.appending(path: "export-cli-\(UUID().uuidString)")
         exports.append(cli)
         _ = try? UITestSupport.osmates(
             "recordings", "export", recordingID(name), "--to", cli.path(percentEncoded: false))
@@ -210,17 +213,21 @@ final class AgentRecordingsUITests: UITestCase {
         let window = UITestSupport.openAgents(app, section: "activity")
         let table = UITestSupport.activityTable(of: app, timeout: 20)
         let search = window.searchFields.firstMatch
-        search.click()
-        UITestSupport.paste("vm_exec \(name)", into: search)
+        UITestSupport.search("vm_exec \(name)", with: search, in: app)
         let call = table.cells.containing(UITestSupport.texts("==", Self.exec)).firstMatch
         XCTAssertTrue(call.waitForExistence(timeout: 20))
         call.click()
         let show = app.buttons["agents.activity.showInRecording"]
+        if !show.waitForExistence(timeout: 2) {
+            app.buttons["toolbar.inspector"].click()
+        }
         XCTAssertTrue(show.waitForExistence(timeout: 10))
         show.click()
 
         XCTAssertTrue(
-            UITestSupport.waitUntil(timeout: 10) { UITestSupport.sidebarRow("recordings", in: self.app).isSelected })
+            UITestSupport.waitUntil(timeout: 10) {
+                UITestSupport.isSelected("library.sidebar.recordings", in: self.app)
+            })
         let steps = app.outlines["agents.recording.steps"]
         XCTAssertTrue(steps.waitForExistence(timeout: 20))
         let selected = steps.outlineRows.matching(NSPredicate(format: "isSelected == true")).firstMatch

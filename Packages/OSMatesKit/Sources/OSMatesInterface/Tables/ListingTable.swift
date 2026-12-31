@@ -397,7 +397,7 @@ public final class ListingTable: NSObject {
             return view
         case .progress(let text):
             let view = reused(Self.progressCell) { Self.makeProgressCell() }
-            view.textField?.stringValue = text
+            Self.set(text, of: view)
             view.subviews.compactMap { $0 as? NSProgressIndicator }.first?.startAnimation(nil)
             return view
         }
@@ -424,9 +424,12 @@ public final class ListingTable: NSObject {
     }
 
     private static func set(_ text: String, of view: NSTableCellView) {
-        if let field = view.textField, field.stringValue != text {
+        guard let field = view.textField else { return }
+        if field.stringValue != text {
             field.stringValue = text
         }
+        // VoiceOver stops at an empty text and says nothing.
+        field.cell?.setAccessibilityElement(!text.isEmpty)
     }
 
     // A problem's symbol in the colors it defines, as a Label in .multicolor draws it; its word says it.
@@ -462,6 +465,7 @@ public final class ListingTable: NSObject {
             let image = NSImageView()
             image.setAccessibilityElement(false)
             image.translatesAutoresizingMaskIntoConstraints = false
+            image.setContentHuggingPriority(.required, for: .horizontal)
             view.addSubview(image)
             view.imageView = image
             NSLayoutConstraint.activate([
@@ -519,6 +523,7 @@ public final class ListingTable: NSObject {
     private static func label(in view: NSTableCellView) -> NSTextField {
         let text = NSTextField(labelWithString: "")
         text.lineBreakMode = .byTruncatingTail
+        text.cell?.setAccessibilityElement(false)
         view.addSubview(text)
         return text
     }

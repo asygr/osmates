@@ -28,6 +28,7 @@ struct PortForwardsSection: View {
                     .settingsRecords()
                 }
             }
+            .takesKeyboardOnClick()
             .contextMenu(forSelectionType: PortForward.Key.self) { keys in
                 Button {
                     edit(keys)

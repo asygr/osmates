@@ -58,8 +58,7 @@ final class BackgroundWindowUITests: TestGuestWindowUITestCase {
     // right of the display's centre, so that a click there lands on the worker's window. False, with a failure, when
     // another window is still on top there.
     func clearTheDisplaysCentre(for worker: pid_t) throws -> Bool {
-        let app = try XCTUnwrap(
-            NSRunningApplication.runningApplications(withBundleIdentifier: "com.osmates.OSMates").first)
+        let app = try XCTUnwrap(UITestSupport.process())
         let origin = CGPoint(x: displayCentre.x + 40, y: library.windows.firstMatch.frame.minY)
         XCTAssertEqual(UITestSupport.moveWindows(of: app.processIdentifier, to: origin), .success)
         let onTop = UITestSupport.waitUntil(timeout: 2) {

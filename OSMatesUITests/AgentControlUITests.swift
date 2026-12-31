@@ -106,6 +106,10 @@ extension MachineWindowUITestCase {
         return [color.redComponent, color.greenComponent, color.blueComponent].map { Int(($0 * 255).rounded()) }
     }
 
+    static func difference(_ first: [Int], _ second: [Int]) -> Int {
+        zip(first, second).map { abs($0 - $1) }.max() ?? 0
+    }
+
     static func near(_ first: [Int], _ second: [Int], within tolerance: Int) -> Bool {
         first.count == second.count && zip(first, second).allSatisfy { abs($0 - $1) <= tolerance }
     }
@@ -331,8 +335,8 @@ final class VirtualizationAgentControlUITests: TestGuestWindowUITestCase {
         else {
             return []
         }
-        let scale = Double(representation.pixelsWide) / image.size.width
-        let screen = NSScreen.main?.frame ?? .zero
+        guard let screen = NSScreen.screens.first?.frame else { return [] }
+        let scale = Double(representation.pixelsWide) / screen.width
         return channels(representation, Int(point.x * scale), Int((point.y - screen.minY) * scale))
     }
 }
@@ -484,7 +488,7 @@ final class LibraryAgentControlUITests: MachineWindowUITestCase {
             id: listed.id, name: name, cpuCount: 1, memorySize: 1,
             boot: .uefi(UEFIBoot(variableStore: URL(filePath: "/dev/null"))))
         worker = XCUIApplication(url: Self.workerApp)
-        work = FileManager.default.temporaryDirectory.appending(path: "osmates-ui-\(UUID().uuidString.prefix(8))")
+        work = UITestSupport.temporaryFolder.appending(path: "osmates-ui-\(UUID().uuidString.prefix(8))")
     }
 
     // The machine is the person's: the test leaves it running.

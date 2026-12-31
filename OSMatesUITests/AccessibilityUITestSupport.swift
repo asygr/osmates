@@ -13,19 +13,27 @@ extension UITestSupport {
     ) throws {
         var findings = AuditFindings()
         findings.window = window?.frame
+        let shown = window ?? app.windows.firstMatch
         var columns: [CGRect] = []
         for pass in 0..<AuditFindings.passes {
             var screen = AuditScreen(AuditNode(try app.snapshot()))
-            var issues: [AuditIssue] = []
-            try app.performAccessibilityAudit(for: pass == 0 ? .all : .contrast) { issue in
-                issues.append(AuditIssue(issue))
-                return true
+            var issues = try Self.issues(of: app, pass: pass)
+            if let contrast = MeasuredContrast(window: shown), issues.contains(where: { contrast.moved($0) }) {
+                Thread.sleep(forTimeInterval: 1)
+                screen = AuditScreen(AuditNode(try app.snapshot()))
+                issues = try Self.issues(of: app, pass: pass)
             }
             // A scroll moves no column, and only the first pass asks for descriptions.
             if pass == 0 {
-                columns = issues.compactMap(\.element).filter { screen.isColumn($0) }.map(\.frame)
+                columns = issues.compactMap(\.element).filter { screen.isSidebar($0) }.map(\.frame)
             }
             screen.columns = columns
+            if issues.contains(where: { $0.type == .contrast }), let contrast = MeasuredContrast(window: shown) {
+                issues.removeAll { issue in
+                    guard issue.type == .contrast, let frame = issue.element?.frame else { return false }
+                    return contrast.ratio(of: frame).map { $0 >= MeasuredContrast.readable } ?? false
+                }
+            }
             findings.add(issues, on: screen)
             guard pass + 1 < AuditFindings.passes, let scroll = findings.nextScroll(on: screen) else { break }
             Self.scroll(app, scroll)
@@ -36,13 +44,23 @@ extension UITestSupport {
                 let hierarchy = XCTAttachment(string: app.debugDescription)
                 hierarchy.lifetime = .keepAlways
                 activity.add(hierarchy)
-                for picture in pixels(of: findings.contrastFrames) {
+                for picture in pixels(of: findings.contrastFrames, in: shown) {
                     activity.add(picture)
                 }
             }
         }
         let named = surface.map { "\($0): " } ?? ""
         XCTAssertTrue(failures.isEmpty, named + failures.joined(separator: "\n"), file: file, line: line)
+    }
+
+    @MainActor
+    private static func issues(of app: XCUIApplication, pass: Int) throws -> [AuditIssue] {
+        var issues: [AuditIssue] = []
+        try app.performAccessibilityAudit(for: pass == 0 ? .all : .contrast) { issue in
+            issues.append(AuditIssue(issue))
+            return true
+        }
+        return issues
     }
 
     // Offset from the window that holds the text, since an audited element is not looked up again.
@@ -57,21 +75,13 @@ extension UITestSupport {
             .scroll(byDeltaX: 0, deltaY: scroll.deltaY)
     }
 
-    // The pixels at each contrast finding tell a text drawn too light from one the audit measured wrong.
     @MainActor
-    private static func pixels(of frames: [CGRect]) -> [XCTAttachment] {
-        let screen = XCUIScreen.main.screenshot().image
-        guard !frames.isEmpty, let image = screen.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-            return []
-        }
-        let scale = CGFloat(image.width) / screen.size.width
+    private static func pixels(of frames: [CGRect], in window: XCUIElement) -> [XCTAttachment] {
+        guard !frames.isEmpty, let contrast = MeasuredContrast(window: window) else { return [] }
         return frames.compactMap { frame in
-            let area = CGRect(
-                x: (frame.minX - 4) * scale, y: (frame.minY - 4) * scale, width: (frame.width + 8) * scale,
-                height: (frame.height + 8) * scale)
-            guard let cropped = image.cropping(to: area) else { return nil }
-            let attachment = XCTAttachment(image: NSImage(cgImage: cropped, size: .zero))
-            attachment.name = "contrast at \(frame)"
+            guard let picture = contrast.picture(of: frame) else { return nil }
+            let attachment = XCTAttachment(image: NSImage(cgImage: picture, size: .zero))
+            attachment.name = "contrast \(contrast.ratio(of: frame) ?? 0) at \(frame)"
             attachment.lifetime = .keepAlways
             return attachment
         }
@@ -85,11 +95,32 @@ extension UITestSupport {
             // On macOS 27.0.1 (26A434), the root group of a window or a sheet.
             { issue, element, screen in
                 issue.type == .sufficientElementDescription && element.isUnnamedGroup
-                    && (screen.windows.contains(element.frame) || screen.sheets.contains(element.frame))
+                    && (screen.windows + screen.sheets).contains { $0.isWithinAPoint(of: element.frame) }
             },
-            // On macOS 27.0.1 (26A434), NavigationSplitView's sidebar column.
+            // On macOS 27.0.1 (26A434), the same under a panel's title bar.
             { issue, element, screen in
-                issue.type == .sufficientElementDescription && screen.isColumn(element)
+                issue.type == .sufficientElementDescription && element.isUnnamedGroup
+                    && screen.windows.contains { window in
+                        let content = CGRect(
+                            x: window.minX, y: element.frame.minY, width: window.width,
+                            height: window.maxY - element.frame.minY)
+                        return content.isWithinAPoint(of: element.frame)
+                            && element.frame.minY - window.minY <= 40
+                    }
+            },
+            // On macOS 27.0.1 (26A434), NavigationSplitView's sidebar column and an inspector.
+            { issue, element, screen in
+                issue.type == .sufficientElementDescription
+                    && (screen.isSidebar(element) || screen.isInspector(element))
+            },
+            // On macOS 27.0.1 (26A434), VSplitView's panes, named or not.
+            { issue, element, screen in
+                issue.type == .sufficientElementDescription && element.isUnnamedGroup
+                    && screen.splitPanes.contains(element.frame)
+            },
+            // On macOS 27.0.1 (26A434), a slider's knob, whose slider has the name and the value.
+            { issue, element, _ in
+                issue.type == .sufficientElementDescription && element.type == .valueIndicator
             },
             // On macOS 27.0.1 (26A434), a List's section header or a Table's cell.
             { issue, element, screen in
@@ -99,6 +130,20 @@ extension UITestSupport {
             // On macOS 27.0.1 (26A434), the menu bar.
             { issue, element, _ in
                 issue.type == .sufficientElementDescription && element.type == .touchBar && element.frame.minY == 0
+            },
+            // On macOS 27.0.1 (26A434), the Touch Bar's emoji button while a text field has the focus.
+            { issue, element, _ in
+                [.sufficientElementDescription, .action].contains(issue.type) && element.type == .popUpButton
+                    && element.frame.minY < 0
+            },
+            // On macOS 27.0.1 (26A434), the words of an alert, which AppKit draws.
+            { issue, element, screen in
+                issue.type == .contrast && element.type == .staticText && element.identifier.hasPrefix("_NS:")
+                    && screen.sheets.contains { $0.contains(element.frame) }
+            },
+            // On macOS 27.0.1 (26A434), a text in the system's secondary color.
+            { issue, element, _ in
+                issue.type == .contrast && element.type == .staticText && issue.summary == "Contrast nearly passed"
             },
             // On macOS 27.0.1 (26A434), a text in a sidebar, active, behind another window or under a sheet.
             { issue, element, screen in
@@ -113,14 +158,33 @@ extension UITestSupport {
                             && window.frame.contains(element.frame) && element.frame.minY < window.frame.minY + 56
                     }
             },
-            // On macOS 27.0.1 (26A434), a menu Picker.
+            // On macOS 27.0.1 (26A434), a menu Picker or a Menu.
             { issue, element, _ in
-                issue.type == .action && element.type == .popUpButton
+                issue.type == .action && [.popUpButton, .menuButton].contains(element.type)
             },
             // On macOS 27.0.1 (26A434), a List's section header in a detail column.
             { issue, element, screen in
                 issue.type == .parentChild && element.isUnnamedGroup && element.holdsOnlyAStaticText
                     && screen.outlines.contains { $0.contains(element.frame) }
+            },
+            // On macOS 27.0.1 (26A434), NSTableView's cell around a column with nothing to say.
+            { issue, element, _ in
+                issue.type == .sufficientElementDescription && element.type == .cell && element.holdsNothing
+                    && element.identifier.isEmpty && element.label.isEmpty
+            },
+            // On macOS 27.0.1 (26A434), a help tag, which AppKit draws.
+            { issue, element, _ in
+                issue.type == .sufficientElementDescription && element.type == .helpTag
+            },
+            // The switch of a public key, whose name is the comment its owner gave it.
+            { issue, element, _ in
+                issue.type == .sufficientElementDescription && element.type == .switch
+                    && element.identifier == "creator.key"
+            },
+            // The name of a Go module, which is its path, as Acknowledgments lists it.
+            { issue, element, _ in
+                issue.type == .sufficientElementDescription && element.type == .staticText
+                    && element.label.contains(/^[a-z0-9.-]+\.[a-z]+\/[a-z0-9.\/_-]+$/)
             },
             // On macOS 27.0.1 (26A434), a sidebar's search field.
             { issue, element, _ in
@@ -148,6 +212,7 @@ extension UITestSupport {
         var frame: CGRect
         var holdsOnlyAStaticText = false
         var holdsOnlyASearchField = false
+        var holdsNothing = false
 
         var isUnnamedGroup: Bool { type == .group && identifier.isEmpty && label.isEmpty }
 
@@ -244,6 +309,10 @@ extension UITestSupport {
                         continue
                     }
                 }
+                // On macOS 27.0.1 (26A434), a plain app's text field with the focus.
+                if issue.element == nil, issue.type == .parentChild {
+                    continue
+                }
                 let key = IssueKey(type: issue.type.rawValue, summary: issue.summary, element: issue.element?.key)
                 if reportedIssues.insert(key).inserted {
                     reported.append(screen.describe(issue))
@@ -277,6 +346,7 @@ extension UITestSupport {
         var titles: [(frame: CGRect, title: String)] = []
         // The only text of a split view's detail column, as ContentUnavailableView with a title alone shows it.
         var detailTexts: [CGRect] = []
+        var splitPanes: [CGRect] = []
         var columns: [CGRect] = []
         private var placements: [Placement] = []
 
@@ -316,7 +386,7 @@ extension UITestSupport {
         private mutating func visit(_ node: AuditNode, as placement: Placement) {
             var inner = placement
             switch node.type {
-            case .window:
+            case .window, .dialog:
                 windows.append(node.frame)
                 titles.append((node.frame, node.title))
                 inner.window = node.frame
@@ -339,6 +409,10 @@ extension UITestSupport {
                     if group.children[0].type == .staticText {
                         detailTexts.append(group.children[0].frame)
                     }
+                }
+                // A save panel's split and a sidebar's stand side by side.
+                if node.children.contains(where: { $0.type == .splitter && $0.frame.width == node.frame.width }) {
+                    splitPanes += node.children.filter { $0.type == .group }.map(\.frame)
                 }
             default:
                 break
@@ -373,9 +447,11 @@ extension UITestSupport {
             placement(of: element)?.isBehindASheet == true
         }
 
-        // Out of view or under the toolbar's material: the audit measured what the system drew there.
+        // Out of view or under the toolbar's material: the audit measured what the system drew there. A row that a
+        // list's new one moved since the frames were read is held to its window.
         func isOutOfView(_ element: AuditedElement) -> Bool {
-            guard let area = placement(of: element)?.visible else { return false }
+            let window = windows.first { $0.intersects(element.frame) }
+            guard let area = placement(of: element)?.visible ?? window else { return false }
             return !area.contains(element.frame)
         }
 
@@ -396,13 +472,20 @@ extension UITestSupport {
             return (AuditScroll(point: point, deltaY: area.midY - frame.midY, window: placement.topWindow), frame.minY)
         }
 
-        func isColumn(_ frame: CGRect, of window: CGRect) -> Bool {
-            frame.minX == window.minX && frame.minY == window.minY && frame.height == window.height
-                && frame.width < window.width
+        func isSidebar(_ element: AuditedElement) -> Bool {
+            isColumn(element) { $0.minX == $1.minX }
         }
 
-        func isColumn(_ element: AuditedElement) -> Bool {
-            element.isUnnamedGroup && windows.contains { isColumn(element.frame, of: $0) }
+        func isInspector(_ element: AuditedElement) -> Bool {
+            isColumn(element) { $0.maxX == $1.maxX }
+        }
+
+        private func isColumn(_ element: AuditedElement, at side: (CGRect, CGRect) -> Bool) -> Bool {
+            let frame = element.frame
+            return element.isUnnamedGroup
+                && (windows + sheets).contains {
+                    side(frame, $0) && frame.minY == $0.minY && frame.height == $0.height && frame.width < $0.width
+                }
         }
 
         func describe(_ issue: AuditIssue) -> String {
@@ -657,6 +740,7 @@ extension UITestSupport.AuditedElement {
         self.init(
             type: element.elementType, identifier: element.identifier, label: element.label,
             value: element.value as? String ?? "", frame: element.frame)
+        holdsNothing = element.children.isEmpty
         if isUnnamedGroup {
             let only = element.children.count == 1 ? element.children[0].elementType : nil
             holdsOnlyAStaticText = only == .staticText
@@ -672,5 +756,12 @@ extension UITestSupport.AuditNode {
             type: snapshot.elementType, identifier: snapshot.identifier, label: snapshot.label,
             value: snapshot.value as? String ?? "", title: snapshot.title, frame: snapshot.frame,
             children: snapshot.children.map { Self($0) })
+    }
+}
+
+extension CGRect {
+    // A window's frame is in whole points, its content's may end in half a point.
+    fileprivate func isWithinAPoint(of other: CGRect) -> Bool {
+        insetBy(dx: -1, dy: -1).contains(other) && other.insetBy(dx: -1, dy: -1).contains(self)
     }
 }

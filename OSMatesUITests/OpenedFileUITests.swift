@@ -13,7 +13,7 @@ final class OpenedFileUITests: UITestCase {
     private var started = Date.now
 
     override func setUp() async throws {
-        folder = FileManager.default.temporaryDirectory.appending(path: "opened-\(UUID().uuidString)")
+        folder = UITestSupport.temporaryFolder.appending(path: "opened-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         started = Date.now
         app = await UITestSupport.application()
@@ -149,6 +149,8 @@ final class OpenedFileUITests: UITestCase {
         restoresDefault(UITestSupport.appDomain, WelcomeRecord.finishedKey)
         UITestSupport.SavedDefault.remove(domain: UITestSupport.appDomain, key: WelcomeRecord.finishedKey)
         app = XCUIApplication()
+        // A library window macOS restores opens instead of the welcome.
+        app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"]
         app.launch()
         let welcome = element("welcome.window")
         XCTAssertTrue(welcome.waitForExistence(timeout: 30))
@@ -162,8 +164,8 @@ final class OpenedFileUITests: UITestCase {
         let line = element("creator.openedFile")
         XCTAssertTrue(line.waitForExistence(timeout: 10))
         XCTAssertTrue(
-            UITestSupport.text(of: line).hasPrefix("notes.txt is neither an ISO image nor an IPSW file"),
-            UITestSupport.text(of: line))
+            UITestSupport.words(in: line).hasPrefix("notes.txt is neither an ISO image nor an IPSW file"),
+            UITestSupport.words(in: line))
         element("creator.cancel").click()
         XCTAssertTrue(line.waitForNonExistence(timeout: 10), "the creator of notes.txt goes")
         XCTAssertTrue(welcome.exists, "the welcome stays")
@@ -216,7 +218,7 @@ final class OpenedFileUITests: UITestCase {
         try UITestSupport.resetDownloadsDecisions()
         let downloads = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Downloads")
         let ipsw = try fakeIPSW(in: downloads, named: "\(UITestSupport.uniqueName("uiopen")).ipsw")
-        defer { try? FileManager.default.removeItem(at: ipsw) }
+        addTeardownBlock { try? FileManager.default.removeItem(at: ipsw) }
         started = Date.now
         app.launch()
         waitForTheLibrary()
@@ -247,18 +249,28 @@ final class OpenedFileUITests: UITestCase {
         try UITestSupport.drag(try notes(), to: element("creation.interruption"))
         let dropped = element("creation.droppedFile")
         XCTAssertTrue(dropped.waitForExistence(timeout: 5))
-        XCTAssertTrue(UITestSupport.text(of: dropped).contains("is not an IPSW file"), UITestSupport.text(of: dropped))
+        XCTAssertTrue(
+            UITestSupport.words(in: dropped).contains("is not an IPSW file"), UITestSupport.words(in: dropped))
         XCTAssertEqual(try resumes(of: machine), [], "another kind resumes nothing")
 
         // The drop resumes the creation, which copies the file again and refuses it again.
         try UITestSupport.drag(ipsw, to: element("creation.interruption"))
         XCTAssertTrue(dropped.waitForNonExistence(timeout: 5))
-        XCTAssertFalse(app.sheets.firstMatch.waitForExistence(timeout: 3), "no creator")
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 300) {
                 let jobs = (try? self.resumes(of: machine)) ?? []
                 return jobs.count == 1 && jobs.allSatisfy(\.state.isFinal)
             })
+        // An alert says it too when the refusal came before the library listed the creation as running.
+        let refusal = app.sheets.firstMatch
+        if refusal.waitForExistence(timeout: 5) {
+            XCTAssertTrue(
+                refusal.staticTexts.containing(UITestSupport.texts("CONTAINS", "could not resume")).firstMatch.exists,
+                refusal.debugDescription)
+            refusal.buttons["OK"].click()
+            XCTAssertTrue(refusal.waitForNonExistence(timeout: 5))
+        }
+        XCTAssertFalse(app.buttons["creator.create"].exists, "no creator")
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 30) { resume.exists && resume.label.hasSuffix("Resume…") })
         XCTAssertTrue(element("creation.interruption").exists)
         XCTAssertEqual(try UITestSupport.privacyRequests(since: started, includingApp: true), [])
@@ -311,15 +323,15 @@ final class OpenedFileUITests: UITestCase {
         XCTAssertTrue(line.waitForExistence(timeout: 10))
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) {
-                UITestSupport.text(of: line).contains("holds no Windows Setup, and a Linux machine would not start")
-            }, UITestSupport.text(of: line))
+                UITestSupport.words(in: line).contains("holds no Windows Setup, and a Linux machine would not start")
+            }, UITestSupport.words(in: line))
         XCTAssertFalse(element("creator.name").exists, "no system is chosen")
 
         try UITestSupport.open(notes())
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 5) {
-                UITestSupport.text(of: line).hasPrefix("notes.txt is neither an ISO image nor an IPSW file")
-            }, UITestSupport.text(of: line))
+                UITestSupport.words(in: line).hasPrefix("notes.txt is neither an ISO image nor an IPSW file")
+            }, UITestSupport.words(in: line))
         try UITestSupport.audit(app)
         XCTAssertEqual(try creations(), before.0)
         XCTAssertEqual(stagedBundles(), before.1)
@@ -346,7 +358,8 @@ final class OpenedFileUITests: UITestCase {
         try UITestSupport.drag(ipsw, to: element("creator.fileRow"))
         let refusal = element("creator.fileRowRefusal")
         XCTAssertTrue(refusal.waitForExistence(timeout: 5))
-        XCTAssertTrue(UITestSupport.text(of: refusal).contains("is not an ISO image"), UITestSupport.text(of: refusal))
+        let words = UITestSupport.words(in: refusal)
+        XCTAssertTrue(words.contains("is not an ISO image"), words)
         XCTAssertEqual(name.value as? String, "typed")
 
         element("creator.openNextFile").click()

@@ -131,77 +131,79 @@ public enum JobRequest: Codable, Hashable, Sendable {
         }
     }
 
-    // What the job does, without anything secret in the request.
-    public var summary: String {
+    public var summary: String { summary(of: machine) }
+
+    // What the job does, without anything secret in the request, with its machine by the name given.
+    public func summary(of machine: String) -> String {
         switch self {
         // An import's name may come from its settings once they are read (ADR-0117).
         case .createMachine(let request) where MachineTemplate.isImport(request.image):
             "Import \(request.name.isEmpty ? request.installationFileName ?? "a machine" : request.name)"
         case .createMachine(let request):
             "Create \(request.name) from \(request.imageURL.map(ImageURL.shown) ?? request.installationFileName ?? request.image)"
-        case .resumeCreation(let name): "Resume creating \(name)"
+        case .resumeCreation: "Resume creating \(machine)"
         case .cloneMachine(let request): "Clone \(request.source ?? AgentTemplate.spoken) as \(request.name)"
-        case .deleteMachine(let name): "Delete \(name)"
-        case .startMachine(let name, let readiness, let options):
-            "Start \(name)\(options.leftOut) and wait until \(readiness.rawValue)"
-        case .suspend(let machine): "Suspend \(machine)"
-        case .startFromDisk(let machine): "Start \(machine) from its disk"
-        case .shutDown(let machine): "Shut down \(machine)"
-        case .restart(let machine): "Restart \(machine)"
-        case .forceStop(let machine): "Force \(machine) to stop"
-        case .snapshot(let machine, let name, let memory, _):
+        case .deleteMachine: "Delete \(machine)"
+        case .startMachine(_, let readiness, let options):
+            "Start \(machine)\(options.leftOut) and wait until \(readiness.rawValue)"
+        case .suspend: "Suspend \(machine)"
+        case .startFromDisk: "Start \(machine) from its disk"
+        case .shutDown: "Shut down \(machine)"
+        case .restart: "Restart \(machine)"
+        case .forceStop: "Force \(machine) to stop"
+        case .snapshot(_, let name, let memory, _):
             "Snapshot \(machine)\(name.map { " as \($0)" } ?? "")\(memory ? " with memory" : "")"
-        case .revert(let machine, let snapshot): "Revert \(machine) to \(snapshot)"
-        case .deleteSnapshot(let machine, let snapshot, _): "Delete snapshot \(snapshot) of \(machine)"
-        case .undoSession(let machine, _): "Undo the agent's session on \(machine)"
-        case .signIn(let machine, _): "Sign in to \(machine)"
-        case .execute(let machine, let process, _):
+        case .revert(_, let snapshot): "Revert \(machine) to \(snapshot)"
+        case .deleteSnapshot(_, let snapshot, _): "Delete snapshot \(snapshot) of \(machine)"
+        case .undoSession: "Undo the agent's session on \(machine)"
+        case .signIn: "Sign in to \(machine)"
+        case .execute(_, let process, _):
             "Run \(process.arguments.joined(separator: " ")) in \(machine)\(process.placement)"
         case .run(let request):
-            "Run \(request.process.arguments.joined(separator: " ")) in a clone of \(request.source ?? AgentTemplate.spoken)"
+            "Run \(request.process.arguments.joined(separator: " ")) in a clone of \(request.source == nil ? AgentTemplate.spoken : machine)"
                 + request.process.placement
         case .transfer(let transfer):
             transfer.direction == .push
-                ? "Copy \(transfer.paths.host) to \(transfer.machine):\(transfer.paths.guest)"
-                : "Copy \(transfer.machine):\(transfer.paths.guest) to \(transfer.paths.host)"
+                ? "Copy \(transfer.paths.host) to \(machine):\(transfer.paths.guest)"
+                : "Copy \(machine):\(transfer.paths.guest) to \(transfer.paths.host)"
         case .clipboard(let transfer):
             switch (transfer.direction, transfer.paths.count) {
-            case (.toGuest, 1): "Put \(transfer.paths[0]) on \(transfer.machine)'s clipboard"
-            case (.toGuest, let count): "Put \(count) items on \(transfer.machine)'s clipboard"
-            case (.toMac, _): "Copy the files on \(transfer.machine)'s clipboard to \(transfer.paths.first ?? "")"
+            case (.toGuest, 1): "Put \(transfer.paths[0]) on \(machine)'s clipboard"
+            case (.toGuest, let count): "Put \(count) items on \(machine)'s clipboard"
+            case (.toMac, _): "Copy the files on \(machine)'s clipboard to \(transfer.paths.first ?? "")"
             }
-        case .installApp(let machine, let files):
+        case .installApp(_, let files):
             "Install \(files.map { URL(filePath: $0).lastPathComponent }.joined(separator: ", ")) in \(machine)"
-        case .compactDisk(let machine): "Compact the disk of \(machine)"
-        case .growDisk(let machine, let size): "Grow the disk of \(machine) to \(DiskGrowth.spoken(size))"
-        case .workspacePush(let machine, let request, _):
+        case .compactDisk: "Compact the disk of \(machine)"
+        case .growDisk(_, let size): "Grow the disk of \(machine) to \(DiskGrowth.spoken(size))"
+        case .workspacePush(_, let request, _):
             "Copy \(request.folder) into \(machine) as its workspace"
                 + (request.guestPath.map { " at \($0)" } ?? "")
-        case .workspaceDiff(let machine, let output):
+        case .workspaceDiff(_, let output):
             "Take the diff of \(machine)'s workspace" + (output.map { " to \($0)" } ?? "")
         case .exportDisk(let request):
-            "Export disk \(request.disk) of \(request.machine) as \(request.format.spoken)"
-        case .moveMachine(let request): "Move \(request.machine) to \(request.volume)"
-        case .updateMacOS(let machine, _, false): "List the macOS updates of \(machine)"
-        case .updateMacOS(let machine, let label?, true): "Save \(machine), then install \(label)"
-        case .updateMacOS(let machine, nil, true): "Save \(machine), then update its macOS"
-        case .updateFirmware(let machine, false): "Save \(machine), then update its firmware"
-        case .updateFirmware(let machine, true): "Save \(machine), then update its firmware without asking Windows"
-        case .updateAndroid(let machine, let file): "Save \(machine), then update its Android from \(file)"
+            "Export disk \(request.disk) of \(machine) as \(request.format.spoken)"
+        case .moveMachine(let request): "Move \(machine) to \(request.volume)"
+        case .updateMacOS(_, _, false): "List the macOS updates of \(machine)"
+        case .updateMacOS(_, let label?, true): "Save \(machine), then install \(label)"
+        case .updateMacOS(_, nil, true): "Save \(machine), then update its macOS"
+        case .updateFirmware(_, false): "Save \(machine), then update its firmware"
+        case .updateFirmware(_, true): "Save \(machine), then update its firmware without asking Windows"
+        case .updateAndroid(_, let file): "Save \(machine), then update its Android from \(file)"
         case .moveImageCache(let request): "Move the image cache to \(request.folder ?? "its default folder")"
         case .pushTemplate(let request): "Push \(request.template) to \(request.reference.tagged)"
         case .pullTemplate(let request):
             "Pull \(request.reference)" + (request.name.map { " as \($0)" } ?? "")
-        case .roam(.enable(let machine, let store)): "Roam \(machine) through \(store)"
-        case .roam(.checkpoint(let machine)): "Checkpoint \(machine)"
-        case .roam(.park(let machine)): "Park \(machine)"
-        case .roam(.moveHere(let machine, _, _, nil)): "Move \(machine) here"
-        case .roam(.moveHere(let machine, _, _, _?)): "Force \(machine)'s move here"
-        case .roam(.prefetch(let machine)): "Prefetch \(machine)"
-        case .roam(.disable(let machine, false)): "Take \(machine) out of its store"
-        case .roam(.disable(let machine, true)): "Stop roaming \(machine) on this Mac"
-        case .roam(let request): "Roaming \(request.machine ?? "")"
-        case .sendMachine(let send): "Move \(send.machine) to \(send.macName)"
+        case .roam(.enable(_, let store)): "Roam \(machine) through \(store)"
+        case .roam(.checkpoint): "Checkpoint \(machine)"
+        case .roam(.park): "Park \(machine)"
+        case .roam(.moveHere(_, _, _, nil)): "Move \(machine) here"
+        case .roam(.moveHere(_, _, _, _?)): "Force \(machine)'s move here"
+        case .roam(.prefetch): "Prefetch \(machine)"
+        case .roam(.disable(_, false)): "Take \(machine) out of its store"
+        case .roam(.disable(_, true)): "Stop roaming \(machine) on this Mac"
+        case .roam: "Roaming \(machine)"
+        case .sendMachine(let send): "Move \(machine) to \(send.macName)"
         }
     }
 

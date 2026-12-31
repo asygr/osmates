@@ -21,14 +21,9 @@ public struct DiskExportChoice: Hashable, Sendable {
         }
     }
 
-    // The name the panel starts with.
-    public func suggestedName(for machine: String) -> String {
-        "\(machine).\(Self.fileExtension(of: format))"
-    }
-
-    // The panel's name once the format changed: the other format's extension becomes this one's, and a name with
-    // another extension or none gains it.
-    public func renamed(_ name: String) -> String {
+    // The file's name from the panel's: the other format's extension becomes this one's, and a name with another
+    // extension or none gains it.
+    public func fileName(from name: String) -> String {
         let known = DiskExportFormat.allCases.map(Self.fileExtension(of:))
         let wanted = Self.fileExtension(of: format)
         let current = (name as NSString).pathExtension.lowercased()

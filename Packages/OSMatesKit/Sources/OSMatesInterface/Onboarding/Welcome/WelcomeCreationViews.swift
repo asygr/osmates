@@ -173,6 +173,7 @@ extension View {
     // One element: "Creating “ubuntu”", with its phase as the value.
     fileprivate func creationAccessibility(_ creation: WelcomeCreation) -> some View {
         accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isStaticText)
             .accessibilityLabel(Text(verbatim: CreationWords.creating(creation.name)))
             .accessibilityValue(Text(verbatim: creation.text))
     }

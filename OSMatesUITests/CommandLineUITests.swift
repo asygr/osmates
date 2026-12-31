@@ -9,7 +9,7 @@ final class CommandLineUITests: UITestCase {
     private var home: URL!
 
     override func setUp() async throws {
-        let home = FileManager.default.temporaryDirectory.appending(
+        let home = UITestSupport.temporaryFolder.appending(
             path: "osmates-command-line-\(UUID().uuidString)", directoryHint: .isDirectory
         ).resolvingSymlinksInPath()
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)

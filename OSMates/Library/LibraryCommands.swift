@@ -5,13 +5,20 @@ import OSMatesInterface
 import OSMatesPresentation
 import SwiftUI
 
-struct LibraryFocus {
+// Equal while the menus would show the same, as FindAction is; its actions read the models.
+struct LibraryFocus: Equatable {
     var model: LibraryModel
     var navigation: LibraryNavigation
     var handlers: LibraryHandlers
     var newMachine: () -> Void
     var open: () -> Void
     var moveHere: () -> Void
+
+    static func == (one: Self, other: Self) -> Bool {
+        one.model === other.model && one.navigation === other.navigation
+            && one.handlers.isAvailable == other.handlers.isAvailable && one.handlers.tags == other.handlers.tags
+            && one.handlers.togetherProgress == other.handlers.togetherProgress
+    }
 }
 
 extension FocusedValues {

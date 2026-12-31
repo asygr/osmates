@@ -155,6 +155,7 @@ public struct PermissionsView: View {
             }
         }
         .pageList()
+        .takesKeyboardOnClick()
         .contextMenu(forSelectionType: PermissionsModel.Selection.self) { items in
             menu(for: items.first)
         } primaryAction: { items in

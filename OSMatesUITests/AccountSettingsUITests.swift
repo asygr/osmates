@@ -25,7 +25,7 @@ final class AccountSettingsUITests: UITestCase {
     private func launch(_ entitlement: Entitlement?) throws {
         app = UITestSupport.application()
         if let entitlement {
-            let folder = FileManager.default.temporaryDirectory.appending(path: "osmates-edition-\(UUID().uuidString)")
+            let folder = UITestSupport.temporaryFolder.appending(path: "osmates-edition-\(UUID().uuidString)")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             self.folder = folder
             let file = folder.appending(path: "edition.json")
@@ -166,7 +166,7 @@ final class AccountSettingsUITests: UITestCase {
         MachineSettingsUITestSupport.click(toggle, in: window)
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) {
-                (try? MachineSettingsUITestSupport.configuration(of: name))??.watchdog == false
+                (try? MachineSettingsUITestSupport.configuration(of: name)).map { $0?.watchdog != true } == true
             })
         XCTAssertTrue(
             MachineSettingsUITestSupport.element("settings.watchdog.requirement", in: window).waitForExistence(

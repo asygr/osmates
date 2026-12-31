@@ -18,6 +18,7 @@ public struct MachineCreatorView: View {
     let assistant: SetupAssistantModel?
     @State private var describes = false
     @State private var customizes = false
+    @FocusState private var customizeFocused: Bool
 
     public static let minimumSize = CGSize(width: 720, height: 500)
     public static let idealSize = CGSize(width: 780, height: 580)
@@ -110,7 +111,13 @@ public struct MachineCreatorView: View {
                         .accessibilityIdentifier("creator.customize.done")
                     }
                 }
+                // Escape reaches onExitCommand only from a view in focus.
+                .focusable(interactions: .edit)
+                .focusEffectDisabled()
+                .focused($customizeFocused)
+                .onAppear { customizeFocused = true }
                 .onExitCommand { customizes = false }
+                .interactiveDismissDisabled()
         } else {
             CreatorPage(creator: creator, host: host) { customizes = true }
                 .safeAreaBar(edge: .bottom) { bar }

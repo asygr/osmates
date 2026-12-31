@@ -169,9 +169,14 @@ struct ActivityToolbar: ToolbarContent {
             ActivityMachinePicker(isChoosingOther: $isChoosingMachine)
             ActivityFromPicker()
             ActivityProblemsToggle()
-            if model.filter.session != nil {
+        }
+        if model.filter.session != nil {
+            ToolbarItem(placement: .primaryAction) {
                 ActivityAllSessionsButton()
             }
+            .visibilityPriority(.high)
+        }
+        ToolbarItem(placement: .primaryAction) {
             Button {
                 isVerifying = true
             } label: {
@@ -184,19 +189,19 @@ struct ActivityToolbar: ToolbarContent {
             .help(String(localized: "Check that no record of the trail was changed or removed", bundle: .module))
             .accessibilityIdentifier("agents.activity.verify")
         }
+        .visibilityPriority(.low)
     }
 }
 
+// The words in its help: beside the spinner they pushed the filters into the toolbar's overflow while it read.
 struct ActivityReading: View {
     @Environment(ActivityModel.self) private var model
 
     var body: some View {
-        ProgressView {
-            Text(verbatim: ActivityWords.reading(model.records))
-        }
-        .progressViewStyle(.circular)
-        .controlSize(.small)
-        .help(ActivityWords.reading(model.records))
+        ProgressView()
+            .controlSize(.small)
+            .help(ActivityWords.reading(model.records))
+            .accessibilityLabel(Text(verbatim: ActivityWords.reading(model.records)))
     }
 }
 
@@ -252,6 +257,8 @@ struct ActivityFromPicker: View {
         } label: {
             Text("From", bundle: .module)
         }
+        // As wide as Everyone: a client's long name pushed Problems Only into the overflow at the window's first size.
+        .frame(maxWidth: 104)
         .help(String(localized: "Show the records of who did something", bundle: .module))
         .accessibilityIdentifier("agents.activity.from")
     }

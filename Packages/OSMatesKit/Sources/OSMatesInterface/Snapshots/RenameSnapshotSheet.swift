@@ -26,6 +26,7 @@ struct RenameSnapshotSheet: View {
                         TextField(text: $name, label: { Text("Name", bundle: .module) })
                             .labelsHidden()
                             .focused($focused)
+                            .onSubmit(rename)
                             .accessibilityIdentifier("renameSnapshot.name")
                         if let problem {
                             ProblemLabel(problem, severity: .error)
@@ -40,18 +41,24 @@ struct RenameSnapshotSheet: View {
         } buttons: {
             Button(String(localized: "Cancel", bundle: .module), role: .cancel) { dismiss() }
                 .keyboardShortcut(.cancelAction)
-            Button(String(localized: "Rename", bundle: .module)) {
-                let name = trimmed
-                dismiss()
-                guard name != snapshot.shownName else { return }
-                Task { await model.rename(snapshot, to: name) }
-            }
-            .buttonStyle(.glassProminent)
-            .keyboardShortcut(.defaultAction)
-            .disabled(trimmed.isEmpty || problem != nil)
-            .accessibilityIdentifier("renameSnapshot.rename")
+            Button(String(localized: "Rename", bundle: .module), action: rename)
+                .buttonStyle(.glassProminent)
+                .keyboardShortcut(.defaultAction)
+                .disabled(!canRename)
+                .accessibilityIdentifier("renameSnapshot.rename")
         }
         .onAppear { focused = true }
+    }
+
+    private var canRename: Bool { !trimmed.isEmpty && problem == nil }
+
+    // Return in the field too: typed at once after the name, it comes before the button is on again.
+    private func rename() {
+        guard canRename else { return }
+        let name = trimmed
+        dismiss()
+        guard name != snapshot.shownName else { return }
+        Task { await model.rename(snapshot, to: name) }
     }
 
     private var trimmed: String {

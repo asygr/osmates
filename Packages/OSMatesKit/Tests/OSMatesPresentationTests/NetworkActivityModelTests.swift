@@ -145,9 +145,8 @@ import Testing
         #expect(model.empty == nil)
 
         source.isLimited = false
-        source.records = []
         await model.refresh()
-        #expect(model.empty == .notLimited)
+        #expect(model.empty == .notLimited, "the names it asked the Mac for are not its traffic")
     }
 
     // Allow… asks first, with the rule, and adds it only when the person allows it.

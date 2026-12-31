@@ -50,17 +50,16 @@ final class ExportDiskUITests: UITestCase {
         let panel = app.descendants(matching: .any).matching(identifier: "save-panel").firstMatch
         XCTAssertTrue(panel.waitForExistence(timeout: 10))
         let fileName = panel.textFields["saveAsNameTextField"]
-        XCTAssertEqual(UITestSupport.text(of: fileName), "\(name).img")
+        XCTAssertEqual(UITestSupport.text(of: fileName), name)
         let format = panel.popUpButtons["library.export.format"]
         XCTAssertTrue(format.waitForExistence(timeout: 5))
-        UITestSupport.choose("qcow2", in: format)
-        XCTAssertEqual(UITestSupport.text(of: fileName), "\(name).qcow2", "the name follows the format")
+        UITestSupport.choose("qcow2 (.qcow2)", in: format)
         XCTAssertFalse(panel.popUpButtons["library.export.disk"].exists, "a machine with one disk")
         try UITestSupport.audit(app)
 
-        let file = FileManager.default.temporaryDirectory.appending(path: "\(name).qcow2")
+        let file = UITestSupport.temporaryFolder.appending(path: "\(name).qcow2")
         files.append(file)
-        try UITestSupport.save(as: file, in: app)
+        try UITestSupport.save(as: file.deletingPathExtension(), in: app)
 
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 600) {
@@ -80,13 +79,18 @@ final class ExportDiskUITests: UITestCase {
     func testCancelRemovesTheFileTheExportMade() throws {
         let name = try machine()
         exportDisk().click()
-        let file = FileManager.default.temporaryDirectory.appending(path: "\(name).img")
+        let file = UITestSupport.temporaryFolder.appending(path: "\(name).img")
         files.append(file)
         try UITestSupport.save(as: file, in: app)
 
         let cancel = app.buttons["overview.export.cancel"]
         try XCTSkipUnless(cancel.waitForExistence(timeout: 30), "the export ended before its row showed")
         cancel.click()
+        let ended = {
+            ((try? MachineOverviewUITestSupport.jobs(of: name)) ?? []).last { $0.kind == .exportDisk }?.state
+        }
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 60) { ended()?.isFinal == true })
+        try XCTSkipIf(ended() == .succeeded, "the export ended before the click")
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 60) { !FileManager.default.fileExists(atPath: file.path) },
             "a cancelled export removes the file it made")

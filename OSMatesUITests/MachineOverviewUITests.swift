@@ -130,7 +130,7 @@ final class MachineOverviewUITests: UITestCase {
     func testShowsTheUsageOfARunningEngineMachine() async throws {
         // Async code on the main actor, where a failure must not stop the test (UITestCase).
         continueAfterFailure = true
-        let work = FileManager.default.temporaryDirectory.appending(
+        let work = UITestSupport.temporaryFolder.appending(
             path: "osmates-ui-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: work) }
@@ -229,7 +229,7 @@ final class MachineOverviewUITests: UITestCase {
     func testInsertsADiscIntoAShutDownMachine() throws {
         let name = try machine()
         select(name)
-        let folder = FileManager.default.temporaryDirectory.appending(
+        let folder = UITestSupport.temporaryFolder.appending(
             path: "osmates-ui-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }

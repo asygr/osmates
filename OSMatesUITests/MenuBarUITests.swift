@@ -60,7 +60,17 @@ final class MenuBarUITests: UITestCase {
     @MainActor
     private func closeMenu() {
         app.typeKey(.escape, modifierFlags: [])
-        app.typeKey(.escape, modifierFlags: [])
+        // An open submenu took it. With the menu closed, or on its way out, Escape would answer a question's panel.
+        if !menuCloses() {
+            app.typeKey(.escape, modifierFlags: [])
+        }
+    }
+
+    // macOS 27.0.1 keeps a closed menu's items in the hierarchy, without a size.
+    @MainActor
+    private func menuCloses() -> Bool {
+        let first = UITestSupport.statusItem(of: app).menuItems.firstMatch
+        return UITestSupport.waitUntil(timeout: 1) { !first.exists || first.frame.isEmpty }
     }
 
     // The machine's item in a menu opened now, with its submenu open.
@@ -107,11 +117,10 @@ final class MenuBarUITests: UITestCase {
     private func lines(of name: String) -> [String]? {
         defer { closeMenu() }
         guard let machine = openMachine(name) else { return nil }
-        let id = id(of: name)
-        let status = machine.menuItems["menuBar.status.\(id)"].firstMatch
-        guard status.waitForExistence(timeout: 2) else { return nil }
-        let details = machine.menuItems.matching(identifier: "menuBar.detail.\(id)").allElementsBoundByIndex
-        return ([status] + details).map { $0.title.isEmpty ? $0.label : $0.title }
+        guard machine.menuItems.firstMatch.waitForExistence(timeout: 2) else { return nil }
+        // macOS 27 gives a menu's text no identifier: the lines are the disabled items above the first divider.
+        let lines = machine.menuItems.allElementsBoundByIndex.prefix { !$0.isEnabled && !$0.title.isEmpty }
+        return lines.isEmpty ? nil : lines.map(\.title)
     }
 
     @MainActor
@@ -204,7 +213,8 @@ final class MenuBarUITests: UITestCase {
         choose("shutDown", "Shut Down", on: name)
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 60) { self.state(of: name) == .stopped })
         let menu = UITestSupport.openMenuBarExtra(app)
-        XCTAssertFalse(item("menuBar.machine.\(id(of: name))", title: name, in: menu).waitForExistence(timeout: 2))
+        // The Start submenu lists it from now on.
+        XCTAssertFalse(menu.menus.firstMatch.children(matching: .menuItem)[name].waitForExistence(timeout: 2))
         closeMenu()
     }
 
@@ -340,7 +350,9 @@ final class MenuBarUITests: UITestCase {
         launch()
         let name = try machine()
         let other = try machine()
+        // Not one of the first two: a machine a session may use asks nothing of the runner's other session.
         let third = try machine()
+        let fourth = try machine()
         let first = try UITestSupport.mcpSession(on: name)
         defer { first.end() }
         let second = try UITestSupport.mcpSession(on: other)
@@ -348,7 +360,7 @@ final class MenuBarUITests: UITestCase {
         bringFinderForward()
 
         _ = try first.start("vm_info", ["vm": third])
-        _ = try second.start("vm_info", ["vm": name])
+        _ = try second.start("vm_info", ["vm": fourth])
 
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) {
@@ -397,7 +409,7 @@ final class MenuBarUITests: UITestCase {
     // An update that can be finished, whose sheet the person put off; the plan's file goes with the test.
     @MainActor
     private func launchWithAnUpdateLater() throws -> XCUIElement {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "menu-update-\(UUID().uuidString)")
+        let folder = UITestSupport.temporaryFolder.appending(path: "menu-update-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
         let plan = folder.appending(path: "plan.json")
@@ -429,7 +441,7 @@ final class MenuBarUITests: UITestCase {
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
         XCTAssertTrue(alert.staticTexts["\(name) could not start"].exists)
         XCTAssertTrue(alert.buttons["OK"].exists)
-        XCTAssertTrue(app.row(name).isSelected)
+        XCTAssertTrue(UITestSupport.isSelected("machine.\(name)", in: app))
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "OK is the default")
         XCTAssertEqual(state(of: name), .stopped)
@@ -455,7 +467,7 @@ final class MenuBarUITests: UITestCase {
         // Async code on the main actor, where a failure must not stop the test (UITestCase).
         continueAfterFailure = true
         launch()
-        let work = FileManager.default.temporaryDirectory.appending(
+        let work = UITestSupport.temporaryFolder.appending(
             path: "osmates-ui-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: work) }
@@ -491,13 +503,15 @@ final class MenuBarUITests: UITestCase {
         UITestSupport.openMenuBarExtra(app)
         app.typeKey(.downArrow, modifierFlags: [])
         app.typeKey(.rightArrow, modifierFlags: [])
+        // Open, Open in Terminal, Pause.
+        app.typeKey(.downArrow, modifierFlags: [])
         app.typeKey(.downArrow, modifierFlags: [])
         app.typeKey(.return, modifierFlags: [])
 
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 2) { self.state(of: name) == .paused })
-        let menu = UITestSupport.openMenuBarExtra(app)
+        UITestSupport.openMenuBarExtra(app)
         app.typeKey(.escape, modifierFlags: [])
-        XCTAssertFalse(item("menuBar.showLibrary", title: "Show Library", in: menu).waitForExistence(timeout: 1))
+        XCTAssertTrue(menuCloses())
     }
 
     @MainActor

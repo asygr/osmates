@@ -32,7 +32,7 @@ public struct RecoveryKeySheet: View {
         } buttons: {
             buttons
         }
-        .onExitCommand(perform: model.made == nil ? nil : { dismiss() })
+        .onExitCommand(perform: cancel)
         .onDisappear {
             model.close()
             Task { await library.refreshStatus() }
@@ -117,14 +117,17 @@ public struct RecoveryKeySheet: View {
         }
     }
 
+    // Not Now skips an offered key; once the key is made, both only close.
+    private func cancel() {
+        if model.made == nil, offer != nil {
+            Task { await model.skip() }
+        }
+        dismiss()
+    }
+
     @ViewBuilder private var buttons: some View {
         if model.made == nil {
-            Button(role: .cancel) {
-                if offer != nil {
-                    Task { await model.skip() }
-                }
-                dismiss()
-            } label: {
+            Button(role: .cancel, action: cancel) {
                 offer == nil ? Text("Cancel", bundle: .module) : Text("Not Now", bundle: .module)
             }
             .keyboardShortcut(.cancelAction)

@@ -59,6 +59,7 @@ public struct NetworkActivityView: View {
             NetworkActivityRow(row: row) { model.askToAllow(row.id) }
         }
         .listStyle(.inset)
+        .takesKeyboardOnClick()
         .contextMenu(forSelectionType: NetworkActivityModel.Row.ID.self) { ids in
             let row = model.rows.first { ids.contains($0.id) }
             Button {
@@ -70,6 +71,7 @@ public struct NetworkActivityView: View {
         } primaryAction: { ids in
             model.askToAllow(ids.first)
         }
+        .accessibilityLabel(Text("Network Activity", bundle: .module))
         .accessibilityIdentifier("network.activity")
     }
 }

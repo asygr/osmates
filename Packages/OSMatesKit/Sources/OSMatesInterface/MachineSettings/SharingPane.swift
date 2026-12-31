@@ -100,6 +100,7 @@ struct SharingPane: View {
                                     .settingsRecords()
                             }
                         }
+                        .takesKeyboardOnClick()
                         .contextMenu(forSelectionType: MachineSettingsModel.ShareRow.ID.self) { ids in
                             Button {
                                 model.shareSelection = ids.first

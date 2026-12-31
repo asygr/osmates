@@ -140,6 +140,7 @@ private struct DestinationsTable: View {
             }
             .width(min: 60, ideal: 90)
         }
+        .takesKeyboardOnClick()
         .contextMenu(forSelectionType: EgressRule.self) { rules in
             Button {
                 Task { await model.remove(model.egressRules.filter { rules.contains($0) }) }
@@ -152,6 +153,7 @@ private struct DestinationsTable: View {
             Task { await model.remove(model.selectedRules) }
         }
         .frame(minHeight: 120)
+        .accessibilityLabel(Text(MachineSettingsItem.allowedDestinations.title))
         .accessibilityIdentifier("settings.egress.rules")
     }
 }

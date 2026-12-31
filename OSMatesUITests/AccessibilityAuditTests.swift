@@ -79,7 +79,7 @@ final class AccessibilityAuditTests: UITestCase {
     func testTheLibraryWithAMachineNotInTheLibrary() async throws {
         continueAfterFailure = true
         let name = UITestSupport.uniqueName("uispec")
-        let work = FileManager.default.temporaryDirectory.appending(
+        let work = UITestSupport.temporaryFolder.appending(
             path: "osmates-ui-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: work) }
@@ -180,7 +180,7 @@ final class AccessibilityAuditTests: UITestCase {
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
 
-        SnapshotsUITestSupport.row("clean", in: list).click()
+        SnapshotsUITestSupport.words("clean", in: list).click()
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(app.sheets.textFields["renameSnapshot.name"].waitForExistence(timeout: 5))
         try UITestSupport.audit(app, window: library, surface: "Rename")
@@ -293,7 +293,7 @@ final class AccessibilityAuditTests: UITestCase {
     // a Debug app, with Cursor's folder in it.
     @MainActor
     func testSettingsInEachPane() throws {
-        let home = FileManager.default.temporaryDirectory.appending(
+        let home = UITestSupport.temporaryFolder.appending(
             path: "osmates-audit-home-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: home.appending(path: ".cursor"), withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: home) }
@@ -385,7 +385,7 @@ final class AccessibilityAuditTests: UITestCase {
 
         app.menuBars.menuBarItems.element(boundBy: 1).click()
         app.menuBars.menuItems["About OSMates"].click()
-        let about = app.windows.containing(UITestSupport.texts("==", try UITestSupport.aboutVersion())).firstMatch
+        let about = app.dialogs.containing(UITestSupport.texts("==", try UITestSupport.aboutVersion())).firstMatch
         XCTAssertTrue(about.waitForExistence(timeout: 5))
         try UITestSupport.audit(app, window: about, surface: "About")
         app.typeKey("w", modifierFlags: .command)
@@ -394,7 +394,7 @@ final class AccessibilityAuditTests: UITestCase {
     // Finish Updating and the library's pending view, over the Debug build's TestUpdatePlan (UpdateSheetUITests).
     @MainActor
     func testFinishUpdatingAndThePendingView() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "update-audit-\(UUID().uuidString)")
+        let folder = UITestSupport.temporaryFolder.appending(path: "update-audit-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let plan = folder.appending(path: "plan.json")
@@ -471,7 +471,8 @@ final class MachineWindowAccessibilityAuditTests: MachineWindowUITestCase {
         try UITestSupport.osmates("vm", "resume", machineName)
         XCTAssertTrue(page.waitForNonExistence(timeout: 10))
 
-        try UITestSupport.osmates("vm", "suspend", machineName)
+        // A suspend through osmatesd closes the window.
+        chooseMachineMenu("Suspend")
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 120) { self.status?.state == .suspended })
         XCTAssertTrue(page.waitForExistence(timeout: 10), "the suspended page")
         try UITestSupport.audit(worker, window: window, surface: "the suspended page")
@@ -482,6 +483,14 @@ final class MachineWindowAccessibilityAuditTests: MachineWindowUITestCase {
         try UITestSupport.audit(worker, window: window, surface: "the stopped page")
 
         try UITestSupport.osmates("vm", "start", machineName, "--wait", "agent")
+        let started = try XCTUnwrap(status?.workerProcessIdentifier)
+        XCTAssertTrue(
+            UITestSupport.waitUntil(timeout: 30) { !UITestSupport.windowsOnScreen(of: started).isEmpty },
+            "the started machine's window")
+        // The proxy stays bound to the worker that ended, and a start from the command line opens behind the app in front.
+        worker = XCUIApplication(url: Self.workerApp)
+        worker.activate()
+        XCTAssertTrue(window.waitForExistence(timeout: 30))
         XCTAssertTrue(page.waitForNonExistence(timeout: 30))
         try UITestSupport.osmates(
             "vm", "exec", "--detach", machineName, "--", "sh", "-c",

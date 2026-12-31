@@ -5,6 +5,12 @@ import XCTest
 // A machine's Snapshots view in the library and what its table shows (ADR-0155 point 10).
 @MainActor
 enum SnapshotsUITestSupport {
+    // macOS 27.0.1 names the panel "Quick Look", and its preview after the file.
+    @MainActor
+    static func quickLook(of snapshot: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["Image Preview: \(snapshot).png"]
+    }
+
     // The app with the inspector shown, which the library keeps from the last run, through the argument domain.
     static func launch() -> XCUIApplication {
         let app = UITestSupport.application()

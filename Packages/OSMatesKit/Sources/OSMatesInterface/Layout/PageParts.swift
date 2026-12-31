@@ -170,7 +170,10 @@ struct Notice<Actions: View>: View {
                 .foregroundStyle(isWarning ? .primary : .secondary)
                 .accessibilityHidden(true)
         }
-        .accessibilityElement(children: .combine)
+        // Combined, selectable text loses its words.
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel(Text(verbatim: [title, text].compactMap(\.self).joined(separator: ", ")))
     }
 }
 

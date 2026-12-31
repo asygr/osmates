@@ -147,8 +147,11 @@ final class SettingsUITests: UITestCase {
         XCTAssertTrue(version.waitForExistence(timeout: 10))
         XCTAssertFalse(UITestSupport.text(of: version).isEmpty)
 
-        SettingsUITestSupport.click("settings.service.details", in: app)
+        let window = SettingsUITestSupport.window(of: app)
+        UITestSupport.reveal(element("settings.service.details"), in: window)
+        UITestSupport.disclose(in: window)
         let process = element("settings.service.process")
+        UITestSupport.reveal(process, in: window)
         XCTAssertTrue(process.waitForExistence(timeout: 5))
         let pid = UITestSupport.text(of: process)
         XCTAssertTrue(try UITestSupport.osmates("status").contains("pid \(pid),"), pid)
@@ -175,7 +178,7 @@ final class SettingsUITests: UITestCase {
     // The Apps list in a home of the test's own, so no app of the person's is read.
     @MainActor
     private func launchWithClientHome() throws {
-        let home = FileManager.default.temporaryDirectory.appending(
+        let home = UITestSupport.temporaryFolder.appending(
             path: "osmates-settings-\(UUID().uuidString)", directoryHint: .isDirectory
         ).resolvingSymlinksInPath()
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)

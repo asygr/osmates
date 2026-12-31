@@ -281,11 +281,12 @@ import Testing
         let gone = VirtualMachineID()
         try await call("vm_info", "1", op: "info", machine: AuditMachine(id: kept.id))
         try await call("vm_info", "2", op: "info", machine: AuditMachine(id: gone))
+        try await call("vm_info", "5", op: "info", machine: AuditMachine(name: gone.description))
         try await call("vm_info", "3", op: "info", machine: AuditMachine(id: gone, name: "gone"))
         try await call("vm_info", "4", op: "info", machine: AuditMachine(id: VirtualMachineID()))
         let model = await model()
         func name(_ call: String) -> String? { model.rows.first { $0.tool?.call == call }?.machine?.name }
-        #expect(name("1") == "kept" && name("2") == "gone" && name("4") == nil)
+        #expect(name("1") == "kept" && name("2") == "gone" && name("4") == nil && name("5") == "gone")
         model.filter.search = "kept"
         await model.waitForRows()
         #expect(model.rows.compactMap(\.tool?.call) == ["1"])

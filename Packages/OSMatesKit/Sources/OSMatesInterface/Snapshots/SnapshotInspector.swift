@@ -109,6 +109,7 @@ struct SnapshotScreen: View {
                     .aspectRatio(contentMode: .fit)
                     .accessibilityElement()
                     .accessibilityLabel(Text("Screen of “\(details.record.shownName)”", bundle: .module))
+                    .accessibilityAddTraits(.isImage)
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity)

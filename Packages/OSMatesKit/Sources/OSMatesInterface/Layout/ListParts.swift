@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 extension View {
@@ -6,6 +7,12 @@ extension View {
         listStyle(.inset)
             .scrollContentBackground(.hidden)
             .contentMargins(.horizontal, 12, for: .scrollContent)
+    }
+
+    // On macOS 27, a click on a list can leave the keyboard where it was, and Return and Delete then act on what the
+    // person clicked before.
+    func takesKeyboardOnClick() -> some View {
+        modifier(ClickFocus())
     }
 }
 
@@ -51,5 +58,25 @@ struct ItemRow<Title: View, Detail: View, Control: View>: View {
             control()
                 .controlSize(.large)
         }
+    }
+}
+
+private struct ClickFocus: ViewModifier {
+    @FocusState private var isFocused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .focused($isFocused)
+            .simultaneousGesture(
+                TapGesture().onEnded {
+                    if !clickedTheFieldBeingEdited { isFocused = true }
+                })
+    }
+
+    // A row's name, being renamed.
+    private var clickedTheFieldBeingEdited: Bool {
+        guard let window = NSApp.keyWindow, let editor = window.firstResponder as? NSTextView, editor.isFieldEditor
+        else { return false }
+        return editor.bounds.contains(editor.convert(window.mouseLocationOutsideOfEventStream, from: nil))
     }
 }

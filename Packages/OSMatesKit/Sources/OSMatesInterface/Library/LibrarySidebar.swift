@@ -50,6 +50,7 @@ public struct LibrarySidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .takesKeyboardOnClick()
         .onChange(of: selectedRows) {
             selection = selectedRows
             selectedRows = selection
@@ -245,6 +246,7 @@ private struct RemoteMacRow: View {
             Image(systemName: LibraryWords.symbolName(of: .remoteMac(mac.id)))
         }
         .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel(Text(verbatim: mac.name))
         .accessibilityValue(Text(verbatim: RemoteMacWords.summary(of: mac)))
         .accessibilityIdentifier("library.remoteMac.\(mac.id)")

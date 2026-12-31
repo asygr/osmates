@@ -28,7 +28,7 @@ class MachineWindowUITestCase: UITestCase {
             !NSRunningApplication.runningApplications(withBundleIdentifier: Self.workerBundle).isEmpty,
             "Another machine's worker runs; stop it so that the worker's proxy names this test's.")
         toolbars = Self.toolbarConfigurations.map { UITestSupport.SavedDefault(domain: Self.workerBundle, key: $0) }
-        work = FileManager.default.temporaryDirectory.appending(
+        work = UITestSupport.temporaryFolder.appending(
             path: "osmates-ui-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
     }
@@ -435,7 +435,22 @@ final class VirtualizationWindowUITests: TestGuestWindowUITestCase {
 
         releaseWithTheChord()
 
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { self.window.title == self.machineName })
+        XCTAssertTrue(showsSubtitle("No Network"), window.title)
+    }
+
+    func testTheToolbarKeepsTheDisplaysSize() throws {
+        showToolbar()
+        let size = display.frame.size
+        for shows in [false, true] {
+            let view = worker.menuBars.menuBarItems["View"]
+            view.click()
+            view.menuItems[shows ? "Show Toolbar" : "Hide Toolbar"].click()
+            XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { self.window.toolbars.firstMatch.exists == shows })
+            XCTAssertEqual(display.frame.size, size, shows ? "shown" : "hidden")
+            // A size the window asked for would show by now.
+            Thread.sleep(forTimeInterval: 1.5)
+            _ = try screenshot(shows ? "shown" : "hidden")
+        }
     }
 
     // The page is window content: the window's capture shows it while the machine is paused, and the guest's test
@@ -453,18 +468,16 @@ final class VirtualizationWindowUITests: TestGuestWindowUITestCase {
 
         let paused = try screenshot("paused")
 
-        // The page's window background, one grey in the corners and where the pattern was, around its symbol; a
-        // desktop picture's tint stays well inside the pattern's blue.
-        let corners = [(4, 4), (1019, 4), (4, 763), (1019, 763), (100, 600), (250, 150)].map {
-            Self.channels(paused, $0.0, $0.1)
-        }
-        for corner in corners {
-            XCTAssertTrue(Self.near(corner, corners[0], within: 4), "\(corners)")
-            XCTAssertLessThanOrEqual(
-                (corner.max() ?? 255) - (corner.min() ?? 0), 16, "grey, not the guest's: \(corner)")
-        }
+        // The page over the guest's last screen under a material (ADR-0256): the square is washed out and its edge hardly
+        // shows. A dark material leaves the dark blue about as it was.
+        let washed = Self.channels(paused, 100, 600)
+        let washedMarker = Self.channels(paused, 250, 150)
+        XCTAssertFalse(Self.near(washedMarker, marker, within: 40), "the guest's own yellow: \(washedMarker)")
+        XCTAssertLessThan(
+            Self.difference(washed, washedMarker), Self.difference(background, marker) / 2,
+            "\(washed) beside \(washedMarker)")
         let drawn = stride(from: 200, to: 568, by: 2).contains {
-            !Self.near(Self.channels(paused, 512, $0), corners[0], within: 40)
+            !Self.near(Self.channels(paused, 512, $0), washed, within: 60)
         }
         XCTAssertTrue(drawn, "the page's symbol, title and Resume down the middle")
 
@@ -638,10 +651,10 @@ final class EngineWindowUITests: EngineWindowUITestCase {
         let old = try XCTUnwrap(status?.workerProcessIdentifier)
         // The title bar between the window's buttons and its title.
         let titleBar = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 76, dy: 10))
-        titleBar.press(forDuration: 0.2, thenDragTo: titleBar.withOffset(CGVector(dx: 80, dy: 60)))
+        titleBar.click(forDuration: 0.2, thenDragTo: titleBar.withOffset(CGVector(dx: 80, dy: 60)))
         let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1)).withOffset(
             CGVector(dx: -2, dy: -2))
-        corner.press(forDuration: 0.2, thenDragTo: corner.withOffset(CGVector(dx: 48, dy: 32)))
+        corner.click(forDuration: 0.2, thenDragTo: corner.withOffset(CGVector(dx: 48, dy: 32)))
         Thread.sleep(forTimeInterval: 2)
         let frame = window.frame
         chooseMachineMenu("Force Stop…")
@@ -660,7 +673,11 @@ final class EngineWindowUITests: EngineWindowUITestCase {
             })
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 30) { NSRunningApplication(processIdentifier: old) == nil })
         let new = try XCTUnwrap(status?.workerProcessIdentifier)
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { !UITestSupport.windowsOnScreen(of: new).isEmpty })
+        // It opens at the display's size and follows the firmware's.
+        XCTAssertTrue(
+            UITestSupport.waitUntil(timeout: 20) {
+                UITestSupport.windowsOnScreen(of: new).first?.size == frame.size
+            })
         let opened = try XCTUnwrap(UITestSupport.windowsOnScreen(of: new).first)
         XCTAssertEqual(opened.origin.x, frame.origin.x, accuracy: 1)
         XCTAssertEqual(opened.origin.y, frame.origin.y, accuracy: 1)
@@ -677,16 +694,33 @@ final class EngineWindowUITests: EngineWindowUITestCase {
     // saved setting over, whatever it was; FullScreenToolbarPreferenceTests has it on by default.
     func testViewMenuTurnsAlwaysShowToolbarInFullScreenOver() throws {
         restoresDefault(Self.workerBundle, FullScreenToolbarPreference.key)
+        let title = "Always Show Toolbar in Full Screen"
         let view = worker.menuBars.menuBarItems["View"]
         view.click()
-        let item = view.menuItems["Always Show Toolbar in Full Screen"]
-        XCTAssertTrue(item.waitForExistence(timeout: 5))
-        let saved = try XCTUnwrap(item.value as? Int)
+        XCTAssertTrue(view.menuItems[title].waitForExistence(timeout: 5))
+        let saved = try isChecked(title, in: "View")
 
-        item.click()
+        view.menuItems[title].click()
 
         view.click()
-        XCTAssertEqual(view.menuItems["Always Show Toolbar in Full Screen"].value as? Int, 1 - saved)
+        XCTAssertTrue(view.menuItems[title].waitForExistence(timeout: 5))
+        XCTAssertEqual(try isChecked(title, in: "View"), !saved)
         worker.typeKey(.escape, modifierFlags: [])
+    }
+
+    // On macOS 27.0.1, XCTest gives a menu item no value for its check mark.
+    private func isChecked(_ title: String, in menu: String) throws -> Bool {
+        func children(_ element: AXUIElement) -> [AXUIElement] { attribute(kAXChildrenAttribute, of: element) ?? [] }
+        func attribute<Value>(_ name: String, of element: AXUIElement) -> Value? {
+            var value: CFTypeRef?
+            AXUIElementCopyAttributeValue(element, name as CFString, &value)
+            return value as? Value
+        }
+        let process = try XCTUnwrap(status?.workerProcessIdentifier)
+        let bar: AXUIElement = try XCTUnwrap(attribute(kAXMenuBarAttribute, of: AXUIElementCreateApplication(process)))
+        let opened = try XCTUnwrap(children(bar).first { attribute(kAXTitleAttribute, of: $0) == menu })
+        let item = try XCTUnwrap(
+            children(opened).flatMap(children).first { attribute(kAXTitleAttribute, of: $0) == title })
+        return (attribute(kAXMenuItemMarkCharAttribute, of: item) as String?) != nil
     }
 }

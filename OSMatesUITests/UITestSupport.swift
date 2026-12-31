@@ -15,6 +15,15 @@ import os
 enum UITestSupport {
     private final class Marker {}
 
+    // The temporary folder itself holds thousands of files: a file panel takes minutes to list them, and a Finder window
+    // left on it once a test's folder is gone took 405 GB of memory.
+    static let temporaryFolder: URL = {
+        let folder = FileManager.default.temporaryDirectory.appending(
+            path: "osmates-ui-tests", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }()
+
     // OSMatesUITests-Runner.app/Contents/PlugIns/OSMatesUITests.xctest, in the build's products.
     static var products: URL {
         Bundle(for: Marker.self).bundleURL.deletingLastPathComponent().deletingLastPathComponent()
@@ -127,6 +136,15 @@ enum UITestSupport {
         (element.value as? String).flatMap { $0.isEmpty ? nil : $0 } ?? element.label
     }
 
+    // A notice's texts, each its own element so that VoiceOver reads them.
+    @MainActor
+    static func words(in element: XCUIElement) -> String {
+        guard element.exists else { return "" }
+        let own = text(of: element)
+        return own.isEmpty
+            ? element.staticTexts.allElementsBoundByIndex.map(text(of:)).joined(separator: " ") : own
+    }
+
     // Only a static text's value is compared: a predicate's string operator throws on a switch's number.
     static func texts(_ comparison: String, _ words: String) -> NSPredicate {
         NSPredicate(
@@ -166,6 +184,13 @@ enum UITestSupport {
         app.descendants(matching: .any)["library.sidebar.\(destination)"].firstMatch
     }
 
+    // On macOS 27 the outline's row holds the selection, not the text in it.
+    @MainActor
+    static func isSelected(_ identifier: String, in app: XCUIApplication) -> Bool {
+        app.outlines.outlineRows.containing(.any, identifier: identifier).allElementsBoundByIndex.contains(
+            where: \.isSelected)
+    }
+
     // What the library and its destinations say while the background service is off or doesn't answer.
     static let unavailableTitles = ["Background Service Isn’t Responding", "Background Service Is Off"]
 
@@ -186,7 +211,13 @@ enum UITestSupport {
     static func disclose(in container: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         let triangle = container.disclosureTriangles.firstMatch
         XCTAssertTrue(triangle.waitForExistence(timeout: 10), "the disclosure", file: file, line: line)
-        triangle.click()
+        // Its frame starts where the form's column does and holds the label too, neither of which opens it.
+        let edge = triangle.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+        for offset in stride(from: 6, through: 30, by: 6) {
+            edge.withOffset(CGVector(dx: offset, dy: 0)).click()
+            if waitUntil(timeout: 1, { triangle.value as? Int == 1 }) { return }
+        }
+        XCTFail("the disclosure opens", file: file, line: line)
     }
 
     // XCTest probes hundreds of points around a control out of view, a minute each (ADR-0047 point 16).
@@ -426,7 +457,8 @@ enum UITestSupport {
         let deadline = Date.now.addingTimeInterval(timeout)
         while Date.now < deadline {
             if condition() { return true }
-            Thread.sleep(forTimeInterval: 0.2)
+            // XCUIApplication learns that its app ended from the run loop.
+            RunLoop.current.run(until: .now + 0.2)
         }
         return condition()
     }
@@ -468,6 +500,12 @@ enum UITestSupport {
             else { return nil }
             return "\(window[kCGWindowOwnerName as String] as? String ?? "?") \(frame)"
         }
+    }
+
+    // The app the test launched last: an installed copy may run beside it.
+    static func process() -> NSRunningApplication? {
+        NSRunningApplication.runningApplications(withBundleIdentifier: "com.osmates.OSMates")
+            .max { ($0.launchDate ?? .distantPast) < ($1.launchDate ?? .distantPast) }
     }
 
     // The window list goes from front to back; a menu or a status item is on a layer above windows.
@@ -581,7 +619,7 @@ enum UITestSupport {
         try osmates("vm", "clone", source, name, "--tpm", "copy")
         try osmates("vm", "start", name, "--wait", "agent")
         try signIn(name)
-        let script = FileManager.default.temporaryDirectory.appending(path: "\(name)-recorder.ps1")
+        let script = temporaryFolder.appending(path: "\(name)-recorder.ps1")
         try Data(WindowsInputRecorder.script.utf8).write(to: script)
         defer { try? FileManager.default.removeItem(at: script) }
         try osmates("vm", "copy", script.path, "\(name):\(WindowsInputRecorder.path)")
@@ -646,6 +684,22 @@ enum UITestSupport {
         return .success
     }
 
+    private static func placeFrontWindow(of process: pid_t, in frame: CGRect) -> AXError {
+        var value: CFTypeRef?
+        let read = AXUIElementCopyAttributeValue(
+            AXUIElementCreateApplication(process), kAXMainWindowAttribute as CFString, &value)
+        guard read == .success, let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return read }
+        let window = unsafeDowncast(value, to: AXUIElement.self)
+        var size = frame.size
+        var origin = frame.origin
+        guard let extent = AXValueCreate(.cgSize, &size), let position = AXValueCreate(.cgPoint, &origin) else {
+            return .failure
+        }
+        let sized = AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, extent)
+        guard sized == .success else { return sized }
+        return AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, position)
+    }
+
     // The worker's lines for each time it became active before the person came to its window, which name the app in
     // use before it (ADR-0074).
     static func activationsWithoutThePerson(of machine: String) -> [String] {
@@ -704,31 +758,68 @@ enum UITestSupport {
         let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
         let icon = finder.windows.firstMatch.descendants(matching: .any)[file.lastPathComponent].firstMatch
         XCTAssertTrue(icon.waitForExistence(timeout: 10), "\(file.lastPathComponent) in Finder")
+        // Finder opens it at the size and place of the last one, which may cover the drop point.
+        if let process = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first,
+            let screen = NSScreen.main
+        {
+            let size = CGSize(width: 520, height: 240)
+            XCTAssertEqual(
+                placeFrontWindow(
+                    of: process.processIdentifier,
+                    in: CGRect(origin: CGPoint(x: screen.frame.maxX - size.width, y: 40), size: size)), .success)
+        }
         return icon
     }
+
+    // Once a test deletes the folder, Finder's window goes to the temporary folder above it, where Finder's memory grew
+    // to 405 GB. Other Finder windows stay.
+    private static func closeFinderWindow(showing folder: URL) {
+        guard
+            let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+        else { return }
+        var value: CFTypeRef?
+        AXUIElementCopyAttributeValue(
+            AXUIElementCreateApplication(finder.processIdentifier), kAXWindowsAttribute as CFString, &value)
+        for window in value as? [AXUIElement] ?? [] {
+            var title: CFTypeRef?
+            var button: CFTypeRef?
+            AXUIElementCopyAttributeValue(window, kAXTitleAttribute as CFString, &title)
+            guard let title = title as? String,
+                [folder.lastPathComponent, temporaryFolder.lastPathComponent].contains(title),
+                AXUIElementCopyAttributeValue(window, kAXCloseButtonAttribute as CFString, &button) == .success,
+                let button, CFGetTypeID(button) == AXUIElementGetTypeID()
+            else { continue }
+            AXUIElementPerformAction(unsafeDowncast(button, to: AXUIElement.self), kAXPressAction as CFString)
+        }
+    }
+
+    // Finder picked the file up at 8 of 8 drags after this press, at about half after 0.5 s and at none after 1.2 s.
+    private static let finderPress = 0.05
 
     // A window over the icon or the drop point fails the test by name instead of taking the drag.
     @MainActor
     static func drag(_ file: URL, to target: XCUIElement, inTheApp: Bool = true) throws {
         let icon = try finderIcon(of: file)
+        defer { closeFinderWindow(showing: file.deletingLastPathComponent()) }
         let end = CGPoint(x: target.frame.midX, y: target.frame.midY)
         expectOnTop("com.apple.finder", at: CGPoint(x: icon.frame.midX, y: icon.frame.midY))
         if inTheApp {
             expectOnTop("com.osmates.OSMates", at: end)
         }
         dragging(file, from: icon.frame, to: end, inTheApp: inTheApp) {
-            icon.press(forDuration: 0.5, thenDragTo: target)
+            icon.click(forDuration: finderPress, thenDragTo: target)
         }
     }
 
     @MainActor
     static func drag(_ file: URL, to target: XCUICoordinate) throws {
         let icon = try finderIcon(of: file)
+        defer { closeFinderWindow(showing: file.deletingLastPathComponent()) }
         expectOnTop("com.apple.finder", at: CGPoint(x: icon.frame.midX, y: icon.frame.midY))
         expectOnTop("com.osmates.OSMates", at: target.screenPoint)
         dragging(file, from: icon.frame, to: target.screenPoint, inTheApp: true) {
-            icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
-                forDuration: 0.5, thenDragTo: target)
+            icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click(
+                forDuration: finderPress, thenDragTo: target)
         }
     }
 
@@ -752,9 +843,9 @@ enum UITestSupport {
             ends.lifetime = .keepAlways
             activity.add(ends)
             let before = drops().count
+            var taken: [Drop] = []
             drag()
             guard inTheApp else { return }
-            var taken: [Drop] = []
             _ = waitUntil(timeout: 5) {
                 taken = Array(drops().dropFirst(before))
                 return !taken.isEmpty
@@ -799,6 +890,8 @@ enum UITestSupport {
     // A UDF and ISO 9660 disc of the layout's files, as Microsoft's media is made.
     static func windowsDisc(_ layout: [String: Data], named name: String, in folder: URL) throws -> URL {
         let root = folder.appending(path: "\(name)-root", directoryHint: .isDirectory)
+        // An open panel completes the disc's path to this folder while it is there.
+        defer { try? FileManager.default.removeItem(at: root) }
         for (path, data) in layout {
             let file = root.appending(path: path)
             try FileManager.default.createDirectory(

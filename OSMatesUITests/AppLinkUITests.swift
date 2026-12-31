@@ -39,7 +39,7 @@ final class AppLinkUITests: UITestCase {
 
         let library = UITestSupport.library(of: app)
         XCTAssertTrue(library.descendants(matching: .any)["snapshots.list"].waitForExistence(timeout: 30))
-        XCTAssertTrue(app.row(try XCTUnwrap(made.last)).isSelected)
+        XCTAssertTrue(UITestSupport.isSelected("machine.\(try XCTUnwrap(made.last))", in: app))
         XCTAssertEqual(app.windows.count, 1)
     }
 
@@ -53,7 +53,8 @@ final class AppLinkUITests: UITestCase {
 
         try UITestSupport.open(link(machine, ""))
 
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { self.app.row(name).isSelected })
+        XCTAssertTrue(
+            UITestSupport.waitUntil(timeout: 10) { UITestSupport.isSelected("machine.\(name)", in: self.app) })
         XCTAssertEqual(app.windows.count, 1)
     }
 
@@ -70,9 +71,7 @@ final class AppLinkUITests: UITestCase {
         let machine = try machine()
         app.launch()
         let library = UITestSupport.library(of: app)
-        let process = try XCTUnwrap(
-            NSRunningApplication.runningApplications(withBundleIdentifier: "com.osmates.OSMates").first?
-                .processIdentifier)
+        let process = try XCTUnwrap(UITestSupport.process()).processIdentifier
         app.typeKey(",", modifierFlags: .command)
         XCTAssertTrue(SettingsUITestSupport.sidebar(of: app).waitForExistence(timeout: 10))
         let settings = SettingsUITestSupport.window(of: app)
@@ -96,9 +95,7 @@ final class AppLinkUITests: UITestCase {
         app.open(try link(machine, "settings?pane=hardware"))
         let window = UITestSupport.machineSettingsWindow(in: app)
         XCTAssertTrue(window.waitForExistence(timeout: 30))
-        let process = try XCTUnwrap(
-            NSRunningApplication.runningApplications(withBundleIdentifier: "com.osmates.OSMates").first?
-                .processIdentifier)
+        let process = try XCTUnwrap(UITestSupport.process()).processIdentifier
         app.typeKey(",", modifierFlags: .command)
         XCTAssertTrue(SettingsUITestSupport.sidebar(of: app).waitForExistence(timeout: 10))
         let network = window.popUpButtons["settings.network"]
@@ -130,7 +127,7 @@ final class AppLinkUITests: UITestCase {
         app.open(try link(machine, "activity"))
 
         _ = UITestSupport.activityTable(of: app, timeout: 30)
-        XCTAssertTrue(UITestSupport.sidebarRow("activity", in: app).isSelected)
+        XCTAssertTrue(UITestSupport.isSelected("library.sidebar.activity", in: app))
         let name = try XCTUnwrap(made.last)
         let picker = app.popUpButtons["library.machineFilter"]
         XCTAssertTrue(picker.waitForExistence(timeout: 10))
@@ -150,7 +147,7 @@ final class AppLinkUITests: UITestCase {
         app.open(try link(machine, "recordings"))
 
         XCTAssertTrue(UITestSupport.sidebarRow("recordings", in: app).waitForExistence(timeout: 30))
-        XCTAssertTrue(UITestSupport.sidebarRow("recordings", in: app).isSelected)
+        XCTAssertTrue(UITestSupport.isSelected("library.sidebar.recordings", in: app))
         UITestSupport.expectRecordings(of: name, without: other, in: app)
     }
 

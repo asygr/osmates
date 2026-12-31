@@ -24,8 +24,8 @@ public struct ConnectToMacSheet: View {
         } buttons: {
             buttons
         }
-        // Done is the default once it ended; Cancel answers Escape before.
-        .onExitCommand(perform: isDone ? { dismiss() } : nil)
+        // Escape always has an action: with none, SwiftUI keeps the key from Cancel while a text field has the focus.
+        .onExitCommand { dismiss() }
         .task { await nearby.follow() }
         // A Mac that stops announcing itself is no longer the one Connect reaches.
         .onChange(of: nearby.names) { _, names in
@@ -98,7 +98,7 @@ public struct ConnectToMacSheet: View {
                 lead: String(localized: "Its machines show under Remote Macs in the library.", bundle: .module),
                 font: .title2
             )
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("connect.kept")
         case .failed(let explanation):
             title()

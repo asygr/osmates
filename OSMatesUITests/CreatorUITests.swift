@@ -131,14 +131,14 @@ final class CreatorUITests: UITestCase {
     // One key is one row, however often its file is added.
     @MainActor
     func testAKeyAddedTwiceIsOneRow() throws {
-        let key = FileManager.default.temporaryDirectory.appending(path: "\(UITestSupport.uniqueName()).pub")
+        let key = UITestSupport.temporaryFolder.appending(path: "\(UITestSupport.uniqueName()).pub")
         try Data((FakeSSHKeys.line(7, comment: "ui@osmates") + "\n").utf8).write(to: key)
         defer { try? FileManager.default.removeItem(at: key) }
         CreatorUITestSupport.open(app)
         CreatorUITestSupport.choose("debian-13", in: app)
         app.buttons["creator.customize"].click()
         XCTAssertTrue(app.buttons["creator.addKey"].waitForExistence(timeout: 5))
-        let rows = sheet.checkBoxes.matching(identifier: "creator.key")
+        let rows = sheet.switches.matching(identifier: "creator.key")
         let before = rows.count
 
         for _ in 0..<2 {
@@ -148,12 +148,12 @@ final class CreatorUITests: UITestCase {
             try UITestSupport.choose(key, in: app)
         }
 
-        let added = sheet.checkBoxes.matching(
-            NSPredicate(format: "identifier == %@ AND label == %@", "creator.key", "ui@osmates"))
+        // On macOS 27 a form's switch has its name in the text beside it.
+        let added = sheet.staticTexts.matching(UITestSupport.texts("==", "ui@osmates"))
         XCTAssertTrue(added.firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(added.count, 1)
         XCTAssertEqual(rows.count, before + 1)
-        XCTAssertEqual(added.firstMatch.value as? Int, 1, "chosen")
+        XCTAssertEqual(rows.element(boundBy: before).value as? Int, 1, "chosen")
         app.buttons["creator.customize.done"].click()
         app.typeKey(.escape, modifierFlags: [])
     }
@@ -174,7 +174,7 @@ final class CreatorUITests: UITestCase {
         XCTAssertEqual(UITestSupport.text(of: field), "6 GB")
         XCTAssertEqual(memory.steppers.firstMatch.value as? String, "6 GB")
         let cpus = CreatorUITestSupport.element("creator.cpus", in: app)
-        XCTAssertTrue((cpus.steppers.firstMatch.value as? String)?.hasSuffix("CPUs") == true)
+        XCTAssertEqual(cpus.steppers.firstMatch.label, "CPUs")
         try UITestSupport.audit(app)
         app.buttons["creator.customize.done"].click()
         XCTAssertTrue(
@@ -192,7 +192,7 @@ final class CreatorUITests: UITestCase {
 
         CreatorUITestSupport.create(machine, in: app)
 
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 600) { UITestSupport.status(of: machine)?.state == .stopped })
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 600) { UITestSupport.status(of: machine)?.state == .running })
     }
 
     @MainActor
@@ -222,7 +222,7 @@ final class CreatorUITests: UITestCase {
 
             CreatorUITestSupport.create(machine, in: app)
             XCTAssertTrue(
-                UITestSupport.waitUntil(timeout: 900) { UITestSupport.status(of: machine)?.state == .stopped }, image)
+                UITestSupport.waitUntil(timeout: 900) { UITestSupport.status(of: machine)?.state == .running }, image)
             XCTAssertEqual(try MachineSettingsUITestSupport.configuration(of: machine)?.engine, .hypervisor, image)
         }
     }
@@ -284,7 +284,7 @@ final class CreatorUITests: UITestCase {
     func testUserDataReachesTheMachine() throws {
         let machine = UITestSupport.uniqueName()
         made.append(machine)
-        let file = FileManager.default.temporaryDirectory.appending(path: "\(machine)-user-data.yaml")
+        let file = UITestSupport.temporaryFolder.appending(path: "\(machine)-user-data.yaml")
         try Data(
             """
             #cloud-config
@@ -311,8 +311,11 @@ final class CreatorUITests: UITestCase {
         app.buttons["creator.customize.done"].click()
 
         CreatorUITestSupport.create(machine, in: app)
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 600) { UITestSupport.status(of: machine)?.state == .stopped })
-        try UITestSupport.osmates("vm", "start", machine, "--wait", "agent")
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 600) { UITestSupport.status(of: machine)?.state == .running })
+        XCTAssertTrue(
+            UITestSupport.waitUntil(timeout: 300) {
+                (try? UITestSupport.osmates("vm", "exec", machine, "--", "true")) != nil
+            }, "the agent answers")
         XCTAssertEqual(
             try UITestSupport.osmates("vm", "exec", machine, "--", "cat", "/etc/osmates-ui-test")
                 .trimmingCharacters(in: .whitespacesAndNewlines),
@@ -380,7 +383,7 @@ final class CreatorUITests: UITestCase {
         XCTAssertEqual(kill(daemon, SIGKILL), 0)
         stopped = false
         XCTAssertTrue(app.staticTexts["The machine could not be created"].waitForExistence(timeout: 30))
-        app.buttons["OK"].firstMatch.click()
+        app.sheets.buttons["OK"].firstMatch.click()
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { controls.allSatisfy(\.isEnabled) })
         controls[0].click()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
@@ -411,7 +414,7 @@ final class CreatorUITests: UITestCase {
     func testAWrongWindowsISOSaysWhatToDo() throws {
         let machine = UITestSupport.uniqueName()
         made.append(machine)
-        let folder = FileManager.default.temporaryDirectory.appending(path: machine, directoryHint: .isDirectory)
+        let folder = UITestSupport.temporaryFolder.appending(path: machine, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let iso = try UITestSupport.windowsDisc(
@@ -434,7 +437,7 @@ final class CreatorUITests: UITestCase {
             "Win11_noboot.iso is not Microsoft's ISO image of Windows 11 for Arm",
             "efi/microsoft/boot/efisys_noprompt.bin",
         ] {
-            XCTAssertTrue(UITestSupport.text(of: interruption).contains(words), UITestSupport.text(of: interruption))
+            XCTAssertTrue(UITestSupport.words(in: interruption).contains(words), UITestSupport.words(in: interruption))
         }
         XCTAssertTrue(app.buttons["creation.downloadPage"].exists)
         XCTAssertEqual(UITestSupport.status(of: machine)?.workerProcessIdentifier, nil)
@@ -454,7 +457,7 @@ final class CreatorUITests: UITestCase {
     func testImportsAMachineFolder() throws {
         let machine = UITestSupport.uniqueName()
         made.append(machine)
-        let folder = FileManager.default.temporaryDirectory.appending(path: machine, directoryHint: .isDirectory)
+        let folder = UITestSupport.temporaryFolder.appending(path: machine, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let disk = SyntheticDisk.windowsDisk()
@@ -496,7 +499,7 @@ final class CreatorUITests: UITestCase {
     func testImportsALinuxFolder() throws {
         let machine = UITestSupport.uniqueName()
         made.append(machine)
-        let folder = FileManager.default.temporaryDirectory.appending(path: machine, directoryHint: .isDirectory)
+        let folder = UITestSupport.temporaryFolder.appending(path: machine, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         try ImportFixtures.sparseVMDK(SyntheticDisk.linuxDisk(), name: "Debian.vmdk").write(

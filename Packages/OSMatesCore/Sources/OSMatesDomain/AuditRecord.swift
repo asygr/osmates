@@ -133,6 +133,21 @@ public struct AuditMachine: Codable, Hashable, Sendable {
     public init(id: VirtualMachineID? = nil, name: String? = nil) {
         self.id = id
         self.name = name.map { AuditValue.cut(GuestText.escaped($0)) }
+        takeIdentifier()
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(VirtualMachineID.self, forKey: .id)
+        name = try container.decodeIfPresent(String.self, forKey: .name)
+        takeIdentifier()
+    }
+
+    // The app asks for a machine by its identifier where others give its name, and trails up to 0.10.2 hold it as one.
+    private mutating func takeIdentifier() {
+        guard let named = name.flatMap({ VirtualMachineID($0) }) else { return }
+        id = id ?? named
+        name = nil
     }
 }
 

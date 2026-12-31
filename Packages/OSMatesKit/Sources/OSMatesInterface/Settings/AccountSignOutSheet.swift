@@ -14,7 +14,7 @@ struct AccountSignOutSheet: View {
                 title: AccountWords.signOutQuestion(email: account.status?.email),
                 lead: AccountWords.signOut(heldUntil: account.thisMacOfflineUntil), font: .title2
             )
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("settings.account.signOut.summary")
             VStack(alignment: .leading, spacing: 4) {
                 Toggle(isOn: $removesThisMac) {

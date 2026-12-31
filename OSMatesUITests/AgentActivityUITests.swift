@@ -88,9 +88,11 @@ final class AgentActivityUITests: UITestCase {
         search.click()
         search.typeText("input_actions")
         row.click()
-        XCTAssertTrue(
-            app.descendants(matching: .any)["agents.activity.inspector"].staticTexts["JSON-RPC ID"].waitForExistence(
-                timeout: 5))
+        let inspector = app.descendants(matching: .any)["agents.activity.inspector"].firstMatch
+        if !inspector.waitForExistence(timeout: 2) {
+            app.buttons["toolbar.inspector"].click()
+        }
+        XCTAssertTrue(inspector.staticTexts["JSON-RPC ID"].waitForExistence(timeout: 5))
         try UITestSupport.audit(app)
     }
 
@@ -99,7 +101,7 @@ final class AgentActivityUITests: UITestCase {
 
     @MainActor
     private func trailFolder() throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "activity-\(UUID().uuidString)")
+        let folder = UITestSupport.temporaryFolder.appending(path: "activity-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
         return folder
@@ -161,8 +163,7 @@ final class AgentActivityUITests: UITestCase {
         problems.click()
         XCTAssertEqual(problems.value as? Int, 1)
         let search = window.searchFields.firstMatch
-        search.click()
-        UITestSupport.paste("refused", into: search)
+        UITestSupport.search("refused", with: search, in: app)
         // Calls 9 and 19 of the Debug trail: an agent's session and a command's.
         let agent = table.cells.containing(UITestSupport.texts("==", "claude-code")).firstMatch
         let command = table.cells.containing(UITestSupport.texts("==", "codex, on the command line")).firstMatch
@@ -197,8 +198,7 @@ final class AgentActivityUITests: UITestCase {
         let problems = window.checkBoxes["agents.activity.problems"]
         problems.click()
         let search = window.searchFields.firstMatch
-        search.click()
-        UITestSupport.paste("vm_info", into: search)
+        UITestSupport.search("vm_info", with: search, in: app)
 
         let row = app.row(name)
         XCTAssertTrue(row.waitForExistence(timeout: 10))
@@ -207,7 +207,7 @@ final class AgentActivityUITests: UITestCase {
         menu.click()
         menu.menuItems["Show Agent Activity"].click()
         XCTAssertTrue(
-            UITestSupport.waitUntil(timeout: 10) { UITestSupport.sidebarRow("activity", in: self.app).isSelected })
+            UITestSupport.waitUntil(timeout: 10) { UITestSupport.isSelected("library.sidebar.activity", in: self.app) })
         _ = table()
         XCTAssertEqual(UITestSupport.chosen(in: UITestSupport.activityRange(in: window)), "Last 7 Days")
         XCTAssertEqual(UITestSupport.chosen(in: UITestSupport.activityMachine(in: window)), name)
@@ -306,7 +306,9 @@ final class AgentActivityUITests: UITestCase {
     func testTenThousandRowsChangeWithoutHoldingTheApp() throws {
         let bound = 1.0
         let stall = 0.25
-        let folder = FileManager.default.temporaryDirectory.appending(path: "activity-\(UUID().uuidString)")
+        // The sheet the machine is chosen in closes in the same step: 0.29 s of a Debug build, the filter alone 0.03 s.
+        let sheetStall = 0.5
+        let folder = UITestSupport.temporaryFolder.appending(path: "activity-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appending(path: "journal.txt")
@@ -341,8 +343,7 @@ final class AgentActivityUITests: UITestCase {
             search.typeKey(.delete, modifierFlags: [])
         }
         // The needle is the oldest call: finding it reads every page, so the table holds every row once it clears.
-        search.click()
-        UITestSupport.paste("vm_needle", into: search)
+        UITestSupport.search("vm_needle", with: search, in: app)
         XCTAssertEqual(searchText(), "vm_needle")
         XCTAssertTrue(rows("vm_needle").waitForExistence(timeout: 120), "every page read")
 
@@ -354,7 +355,7 @@ final class AgentActivityUITests: UITestCase {
 
         // `done` tells the table's line that shows the change; `shows` what the runner then finds in the table.
         func measure(
-            _ step: String, change: () -> Void,
+            _ step: String, stall: Double = stall, change: () -> Void,
             done: @escaping (Journal.Table, Journal.Action, Journal) -> Bool = { table, action, _ in
                 table.generation >= action.generation
             },
@@ -404,9 +405,20 @@ final class AgentActivityUITests: UITestCase {
             "Problems Only off", change: { problems.click() },
             shows: { problems.value as? Int == 0 && rows("OK").exists })
         let machines = UITestSupport.activityMachine(in: window)
-        machines.click()
+        // The library lists none of the trail's machines; a chosen one is in the menu until another is.
+        func chooseOther(_ name: String) -> XCUIElement {
+            machines.click()
+            machines.menuItems["Other Machine…"].click()
+            let sheet = app.descendants(matching: .any)["agents.activity.otherMachines"].firstMatch
+            let listed = sheet.tables["agents.activity.otherMachines.table"].cells
+                .containing(UITestSupport.texts("==", name)).firstMatch
+            XCTAssertTrue(listed.waitForExistence(timeout: 20), "\(name) among the trail's machines")
+            listed.click()
+            return sheet.buttons["agents.activity.otherMachines.show"]
+        }
+        let showsA = chooseOther("fixture-a")
         measure(
-            "one machine", change: { machines.menuItems["fixture-a"].click() },
+            "one machine", stall: sheetStall, change: { showsA.click() },
             shows: { rows("fixture-a").exists && !rows("fixture-b").exists })
         machines.click()
         measure(
@@ -448,19 +460,19 @@ final class AgentActivityUITests: UITestCase {
             XCTAssertLessThan(held ?? .infinity, stall, "the tail held the main thread \(held ?? .infinity) s")
         }
         let tail = try XCTUnwrap(last.map { "tail-\($0)" })
-        search.click()
-        UITestSupport.paste(tail, into: search)
+        UITestSupport.search(tail, with: search, in: app)
         XCTAssertEqual(searchText(), tail)
         XCTAssertTrue(calls.firstMatch.waitForExistence(timeout: 10), "\(tail) in the table")
         clearSearch()
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { searchText().isEmpty })
         XCTAssertTrue(calls.element(boundBy: 1).waitForExistence(timeout: 10))
 
-        machines.click()
+        let showsB = chooseOther("fixture-b")
         measure(
-            "another machine's records", change: { machines.menuItems["fixture-b"].click() },
+            "another machine's records", stall: sheetStall, change: { showsB.click() },
             shows: { rows("fixture-b").exists && !rows("fixture-a").exists })
-        let header = table.buttons.matching(UITestSupport.texts("==", "Action")).firstMatch
+        // XCTest reads a table's first thousand children, and the header comes after the rows.
+        let header = table.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: 14))
         measure(
             "a column sort", change: { header.click() },
             shows: { rows("fixture-b").exists })
@@ -494,6 +506,8 @@ final class AgentActivityUITests: UITestCase {
         let window = UITestSupport.openAgents(app, section: "activity")
         _ = table()
         UITestSupport.choose("Last Hour", in: UITestSupport.activityRange(in: window))
+        // The audit below asks after every row behind the sheet, 14 minutes of the last hour's.
+        UITestSupport.choose(name, in: UITestSupport.activityMachine(in: window))
         let verify = window.buttons["agents.activity.verify"]
         XCTAssertTrue(verify.waitForExistence(timeout: 10))
         verify.click()

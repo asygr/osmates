@@ -665,7 +665,7 @@ import Testing
             win, dropped: OpenedFile(name: "Windows 11", content: .machine(try machineSource(), location)))
         // The fakes import at once, and the machine that joins the library forgets its creation's source.
         let resumed = try await jobs.jobs()
-        #expect(resumed.map(\.kind) == [.resumeCreation] && resumed.first?.machine == creation.id.description)
+        #expect(resumed.map(\.kind) == [.resumeCreation] && resumed.first?.machine == creation.name)
         #expect(sources.keeps.last == location)
         for job in resumed {
             try? await jobs.cancelJob(job.id)
@@ -728,7 +728,7 @@ import Testing
         await model.resume(win, dropped: OpenedFile(name: "Win11_Arm64.iso", content: .installationFile(iso, .iso)))
 
         let resumed = try await jobs.jobs()
-        #expect(resumed.map(\.kind) == [.resumeCreation] && resumed.first?.machine == win.id.description)
+        #expect(resumed.map(\.kind) == [.resumeCreation] && resumed.first?.machine == win.name)
         #expect(model.droppedFileRefusal(of: win) == nil)
         for job in resumed {
             try? await jobs.cancelJob(job.id)

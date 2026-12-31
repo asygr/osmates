@@ -42,7 +42,7 @@ final class KeyboardAccessUITests: UITestCase {
 
     // A folder of the test's own, deleted after it.
     private func folder(_ prefix: String) throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appending(
+        let folder = UITestSupport.temporaryFolder.appending(
             path: "\(prefix)-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
@@ -389,9 +389,12 @@ final class KeyboardAccessUITests: UITestCase {
         UITestSupport.tab(to: list, in: app)
         UITestSupport.arrow(to: warm, in: app)
         app.typeKey(" ", modifierFlags: [])
-        XCTAssertTrue(app.windows["warm.png"].waitForExistence(timeout: 10), "Space shows Quick Look")
+        XCTAssertTrue(
+            SnapshotsUITestSupport.quickLook(of: "warm", in: app).waitForExistence(timeout: 10),
+            "Space shows Quick Look")
         app.typeKey(" ", modifierFlags: [])
-        XCTAssertTrue(app.windows["warm.png"].waitForNonExistence(timeout: 10), "Space closes it")
+        XCTAssertTrue(
+            SnapshotsUITestSupport.quickLook(of: "warm", in: app).waitForNonExistence(timeout: 10), "Space closes it")
 
         UITestSupport.tab(to: list, in: app)
         UITestSupport.arrow(to: clean, in: app)
@@ -576,7 +579,9 @@ final class KeyboardAccessUITests: UITestCase {
         app.typeKey(" ", modifierFlags: [])
 
         XCTAssertTrue(
-            UITestSupport.waitUntil(timeout: 10) { UITestSupport.sidebarRow("recordings", in: self.app).isSelected })
+            UITestSupport.waitUntil(timeout: 10) {
+                UITestSupport.isSelected("library.sidebar.recordings", in: self.app)
+            })
         let steps = app.outlines["agents.recording.steps"]
         XCTAssertTrue(steps.waitForExistence(timeout: 20))
         let selected = steps.outlineRows.matching(NSPredicate(format: "isSelected == true")).firstMatch

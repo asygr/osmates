@@ -65,6 +65,7 @@ struct OSMatesApp: App {
     @State private var nearbyMacs = NearbyMacsModel(nearby: BonjourNearbyMacs())
     @State private var remoteMacs: RemoteMacsModel
     @State private var viewers: RemoteViewersModel
+    @State private var menuBar: MenuBarModel
     @State private var cloudConsents: CloudConsentsModel
     @State private var pairedDevices: PairedDevicesModel
     @State private var account: AccountModel
@@ -172,8 +173,8 @@ struct OSMatesApp: App {
                         export, to: folder.path(percentEncoded: false))
                 }))
         // Quick Look copies a crash left (ADR-0107 point 13, ADR-0155 point 10).
-        try? HostFiles().remove(RecordingView.quickLookFolder.path(percentEncoded: false))
-        try? HostFiles().remove(MachineSnapshots.quickLookFolder.path(percentEncoded: false))
+        try? HostFiles().remove(QuickLookFolders.recordings.path(percentEncoded: false))
+        try? HostFiles().remove(QuickLookFolders.snapshots.path(percentEncoded: false))
         let update = UpdateModel(
             transition: Self.transition(build: build, service: service),
             installedVersion: Self.installed.own.build?.version, relaunch: { Relaunch.now() },
@@ -215,6 +216,8 @@ struct OSMatesApp: App {
         notifications.approvals.questions = questions
         let viewers = RemoteViewersModel(service: service)
         _viewers = State(initialValue: viewers)
+        let menuBar = MenuBarModel(library: library, questions: questions, update: update, viewers: viewers)
+        _menuBar = State(initialValue: menuBar)
         if !Self.endsBeforeWindows {
             remoteMacs.follow()
             Task { await otherMacs.follow() }
@@ -238,7 +241,7 @@ struct OSMatesApp: App {
                     })
             })
         AppLifetime.current = AppLifetime(
-            library: library, questions: questions, update: update, registration: registration,
+            library: library, questions: questions, menuBar: menuBar, update: update, registration: registration,
             commandLine: commandLine, askToFinishUpdate: { notifications.update.askToFinish() },
             showDeviceQuestion: { notifications.devices.showWaiting() })
     }
@@ -547,12 +550,7 @@ struct OSMatesApp: App {
 
         // Off until turned on (ADR-0111); macOS 27 names the status item by its image's label.
         MenuBarExtra(isInserted: menuBarExtraShown) {
-            MenuBarHost()
-                .environment(library)
-                .environment(navigation)
-                .environment(questions)
-                .environment(update)
-                .environment(viewers)
+            MenuBarHost(model: menuBar, library: library, questions: questions, update: update)
         } label: {
             Image("osmates.menubar", label: Text("OSMates"))
         }

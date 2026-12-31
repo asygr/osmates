@@ -157,7 +157,10 @@ windows.
   Finish Update, Revert when the state is saved first); never on Allow, Delete, Force Stop, Revoke, Disconnect or Undo
   Agent Session.
 - Escape cancels every sheet; an approval's Escape is Don't Allow. A sheet whose last button is Done or Close takes
-  Escape with `.onExitCommand`.
+  Escape with `.onExitCommand`. Give it an action in every state of the sheet: with `nil`, SwiftUI keeps Escape from
+  Cancel while a text field has the focus.
+- Build a sheet with its real actions at once: while a button's text stays the same, SwiftUI keeps the first action for
+  its key and runs the newest only on a click. A button whose action changes under the same text takes an `.id`.
 - An alert's lone OK has the cancel role and `.keyboardShortcut(.defaultAction)`, so Return and Escape both close it.
   An `NSAlert`'s Cancel gets `keyEquivalent = "\u{1b}"` in code.
 - A sheet puts the focus on its list or its first field, also on a field that shows after a step. A long `Form` asks for

@@ -27,6 +27,7 @@ struct SnapshotsList: View {
             }
         }
         .pageList()
+        .takesKeyboardOnClick()
         // The row clicked, selected or not.
         .contextMenu(forSelectionType: UUID.self) { items in
             if items.count > 1 {
@@ -105,6 +106,7 @@ private struct SnapshotRow: View {
                 }
             }
             .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isStaticText)
             .accessibilityLabel(Text(verbatim: SnapshotWords.label(details)))
             .accessibilityValue(Text(verbatim: SnapshotWords.value(details) ?? ""))
             if let revert {
