@@ -684,15 +684,20 @@ enum UITestSupport {
         return .success
     }
 
-    private static func moveFrontWindow(of process: pid_t, to origin: CGPoint) -> AXError {
+    private static func placeFrontWindow(of process: pid_t, in frame: CGRect) -> AXError {
         var value: CFTypeRef?
         let read = AXUIElementCopyAttributeValue(
             AXUIElementCreateApplication(process), kAXMainWindowAttribute as CFString, &value)
         guard read == .success, let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return read }
-        var point = origin
-        guard let position = AXValueCreate(.cgPoint, &point) else { return .failure }
-        return AXUIElementSetAttributeValue(
-            unsafeDowncast(value, to: AXUIElement.self), kAXPositionAttribute as CFString, position)
+        let window = unsafeDowncast(value, to: AXUIElement.self)
+        var size = frame.size
+        var origin = frame.origin
+        guard let extent = AXValueCreate(.cgSize, &size), let position = AXValueCreate(.cgPoint, &origin) else {
+            return .failure
+        }
+        let sized = AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, extent)
+        guard sized == .success else { return sized }
+        return AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, position)
     }
 
     // The worker's lines for each time it became active before the person came to its window, which name the app in
@@ -753,14 +758,15 @@ enum UITestSupport {
         let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
         let icon = finder.windows.firstMatch.descendants(matching: .any)[file.lastPathComponent].firstMatch
         XCTAssertTrue(icon.waitForExistence(timeout: 10), "\(file.lastPathComponent) in Finder")
-        // Finder may open it over the drop point.
+        // Finder opens it at the size and place of the last one, which may cover the drop point.
         if let process = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first,
             let screen = NSScreen.main
         {
-            let width = finder.windows.firstMatch.frame.width
+            let size = CGSize(width: 520, height: 240)
             XCTAssertEqual(
-                moveFrontWindow(
-                    of: process.processIdentifier, to: CGPoint(x: screen.frame.maxX - width, y: 40)), .success)
+                placeFrontWindow(
+                    of: process.processIdentifier,
+                    in: CGRect(origin: CGPoint(x: screen.frame.maxX - size.width, y: 40), size: size)), .success)
         }
         return icon
     }
@@ -797,7 +803,7 @@ enum UITestSupport {
             expectOnTop("com.osmates.OSMates", at: end)
         }
         dragging(file, from: icon.frame, to: end, inTheApp: inTheApp) {
-            icon.press(forDuration: 0.5, thenDragTo: target)
+            icon.click(forDuration: 0.5, thenDragTo: target)
         }
     }
 
@@ -808,7 +814,7 @@ enum UITestSupport {
         expectOnTop("com.apple.finder", at: CGPoint(x: icon.frame.midX, y: icon.frame.midY))
         expectOnTop("com.osmates.OSMates", at: target.screenPoint)
         dragging(file, from: icon.frame, to: target.screenPoint, inTheApp: true) {
-            icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+            icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click(
                 forDuration: 0.5, thenDragTo: target)
         }
     }

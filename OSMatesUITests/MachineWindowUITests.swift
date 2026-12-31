@@ -638,10 +638,10 @@ final class EngineWindowUITests: EngineWindowUITestCase {
         let old = try XCTUnwrap(status?.workerProcessIdentifier)
         // The title bar between the window's buttons and its title.
         let titleBar = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 76, dy: 10))
-        titleBar.press(forDuration: 0.2, thenDragTo: titleBar.withOffset(CGVector(dx: 80, dy: 60)))
+        titleBar.click(forDuration: 0.2, thenDragTo: titleBar.withOffset(CGVector(dx: 80, dy: 60)))
         let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1)).withOffset(
             CGVector(dx: -2, dy: -2))
-        corner.press(forDuration: 0.2, thenDragTo: corner.withOffset(CGVector(dx: 48, dy: 32)))
+        corner.click(forDuration: 0.2, thenDragTo: corner.withOffset(CGVector(dx: 48, dy: 32)))
         Thread.sleep(forTimeInterval: 2)
         let frame = window.frame
         chooseMachineMenu("Force Stop…")
