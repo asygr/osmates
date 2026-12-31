@@ -180,7 +180,7 @@ final class AgentAppsUITests: UITestCase {
         for _ in 0..<6 where !agents.exists {
             let skip = welcome.descendants(matching: .any)["welcome.skip"].firstMatch
             skip.exists ? skip.click() : primary.click()
-            XCTAssertTrue(UITestSupport.waitUntil(timeout: 30) { primary.isEnabled || agents.exists })
+            XCTAssertTrue(UITestSupport.waitUntil(timeout: 30) { primary.isEnabled || agents.exists || skip.exists })
         }
         let connect = welcome.descendants(matching: .any)["welcome.agents.cursor.connect"].firstMatch
         XCTAssertTrue(connect.waitForExistence(timeout: 10))

@@ -96,6 +96,17 @@ extension UITestSupport {
                 issue.type == .sufficientElementDescription && element.isUnnamedGroup
                     && (screen.windows + screen.sheets).contains { $0.isWithinAPoint(of: element.frame) }
             },
+            // On macOS 27.0.1 (26A434), the same under a panel's title bar.
+            { issue, element, screen in
+                issue.type == .sufficientElementDescription && element.isUnnamedGroup
+                    && screen.windows.contains { window in
+                        let content = CGRect(
+                            x: window.minX, y: element.frame.minY, width: window.width,
+                            height: window.maxY - element.frame.minY)
+                        return content.isWithinAPoint(of: element.frame)
+                            && element.frame.minY - window.minY <= 40
+                    }
+            },
             // On macOS 27.0.1 (26A434), NavigationSplitView's sidebar column and an inspector.
             { issue, element, screen in
                 issue.type == .sufficientElementDescription
