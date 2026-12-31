@@ -16,17 +16,15 @@ enum ExportDiskPanel {
         panel.prompt = String(localized: "Export")
         panel.canCreateDirectories = true
         var choice = DiskExportChoice(diskCount: entry.diskCount)
-        panel.nameFieldStringValue = choice.suggestedName(for: entry.name)
-        let options = NSHostingView(
-            rootView: ExportDiskOptions(choice) { [weak panel] changed in
-                choice = changed
-                guard let panel else { return }
-                panel.nameFieldStringValue = changed.renamed(panel.nameFieldStringValue)
-            })
+        panel.nameFieldStringValue = entry.name
+        let naming = ExportedFileName { choice.fileName(from: $0) }
+        panel.delegate = naming
+        let options = NSHostingView(rootView: ExportDiskOptions(choice) { choice = $0 })
         options.sizingOptions = [.intrinsicContentSize]
         options.frame = NSRect(origin: .zero, size: options.fittingSize)
         panel.accessoryView = options
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let response = withExtendedLifetime(naming) { panel.runModal() }
+        guard response == .OK, let url = panel.url else { return }
         let chosen = choice
         do {
             // The panel asked before a file is replaced.
@@ -40,5 +38,20 @@ enum ExportDiskPanel {
         } catch {
             model.report(.export, machine: entry.name, error: error)
         }
+    }
+}
+
+// Gives the file its extension at Save, before the panel asks about replacing one. A name with .img or .qcow2 written
+// into an open panel is saved as .dmg or with no extension (macOS 27.0.1).
+@MainActor
+private final class ExportedFileName: NSObject, NSOpenSavePanelDelegate {
+    private let fileName: (String) -> String
+
+    init(_ fileName: @escaping (String) -> String) {
+        self.fileName = fileName
+    }
+
+    func panel(_ sender: Any, userEnteredFilename filename: String, confirmed okFlag: Bool) -> String? {
+        fileName(filename)
     }
 }
