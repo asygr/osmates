@@ -93,7 +93,7 @@ date: 2026-12-16
    - The worker adds up the footprints at least four times a second, and more often the nearer the total is to the
      limit, so that the contexts can't pass it unseen even at 50 GB a second, and tells virglrenderer their sum.
    - The proxy refuses shared memory that would take the total past seven eighths of the limit. The guest's allocation
-     fails and its context goes on.
+     fails and its context goes on. virglrenderer warns with what the contexts hold and may hold.
    - Above the limit the worker ends the context with the largest footprint, which the guest sees as a lost device. Its
      log says what that context held, and what all of them held in footprints and in shared memory.
    - Each context gets the seven eighths in its first message, and Venus reports no heap and no budget larger than

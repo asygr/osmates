@@ -364,6 +364,8 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
     - `77425679` opens a shared resource only once the context handled the destroys and imports the proxy sent before,
       so a reused id no longer names the old texture. `tests/test_neptune_lifetime.c` and `tests/test_proxy_context.c`
       cover it.
+  - `2075e4ed` proxy: warn why shared memory was refused, with what the contexts hold and may hold. It was a message of
+    the debug level, which the worker's log leaves out.
 - Merge requests not carried: !1688 (fences through a pipe where there is no eventfd) is superseded by upstream's
   eventfd emulation (!1727), pipes that a renderer started with `VIRGL_RENDERER_THREAD_SYNC` uses. The worker starts it
   so: vrend's sync thread and the render server make a pipe readable on a fence, and the renderer's thread polls when
