@@ -116,7 +116,8 @@ final class AgentRecordingsUITests: UITestCase {
 
         steps.staticTexts[Self.exec].click()
         app.radioButtons["Output"].click()
-        let output = app.textViews["agents.recording.output"]
+        // macOS 27 gives the identifier to the text's scroll view.
+        let output = app.descendants(matching: .any)["agents.recording.output"].textViews.firstMatch
         XCTAssertTrue(output.waitForExistence(timeout: 10))
         let text = output.value as? String ?? ""
         XCTAssertTrue(text.contains("hello red"), text)
