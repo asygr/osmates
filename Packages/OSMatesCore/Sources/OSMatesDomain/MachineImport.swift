@@ -127,6 +127,33 @@ public struct ImportedDisk: Codable, Hashable, Sendable {
     }
 }
 
+// The other disks that stay behind.
+public struct OtherDisksBehind: Hashable, Sendable {
+    // By their handed entries: unread, past the 15 that come along, or left out.
+    public var names: [String]
+    // Why one does not read, by its name.
+    public var problems: [String: ImportProblem]
+
+    public init(_ names: [String], problems: [String: ImportProblem] = [:]) {
+        self.names = names
+        self.problems = problems
+    }
+
+    func lines(in words: Wording) -> [String] {
+        let plain = names.filter { problems[$0] == nil }
+        let list = plain.map(ImportProblem.shown).joined(separator: ", ")
+        return (plain.isEmpty ? [] : [words("Other disks: \(list).")])
+            + names.compactMap { name in problems[name].map { Self.line(name, $0, in: words) } }
+    }
+
+    private static func line(_ name: String, _ problem: ImportProblem, in words: Wording) -> String {
+        let reason = problem.explanation(in: words).problem.description
+        // These name the disk's own file already.
+        if problem == .stillOpen(file: name) || problem == .missingFile(name) { return reason }
+        return words("The disk \(ImportProblem.shown(name)): \(reason)")
+    }
+}
+
 // What the other app had that does not come along.
 public enum LeftBehind: Codable, Hashable, Sendable {
     // Its TPM, with Windows Hello's PIN and keys, passkeys and work or school keys; `known` when the settings name one.
@@ -134,8 +161,7 @@ public enum LeftBehind: Codable, Hashable, Sendable {
     case firmwareVariables
     case snapshots(Int)
     case savedStates(Int)
-    // Other disks that stay behind, by their handed entries: unread, past the 15 that come along, or left out.
-    case otherDisks([String])
+    case otherDisks(OtherDisksBehind)
     case guestTools
     case appSettings
 
@@ -143,8 +169,13 @@ public enum LeftBehind: Codable, Hashable, Sendable {
     public static func lines(
         _ items: [LeftBehind], system: GuestOperatingSystem, bitLocker: Bool, in words: Wording = .english
     ) -> [String] {
-        items.compactMap { $0.line(system: system, in: words) }
+        items.flatMap { $0.lines(system: system, in: words) }
             + (bitLocker ? [ImportSurvey.bitLockerText(in: words)] : [])
+    }
+
+    private func lines(system: GuestOperatingSystem, in words: Wording) -> [String] {
+        if case .otherDisks(let disks) = self { return disks.lines(in: words) }
+        return line(system: system, in: words).map { [$0] } ?? []
     }
 
     private func line(system: GuestOperatingSystem, in words: Wording) -> String? {
@@ -160,8 +191,7 @@ public enum LeftBehind: Codable, Hashable, Sendable {
         case .firmwareVariables: words("The firmware's settings and keys.")
         case .snapshots(let count): count == 1 ? words("1 snapshot.") : words("\(count) snapshots.")
         case .savedStates(let count): count == 1 ? words("1 saved state.") : words("\(count) saved states.")
-        case .otherDisks(let names):
-            words("Other disks: \(names.map(ImportProblem.shown).joined(separator: ", ")).")
+        case .otherDisks: nil
         case .guestTools: words("The other app's tools in \(system.spoken), until you uninstall them there.")
         case .appSettings: words("Its shares, network and USB settings.")
         }
@@ -370,10 +400,10 @@ public struct ImportSurvey: Codable, Hashable, Sendable {
         else { throw .malformed(.survey) }
         for item in leftBehind {
             switch item {
-            case .otherDisks(let names):
-                guard names.count <= Self.maximumOtherDisks, names.allSatisfy(fits) else {
-                    throw .malformed(.survey)
-                }
+            case .otherDisks(let disks):
+                guard disks.names.count <= Self.maximumOtherDisks, disks.names.allSatisfy(fits),
+                    disks.problems.keys.allSatisfy(disks.names.contains)
+                else { throw .malformed(.survey) }
             case .snapshots(let count), .savedStates(let count):
                 guard (0...Self.maximumSnapshots).contains(count) else { throw .malformed(.survey) }
             case .tpm, .firmwareVariables, .guestTools, .appSettings:
@@ -1027,6 +1057,15 @@ extension LeftBehind: EncodedCases {
     }
 }
 
+// A cause this build doesn't know reads as none (ADR-0275).
+private struct SavedProblem: Decodable {
+    var problem: ImportProblem?
+
+    init(from decoder: any Decoder) throws {
+        problem = try? ImportProblem(from: decoder)
+    }
+}
+
 extension LeftBehind {
     public init(from decoder: any Decoder) throws {
         let coded = try CaseDecoder<EncodedCase>(decoder)
@@ -1035,7 +1074,15 @@ extension LeftBehind {
         case .firmwareVariables: self = .firmwareVariables
         case .snapshots: self = .snapshots(try coded.value("count"))
         case .savedStates: self = .savedStates(try coded.value("count"))
-        case .otherDisks: self = .otherDisks(try coded.value("names"))
+        case .otherDisks:
+            let names: [String] = try coded.value("names")
+            if PublishedJSON.reads(decoder) {
+                let _: [String: String]? = try coded.optional("problems")
+                self = .otherDisks(OtherDisksBehind(names))
+            } else {
+                let problems: [String: SavedProblem]? = try coded.optional("problems")
+                self = .otherDisks(OtherDisksBehind(names, problems: problems?.compactMapValues(\.problem) ?? [:]))
+            }
         case .guestTools: self = .guestTools
         case .appSettings: self = .appSettings
         }
@@ -1053,9 +1100,15 @@ extension LeftBehind {
         case .savedStates(let count):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(count, "count")
-        case .otherDisks(let names):
+        case .otherDisks(let disks):
             var values = CaseEncoder.values(encodedCase, to: encoder)
-            try values.encode(names, "names")
+            try values.encode(disks.names, "names")
+            guard !disks.problems.isEmpty else { return }
+            if PublishedJSON.writes(encoder) {
+                try values.encode(disks.problems.mapValues { $0.explanation.problem.description }, "problems")
+            } else {
+                try values.encode(disks.problems, "problems")
+            }
         }
     }
 }

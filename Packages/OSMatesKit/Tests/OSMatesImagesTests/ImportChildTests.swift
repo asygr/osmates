@@ -181,19 +181,32 @@ import Virtualization
         var unknownDisk = found
         unknownDisk.disk.file = "../elsewhere.vmdk"
         var unknownOther = found
-        unknownOther.leftBehind.append(.otherDisks(["/etc/hosts"]))
+        unknownOther.leftBehind.append(.otherDisks(OtherDisksBehind(["/etc/hosts"])))
+        var unlisted = found
+        unlisted.leftBehind.append(.otherDisks(OtherDisksBehind([], problems: ["Windows 11.vmdk": .encrypted])))
         var otherSource = found
         otherSource.sourceName = "Another Machine"
         var foreignOtherDisk = found
         foreignOtherDisk.otherDisks = [found.disk]
         foreignOtherDisk.otherDisks[0].file = "/etc/hosts"
-        for survey in [unknownDisk, unknownOther, otherSource, foreignOtherDisk] {
+        for survey in [unknownDisk, unknownOther, unlisted, otherSource, foreignOtherDisk] {
             #expect(throws: ImportProblem.malformed(.survey)) {
                 try MachineImportReader.checked(.surveyed(survey), sent: manifest)
             }
             #expect(throws: ImportProblem.malformed(.survey)) {
                 try MachineImportReader.checked(.converted(survey, written: 1), sent: manifest)
             }
+        }
+        var reasons = found
+        let disk = "Windows 11.vmdk"
+        for (given, kept) in [
+            (ImportProblem.encrypted, ImportProblem.encrypted), (.missingFile("/etc/passwd"), .missingFile("a file")),
+            (.identityInUse(machine: "mine"), .malformed(.survey)),
+        ] {
+            reasons.leftBehind = [.otherDisks(OtherDisksBehind([disk], problems: [disk: given]))]
+            var expected = found
+            expected.leftBehind = [.otherDisks(OtherDisksBehind([disk], problems: [disk: kept]))]
+            #expect(try MachineImportReader.checked(.surveyed(reasons), sent: manifest) == .surveyed(expected))
         }
         for problem in [ImportProblem.identityInUse(machine: "mine"), .librarySource] {
             #expect(try MachineImportReader.checked(.refused(problem), sent: manifest) == .refused(.malformed(.survey)))

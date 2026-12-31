@@ -191,6 +191,43 @@ import Testing
     }
 }
 
+// Other disks that stay behind, each with why it does not read (ADR-0147 point 7).
+@Suite struct OtherDisksBehindTests {
+    static let behind = LeftBehind.otherDisks(
+        OtherDisksBehind(
+            ["a.vmdk", "b.vmdk", "c.vmdk", "d.vmdk"],
+            problems: ["b.vmdk": .encrypted, "c.vmdk": .stillOpen(file: "c.vmdk")]))
+
+    @Test func eachDiskSaysWhyItStays() {
+        #expect(
+            LeftBehind.lines([Self.behind], system: .linux, bitLocker: false) == [
+                "Other disks: a.vmdk, d.vmdk.", "The disk b.vmdk: Its app encrypts the machine's disk.",
+                "c.vmdk is still open in its app.",
+            ])
+    }
+
+    // A machine's file keeps the cause, which the app words in the person's language; the API's JSON has its English.
+    @Test func theCauseIsSavedAndItsEnglishPublished() throws {
+        let saved = try JSONEncoder().encode(Self.behind)
+        #expect(try JSONDecoder().decode(LeftBehind.self, from: saved) == Self.behind)
+        let encoder = JSONEncoder()
+        encoder.userInfo[Explanation.formKey] = true
+        let published = try JSONSerialization.jsonObject(with: encoder.encode(Self.behind)) as? [String: [String: Any]]
+        #expect(
+            published?["otherDisks"]?["problems"] as? [String: String] == [
+                "b.vmdk": "Its app encrypts the machine's disk.", "c.vmdk": "c.vmdk is still open in its app.",
+            ])
+    }
+
+    // 0.10.1 wrote names alone, and a later version may write a cause this one doesn't know.
+    @Test func readsAMachineOfAnotherVersion() throws {
+        let earlier = Data(#"{"otherDisks":{"names":["a.vmdk"]}}"#.utf8)
+        #expect(try JSONDecoder().decode(LeftBehind.self, from: earlier) == .otherDisks(OtherDisksBehind(["a.vmdk"])))
+        let later = Data(#"{"otherDisks":{"names":["a.vmdk"],"problems":{"a.vmdk":{"aLaterCause":{}}}}}"#.utf8)
+        #expect(try JSONDecoder().decode(LeftBehind.self, from: later) == .otherDisks(OtherDisksBehind(["a.vmdk"])))
+    }
+}
+
 // The OSMATES disc's scripts, which another app's Windows or Linux runs (ADR-0117, ADR-0147).
 @Suite struct AgentDiscTests {
     @Test func holdsBothAgentsAndTheScripts() throws {

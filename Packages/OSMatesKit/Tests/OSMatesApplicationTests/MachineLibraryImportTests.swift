@@ -516,7 +516,21 @@ import Testing
         }
         let machine = try await importAny(importRequest(name: "alone", otherDisks: false))
         #expect(machine.dataDisks == nil && importer.conversions.last?.options.otherDisks == false)
-        #expect(machine.imported?.leftBehind.contains(.otherDisks(["Debian-1.vmdk"])) == true)
+        #expect(machine.imported?.leftBehind.contains(.otherDisks(OtherDisksBehind(["Debian-1.vmdk"]))) == true)
+    }
+
+    // Left out by the person, the disks that read join those that don't, whose reasons stay.
+    @Test func disksLeftOutJoinTheOnesThatDoNotRead() async throws {
+        var survey = ImportSurvey.linuxSample()
+        survey.leftBehind.append(
+            .otherDisks(OtherDisksBehind(["old.vmdk"], problems: ["old.vmdk": .malformed(.grainTable)])))
+        importer.setSurvey(survey)
+        let machine = try await importAny(importRequest(otherDisks: false))
+        #expect(
+            machine.imported?.leftBehind.contains(
+                .otherDisks(
+                    OtherDisksBehind(
+                        ["Debian-1.vmdk", "old.vmdk"], problems: ["old.vmdk": .malformed(.grainTable)]))) == true)
     }
 
     @Test func aResumeComparesEveryDisk() async throws {

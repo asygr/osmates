@@ -151,6 +151,19 @@ public struct MachineImportReader: MachineImporter {
         let names = Set(manifest.entries)
         let lasts = Set(manifest.entries.map { ($0 as NSString).lastPathComponent })
         func known(_ name: String) -> String { names.contains(name) || lasts.contains(name) ? name : "a file" }
+        func problem(_ problem: ImportProblem) -> ImportProblem {
+            switch problem {
+            case .stillOpen(let file): .stillOpen(file: known(file))
+            case .outsideFolder(let file): .outsideFolder(file: known(file))
+            case .missingFile(let name): .missingFile(known(name))
+            case .nothingStarts(let file): .nothingStarts(file: file.map(known))
+            case .changedWhileRead(let file): .changedWhileRead(file: known(file))
+            case .identityInUse, .librarySource, .otherMachine: .malformed(.survey)
+            case .tooManyFiles(let count) where count > ImportProblem.maximumFiles: problem
+            case .tooManyFiles: .malformed(.survey)
+            default: problem
+            }
+        }
         func survey(_ survey: ImportSurvey) throws -> ImportSurvey {
             var survey = try survey.checked()
             let expected = manifest.chosen ?? manifest.folder.map { ($0 as NSString).lastPathComponent }
@@ -160,9 +173,10 @@ public struct MachineImportReader: MachineImporter {
                 throw ImportProblem.malformed(.survey)
             }
             survey.leftBehind = try survey.leftBehind.map { item in
-                guard case .otherDisks(let disks) = item else { return item }
-                guard disks.allSatisfy(names.contains) else { throw ImportProblem.malformed(.survey) }
-                return item
+                guard case .otherDisks(var disks) = item else { return item }
+                guard disks.names.allSatisfy(names.contains) else { throw ImportProblem.malformed(.survey) }
+                disks.problems = disks.problems.mapValues(problem)
+                return .otherDisks(disks)
             }
             return survey
         }
@@ -171,18 +185,8 @@ public struct MachineImportReader: MachineImporter {
             return .surveyed(try survey(found))
         case .converted(let found, let written):
             return .converted(try survey(found), written: written)
-        case .refused(let problem):
-            switch problem {
-            case .stillOpen(let file): return .refused(.stillOpen(file: known(file)))
-            case .outsideFolder(let file): return .refused(.outsideFolder(file: known(file)))
-            case .missingFile(let name): return .refused(.missingFile(known(name)))
-            case .nothingStarts(let file): return .refused(.nothingStarts(file: file.map(known)))
-            case .changedWhileRead(let file): return .refused(.changedWhileRead(file: known(file)))
-            case .identityInUse, .librarySource, .otherMachine: return .refused(.malformed(.survey))
-            case .tooManyFiles(let count) where count > ImportProblem.maximumFiles: return outcome
-            case .tooManyFiles: return .refused(.malformed(.survey))
-            default: return outcome
-            }
+        case .refused(let refusal):
+            return .refused(problem(refusal))
         case .roomExceeded, .volumeFilled, .writeFailed, .failed:
             return outcome
         }

@@ -40510,6 +40510,22 @@
         }
       }
     },
+    "The disk %@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The disk %1$@: %2$@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ổ đĩa %1$@: %2$@"
+          }
+        }
+      }
+    },
     "the drive that holds it returned an error" : {
       "localizations" : {
         "vi" : {

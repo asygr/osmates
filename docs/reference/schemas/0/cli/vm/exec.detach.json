@@ -2074,6 +2074,12 @@
                     "type": "string"
                   },
                   "type": "array"
+                },
+                "problems": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
                 }
               },
               "required": [

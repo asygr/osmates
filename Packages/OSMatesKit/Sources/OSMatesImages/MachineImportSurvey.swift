@@ -294,10 +294,10 @@ enum MachineImportSurveyor {
         // (ADR-0147 point 7).
         var otherDisks: [ImportedDisk] = []
         var otherSources: [Source] = []
-        var unread: [String] = []
+        var behind = OtherDisksBehind([])
         for other in others {
             guard otherDisks.count < ImportSurvey.mostOtherDisks else {
-                unread.append(other.name)
+                if behind.names.count < ImportSurvey.maximumOtherDisks { behind.names.append(other.name) }
                 continue
             }
             do throws(ImportProblem) {
@@ -310,7 +310,10 @@ enum MachineImportSurveyor {
                 }
                 otherSources.append(source)
             } catch {
-                unread.append(other.name)
+                guard behind.names.count < ImportSurvey.maximumOtherDisks else { continue }
+                behind.names.append(other.name)
+                // An installer's disc image starts nothing, which says nothing of a data disk.
+                if !Self.isNothingStarts(error) { behind.problems[other.name] = error }
             }
         }
 
@@ -341,7 +344,7 @@ enum MachineImportSurveyor {
         }
         if snapshots > 0 { leftBehind.append(.snapshots(snapshots)) }
         if savedStates > 0 { leftBehind.append(.savedStates(savedStates)) }
-        if !unread.isEmpty { leftBehind.append(.otherDisks(Array(unread.prefix(ImportSurvey.maximumOtherDisks)))) }
+        if !behind.names.isEmpty { leftBehind.append(.otherDisks(behind)) }
         leftBehind += [.guestTools, .appSettings]
         let base = (files.sourceName as NSString).deletingPathExtension
         return Found(

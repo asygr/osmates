@@ -1672,7 +1672,8 @@ extension VirtualMachineToolbox {
             let survey = try await service.surveyImport(source)
             return .result(
                 MCPToolResult(
-                    content: [.text(Self.describe(survey))], structuredContent: try JSONValue(encoding: survey)))
+                    content: [.text(Self.describe(survey))], structuredContent: try GuestData.json(survey, marking: []))
+            )
         }
         var request = MachineRequest(
             name: arguments["name"]?.stringValue ?? "", image: MachineTemplate.importID, cpuCount: 0, memorySize: 0,

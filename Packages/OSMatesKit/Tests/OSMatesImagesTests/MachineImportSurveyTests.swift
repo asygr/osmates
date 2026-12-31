@@ -632,7 +632,34 @@ import Testing
             ImportFixtures.vmx(disks: [.init("nvme0:0", "Debian.vmdk"), .init("nvme0:1", "gone.vmdk")]))
         try folder.write("Debian.vmdk", vmdk(Self.linux, name: "Debian.vmdk"))
         let survey = try folder.survey().survey
-        #expect(survey.otherDisks.isEmpty && survey.leftBehind.contains(.otherDisks(["gone.vmdk"])))
+        #expect(
+            survey.otherDisks.isEmpty
+                && survey.leftBehind.contains(
+                    .otherDisks(OtherDisksBehind(["gone.vmdk"], problems: ["gone.vmdk": .missingFile("gone.vmdk")])))
+        )
+    }
+
+    // An encrypted disk can be fixed in its app, a split one too, and a damaged one can't: each says which it is.
+    @Test func otherDisksStayBehindWithTheirReasons() throws {
+        let folder = try ImportTestFolder()
+        try hdd(folder)
+        let engine = "{AAAAAAAA-0000-0000-0000-000000000001}"
+        for (name, encryption, storages) in [("a.hdd", engine, 1), ("b.hdd", nil, 2)] {
+            try folder.write(
+                "\(name)/DiskDescriptor.xml",
+                ImportFixtures.diskDescriptor(
+                    sectors: 2048, images: [.init(guid: ImportFixtures.topGUID, file: "disk.hds")],
+                    encryption: encryption, storages: storages))
+        }
+        let survey = try folder.survey().survey
+        let names = ["a.hdd/DiskDescriptor.xml", "b.hdd/DiskDescriptor.xml"]
+        #expect(survey.disk.file == "Windows.hdd/DiskDescriptor.xml" && survey.otherDisks.isEmpty)
+        #expect(
+            survey.leftBehind.contains(
+                .otherDisks(
+                    OtherDisksBehind(
+                        names, problems: [names[0]: .encrypted, names[1]: .unsupported(.splitStorage)]))))
+        #expect(try survey.checked() == survey)
     }
 
     @Test func disksPastFifteenStayBehind() throws {
@@ -645,7 +672,7 @@ import Testing
         let survey = try folder.survey().survey
         #expect(survey.system == .linux && survey.disk.file == "Disk.img")
         #expect(survey.otherDisks.count == ImportSurvey.mostOtherDisks)
-        #expect(survey.leftBehind.contains(.otherDisks([names[15]])))
+        #expect(survey.leftBehind.contains(.otherDisks(OtherDisksBehind([names[15]]))))
     }
 
     @Test func aChosenDiskBringsNoOtherDisk() throws {

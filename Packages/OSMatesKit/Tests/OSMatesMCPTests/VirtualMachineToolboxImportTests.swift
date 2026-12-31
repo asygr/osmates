@@ -30,6 +30,17 @@ import Testing
         #expect(await store.configurations.isEmpty)
     }
 
+    @Test func aDiskThatStaysBehindSaysWhy() async throws {
+        var survey = ImportSurvey.sample()
+        survey.leftBehind.append(.otherDisks(OtherDisksBehind(["data.vmdk"], problems: ["data.vmdk": .encrypted])))
+        importer.setSurvey(survey)
+        let result = try await harness.callTool("vm_import", ["path": .string(disk.path), "check": true])
+        #expect(text(result).contains("- The disk data.vmdk: Its app encrypts the machine's disk."))
+        let behind = result["structuredContent"]?["leftBehind"]?.arrayValue ?? []
+        #expect(
+            behind.contains { $0["otherDisks"]?["problems"]?["data.vmdk"] == "Its app encrypts the machine's disk." })
+    }
+
     @Test func importsWithItsSystemUUID() async throws {
         let result = try await harness.callTool("vm_import", ["path": .string(disk.path), "wait_seconds": 10])
         #expect(result["isError"] != true, "\(text(result))")
