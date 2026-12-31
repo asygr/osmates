@@ -154,7 +154,7 @@ final class AgentCredentialsUITests: UITestCase {
         row.click()
         library.menuButtons["agents.credentials.menu"].click()
         library.menuItems["agents.credentials.remove"].click()
-        let remove = app.buttons["Remove"].firstMatch
+        let remove = app.sheets.buttons["Remove"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         remove.click()
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { (try? self.credentials())?.isEmpty == true })

@@ -124,7 +124,7 @@ final class AgentPermissionsUITests: UITestCase {
         let everything = app.menuItems["Remove Everything for “\(runner.name)”…"]
         XCTAssertTrue(everything.waitForExistence(timeout: 5))
         everything.click()
-        let remove = app.buttons["Remove Everything"].firstMatch
+        let remove = app.sheets.buttons["Remove Everything"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         remove.click()
         XCTAssertTrue(
