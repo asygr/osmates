@@ -101,6 +101,8 @@ private struct AppRow: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("agents.apps.\(app.id).state")
         }
+        // Between the name and the button too.
+        .contentShape(.rect)
         .contextMenu {
             Button {
                 Task { await model.disconnect(app) }

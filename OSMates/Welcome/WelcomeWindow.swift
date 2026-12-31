@@ -46,7 +46,7 @@ struct WelcomeWindow: View {
                 DiagnosticsView(model: model)
             }
         }
-        .background(WindowCloseReader { closed() })
+        .background(WelcomeWindowReader { closed() })
         .onAppear {
             journey = model.journeyForWindow()
         }
@@ -147,7 +147,8 @@ private struct WelcomeCreatorSheet: View {
 }
 
 // The window's own close, whatever closes it: the close button, Command-W or Done. A quit closes nothing here.
-private struct WindowCloseReader: NSViewRepresentable {
+// A taller page grows the window down, so it moves up to keep its buttons above the Dock.
+private struct WelcomeWindowReader: NSViewRepresentable {
     let closed: @MainActor () -> Void
 
     func makeNSView(context: Context) -> ReaderView {
@@ -162,20 +163,32 @@ private struct WindowCloseReader: NSViewRepresentable {
 
     final class ReaderView: NSView {
         var closed: (@MainActor () -> Void)?
-        private var observer: (any NSObjectProtocol)?
+        private var observers: [any NSObjectProtocol] = []
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            if let observer {
+            for observer in observers {
                 NotificationCenter.default.removeObserver(observer)
-                self.observer = nil
             }
+            observers = []
             guard let window else { return }
-            observer = NotificationCenter.default.addObserver(
-                forName: NSWindow.willCloseNotification, object: window, queue: .main
-            ) { [weak self] _ in
-                MainActor.assumeIsolated { self?.closed?() }
-            }
+            observers = [
+                NotificationCenter.default.addObserver(
+                    forName: NSWindow.willCloseNotification, object: window, queue: .main
+                ) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.closed?() }
+                },
+                NotificationCenter.default.addObserver(
+                    forName: NSWindow.didResizeNotification, object: window, queue: .main
+                ) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.keepAboveTheDock() }
+                },
+            ]
+        }
+
+        private func keepAboveTheDock() {
+            guard let window, let area = window.screen?.visibleFrame, window.frame.minY < area.minY else { return }
+            window.setFrameOrigin(NSPoint(x: window.frame.minX, y: area.minY))
         }
     }
 }
