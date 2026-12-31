@@ -117,6 +117,10 @@ extension UITestSupport {
                 issue.type == .sufficientElementDescription && element.isUnnamedGroup
                     && screen.splitPanes.contains(element.frame)
             },
+            // On macOS 27.0.1 (26A434), a slider's knob, whose slider has the name and the value.
+            { issue, element, _ in
+                issue.type == .sufficientElementDescription && element.type == .valueIndicator
+            },
             // On macOS 27.0.1 (26A434), a List's section header or a Table's cell.
             { issue, element, screen in
                 issue.type == .sufficientElementDescription && element.isUnnamedGroup && element.holdsOnlyAStaticText
