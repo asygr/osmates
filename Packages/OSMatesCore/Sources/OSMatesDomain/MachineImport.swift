@@ -679,7 +679,7 @@ public enum ImportDetail: String, Codable, Hashable, Sendable {
     case seSparse, vmfsSparse, rawDeviceMap, noAccessExtent, customDevice, vmdkVersion, vmdkCompression
     case splitStorage, paddedImage, vhd, vhdx, vdi, xz, gzip
     case qcow2Version, qcow2BackingFile, qcow2ExternalDataFile, qcow2Zstd, qcow2Features
-    case layeredImage, kernelBoot, asifAlone, sectorSize
+    case layeredImage, kernelBoot, asifAlone, sectorSize, olderSettings
     // Malformed.
     case vmdkDescriptor, vmdkHeader, grainTable, compressedGrain, extentSizes, chain, expandingHeader, bat
     case diskDescriptor, vmxFile, settingsPlist, partitionTable, qcow2Image, diskSize, survey
@@ -712,6 +712,7 @@ public enum ImportDetail: String, Codable, Hashable, Sendable {
         case .kernelBoot: words("A machine its app starts from a kernel file")
         case .asifAlone: words("An ASIF disk without the settings that say which system it holds")
         case .sectorSize: words("A disk with 4096-byte sectors")
+        case .olderSettings: words("A machine from a UTM version before 4")
         case .vmdkDescriptor: words("a VMDK descriptor does not read as one")
         case .vmdkHeader: words("a sparse VMDK extent's header does not read as one")
         case .grainTable: words("a VMDK grain table lies outside its file")
@@ -751,6 +752,7 @@ public enum ImportDetail: String, Codable, Hashable, Sendable {
             """
         case .paddedImage: nil
         case .sectorSize: "Install the system on a disk with 512-byte sectors in its app, then import that machine."
+        case .olderSettings: "Open it once in a current UTM, which updates it, then import it again."
         default: "Convert it with qemu-img convert -O raw <file> disk.raw, or to VMDK or qcow2 in its app."
         }
     }

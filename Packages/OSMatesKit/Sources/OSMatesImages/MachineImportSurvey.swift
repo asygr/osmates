@@ -134,6 +134,12 @@ enum MachineImportSurveyor {
             files.has(MachinePlist.fileName)
             ? try MachinePlist(read(MachinePlist.fileName, files, .settingsPlist)) : nil
         if vmx != nil, plist != nil { throw .severalMachines }
+        // A bundle from before its app's version 4, which keeps its disks in Images/ and names no backend.
+        if vmx == nil, plist == nil, files.has(MachinePlist.fileName),
+            entries.contains(where: { $0.hasPrefix("Images/") })
+        {
+            throw .unsupported(.olderSettings)
+        }
         let isVMBundle =
             vmx == nil && plist == nil
             && [hardwareModel, machineIdentifier, auxiliaryStorage].allSatisfy(files.has)

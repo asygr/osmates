@@ -44,6 +44,7 @@ import Testing
             .linuxBootEntryOnly, .macOSFilesMissing, .hardwareModelUnsupported, .unsupported(.seSparse),
             .unsupported(.layeredImage), .unsupported(.kernelBoot), .unsupported(.asifAlone), .malformed(.grainTable),
             .malformed(.macPlatform), .malformed(.auxiliaryStorage), .malformed(.unreadable), .unsupported(.sectorSize),
+            .unsupported(.olderSettings), .unsupported(.splitStorage), .unsupported(.paddedImage),
             .tooLarge(4 << 40),
             .changedWhileRead(file: "d.vmdk"), .librarySource, .identityInUse(machine: "win11"), .systemUUIDUnknown,
             .tooManyFiles(2000), .otherMachine,
@@ -71,6 +72,7 @@ import Testing
         #expect(suggestion(.splitStorage).hasPrefix("In its app, turn off “Split the disk image into 2 GB files”"))
         #expect(!suggestion(.splitStorage).contains("qemu-img"))
         #expect(ImportProblem.unsupported(.paddedImage).explanation.suggestion == nil)
+        #expect(suggestion(.olderSettings).contains("current UTM"))
         #expect(suggestion(.sectorSize).contains("512-byte sectors"))
         #expect(ImportProblem.x86System(.linux).explanation.description.contains("BOOTX64.EFI"))
         #expect(ImportProblem.linuxBootEntryOnly.explanation.description.contains("--force-extra-removable"))

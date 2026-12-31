@@ -365,6 +365,17 @@ public enum ImportFixtures {
         return try PropertyListSerialization.data(fromPropertyList: plist, format: binary ? .binary : .xml, options: 0)
     }
 
+    // A config.plist as its maker's version 3 wrote it, whose drives name images under Images/.
+    public static func olderMachinePlist(drives: [String] = ["disk-0.qcow2"]) throws -> Data {
+        let plist: [String: Any] = [
+            "ConfigurationVersion": 3, "Info": ["Notes": ""], "System": ["Architecture": "aarch64", "Memory": 4096],
+            "Drives": drives.map {
+                ["ImagePath": $0, "ImageType": "disk", "InterfaceType": "nvme", "DriveName": "drive0"]
+            },
+        ]
+        return try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+    }
+
     // A drive of a config.plist whose Backend is Apple: an image under Data/ unless it is external, read-only for
     // installer media, and on NVMe or virtio.
     public struct AppleDrive: Sendable {

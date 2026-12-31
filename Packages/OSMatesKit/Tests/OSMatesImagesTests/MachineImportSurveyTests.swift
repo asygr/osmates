@@ -46,6 +46,14 @@ import Testing
         #expect(survey.uuidOrigin == .settingsPlist && survey.systemUUID != nil && survey.suggestedName == "Windows")
     }
 
+    // Its disk is sound: only its app's older layout keeps it from being found.
+    @Test func aBundleFromBeforeItsAppsVersion4SaysToUpdateIt() throws {
+        let folder = try ImportTestFolder()
+        try folder.write("config.plist", ImportFixtures.olderMachinePlist())
+        try folder.write("Images/disk-0.qcow2", SyntheticImages.qcow2(Self.windows))
+        #expect(try folder.refusal() == .unsupported(.olderSettings))
+    }
+
     @Test func readsAnHDDFolder() throws {
         let folder = try ImportTestFolder()
         try folder.write(

@@ -8777,6 +8777,16 @@
         }
       }
     },
+    "A machine from a UTM version before 4" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo từ phiên bản UTM trước 4"
+          }
+        }
+      }
+    },
     "A Microsoft account set to Windows Hello sign-in only cannot sign in without the preparation." : {
       "localizations" : {
         "vi" : {
@@ -28965,6 +28975,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
+          }
+        }
+      }
+    },
+    "Open it once in a current UTM, which updates it, then import it again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy mở máy ảo một lần trong phiên bản UTM hiện tại để UTM cập nhật, rồi nhập lại."
           }
         }
       }
