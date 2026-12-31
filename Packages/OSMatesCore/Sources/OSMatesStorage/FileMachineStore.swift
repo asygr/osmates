@@ -522,8 +522,10 @@ public struct FileMachineStore: MachineStore {
     // among them, go at once.
     func discard(_ files: [URL], of bundle: MachineBundle) {
         let large =
-            [bundle.rootDisk, bundle.auxiliaryStorage, bundle.installationMedia, bundle.restoreImage]
-            + Self.dataDiskNumbers.map(bundle.dataDisk)
+            [
+                bundle.rootDisk, bundle.auxiliaryStorage, bundle.installationMedia, bundle.restoreImage,
+                bundle.importedImage,
+            ] + Self.dataDiskNumbers.map(bundle.dataDisk)
         for file in files {
             if large.contains(file) {
                 try? trash.discard(file)
@@ -651,7 +653,7 @@ public struct FileMachineStore: MachineStore {
             [
                 staging.rootDisk, staging.configuration, staging.firmwareCode, staging.variableStore, staging.tpmState,
                 staging.realTimeClock, staging.agentDisc, staging.hardwareModel, staging.machineIdentifier,
-                staging.auxiliaryStorage,
+                staging.auxiliaryStorage, staging.importedImage,
             ] + Self.dataDiskNumbers.map(staging.dataDisk)
         do {
             discard(Array(written.dropFirst(2)), of: staging)
@@ -813,8 +815,8 @@ public struct FileMachineStore: MachineStore {
             [
                 staging.rootDisk, staging.auxiliaryStorage, staging.hardwareModel, staging.machineIdentifier,
                 staging.variableStore, staging.firmwareCode, staging.tpmState, staging.realTimeClock,
-                staging.answerFile, staging.serialLog, staging.thumbnail,
-            ], of: staging)
+                staging.answerFile, staging.serialLog, staging.thumbnail, staging.importedImage,
+            ] + Self.dataDiskNumbers.map(staging.dataDisk), of: staging)
     }
 
     public func discardInstallationFile(_ id: VirtualMachineID) async throws {

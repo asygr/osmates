@@ -760,6 +760,8 @@ public struct MachineBundle: Hashable, Sendable {
     // Disks after the root one, from 2 on (ADR-0147 point 7).
     public func dataDisk(_ number: Int) -> URL { url.appending(path: Self.dataDiskName(number)) }
     public static func dataDiskName(_ number: Int) -> String { "disk-\(number).img" }
+    // An ASIF image's copy while an import converts it, in its staging bundle.
+    public var importedImage: URL { url.appending(path: ".source.asif") }
     // A clone of a disk an export reads, unlinked once opened (ADR-0147 point 8).
     public func exportClone(_ job: JobID) -> URL { url.appending(path: ".export-\(job).img") }
     // Virtualization.framework's clones of the discs in a running machine's drives, which no share reaches and no copy of

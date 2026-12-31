@@ -1230,6 +1230,8 @@ extension MachineLibrary {
         // Its system is on its disk already.
         guard creation.phase != .setUp else { return }
         if let survey = creation.importSurvey {
+            // An import osmatesd did not see end left its disks, in the room its next copy needs.
+            try await restage(creation)
             return try await checkImportRoom(
                 survey, otherDisks: creation.request.importOtherDisks != false, volume: creation.request.volume)
         }

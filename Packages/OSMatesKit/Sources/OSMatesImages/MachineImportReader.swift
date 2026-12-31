@@ -7,7 +7,6 @@ import OSMatesDomain
 public struct MachineImportReader: MachineImporter {
     public static let argument = "--import-machine"
     static let diskName = "disk.img"
-    static let asifCopyName = ".source.asif"
     // Above what HandedSource.checked lets through: 4,096 entries and 1,024 files of 1,024 bytes and a folder's path,
     // each escaped to at most six times its size.
     static let largestManifest = 32 << 20
@@ -76,7 +75,7 @@ public struct MachineImportReader: MachineImporter {
 
     static func written(in folder: URL) -> [URL] {
         let bundle = MachineBundle(url: folder)
-        return [bundle.rootDisk, folder.appending(path: asifCopyName)]
+        return [bundle.rootDisk, bundle.importedImage]
             + (2...(1 + ImportSurvey.mostOtherDisks)).map(bundle.dataDisk) + MacPlatformFiles.files(in: folder)
     }
 
@@ -91,7 +90,7 @@ public struct MachineImportReader: MachineImporter {
         let watcher = output.map { folder in
             Task {
                 let disks =
-                    [MachineBundle(url: folder).rootDisk, folder.appending(path: Self.asifCopyName)]
+                    [MachineBundle(url: folder).rootDisk, MachineBundle(url: folder).importedImage]
                     + (2...(1 + ImportSurvey.mostOtherDisks)).map(MachineBundle(url: folder).dataDisk)
                 while !Task.isCancelled {
                     try? await Task.sleep(for: Self.progressEvery)
@@ -295,8 +294,7 @@ public struct MachineImportReader: MachineImporter {
                     throw ImageError.roomExceeded(needed: [written, room].saturatingSum, available: limit)
                 }
                 try ASIFImage.convert(
-                    from: input, copy: folder.appending(path: asifCopyName), to: target, diskutil: diskutil,
-                    limit: left, stop: stop)
+                    from: input, copy: bundle.importedImage, to: target, diskutil: diskutil, limit: left, stop: stop)
                 let size = try converted(target, at: index, of: &found)
                 if size < smallest {
                     guard truncate(target.path, off_t(smallest)) == 0 else {

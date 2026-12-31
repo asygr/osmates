@@ -487,6 +487,7 @@ public actor FakeMachineStore: MachineStore {
         -> MachineBundle
     {
         if let failure { throw failure }
+        discardLeftovers(of: configuration.id)
         importStagings[configuration.id] = ImportStaging(
             boot: windows?.boot, clock: windows?.clock, agentDisc: configuration.operatingSystem != .macOS)
         return try await stage(configuration)
@@ -530,6 +531,7 @@ public actor FakeMachineStore: MachineStore {
 
     public func restageInstall(_ id: VirtualMachineID) async throws {
         discarding(id)
+        discardLeftovers(of: id)
         restaged.append(id)
         staged[id] = nil
         answerFiles[id] = nil
@@ -722,6 +724,18 @@ public actor FakeMachineStore: MachineStore {
     public private(set) var settledDeletes = 0
 
     public func setDeletesUnderWay(freeing volume: LibraryVolume?) {
+        volumeAfterDeletes = volume
+    }
+
+    private var volumesWithoutLeftovers: [VirtualMachineID: LibraryVolume] = [:]
+
+    // What an ended osmatesd left in a staging bundle, whose room comes back once the deletes after its removal settle.
+    public func leave(disksOf id: VirtualMachineID, freeing volume: LibraryVolume) {
+        volumesWithoutLeftovers[id] = volume
+    }
+
+    private func discardLeftovers(of id: VirtualMachineID) {
+        guard let volume = volumesWithoutLeftovers.removeValue(forKey: id) else { return }
         volumeAfterDeletes = volume
     }
 

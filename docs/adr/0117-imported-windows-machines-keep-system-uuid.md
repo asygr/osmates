@@ -122,7 +122,8 @@ OSMates' agent answers. The agent needs only Windows' own USB serial driver.
      skipped. Nothing is cloned. A disk smaller than 4 GiB takes the machine's smallest size.
    - A source of sparse extents is checked against the space for important use first.
    - The row reads "Reading the machine" until the child writes the disk's first bytes.
-   - A full volume stops the import, which resumes once the files are handed again.
+   - A full volume stops the import, which resumes once the files are handed again. A resume first deletes what the
+     import wrote before, so that its room counts as free.
    - A resume's files must read as the machine the import began with: the same disk format and size, the same EFI
      system partition by number, place and GUID, and, when the settings gave one, the same system UUID. Another
      machine is refused as such; a renamed or moved folder is not.

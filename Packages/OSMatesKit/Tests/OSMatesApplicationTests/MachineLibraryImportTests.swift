@@ -166,6 +166,34 @@ import Testing
         #expect(machine.id == creation.id)
     }
 
+    // osmatesd ended while it copied: what it left is in the room the import needs to go on.
+    @Test func aCutImportGoesOnInTheRoomOfItsOwnLeftover() async throws {
+        let creation = try await library.beginCreation(request(), source: try source())
+        await store.setVolume(LibraryVolume(name: "Macintosh HD", available: 10 << 30, free: 10 << 30))
+        await store.leave(
+            disksOf: creation.id,
+            freeing: LibraryVolume(name: "Macintosh HD", available: 100 << 30, free: 100 << 30))
+
+        try await library.checkSpace(for: creation)
+
+        #expect(await store.settledDeletes == 1)
+    }
+
+    // A flat source is not checked up front: the copy's own bound counts the leftover's room.
+    @Test func theCopysLimitCountsTheRoomOfTheLeftoverItReplaces() async throws {
+        importer.setSurvey(.sample(sparseOnly: false))
+        let source = try source()
+        let creation = try await library.beginCreation(request(), source: source)
+        await store.setVolume(LibraryVolume(name: "Macintosh HD", available: 10 << 30, free: 10 << 30))
+        await store.leave(
+            disksOf: creation.id,
+            freeing: LibraryVolume(name: "Macintosh HD", available: 100 << 30, free: 100 << 30))
+
+        _ = try await library.finishImport(creation, source: source) { _ in }
+
+        #expect(importer.conversions.last?.limit ?? 0 > 90 << 30)
+    }
+
     // The bundle joins the library on the volume named, by its name or UUID (ADR-0159).
     @Test(arguments: ["Samsung T7", "7a1b2c3d-0000-4000-8000-0000000000e7"])
     func importsOntoTheVolumeNamed(_ volume: String) async throws {

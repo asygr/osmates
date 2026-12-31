@@ -124,7 +124,7 @@ public protocol MachineStore: Sendable {
     // commit leaves it out of the library, and nil is none (ADR-0215).
     func writePasswordHash(_ hash: String, for id: VirtualMachineID) async throws
     func passwordHash(of id: VirtualMachineID) async throws -> String?
-    // Removes what an installation wrote, so that it starts over from the staged files.
+    // Removes what an installation or an import wrote, so that it starts over from the staged or handed files.
     func restageInstall(_ id: VirtualMachineID) async throws
     // Removes that and the handed file it staged, which cannot install its system; the record stays (ADR-0104).
     func discardInstallationFile(_ id: VirtualMachineID) async throws
