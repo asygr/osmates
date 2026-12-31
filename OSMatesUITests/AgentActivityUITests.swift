@@ -306,6 +306,8 @@ final class AgentActivityUITests: UITestCase {
     func testTenThousandRowsChangeWithoutHoldingTheApp() throws {
         let bound = 1.0
         let stall = 0.25
+        // The sheet the machine is chosen in closes in the same step: 0.29 s of a Debug build, the filter alone 0.03 s.
+        let sheetStall = 0.5
         let folder = UITestSupport.temporaryFolder.appending(path: "activity-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
@@ -353,7 +355,7 @@ final class AgentActivityUITests: UITestCase {
 
         // `done` tells the table's line that shows the change; `shows` what the runner then finds in the table.
         func measure(
-            _ step: String, change: () -> Void,
+            _ step: String, stall: Double = stall, change: () -> Void,
             done: @escaping (Journal.Table, Journal.Action, Journal) -> Bool = { table, action, _ in
                 table.generation >= action.generation
             },
@@ -416,7 +418,7 @@ final class AgentActivityUITests: UITestCase {
         }
         let showsA = chooseOther("fixture-a")
         measure(
-            "one machine", change: { showsA.click() },
+            "one machine", stall: sheetStall, change: { showsA.click() },
             shows: { rows("fixture-a").exists && !rows("fixture-b").exists })
         machines.click()
         measure(
@@ -467,7 +469,7 @@ final class AgentActivityUITests: UITestCase {
 
         let showsB = chooseOther("fixture-b")
         measure(
-            "another machine's records", change: { showsB.click() },
+            "another machine's records", stall: sheetStall, change: { showsB.click() },
             shows: { rows("fixture-b").exists && !rows("fixture-a").exists })
         let header = table.buttons.matching(UITestSupport.texts("==", "Action")).firstMatch
         measure(
