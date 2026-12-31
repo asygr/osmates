@@ -42,7 +42,8 @@
         "notAPFS",
         "readOnly",
         "notLocal",
-        "notAttached"
+        "notAttached",
+        "unreadable"
       ],
       "type": "string"
     }

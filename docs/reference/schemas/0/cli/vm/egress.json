@@ -88,6 +88,7 @@
         "detached",
         "loopback",
         "host",
+        "remote",
         "credential",
         "grant_ended",
         "refused_request",

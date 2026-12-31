@@ -173,6 +173,8 @@ extension VirtualMachineRunner {
             log("The machine's network was taken off for its network access, \(policy.mode.rawValue).")
         case .attach:
             egress?.apply(policy)
+            // First, so that an attachment lost or not made on the way is no detached run's.
+            egressState.run = change.state
             await machine.attachNetwork()
             linkChanges(onNewNetwork: true)
             log("The machine's network is back on: its network access is open.")

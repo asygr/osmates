@@ -189,7 +189,12 @@ final class VirtualizationMachine: NSObject, RunningMachine {
         if let binding = network?.binding, let device = virtualMachine.networkDevices.first {
             link = NetworkLink(
                 binding: Self.linkBinding(binding), retained: binding.retainedObject,
-                assign: { device.attachment = $0 })
+                failed: { [name, eventContinuation] error in
+                    let reason = FailureReason(error)
+                    Self.logger.error(
+                        "\(name, privacy: .public) got no new attachment: \(reason.description, privacy: .public)")
+                    eventContinuation.yield(.networkNotAttached(reason))
+                }, assign: { device.attachment = $0 })
         }
         self.display = display
         inputPath = InputPath(display: display, accelerated: accelerated != nil)

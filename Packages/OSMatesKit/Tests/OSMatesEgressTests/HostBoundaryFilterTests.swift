@@ -206,6 +206,24 @@ extension EgressFilterTests {
             "the host rule is TCP's")
     }
 
+    @Test(arguments: [EgressPolicy.open, wide]) func keepsRemotesPortsClosed(policy: EgressPolicy) async {
+        var network = TestFrames.network
+        network.connectsAsTheMac = true
+        let rig = FilterRig(policy: policy, network: network)
+        rig.lease()
+        let macs = TestFrames.hostInterfaces.filter { !$0.isLoopback }.map { HostAddress($0.address) }
+        #expect(macs.contains { $0.isIPv6 } && macs.contains { !$0.isIPv6 })
+        for address in macs {
+            for port in [NetworkListener.port, TailnetListener.port] {
+                #expect(rig.send(Self.tcpFrame(to: address, port: port)).isEmpty, "\(address) \(port)")
+            }
+            #expect(rig.send(Self.tcpFrame(to: address, port: 5432)).count == 1, "\(address)")
+        }
+        #expect(rig.send(Self.tcpFrame(to: Self.remote4, port: NetworkListener.port)).count == 1)
+        let refused = await rig.stopAndCollect().filter { $0.decision == .refused }
+        #expect(!refused.isEmpty && refused.allSatisfy { $0.reason == .remote && $0.allowingRule == nil })
+    }
+
     @Test func followsTheMacsAddresses() {
         let open = FilterRig(policy: .open)
         open.lease()

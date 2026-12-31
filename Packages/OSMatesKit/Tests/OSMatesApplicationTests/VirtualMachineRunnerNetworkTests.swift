@@ -478,6 +478,19 @@ extension VirtualMachineRunnerNetworkTests {
         #expect(report.detail?.description == failure.description)
     }
 
+    // A restore's link cycle comes in the start window.
+    @Test func aRunWhoseNetworkGaveNoAttachmentJoinsAgain() async throws {
+        let (_, machine, run, coordinator) = try await running(startNetworkWindow: .seconds(15))
+        machine.emit(.networkNotAttached("the interface did not start"))
+        try await eventually { machine.reconnections.count == 1 }
+        #expect(
+            networks(coordinator).contains {
+                if case .lost(let reason) = $0 { reason.description == "the interface did not start" } else { false }
+            })
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
     @Test func anAttachmentDisconnectedAtTheStartNamesTheHostsCause() async throws {
         let (_, machine, run, coordinator) = try await running(startNetworkWindow: .seconds(15))
         machine.emit(.networkLost("The network attachment failed (VZErrorDomain 7)"))

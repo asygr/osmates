@@ -167,6 +167,57 @@ import Testing
         #expect(await store.offlineMachines().isEmpty)
     }
 
+    // Attached and not readable, as when macOS keeps OSMates from it: its record and names stay, and what was being
+    // made on it meanwhile is not a leftover.
+    @Test func aLibraryThatCannotBeReadIsNotEmpty() async throws {
+        let machine = configuration()
+        try place(machine)
+        _ = try await move(machine.id)
+        #expect(try await store.machines().map(\.id) == [machine.id])
+        let cloning = driveLibrary.appending(path: ".\(VirtualMachineID()).creating", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: cloning, withIntermediateDirectories: false)
+        let record = try Data(contentsOf: store.folders.registryFile)
+        #expect(chmod(driveLibrary.path, 0) == 0)
+        defer { chmod(driveLibrary.path, 0o700) }
+
+        #expect(try await store.machines().isEmpty)
+
+        #expect(try Data(contentsOf: store.folders.registryFile) == record)
+        let offline = try #require(await store.offlineMachines().first)
+        #expect(offline.configuration.id == machine.id && offline.refusal == .unreadable)
+        let volume = try #require(await store.volumes().first { $0.id == Self.external })
+        #expect(volume.isAttached && volume.refusal == .unreadable && volume.machines == 1)
+        #expect(await store.volume(of: machine.id)?.refusal == .unreadable)
+        #expect(store.libraryFolders().contains(driveLibrary))
+        await #expect(throws: VolumeProblem.volume(.unreadable, volume: "Samsung T7", format: "apfs")) {
+            try await store.libraryVolume(on: Self.external)
+        }
+
+        #expect(chmod(driveLibrary.path, 0o700) == 0)
+        #expect(try await store.machines().map(\.id) == [machine.id])
+        #expect(await store.offlineMachines().isEmpty)
+        #expect(await names(in: driveLibrary) == [cloning.lastPathComponent, "\(machine.id).osmate"].sorted())
+    }
+
+    @Test func aStartupLibraryThatCannotBeReadIsAnErrorAndKeepsItsRecord() async throws {
+        let machine = configuration()
+        try place(machine)
+        _ = try await move(machine.id)
+        let record = try Data(contentsOf: store.folders.registryFile)
+        // As at osmatesd's start, before it read the record.
+        let store = FileMachineStore(
+            library: library, sshConfiguration: root.appending(path: "SSH/config"), volumes: volumes)
+        #expect(chmod(library.path, 0) == 0)
+        defer { chmod(library.path, 0o700) }
+
+        await #expect(throws: StorageError.self) { try await store.machines() }
+        await #expect(throws: StorageError.self) { try await store.creations() }
+
+        #expect(chmod(library.path, 0o700) == 0)
+        #expect(try await store.machines().map(\.id) == [machine.id])
+        #expect(try Data(contentsOf: store.folders.registryFile) == record)
+    }
+
     @Test func findsTheLibraryWhereverTheVolumeIsMounted() async throws {
         let machine = configuration()
         try place(machine)

@@ -72,6 +72,26 @@ extension FileMachineStoreTests {
         }
     }
 
+    @Test func restagesWhatACutImportWrote() async throws {
+        let machine = configuration(name: "cut")
+        try await store.beginCreation(
+            MachineCreation(
+                id: machine.id,
+                request: MachineRequest(
+                    name: machine.name, image: MachineTemplate.linuxImport.id, cpuCount: 2, memorySize: 4 << 30,
+                    diskSize: 8 << 30)))
+        let staging = store.stagingBundle(for: machine.id)
+        let written = [staging.rootDisk, staging.dataDisk(2), staging.dataDisk(16), staging.importedImage]
+        for file in written {
+            try Data("x".utf8).write(to: file)
+        }
+
+        try await store.restageInstall(machine.id)
+
+        #expect(written.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) })
+        #expect(FileManager.default.fileExists(atPath: staging.creationRecord.path))
+    }
+
     @Test func theExportCloneIsUnlinkedOnceOpen() async throws {
         let (machine, bundle) = try await machineWithDataDisks()
         let job = JobID()

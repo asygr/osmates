@@ -146,10 +146,14 @@ import Testing
                 #expect(error.explanation.kind == (problem == .unreachable ? .temporary : .failed), "\(problem)")
                 continue
             }
-            // ADR-0159: a volume that is away can come back; any other refusal of a volume is the wrong one.
+            // ADR-0159: a volume that is away or can't be read can come back, and one that took no write may take the
+            // next; any other refusal of a volume is the wrong one.
             if case .volumeRefused(let problem) = error {
                 let kind: ProblemKind =
-                    if case .volume(.notAttached, _, _) = problem { .temporary } else { .wrongInput }
+                    switch problem {
+                    case .volume(.notAttached, _, _), .volume(.unreadable, _, _), .writeFailed: .temporary
+                    default: .wrongInput
+                    }
                 #expect(error.explanation.kind == kind, "\(problem)")
                 continue
             }

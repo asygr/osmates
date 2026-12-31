@@ -242,7 +242,8 @@ struct FoundMachine: Sendable {
         case .offline:
             return problem(
                 .machineOffline,
-                "“\(name)” is on “\(listed.volume ?? "a volume")”, which isn’t connected to the Mac.")
+                "“\(name)” is on “\(listed.volume ?? "a volume")”, which "
+                    + (listed.status.isVolumeUnreadable ? "the Mac can’t read." : "isn’t connected to the Mac."))
         case .waitingToStart, .starting: return busy("Starting")
         case .stopping: return busy("Shutting Down")
         case .creating, .creationInterrupted: return busy("Creating")

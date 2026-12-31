@@ -166,6 +166,32 @@ final class Loopback: @unchecked Sendable {
         _ = relay
     }
 
+    // A stream says nothing once both its ways ended, as a TCP connection does.
+    @Test(arguments: [false, true]) func closesAStreamOnceBothSidesFinished(guestFirst: Bool) async throws {
+        let ended = Locked(false)
+        let server = try Loopback()
+        defer { server.stop() }
+        let port = try await server.start()
+        let stream = DivertedStreamsTests.Stream(port: 40000)
+        let relay = try Self.relay(
+            of: HandedConnection(stream, resetGuest: {}), on: DispatchQueue(label: "com.osmates.tests.relay"), to: port
+        ) { _ in ended.set(true) }
+        stream.send(Array(Self.request.utf8))
+        if guestFirst { stream.finish() }
+        let upstream = try await Self.first(of: server)
+        _ = await Loopback.receive(upstream, count: Self.request.utf8.count)
+        let response = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"
+        Loopback.send(response, on: upstream)
+        upstream.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .idempotent)
+        try await eventually { stream.written == Data(response.utf8) }
+        if !guestFirst {
+            #expect(stream.closed == nil, "the guest still sends")
+            stream.finish()
+        }
+        try await eventually { stream.closed == false && ended.value }
+        _ = relay
+    }
+
     // The filter's stop cancels the relays its listeners took: both sides end at once.
     @Test func aCancelEndsBothSides() async throws {
         let ended = Locked(false)
@@ -306,11 +332,18 @@ final class Loopback: @unchecked Sendable {
         return (guest, server, client, try await relay(on: guest, to: serverPort, ended: ended))
     }
 
-    // The relay of the first connection `guest` takes, which calls `ended` as it calls its listener's. The filter goes
-    // with the relay, which holds it weakly as a worker's listeners do.
+    // The relay of the first connection `guest` takes, which calls `ended` as it calls its listener's.
     static func relay(
         on guest: Loopback, to serverPort: UInt16, ended: @escaping @Sendable (ObjectIdentifier) -> Void = { _ in }
     ) async throws -> (HTTPRelay, EgressFilter) {
+        try relay(of: try await first(of: guest), on: guest.queue, to: serverPort, ended: ended)
+    }
+
+    // The filter goes with the relay, which holds it weakly as a worker's listeners do.
+    static func relay(
+        of accepted: any GuestConnection, on queue: DispatchQueue, to serverPort: UInt16,
+        ended: @escaping @Sendable (ObjectIdentifier) -> Void
+    ) throws -> (HTTPRelay, EgressFilter) {
         let resolver = FakeResolver()
         resolver.set(
             "example.com", .records([ResolvedRecord(name: "example.com", type: 1, ttl: 60, data: [127, 0, 0, 1])]))
@@ -321,14 +354,13 @@ final class Loopback: @unchecked Sendable {
         // A lookup never binds loopback (ADR-0153), so the test binds the name it serves on loopback itself.
         let name = try DomainName("example.com")
         filter.state.withLock { $0.names.bind(name, to: [.v4(0x7F00_0001)], at: DispatchTime.now().uptimeNanoseconds) }
-        let accepted = try await first(of: guest)
         let relay = HTTPRelay(
             connection: accepted,
             entry: DivertEntry(
                 remote: .v4(0x7F00_0001), remotePort: serverPort, kind: .http, rule: "example.com", name: nil,
                 remoteIsMac: false),
             guest: .v4(0x7F00_0001), guestPort: 40000, filter: filter, connector: .admitting, ended: ended)
-        relay.start(on: guest.queue)
+        relay.start(on: queue)
         return (relay, filter)
     }
 

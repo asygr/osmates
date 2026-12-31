@@ -59,12 +59,20 @@ enum MacPlatformFiles {
     // the first start to make.
     static func write(_ source: MacPlatformSource, into folder: URL, identifier: Bool) throws {
         let bundle = MachineBundle(url: folder)
-        try source.hardwareModel.write(to: bundle.hardwareModel)
+        try write(source.hardwareModel, to: bundle.hardwareModel)
         if identifier {
-            try source.machineIdentifier.write(to: bundle.machineIdentifier)
+            try write(source.machineIdentifier, to: bundle.machineIdentifier)
         }
         try SparseFileWriter(creating: bundle.auxiliaryStorage).copy(
             from: source.auxiliaryStorage, short: ImportProblem.malformed(.auxiliaryStorage))
+    }
+
+    private static func write(_ data: Data, to file: URL) throws {
+        do {
+            try data.write(to: file)
+        } catch  where !OutOfSpace.matches(error) {
+            throw ImageError.writeFailed(file.path, error.localizedDescription)
+        }
     }
 
     static func files(in folder: URL) -> [URL] {

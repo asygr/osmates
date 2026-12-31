@@ -418,6 +418,8 @@ public enum MachineEvent: Sendable, Equatable {
     case suspended
     case failed(String)
     case networkLost(String)
+    // The device has no attachment after a link cycle or an attach, as its network gave none (ADR-0086).
+    case networkNotAttached(FailureReason)
     // The machine holds its guest until what the reason names goes away, then resumes it (ADR-0046, ADR-0048).
     case paused(PauseReason)
     case resumed

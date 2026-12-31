@@ -109,8 +109,9 @@ What the probes measured, on macOS 27.0.1 (26A434), xnu-12377.121.6 being the ne
    GitHub's virtual macOS runners, the connection goes out that interface to the Mac as `host`, which point 6 decides
    before any relay connects. A refusal resets the guest before its first byte is read. The HTTPS relay upstream takes
    the same connector.
-10. **What stays.** DNS through the Mac, port forwards, ssh, readiness, Remote (7330 on 127.0.0.1 and ::1, 7331 behind
-    `DevicePeerFilter`), the divert listeners, vmnet's configuration, and IPv4 broadcast and multicast in Open, which
+10. **What stays.** DNS through the Mac, port forwards, ssh, readiness, Remote (7330 on 127.0.0.1 and ::1, 7331 and
+    7332 behind `DevicePeerFilter`, and closed by the filter of a VPN Compatible run in every mode and whatever the
+    rules, reason `remote`, [ADR-0300](0300-vpn-compatible-network.md) point 5), the divert listeners, vmnet's configuration, and IPv4 broadcast and multicast in Open, which
     XNU gives no loopback-bound socket.
 11. **What people see.** `MacReach` (`allButLoopback`, `onlyHostRules`, `none`, `kernel`) and
     `EgressStatus.macReach(atNextStart:)` decide one sentence for `vm info`, `vm_info`, `vm egress`, `vm_egress` and the
@@ -121,8 +122,8 @@ What the probes measured, on macOS 27.0.1 (26A434), xnu-12377.121.6 being the ne
     services on ::1 can receive its datagrams and services on other loopback addresses its connections." The
     networking guide says which rule keeps which answer and that no rule reaches loopback.
 12. **Records.** `EgressReason` gains `loopback` and `host`. A `loopback` refusal reaches the egress log in every mode;
-    every other Open record stays in memory. Network Activity's Allow offers `<transport> host:<port>` for a `host`
-    row and nothing for a `loopback` one.
+    so does a `remote` one, and every other Open record stays in memory. Network Activity's Allow offers
+    `<transport> host:<port>` for a `host` row and nothing for a `loopback` or `remote` one.
 13. **Cost.** The never check is bit tests a frame and an emptiness test of the set of `lo0`'s other addresses; the
     group check two comparisons and a scan of the bridge's few broadcasts; host classification one set lookup a new
     flow. Measured within the spread of the earlier filter's figures, under 1% of a relayed frame, so it stays per frame.

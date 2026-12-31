@@ -90,8 +90,8 @@ OSMates' agent answers. The agent needs only Windows' own USB serial driver.
    - `osmatesd --import-machine` is spawned with `POSIX_SPAWN_CLOEXEC_DEFAULT` and the handed descriptors from 3 up,
      moved clear of those numbers first.
    - It reads a manifest and prints one JSON line, which `osmatesd` decodes with the same bounds. A name in it is kept
-     only when it is one of the entries sent, and the child's own words never reach a surface: a full volume is named
-     by the parent from the folder it chose.
+     only when it is one of the entries sent, and the child's own words go to the log alone: a full volume, or one that
+     refuses a write, is named by the parent from the folder it chose.
    - The manifest is written with `F_SETNOSIGPIPE`, so a child that ends early fails the write rather than
      `osmatesd`; both ends take a manifest of up to 32 MiB, above what the handed bounds allow. A child that cannot
      start is named in OSMates' words.
@@ -122,7 +122,8 @@ OSMates' agent answers. The agent needs only Windows' own USB serial driver.
      skipped. Nothing is cloned. A disk smaller than 4 GiB takes the machine's smallest size.
    - A source of sparse extents is checked against the space for important use first.
    - The row reads "Reading the machine" until the child writes the disk's first bytes.
-   - A full volume stops the import, which resumes once the files are handed again.
+   - A full volume stops the import, which resumes once the files are handed again. A resume first deletes what the
+     import wrote before, so that its room counts as free.
    - A resume's files must read as the machine the import began with: the same disk format and size, the same EFI
      system partition by number, place and GUID, and, when the settings gave one, the same system UUID. Another
      machine is refused as such; a renamed or moved folder is not.

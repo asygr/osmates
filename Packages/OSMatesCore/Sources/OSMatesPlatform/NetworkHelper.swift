@@ -32,6 +32,7 @@ public struct BundledNetworkHelperLauncher: NetworkHelperLauncher {
         guard ConfinedProgram.claims(executable, Self.entitlements) else { throw NetworkHelperError.unconfined }
         let frames = try Self.pair(SOCK_DGRAM, send: FrameSocketPair.sendBuffer, receive: FrameSocketPair.receiveBuffer)
         let handover = try Self.pair(SOCK_STREAM)
+        let errors = try Self.errorPipe()
         typealias Network = VPNCompatibleNetwork
         let process: pid_t
         do {
@@ -45,13 +46,14 @@ public struct BundledNetworkHelperLauncher: NetworkHelperLauncher {
                 environment: [:],
                 descriptors: [
                     STDIN_FILENO: frames.theirs.fileDescriptor, 3: handover.theirs.fileDescriptor,
+                    STDERR_FILENO: errors.theirs.fileDescriptor,
                 ])
         } catch {
             throw NetworkHelperError.spawn(error.code.rawValue)
         }
         // Before anything reaps it: its number is no other process's yet.
         let startedAt = ProcessStart.of(process) ?? 0
-        ConfinedProgram.reap(process) { status in
+        ConfinedProgram.reap(process, errors: errors.ours) { status in
             Self.logger.notice("Network helper \(process, privacy: .public) exited, \(status, privacy: .public)")
         }
         return LaunchedNetworkHelper(
@@ -64,23 +66,36 @@ public struct BundledNetworkHelperLauncher: NetworkHelperLauncher {
         kill(helper.process, SIGKILL)
     }
 
-    // Numbered from 10, so that neither is one of the program's own numbers.
     private static func pair(_ kind: Int32, send: Int = 0, receive: Int = 0) throws(NetworkHelperError) -> (
         ours: FileHandle, theirs: FileHandle
     ) {
         var made: [Int32] = [-1, -1]
         guard socketpair(AF_UNIX, kind, 0, &made) == 0 else { throw .socket(errno) }
+        let (ours, theirs) = try renumbered(made)
+        for descriptor in [ours.fileDescriptor, theirs.fileDescriptor] {
+            Sockets.configure(descriptor)
+            if send > 0 { _ = Sockets.set(descriptor, SOL_SOCKET, SO_SNDBUF, Int32(send)) }
+            if receive > 0 { _ = Sockets.set(descriptor, SOL_SOCKET, SO_RCVBUF, Int32(receive)) }
+        }
+        return (ours, theirs)
+    }
+
+    private static func errorPipe() throws(NetworkHelperError) -> (ours: FileHandle, theirs: FileHandle) {
+        var made: [Int32] = [-1, -1]
+        guard pipe(&made) == 0 else { throw .socket(errno) }
+        return try renumbered(made)
+    }
+
+    // Numbered from 10, so that neither is one of the program's own numbers.
+    private static func renumbered(_ made: [Int32]) throws(NetworkHelperError) -> (
+        ours: FileHandle, theirs: FileHandle
+    ) {
         let ends = made.map { fcntl($0, F_DUPFD_CLOEXEC, 10) }
         let failure = errno
         for descriptor in made { close(descriptor) }
         guard ends.allSatisfy({ $0 >= 0 }) else {
             for descriptor in ends where descriptor >= 0 { close(descriptor) }
             throw .socket(failure)
-        }
-        for descriptor in ends {
-            Sockets.configure(descriptor)
-            if send > 0 { _ = Sockets.set(descriptor, SOL_SOCKET, SO_SNDBUF, Int32(send)) }
-            if receive > 0 { _ = Sockets.set(descriptor, SOL_SOCKET, SO_RCVBUF, Int32(receive)) }
         }
         return (
             FileHandle(fileDescriptor: ends[0], closeOnDealloc: true),

@@ -2,6 +2,7 @@ import Foundation
 import Network
 import OSMatesApplication
 import OSMatesDomain
+import OSMatesExpectations
 import OSMatesTesting
 import Synchronization
 import Testing
@@ -244,6 +245,20 @@ import Testing
         #expect(answer("POST /osmates/authority.crl HTTP/1.1\r\n\r\n")?.hasPrefix("HTTP/1.1 404") == true)
         #expect(answer("GET /osmates/authority.crl HTTP/1.1\r\n\r\n", list: nil)?.hasPrefix("HTTP/1.1 404") == true)
         #expect(answer("GET /osmates/authority.crl HTTP/1.1\r\n") == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func closesTheStreamOnceItAnswered() async throws {
+        let filter = EgressFilter(
+            machine: VirtualMachineID(), resolver: FakeResolver(), routeMTU: FakeHostRouteMTU(), listens: false)
+        let stream = DivertedStreamsTests.Stream(port: 40_000)
+        let ended = Locked(false)
+        let responder = RevocationResponder(
+            connection: HandedConnection(stream, resetGuest: {}), filter: filter
+        ) { _ in ended.set(true) }
+        responder.start(on: DispatchQueue(label: "com.osmates.tests.revocation"))
+        stream.send(Array("GET / HTTP/1.1\r\n\r\n".utf8))
+        try await eventually { stream.closed == false && ended.value }
+        #expect(String(decoding: stream.written, as: UTF8.self).hasPrefix("HTTP/1.1 404"))
     }
 }
 

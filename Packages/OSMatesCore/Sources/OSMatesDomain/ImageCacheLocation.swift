@@ -178,7 +178,7 @@ public enum ImageCacheProblem: Error, Codable, Hashable, Sendable, Worded {
                 """)
         case .notLocal:
             words("\(volume) is a network volume, and the image cache needs a volume attached to this Mac.")
-        case .readOnly, .notAttached: refusal.reason(volume: volume, format: format, in: words)
+        case .readOnly, .notAttached, .unreadable: refusal.reason(volume: volume, format: format, in: words)
         }
     }
 }

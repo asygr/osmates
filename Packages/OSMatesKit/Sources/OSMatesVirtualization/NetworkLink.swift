@@ -14,15 +14,17 @@ public protocol NetworkAttachmentKeeper: AnyObject {
 @MainActor
 final class NetworkLink<Attachment: AnyObject> {
     struct Binding {
-        // A new attachment of the binding's kind on its network, with what keeps it working; nil when the network
-        // could not give one, as when vmnet refuses a new interface.
-        var make: @MainActor () async -> (Attachment, AnyObject?)?
+        // A new attachment of the binding's kind on its network, with what keeps it working; nil once the run left
+        // the network.
+        var make: @MainActor () async throws -> (Attachment, AnyObject?)?
         // A vmnet network or the worker's filter cycle the link after a restore: the guest renews on the run's new
         // network (ADR-0078 point 4).
         var cyclesOnRestore: Bool
     }
 
     private let assign: @MainActor (Attachment?) -> Void
+    // An attached run has no attachment: its network gave none, as when vmnet refuses a new interface.
+    private let failed: @MainActor (any Error) -> Void
     private(set) var binding: Binding
     // What keeps the attachment on the device working, as the filter's socket pair and port; the device's first
     // attachment came with the machine's configuration.
@@ -36,10 +38,11 @@ final class NetworkLink<Attachment: AnyObject> {
 
     init<C: Clock<Duration>>(
         binding: Binding, retained: AnyObject?, clock: C = ContinuousClock(),
-        assign: @escaping @MainActor (Attachment?) -> Void
+        failed: @escaping @MainActor (any Error) -> Void, assign: @escaping @MainActor (Attachment?) -> Void
     ) {
         self.binding = binding
         self.retained = retained
+        self.failed = failed
         self.assign = assign
         pause = { try await clock.sleep(for: $0) }
         (retained as? NetworkAttachmentKeeper)?.attached()
@@ -80,8 +83,7 @@ final class NetworkLink<Attachment: AnyObject> {
         let started = generation
         pending?.cancel()
         pending = nil
-        guard let attachment = await binding.make() else { return }
-        assign(after: started, attachment)
+        await makeAttachment(after: started)
     }
 
     // After a restore: down now, up again with a new attachment after `interval`, once the guest runs.
@@ -92,8 +94,8 @@ final class NetworkLink<Attachment: AnyObject> {
         takeOff()
         pending = Task { [weak self, pause] in
             try? await pause(interval)
-            guard let self, !Task.isCancelled, let attachment = await self.binding.make() else { return }
-            self.assign(after: started, attachment)
+            guard let self, !Task.isCancelled else { return }
+            await self.makeAttachment(after: started)
         }
     }
 
@@ -116,9 +118,23 @@ final class NetworkLink<Attachment: AnyObject> {
         !isDetached
     }
 
+    private func makeAttachment(after started: Int) async {
+        do {
+            guard let attachment = try await binding.make() else { return }
+            assign(after: started, attachment)
+        } catch {
+            guard isCurrent(started) else { return }
+            failed(error)
+        }
+    }
+
     private func assign(after started: Int, _ attachment: (Attachment, AnyObject?)) {
-        guard !isDetached, !hasEnded, generation == started else { return }
+        guard isCurrent(started) else { return }
         put(attachment)
+    }
+
+    private func isCurrent(_ started: Int) -> Bool {
+        !isDetached && !hasEnded && generation == started
     }
 
     private func put(_ attachment: (Attachment, AnyObject?)) {

@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import OSMatesApplication
 import Security
 
 // Starting a program of the app's that macOS confines by its own signature (ADR-0254, ADR-0300).
@@ -59,13 +60,27 @@ enum ConfinedProgram {
         return pid
     }
 
-    static func reap(_ process: pid_t, exited: @escaping @Sendable (_ status: String) -> Void) {
+    // The first of what it wrote to `errors`, where a crash names its cause, follows its status.
+    static func reap(
+        _ process: pid_t, errors: FileHandle? = nil, exited: @escaping @Sendable (_ status: String) -> Void
+    ) {
+        let written = errors.map { errors in
+            let written = PipeDrain(keeping: 1000)
+            written.start(errors)
+            return written
+        }
         Thread.detachNewThread {
             var status: Int32 = 0
             while waitpid(process, &status, 0) < 0 {
                 guard errno == EINTR else { return }
             }
-            exited(describe(status))
+            let ended = describe(status)
+            guard let written else { return exited(ended) }
+            Task {
+                let words = String(decoding: await written.data(), as: UTF8.self)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                exited(words.isEmpty ? ended : "\(ended): \(words)")
+            }
         }
     }
 

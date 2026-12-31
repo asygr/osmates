@@ -132,6 +132,32 @@ import Testing
         #expect(Self.read(network) == [frame])
     }
 
+    @Test func helpersThatEndAsTheyStartWaitLongerEachTime() async throws {
+        let launches = Mutex(0)
+        let network = try await HelperNetwork.start(retries: [.zero, .milliseconds(10), .seconds(60)]) { [launcher] in
+            launches.withLock { $0 += 1 }
+            let launched = try launcher.launch(guest: Self.guest)
+            shutdown(try #require(launcher.programs.last).handover.fileDescriptor, SHUT_RDWR)
+            return launched
+        }
+        defer { network.stop() }
+        try await eventually { launches.withLock { $0 } == 3 }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(launches.withLock { $0 } == 3)
+    }
+
+    @Test func aHelperThatRanForAWhileGetsItsSuccessorAtOnce() async throws {
+        let network = try await HelperNetwork.start(retries: [.zero, .seconds(60)], settled: .zero) { [launcher] in
+            try launcher.launch(guest: Self.guest)
+        }
+        defer { network.stop() }
+        for count in 1...3 {
+            try await eventually { launcher.programs.count == count }
+            shutdown(launcher.programs[count - 1].handover.fileDescriptor, SHUT_RDWR)
+        }
+        try await eventually { launcher.programs.count == 4 }
+    }
+
     @Test func stoppingEndsTheHelpersSocketsAndStartsNone() async throws {
         let network = try await start()
         let program = try #require(launcher.programs.first)

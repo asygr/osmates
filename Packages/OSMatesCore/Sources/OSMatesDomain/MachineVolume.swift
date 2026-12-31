@@ -64,6 +64,22 @@ public enum VolumeRefusal: String, Codable, Hashable, Sendable, CaseIterable {
     // A network volume.
     case notLocal
     case notAttached
+    // Its `OSMates Machines` folder, as when macOS keeps OSMates from it or the drive fails.
+    case unreadable
+
+    // Another try can find it well, where any other refusal needs another volume.
+    public var isTemporary: Bool { self == .notAttached || self == .unreadable }
+
+    var suggestion: String.LocalizationValue {
+        switch self {
+        case .notAttached: "Attach it, then try again."
+        case .unreadable:
+            """
+            Check the drive, and that OSMates may read it in System Settings > Privacy & Security > Files & Folders.
+            """
+        case .notAPFS, .readOnly, .notLocal: "Choose an APFS volume on this Mac."
+        }
+    }
 }
 
 extension VolumeRefusal {
@@ -78,6 +94,7 @@ extension VolumeRefusal {
         case .readOnly: words("\(volume) is read-only.")
         case .notLocal: words("\(volume) is a network volume, and machines need a volume attached to this Mac.")
         case .notAttached: words("\(volume) isn't attached.")
+        case .unreadable: words("OSMates can't read the OSMates Machines folder on \(volume).")
         }
     }
 }
@@ -96,6 +113,7 @@ extension MachineVolume {
         case .readOnly: words("\(name) (read-only)")
         case .notLocal: words("\(name) (network volume)")
         case .notAttached: words("\(name) (not attached)")
+        case .unreadable: words("\(name) (can't be read)")
         }
     }
 
@@ -113,16 +131,21 @@ extension MachineVolume {
     }
 }
 
-// A library machine whose bundle is on a volume that is not attached, as osmatesd last read it (ADR-0159).
+// A library machine whose bundle is on a volume that is not attached or whose library can't be read, as osmatesd last
+// read it (ADR-0159).
 public struct OfflineMachine: Codable, Hashable, Sendable {
     public var configuration: MachineConfiguration
     public var volume: String
     public var volumeID: String
+    public var refusal: VolumeRefusal
 
-    public init(configuration: MachineConfiguration, volume: String, volumeID: String) {
+    public init(
+        configuration: MachineConfiguration, volume: String, volumeID: String, refusal: VolumeRefusal = .notAttached
+    ) {
         self.configuration = configuration
         self.volume = volume
         self.volumeID = volumeID
+        self.refusal = refusal
     }
 }
 
@@ -165,6 +188,8 @@ public enum VolumeProblem: Error, Codable, Hashable, Sendable, Worded {
     // More than one attached volume has the name.
     case sameName(String)
     case temporary(machine: String)
+    // A machine's files could not be written there, for another reason than a full volume.
+    case writeFailed(volume: String)
 
     public var explanation: Explanation { explanation(in: .english) }
 
@@ -179,9 +204,8 @@ public enum VolumeProblem: Error, Codable, Hashable, Sendable, Worded {
         case .volume(let refusal, let volume, let format):
             words.explanation(
                 stating: HostText(host: refusal.reason(volume: volume, format: format, in: words)),
-                suggestion: refusal == .notAttached
-                    ? "Attach it, then try again." : "Choose an APFS volume on this Mac.",
-                kind: refusal == .notAttached ? .temporary : .wrongInput)
+                suggestion: refusal.suggestion,
+                kind: refusal.isTemporary ? .temporary : .wrongInput)
         case .noSuchVolume(let name):
             words.explanation(problem: "No volume on this Mac is named \(name).", kind: .wrongInput)
         case .sameName(let name):
@@ -190,6 +214,10 @@ public enum VolumeProblem: Error, Codable, Hashable, Sendable, Worded {
                 suggestion: "Name the volume by its UUID, which the list of volumes shows.", kind: .wrongInput)
         case .temporary(let machine):
             words.explanation(problem: "\(machine) is temporary and stays where it was made.", kind: .wrongInput)
+        case .writeFailed(let volume):
+            words.explanation(
+                problem: "OSMates couldn't write to \(volume).",
+                suggestion: "Check the drive in Disk Utility, then try again.", kind: .temporary)
         }
     }
 
@@ -200,7 +228,7 @@ public enum VolumeProblem: Error, Codable, Hashable, Sendable, Worded {
 
 extension VolumeProblem: EncodedCases {
     public enum EncodedCase: String, CaseIterable, Hashable, Sendable {
-        case running, sameVolume, volume, noSuchVolume, sameName, temporary
+        case running, sameVolume, volume, noSuchVolume, sameName, temporary, writeFailed
     }
 
     public var encodedCase: EncodedCase {
@@ -211,6 +239,7 @@ extension VolumeProblem: EncodedCases {
         case .noSuchVolume: .noSuchVolume
         case .sameName: .sameName
         case .temporary: .temporary
+        case .writeFailed: .writeFailed
         }
     }
 }

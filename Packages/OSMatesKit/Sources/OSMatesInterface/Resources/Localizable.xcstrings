@@ -352,6 +352,16 @@
         }
       }
     },
+    "%@ (can't be read)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (không đọc được)"
+          }
+        }
+      }
+    },
     "%@ (network volume)" : {
       "localizations" : {
         "vi" : {
@@ -754,6 +764,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Không thể truy cập %1$@: %2$@."
+          }
+        }
+      }
+    },
+    "%@ can't be read" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "không đọc được “%@”"
           }
         }
       }
@@ -3821,6 +3841,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%1$@” nằm trên %2$@, ổ đĩa này chưa được gắn."
+          }
+        }
+      }
+    },
+    "%@ is on %@, whose OSMates Machines folder can't be read." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@” nằm trên “%2$@”, nhưng OSMates không đọc được thư mục OSMates Machines ở đó."
           }
         }
       }
@@ -14464,6 +14494,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kiểm tra kết nối internet của máy Mac rồi thử lại."
+          }
+        }
+      }
+    },
+    "Check the drive, and that OSMates may read it in System Settings > Privacy & Security > Files & Folders." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy kiểm tra ổ đĩa và xem OSMates có được phép đọc ổ đĩa đó trong Cài đặt hệ thống > Quyền riêng tư & Bảo mật > Tệp & Thư mục không."
+          }
+        }
+      }
+    },
+    "Check the drive in Disk Utility, then try again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy kiểm tra ổ đĩa trong Tiện ích ổ đĩa rồi thử lại."
           }
         }
       }
@@ -29202,12 +29252,32 @@
         }
       }
     },
+    "OSMates can't read the OSMates Machines folder on %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates không đọc được thư mục OSMates Machines trên “%@”."
+          }
+        }
+      }
+    },
     "OSMates can’t reach its background service" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OSMates không thể kết nối với dịch vụ nền"
+          }
+        }
+      }
+    },
+    "OSMates can’t read the OSMates Machines folder on “%@”. Check the drive, and that OSMates may read it in System Settings > Privacy & Security > Files & Folders." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates không đọc được thư mục OSMates Machines trên “%@”. Hãy kiểm tra ổ đĩa và xem OSMates có được phép đọc ổ đĩa đó trong Cài đặt hệ thống > Quyền riêng tư & Bảo mật > Tệp & Thư mục không."
           }
         }
       }
@@ -29412,6 +29482,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OSMates không kết nối được với dịch vụ tài khoản. Máy Mac này giữ thông tin gần nhất từ tài khoản cho đến khi hết hạn."
+          }
+        }
+      }
+    },
+    "OSMates couldn't write to %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates không ghi được vào “%@”."
           }
         }
       }
@@ -33628,6 +33708,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bị từ chối, truy cập mạng của máy ảo đã thay đổi"
+          }
+        }
+      }
+    },
+    "Refused, no machine reaches Remote’s ports on this Mac" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bị từ chối, không máy ảo nào truy cập được các cổng truy cập từ xa của máy Mac này"
           }
         }
       }

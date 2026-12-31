@@ -16,12 +16,13 @@ public final class VirtualizationEngine: VirtualMachineEngine {
         public var retainedObject: AnyObject?
         // Another attachment of the binding's kind on its network, with what keeps it working: after a detach, and
         // where `cyclesOnRestore`, after a restore (ADR-0078, ADR-0086).
-        public var reattach: @MainActor () async -> (VZNetworkDeviceAttachment, AnyObject?)?
+        public var reattach: @MainActor () async throws -> (VZNetworkDeviceAttachment, AnyObject?)
         public var cyclesOnRestore: Bool
 
         public init(
             attachment: VZNetworkDeviceAttachment, retainedObject: AnyObject? = nil,
-            reattach: @escaping @MainActor () async -> (VZNetworkDeviceAttachment, AnyObject?)?, cyclesOnRestore: Bool
+            reattach: @escaping @MainActor () async throws -> (VZNetworkDeviceAttachment, AnyObject?),
+            cyclesOnRestore: Bool
         ) {
             self.attachment = attachment
             self.retainedObject = retainedObject

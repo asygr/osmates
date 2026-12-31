@@ -110,6 +110,14 @@ public enum ShutDownObstacle: String, CaseIterable, Codable, Hashable, Sendable 
     case screenLocked
 }
 
+extension VirtualMachineStatus {
+    // Offline though its volume is attached (ADR-0159).
+    public var isVolumeUnreadable: Bool {
+        guard state == .offline, case .ended(.volumeUnreadable)? = detail else { return false }
+        return true
+    }
+}
+
 // The current state of one virtual machine as `osmatesd` knows it.
 public struct VirtualMachineStatus: Codable, Hashable, Sendable, Identifiable {
     public var id: VirtualMachineID

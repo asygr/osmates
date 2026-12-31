@@ -18,6 +18,7 @@ public final class FakeMachineImporter: MachineImporter, Sendable {
         var refusal: ImportProblem?
         var fillsVolume: String?
         var exceedsRoom = false
+        var refusesWrites = false
         // A convert that finds another disk than the survey did, as when a file changed in between.
         var convertedFile: String?
         // A convert that reads another machine, as a resume handed other files.
@@ -47,6 +48,10 @@ public final class FakeMachineImporter: MachineImporter, Sendable {
 
     public func exceedRoom(_ exceeds: Bool) {
         state.withLock { $0.exceedsRoom = exceeds }
+    }
+
+    public func refuseWrites(_ refuses: Bool) {
+        state.withLock { $0.refusesWrites = refuses }
     }
 
     public func convertAnother(_ file: String?) {
@@ -94,6 +99,7 @@ public final class FakeMachineImporter: MachineImporter, Sendable {
             state.withLock { $0.cancelledConversions += 1 }
             throw error
         }
+        if state.withLock(\.refusesWrites) { throw ImportWriteFailed() }
         progress(survey.disk.estimate)
         var converted = survey
         if let other {

@@ -714,7 +714,12 @@ public final class MachineSettingsModel {
 
     // The destinations are the organization's, not the machine's, so no edit of the machine's own reaches them.
     public var takesManagedDestinations: Bool {
-        egress.policy.mode != ownEgress.policy.mode
+        managedPolicy.egressRules != nil && showsOpenAsAllowlist
+    }
+
+    // The organization limits a machine whose own setting is Open; a running one's policy is limited already.
+    private var showsOpenAsAllowlist: Bool {
+        egress.policy.mode == .allowlist && (configuration?.egressPolicy ?? ownEgress.policy).mode == .open
     }
 
     private var pathFollowsPolicy: Bool {
@@ -790,6 +795,10 @@ public final class MachineSettingsModel {
     }
 
     public func allow(_ rule: EgressRule) async {
+        // The machine's own setting becomes the one shown: a destination added to Open would widen nothing.
+        if showsOpenAsAllowlist {
+            guard await enqueue(.setting(.egress(.mode(.allowlist))), field: .egress) else { return }
+        }
         await enqueue(.setting(.egress(.allow([rule]))), field: .egress)
     }
 
@@ -812,7 +821,7 @@ public final class MachineSettingsModel {
     public func setPreset(_ preset: EgressPreset, on: Bool) async {
         let rule = (try? EgressRule(transport: nil, destination: .preset(preset)))
         guard let rule else { return }
-        await enqueue(.setting(.egress(on ? .allow([rule]) : .remove([rule]))), field: .egress)
+        await on ? allow(rule) : remove([rule])
     }
 
     public func usesPreset(_ preset: EgressPreset) -> Bool {

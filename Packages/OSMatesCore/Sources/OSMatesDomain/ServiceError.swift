@@ -276,9 +276,9 @@ public enum ServiceError: Error, Codable, Hashable, Sendable {
     case agentSandbox(machine: String, refused: SandboxRefusal)
     // What the organization turned off or narrowed through its MDM, by its managed key (ADR-0195).
     case managedByOrganization(ManagedRefusal)
-    // A library machine whose volume is not attached; a machine that cannot go to a volume; one a move holds
-    // (ADR-0159).
-    case machineOffline(machine: String, volume: String)
+    // A library machine whose volume is not attached or whose library can't be read; a machine that cannot go to a
+    // volume; one a move holds (ADR-0159).
+    case machineOffline(machine: String, volume: String, refusal: VolumeRefusal)
     case volumeRefused(VolumeProblem)
     case machineBeingMoved(String, job: JobID)
     // A folder the image cache can't go to, or a move of it that can't run now (ADR-0068).
@@ -1291,7 +1291,11 @@ extension ServiceError: CustomStringConvertible {
                 kind: .wrongInput)
         case .usbNotNow(let machine, let availability):
             Self.usbNotNow(machine, availability, in: words)
-        case .machineOffline(let machine, let volume):
+        case .machineOffline(let machine, let volume, .unreadable):
+            words.explanation(
+                problem: "\(machine) is on \(volume), whose OSMates Machines folder can't be read.",
+                suggestion: VolumeRefusal.unreadable.suggestion, kind: .temporary)
+        case .machineOffline(let machine, let volume, _):
             words.explanation(
                 problem: "\(machine) is on \(volume), which isn't attached.",
                 suggestion: "Attach \(volume) to use \(machine).", kind: .temporary)

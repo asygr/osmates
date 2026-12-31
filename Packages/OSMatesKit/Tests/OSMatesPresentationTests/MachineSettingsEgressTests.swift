@@ -88,6 +88,45 @@ extension MachineSettingsModelTests {
         #expect(model.egressNotes == [.appliesAtStart, .relayed(now: true), .reachesAtStart(.none)])
     }
 
+    // The organization requires an allowlist without naming its destinations, so the machine's own are the person's.
+    @Test(arguments: [false, true])
+    func anOpenMachineTheOrganizationLimitsTakesDestinations(running: Bool) async throws {
+        let machine = try await machine()
+        let policy = ManagedPolicy(requiredEgress: .allowlist)
+        if running {
+            try await run(machine)
+            control.egressRun = EgressStatus(
+                policy: policy.narrowed(.open), path: .filtered, run: .filtered, pathFollowsPolicy: true)
+        }
+        let model = try await model(machine)
+        model.managedPolicy = policy
+        #expect(model.egress.policy.mode == .allowlist && !model.takesManagedDestinations)
+
+        let rule = try EgressRule("example.com")
+        await model.allow(rule)
+        #expect(try await store.machine(machine.id)?.egress == EgressPolicy(mode: .allowlist, rules: [rule]))
+        await model.setPreset(.github, on: true)
+        #expect(
+            try await store.machine(machine.id)?.egress?.rules == [rule, try EgressRule("preset:github")])
+        let steps = [EgressEdit.mode(.allowlist), .allow([rule])]
+        var recorded = EgressPolicy.open
+        for step in steps {
+            #expect(policy.refusal(of: .egress(step), current: recorded) == nil)
+            recorded = step.applied(to: recorded)
+        }
+    }
+
+    @Test func aRunningMachineTakesTheOrganizationsDestinations() async throws {
+        let machine = try await machine()
+        let policy = ManagedPolicy(requiredEgress: .allowlist, egressRules: [try EgressRule("example.com")])
+        try await run(machine)
+        control.egressRun = EgressStatus(
+            policy: policy.narrowed(.open), path: .filtered, run: .filtered, pathFollowsPolicy: true)
+        let model = try await model(machine)
+        model.managedPolicy = policy
+        #expect(model.takesManagedDestinations)
+    }
+
     @Test func aMachineWithinTheOrganizationsKeysKeepsItsOwnDestinations() async throws {
         var machine = try await machine()
         machine.egress = EgressPolicy(mode: .allowlist, rules: [try EgressRule("example.com")])

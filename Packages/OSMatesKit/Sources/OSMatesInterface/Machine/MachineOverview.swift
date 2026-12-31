@@ -245,7 +245,7 @@ struct MachineNotices: View {
             Notice(symbol: MachineAction.makeTemplate.symbolName, text: words, identifier: "overview.template")
         }
         if entry.isOffline {
-            Notice(warning: Self.warning, text: OverviewWords.offline(entry.volume), identifier: "overview.offline")
+            Notice(warning: Self.warning, text: OverviewWords.offline(entry), identifier: "overview.offline")
         }
         if let network = entry.shownNetwork {
             let title = MachineStatus.Overlay.network(network).title

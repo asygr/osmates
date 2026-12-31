@@ -158,6 +158,19 @@ extension MachineLibrary {
         }
     }
 
+    // What the copy may take. An earlier try's disks are still being deleted right after the staging.
+    private func conversionLimit(for disks: [ImportedDisk], on target: String?) async throws -> UInt64 {
+        func limit() async throws -> UInt64 {
+            let volume = try await libraryVolume(on: target)
+            return volume.available - min(volume.available, roomToRun())
+        }
+        let now = try await limit()
+        guard disks.map(\.room).saturatingSum > now, await store.settleDeletes(within: Self.deleteWait) else {
+            return now
+        }
+        return try await limit()
+    }
+
     // The machine in its staging bundle: for Windows the firmware, its variables naming Windows Boot Manager, a new TPM
     // and the Mac's local time; for Windows and Linux the OSMATES disc. Then its disks' current state from the handed
     // files, and a macOS machine's platform files; it joins the library once the files read the same at the end, with
@@ -189,14 +202,14 @@ extension MachineLibrary {
         }
         try await gate.allowLaunch()
         let bundle = try await storing { try await store.stageImport(machine, windows: windows) }
-        let volume = try await libraryVolume(on: creation.request.volume)
-        let limit = volume.available - min(volume.available, roomToRun())
         let otherDisks = creation.request.importOtherDisks != false
+        let disks = otherDisks ? recorded.disks : [recorded.disk]
+        let limit = try await conversionLimit(for: disks, on: creation.request.volume)
         let options = ImportConversion(
             otherDisks: otherDisks, macIdentifier: creation.request.importIdentity != .new)
         // The child surveys the files again before it writes the disk's first bytes.
         progress(.readingMachine)
-        let total = (otherDisks ? recorded.disks : [recorded.disk]).map(\.estimate).saturatingSum
+        let total = disks.map(\.estimate).saturatingSum
         let converted = try await resumable(creation, file: .machine) {
             try await importing(onto: creation.request.volume) {
                 try await importer.convert(source, into: bundle.url, limit: limit, options: options) { written in
@@ -335,6 +348,9 @@ extension MachineLibrary {
             let volume = try await libraryVolume(on: volume)
             throw ServiceError.insufficientSpace(
                 needed: exceeded.needed, available: exceeded.available, volume: volume.name, purpose: .creation)
+        } catch is ImportWriteFailed {
+            // A volume that went away is refused by this look at it.
+            throw ServiceError.volumeRefused(.writeFailed(volume: try await libraryVolume(on: volume).name))
         } catch {
             return try await examining { throw error }
         }

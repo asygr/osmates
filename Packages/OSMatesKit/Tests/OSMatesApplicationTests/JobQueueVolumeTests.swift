@@ -31,10 +31,24 @@ extension JobQueueTests {
         #expect(info.status.state == .offline && info.volume == "Samsung T7")
     }
 
-    @Test func refusesEveryOperationOnAnOfflineMachine() async throws {
+    @Test func saysThatTheVolumeOfAnOfflineMachineCannotBeRead() async throws {
         _ = try await onTheDrive()
-        await store.detach(Self.drive.id)
-        let offline = ServiceError.machineOffline(machine: "dev", volume: "Samsung T7")
+
+        await store.detach(Self.drive.id, refusal: .unreadable)
+
+        let listing = try await supervisor.library(includingSpace: false)
+        let status = try #require(listing.machines.first).status
+        #expect(status.state == .offline && status.isVolumeUnreadable)
+        #expect(status.detail?.description == "Samsung T7 can't be read")
+        let volume = try #require(listing.volumes.first { $0.id == Self.drive.id })
+        #expect(volume.isAttached && volume.nameWithRefusal(in: .english) == "Samsung T7 (can't be read)")
+    }
+
+    @Test(arguments: [VolumeRefusal.notAttached, .unreadable])
+    func refusesEveryOperationOnAnOfflineMachine(_ refusal: VolumeRefusal) async throws {
+        _ = try await onTheDrive()
+        await store.detach(Self.drive.id, refusal: refusal)
+        let offline = ServiceError.machineOffline(machine: "dev", volume: "Samsung T7", refusal: refusal)
 
         await #expect(throws: offline) { _ = try await supervisor.startMachine(named: "dev") }
         await #expect(throws: offline) {

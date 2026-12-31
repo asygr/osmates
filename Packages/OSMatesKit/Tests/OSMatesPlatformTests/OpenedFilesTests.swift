@@ -186,10 +186,46 @@ import Testing
         try await world.open(path)
         #expect(world.agent.desktop.openedFiles.count == 2)
         #expect(await world.opened.records.files.count == 1)
-        try Data("changed on the Mac".utf8).write(to: URL(filePath: path))
+        world.agent.home.files["home/Opened from Mac/report.docx"] = nil
         try await world.open(path)
         #expect(await world.opened.records.files.count == 1)
-        #expect(world.agent.home.files["home/Opened from Mac/report.docx"] == Data("changed on the Mac".utf8))
+        #expect(world.agent.home.files["home/Opened from Mac/report.docx"] == Data("first".utf8))
+    }
+
+    // Word may still have the first copy open, so its next save has to find the way back.
+    @Test func aFileChangedOnTheMacOpensAsANewCopyBesideTheOldOne() async throws {
+        let world = try World()
+        let path = try world.file("report.docx", "first")
+        try await world.open(path)
+        try Data("changed on the Mac".utf8).write(to: URL(filePath: path))
+        try await world.open(path)
+        try await world.open(path)
+        #expect(world.agent.home.files["home/Opened from Mac/report.docx"] == Data("first".utf8))
+        #expect(world.agent.home.files["home/Opened from Mac/report 2.docx"] == Data("changed on the Mac".utf8))
+        #expect(await world.opened.records.files.count == 2, "the new copy opens again")
+
+        world.guestSaves("report.docx", "from the old copy")
+        await world.look()
+        #expect(world.person.problems.withLock { $0 } == [.changedOnMac])
+        #expect(try world.text(path) == "changed on the Mac")
+        world.guestSaves("report 2.docx", "from the new copy")
+        await world.look()
+        #expect(world.person.problems.withLock { $0 }.count == 1)
+        #expect(try world.text(path) == "from the new copy")
+    }
+
+    @Test func aCopyAnAppKeepsLockedStaysFollowed() async throws {
+        let world = try World()
+        let path = try world.file("report.docx", "first")
+        try await world.open(path)
+        world.agent.home.locked = ["home/Opened from Mac/report.docx"]
+        try await world.open(path)
+        #expect(world.agent.desktop.openedFiles.count == 2)
+        #expect(world.agent.home.files["home/Opened from Mac/report 2.docx"] == nil)
+        world.guestSaves("report.docx", "the guest's")
+        world.agent.home.locked = []
+        await world.look()
+        #expect(try world.text(path) == "the guest's")
     }
 
     @Test func aFileChangedOnBothSidesAsks() async throws {
@@ -226,7 +262,7 @@ import Testing
         #expect(try world.text(path) == "the Mac's own")
 
         try await world.open(path)
-        #expect(await world.opened.records.files.count == 1)
+        #expect(await world.opened.records.files.count == 2)
         #expect(world.agent.home.files["home/Opened from Mac/report.docx"] == Data("the guest's, again".utf8))
         #expect(world.agent.home.files["home/Opened from Mac/report 2.docx"] == Data("the Mac's own".utf8))
     }

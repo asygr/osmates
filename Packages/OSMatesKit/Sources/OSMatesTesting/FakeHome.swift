@@ -10,6 +10,8 @@ public struct FakeHome: Sendable {
     public var refusal: HomeFileRefusal?
     // Refuses writes once a part is this long.
     public var room = Int.max
+    // Files a program of the guest keeps others from reading, by their paths.
+    public var locked: Set<String> = []
     public private(set) var requests: [HomeFileRequest] = []
     public private(set) var changes: [HomeFileChange] = []
 
@@ -19,8 +21,12 @@ public struct FakeHome: Sendable {
         self.files = files
     }
 
-    mutating func answer(_ request: HomeFileRequest) -> HomeFileReply {
+    mutating func answer(_ request: HomeFileRequest) throws -> HomeFileReply {
         requests.append(request)
+        if case .read(let place, _, _, _) = request, locked.contains(Self.path(of: place)) {
+            throw ServiceError.guestRequestFailed(
+                "The process cannot access the file because it is being used by another process.")
+        }
         if let refusal { return .refused(refusal) }
         let place = request.place
         guard !place.path.split(separator: "/").contains("..") else { return .refused(.outsideHome) }

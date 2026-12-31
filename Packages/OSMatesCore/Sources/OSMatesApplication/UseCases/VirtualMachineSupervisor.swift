@@ -1597,7 +1597,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     // A machine of the library with its own record by identifier, host name or name, else one from a spec file whose
     // record is kept, by identifier or its spec's name: the one that runs, else the one that ended last; two that run
     // are refused with both (ADR-0235 point 7).
-    // A library machine whose volume is not attached is refused, unless its worker still runs it (ADR-0159).
+    // A library machine that is offline is refused, unless its worker still runs it (ADR-0159).
     func lookUp(_ name: String) async throws -> (configuration: MachineConfiguration?, record: Record?) {
         let reference = MachineReference(name)
         if let configuration = reference.resolve(try await libraryMachines()) {
@@ -1616,7 +1616,8 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         if record.map({ $0.status.state.isFinal }) ?? true,
             let offline = await library.offlineMachines().first(where: { reference.names($0.configuration) })
         {
-            throw ServiceError.machineOffline(machine: offline.configuration.name, volume: offline.volume)
+            throw ServiceError.machineOffline(
+                machine: offline.configuration.name, volume: offline.volume, refusal: offline.refusal)
         }
         return (nil, record)
     }
@@ -3441,9 +3442,11 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         if let record = records[configuration.id], !record.status.state.isFinal {
             return record.status
         }
+        let end: MachineEnd =
+            machine.refusal == .unreadable ? .volumeUnreadable(machine.volume) : .volumeDetached(machine.volume)
         return VirtualMachineStatus(
             id: configuration.id, name: configuration.name, hostName: configuration.hostName, state: .offline,
-            detail: .ended(.volumeDetached(machine.volume)), display: configuration.display)
+            detail: .ended(end), display: configuration.display)
     }
 
     private func offlineInfo(of name: String) async throws -> MachineInfo {

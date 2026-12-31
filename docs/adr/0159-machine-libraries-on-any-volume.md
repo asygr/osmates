@@ -42,37 +42,42 @@ HD", with one UUID, local, writable, `apfs`. `/Volumes` belongs to root and is n
    never with its parents. Each machine is in one library.
 2. **Bookmarks.** `.volumes.json` in the startup volume's library records each other library: its volume's UUID and
    name, whether the volume can leave the Mac, where it was last attached, a plain bookmark to the folder, and the
-   machines it held at the last listing. Only `osmatesd` writes it, whole. A bookmark is resolved without mounting
-   anything or asking the person, and counts only when it resolves onto its own volume's UUID: another volume of the
-   same name is not it. A rename or another mount point is written to the record, with a bookmark made again from
-   where the folder is now when Foundation calls the old one stale or it found the folder elsewhere. A registry that
-   cannot be read is kept aside as `.volumes.json.unreadable` before anything is saved.
-3. **Listing.** Each listing reads every attached library. A bundle is a machine only under its identifier's name, in
-   the library that holds that identifier: the one it was found or put in before, else the one whose record lists it,
-   else the first, the startup volume's first.
+   machines it held at the last listing that could read it. Only `osmatesd` writes it, whole. A bookmark is resolved
+   without mounting anything or asking the person, and counts only when it resolves onto its own volume's UUID: another
+   volume of the same name is not it. A rename or another mount point is written to the record, with a bookmark made
+   again from where the folder is now when Foundation calls the old one stale or it found the folder elsewhere. A
+   registry whose contents make no sense is kept aside as `.volumes.json.unreadable` before anything is saved. One that
+   can't be read at all stays where it is and nothing is saved over it, and the listing fails with the reason.
+3. **Listing.** Each listing reads every attached library. A folder that can't be read, as when macOS keeps OSMates from
+   it or the drive fails, is never taken for an empty one: another volume's keeps its record and its machines are
+   offline (point 5), with the reason in the log, and the startup volume's fails the listing. A bundle is a machine only
+   under its identifier's name, in the library that holds that identifier: the one it was found or put in before, else
+   the one whose record lists it, else the first, the startup volume's first.
 4. **Copies.** Any other bundle stays out: a "… copy.osmate" that Finder's Duplicate makes, a bundle copied into
    another volume's library, a renamed one. `osmatesd` lists, starts and writes none of them and logs each. A machine
    whose own library is not attached is offline, whatever copy another volume has. A bundle the person moved by hand
    becomes the machine where it is once its old library has no bundle of it. Opening a bundle with OSMates selects its
    machine; opening a copy says that OSMates keeps copies out of the library and that Clone makes a copy that runs.
-5. **Offline.** A machine whose library is not attached is `offline`, a state of `VirtualMachineState`, in the app,
-   `vm list`, `vm_list`, `vm info` and `vm_info`, with its configuration as last listed and its volume's name. Every
-   other operation on it is refused with `machineOffline`, kind temporary: "<machine> is on <volume>, which isn't
-   attached." and "Attach <volume> to use <machine>." Its name stays taken. A machine that runs when its volume goes
-   keeps its worker's state until the worker ends, and its guest sees its disks fail. The store writes nothing into a
-   bundle that is not there and makes no folder with its parents, so nothing is made again in the startup volume's
-   library or under `/Volumes`.
+5. **Offline.** A machine whose library is not attached, or can't be read, is `offline`, a state of
+   `VirtualMachineState`, in the app, `vm list`, `vm_list`, `vm info` and `vm_info`, with its configuration as last
+   listed and its volume's name. Every other operation on it is refused with `machineOffline`, kind temporary:
+   "<machine> is on <volume>, which isn't attached." and "Attach <volume> to use <machine>.", or "<machine> is on
+   <volume>, whose OSMates Machines folder can't be read." and where macOS lets OSMates read it. Its name stays taken.
+   A machine that runs when its volume goes keeps its worker's state until the worker ends, and its guest sees its
+   disks fail. The store writes nothing into a bundle that is not there and makes no folder with its parents, so
+   nothing is made again in the startup volume's library or under `/Volumes`.
 6. **Back again.** A library that comes back is read at the next listing: its trash goes on, what a cut move, clone,
    snapshot or creation left there before it went goes as at `osmatesd`'s start (ADR-0124 point 8), and its bundles
-   get the backup setting, which may have changed meanwhile.
+   get the backup setting, which may have changed meanwhile. One that only could not be read for a while loses nothing
+   of what this `osmatesd` made there, since its volume stayed and a copy may have gone on.
 7. **Volumes.** The listing has `volumes`: the startup volume, every other attached volume Finder shows, and each
    library's volume that is not attached, with the machines on each. A volume takes machines only when it is local,
    writable and APFS, as clones, snapshots and suspensions clone files; another is listed with why: not APFS, with its
-   format, read-only, a network volume, or not attached. A UDF or ISO 9660 volume has no UUID and is listed by its
-   mount point. `vm volumes` prints them. The app's pickers of a volume (the creator's, Move to… and Move Machine
-   Here…) name the attached ones, one that takes no machine disabled with why, and ask for an APFS drive while the
-   startup volume is the only one that takes machines. They and the library follow `NSWorkspace`'s notifications of a
-   volume mounted, unmounted or renamed.
+   format, read-only, a network volume, not attached, or a library that can't be read. A UDF or ISO 9660 volume has no
+   UUID and is listed by its mount point. `vm volumes` prints them. The app's pickers of a volume (the creator's, Move
+   to… and Move Machine Here…) name the attached ones, one that takes no machine disabled with why, and ask for an APFS
+   drive while the startup volume is the only one that takes machines. They and the library follow `NSWorkspace`'s
+   notifications of a volume mounted, unmounted or renamed.
 8. **Creation.** A request's `volume`, a name or a UUID, puts its staging bundle in that volume's library, recorded by
    UUID; none is the startup volume. A name two attached volumes have is refused, and asks for the UUID. The estimate
    and the creation's space check count on that volume the system, a copied file or ISO, and a copy of the unpacked

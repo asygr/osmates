@@ -284,12 +284,15 @@ public actor RemoteHelper {
                     try? await Task.sleep(for: timing.bindRetry)
                 }
             }
-        } else if !state.settings.network, let open = networkListener {
-            networkListener = nil
-            stopBrowsing()
-            await open.close()
-            await network.agents.closeAll()
-            await report(.off, to: network)
+        } else if !state.settings.network {
+            if let open = networkListener {
+                networkListener = nil
+                stopBrowsing()
+                await open.close()
+                await network.agents.closeAll()
+            }
+            // Without a listener too, or the next failure would be the last one said and go unreported.
+            if reported != nil { await report(.off, to: network) }
         }
         await networkListener?.update(state)
         guard draining == nil else { return }

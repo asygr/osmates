@@ -6,6 +6,19 @@ import Testing
 @testable import OSMatesInterface
 
 struct OverviewWordsTests {
+    // An attached drive macOS keeps OSMates from is not one to attach (ADR-0159).
+    @MainActor @Test func anOfflineMachineSaysWhetherItsVolumeIsAwayOrUnreadable() {
+        func words(_ end: MachineEnd) -> String {
+            var machine = LibraryFixtures.machine("dev", .linux, .offline)
+            machine.status.detail = .ended(end)
+            machine.volume = "Samsung T7"
+            let listing = LibraryListing(machines: [machine], creations: [])
+            return LibraryEntry.items(from: listing, templates: []).map(OverviewWords.offline).joined()
+        }
+        #expect(words(.volumeDetached("Samsung T7")).contains("isn’t attached"))
+        #expect(words(.volumeUnreadable("Samsung T7")).contains("Files & Folders"))
+    }
+
     static func creation(_ step: CreationStep, image: String) -> LibraryEntry {
         let request = MachineRequest(name: "dev", image: image, cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30)
         let listing = LibraryListing(

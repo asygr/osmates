@@ -291,6 +291,8 @@ final class HTTPRelay: DivertedConnection, @unchecked Sendable {
     private var readingGuest = false
     private var unsent = 0
     private var guestFinished = false
+    // The ways whose end went on: a stream another program handed over says nothing once both have.
+    private var passedOn = (guest: false, server: false)
 
     init(
         connection: any GuestConnection, entry: DivertEntry, guest: HostAddress, guestPort: UInt16,
@@ -366,7 +368,16 @@ final class HTTPRelay: DivertedConnection, @unchecked Sendable {
         guard !checking, waiting.isEmpty, unsent == 0, !readingGuest else { return }
         guard guestFinished else { return readGuest() }
         guard let upstream else { return end(reset: false) }
-        upstream.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .idempotent)
+        guard !passedOn.guest else { return }
+        upstream.finish()
+        passedOn.guest = true
+        if passedOn.server { end(reset: false) }
+    }
+
+    private func finishGuest() {
+        guestConnection.finish()
+        passedOn.server = true
+        if passedOn.guest { end(reset: false) }
     }
 
     private func openUpstream() {
@@ -395,15 +406,11 @@ final class HTTPRelay: DivertedConnection, @unchecked Sendable {
             guard let self, !self.isEnded else { return }
             guard error == nil else { return self.end(reset: true) }
             guard let data, !data.isEmpty else {
-                return isComplete ? self.guestConnection.finish() : self.readUpstream(connection)
+                return isComplete ? self.finishGuest() : self.readUpstream(connection)
             }
             self.guestConnection.send(data) { [weak self] _ in
                 guard let self, !self.isEnded else { return }
-                if isComplete {
-                    self.guestConnection.finish()
-                } else {
-                    self.readUpstream(connection)
-                }
+                isComplete ? self.finishGuest() : self.readUpstream(connection)
             }
         }
     }

@@ -32,7 +32,9 @@ date: 2026-12-26
    is there.
 3. **What the guest gets.** A file in a folder the machine shares opens where it is. Any other is copied into
    `Opened from Mac` in the home folder of the account at the screen: its name and its bytes, nothing of its folder or
-   its path. `apps/open` takes `file`, a place in the home folder or a path on the shares' drive, and the helper opens
+   its path. Opened again, the file opens through the copy it has. When the Mac's file changed since, it goes in
+   as a new copy under a numbered name, and the old one keeps its place and its record, as an app may have it open.
+   `apps/open` takes `file`, a place in the home folder or a path on the shares' drive, and the helper opens
    it with the handler of that app for the type.
 4. **Saves in Windows.** The worker lists `Opened from Mac` every 2 seconds, and every 15 once no file was opened or
    saved for an hour. A copy whose size or date changed and looks the same at the next look is read whole. When its

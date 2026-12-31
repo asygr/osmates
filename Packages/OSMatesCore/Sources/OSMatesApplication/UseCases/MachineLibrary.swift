@@ -158,14 +158,16 @@ public actor MachineLibrary {
         try? await store.machine(id)
     }
 
-    // By identifier, host name or name (ADR-0235 point 7). A machine whose volume is not attached is named in the
-    // refusal, so that nothing of it is made again elsewhere (ADR-0159).
+    // By identifier, host name or name (ADR-0235 point 7). A machine that is offline is named in the refusal,
+    // so that nothing of it is made again elsewhere (ADR-0159).
     public func machine(named name: String) async throws -> MachineConfiguration {
         let reference = MachineReference(name)
         guard let machine = reference.resolve(try await machines()) else {
-            if let offline = reference.resolve(await store.offlineMachines().map(\.configuration)) {
-                let volume = await store.offlineMachines().first { $0.configuration.id == offline.id }?.volume ?? ""
-                throw ServiceError.machineOffline(machine: offline.name, volume: volume)
+            let offline = await store.offlineMachines()
+            if let machine = reference.resolve(offline.map(\.configuration)),
+                let found = offline.first(where: { $0.configuration.id == machine.id })
+            {
+                throw ServiceError.machineOffline(machine: machine.name, volume: found.volume, refusal: found.refusal)
             }
             throw ServiceError.noSuchMachine(name)
         }

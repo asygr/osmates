@@ -24,25 +24,32 @@ public final class HelperNetwork: Sendable {
         var readable: (@Sendable () -> Void)?
         var handlers: Handlers?
         var ports: [Bool: UInt16] = [:]
+        var takenAt = ContinuousClock.now
+        // Launches since a helper last ran for `settled`.
+        var attempts = 0
         var stopped = false
     }
 
     private let launch: Launch
     private let log: @Sendable (String) -> Void
     private let retries: [Duration]
+    private let settled: Duration
     private let state = Mutex(State())
 
-    private init(launch: @escaping Launch, retries: [Duration], log: @escaping @Sendable (String) -> Void) {
+    private init(
+        launch: @escaping Launch, retries: [Duration], settled: Duration, log: @escaping @Sendable (String) -> Void
+    ) {
         self.launch = launch
         self.retries = retries
+        self.settled = settled
         self.log = log
     }
 
     public static func start(
         retries: [Duration] = [.zero, .seconds(1), .seconds(2), .seconds(5), .seconds(15)],
-        log: @escaping @Sendable (String) -> Void = { _ in }, launch: @escaping Launch
+        settled: Duration = .seconds(30), log: @escaping @Sendable (String) -> Void = { _ in }, launch: @escaping Launch
     ) async throws -> HelperNetwork {
-        let network = HelperNetwork(launch: launch, retries: retries, log: log)
+        let network = HelperNetwork(launch: launch, retries: retries, settled: settled, log: log)
         network.take(try await launch())
         return network
     }
@@ -57,6 +64,7 @@ public final class HelperNetwork: Sendable {
             guard !state.stopped else { return false }
             state.helper = helper
             state.ports = [:]
+            state.takenAt = .now
             return true
         }
         guard taken else { return helper.stop() }
@@ -89,19 +97,22 @@ public final class HelperNetwork: Sendable {
         let replaces = state.withLock { state -> Bool in
             guard let helper, state.helper === helper, !state.stopped else { return false }
             state.helper = nil
+            if .now - state.takenAt >= settled { state.attempts = 0 }
             return true
         }
         guard replaces else { return }
         log("The network helper ended; its successor is starting.")
         Task { [weak self, launch, retries, log] in
-            var attempt = 0
             while let network = self, !network.state.withLock({ $0.stopped }) {
+                let attempt = network.state.withLock { state in
+                    defer { state.attempts += 1 }
+                    return state.attempts
+                }
                 try? await Task.sleep(for: retries[min(attempt, retries.count - 1)])
                 do {
                     return network.take(try await launch())
                 } catch {
                     if attempt == 0 { log("The network helper did not start again: \(error)") }
-                    attempt += 1
                 }
             }
         }
