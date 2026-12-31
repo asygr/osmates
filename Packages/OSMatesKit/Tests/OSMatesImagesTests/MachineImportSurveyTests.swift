@@ -625,7 +625,7 @@ import Testing
         #expect(survey.disk.file == "Windows 11.vmdk" && survey.otherDisks.map(\.file) == ["data.vmdk"])
     }
 
-    @Test func anUnreadableOtherDiskStaysBehind() throws {
+    @Test func anotherDiskThatIsGoneIsCounted() throws {
         let folder = try ImportTestFolder()
         try folder.write(
             "Debian.vmx",
@@ -635,8 +635,41 @@ import Testing
         #expect(
             survey.otherDisks.isEmpty
                 && survey.leftBehind.contains(
-                    .otherDisks(OtherDisksBehind(["gone.vmdk"], problems: ["gone.vmdk": .missingFile("gone.vmdk")])))
+                    .otherDisks(OtherDisksBehind([], notInFolder: 1)))
         )
+    }
+
+    // A machine can keep a disk on another drive: the first is what it starts from, and a later one is counted.
+    @Test(arguments: ["/Volumes/Elsewhere/data.vmdk", "../Elsewhere/data.vmdk"])
+    func aDiskOutsideTheFolderIsNeverDroppedInSilence(path: String) throws {
+        let folder = try ImportTestFolder()
+        try folder.write(
+            "Debian.vmx",
+            ImportFixtures.vmx(
+                disks: [.init("nvme0:0", "Debian.vmdk"), .init("nvme0:1", path), .init("nvme0:2", "last.vmdk")]))
+        try folder.write("Debian.vmdk", vmdk(Self.linux, name: "Debian.vmdk"))
+        try folder.write("last.vmdk", vmdk(Data(count: 1 << 20), name: "last.vmdk"))
+        let survey = try folder.survey().survey
+        #expect(survey.disk.file == "Debian.vmdk" && survey.otherDisks.map(\.file) == ["last.vmdk"])
+        #expect(survey.leftBehind.contains(.otherDisks(OtherDisksBehind([], notInFolder: 1))))
+        try folder.write(
+            "Debian.vmx", ImportFixtures.vmx(disks: [.init("nvme0:0", path), .init("nvme0:1", "Debian.vmdk")]))
+        #expect(try folder.refusal() == .outsideFolder(file: "data.vmdk"))
+    }
+
+    @Test func aDriveKeptAsABookmarkIsCounted() throws {
+        let folder = try ImportTestFolder()
+        func write(_ drive: ImportFixtures.AppleDrive) throws -> ImportSurvey {
+            try folder.write(
+                "config.plist", ImportFixtures.applePlist(system: "Linux", drives: [.init("disk.img"), drive]))
+            return try folder.survey().survey
+        }
+        try folder.write("Data/disk.img", Self.linux)
+        let counted = LeftBehind.otherDisks(OtherDisksBehind([], notInFolder: 1))
+        #expect(try write(.init(nil, bookmark: Data("book".utf8))).leftBehind.contains(counted))
+        // Installer media, and a drive that may be empty.
+        #expect(try !write(.init(nil, readOnly: true, bookmark: Data("book".utf8))).leftBehind.contains(counted))
+        #expect(try !write(.init(nil)).leftBehind.contains(counted))
     }
 
     // An encrypted disk can be fixed in its app, a split one too, and a damaged one can't: each says which it is.

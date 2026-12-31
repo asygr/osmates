@@ -133,17 +133,29 @@ public struct OtherDisksBehind: Hashable, Sendable {
     public var names: [String]
     // Why one does not read, by its name.
     public var problems: [String: ImportProblem]
+    // Those the settings name and the folder does not hold, which no handed entry names.
+    public var notInFolder: Int
 
-    public init(_ names: [String], problems: [String: ImportProblem] = [:]) {
+    public init(_ names: [String], problems: [String: ImportProblem] = [:], notInFolder: Int = 0) {
         self.names = names
         self.problems = problems
+        self.notInFolder = notInFolder
     }
+
+    public var isEmpty: Bool { names.isEmpty && notInFolder == 0 }
 
     func lines(in words: Wording) -> [String] {
         let plain = names.filter { problems[$0] == nil }
         let list = plain.map(ImportProblem.shown).joined(separator: ", ")
         return (plain.isEmpty ? [] : [words("Other disks: \(list).")])
             + names.compactMap { name in problems[name].map { Self.line(name, $0, in: words) } }
+            + (notInFolder == 0 ? [] : [missingLine(in: words)])
+    }
+
+    private func missingLine(in words: Wording) -> String {
+        notInFolder == 1
+            ? words("1 disk in its settings that isn't in its folder.")
+            : words("\(notInFolder) disks in its settings that aren't in its folder.")
     }
 
     private static func line(_ name: String, _ problem: ImportProblem, in words: Wording) -> String {
@@ -402,7 +414,8 @@ public struct ImportSurvey: Codable, Hashable, Sendable {
             switch item {
             case .otherDisks(let disks):
                 guard disks.names.count <= Self.maximumOtherDisks, disks.names.allSatisfy(fits),
-                    disks.problems.keys.allSatisfy(disks.names.contains)
+                    disks.problems.keys.allSatisfy(disks.names.contains),
+                    (0...Self.maximumOtherDisks).contains(disks.notInFolder)
                 else { throw .malformed(.survey) }
             case .snapshots(let count), .savedStates(let count):
                 guard (0...Self.maximumSnapshots).contains(count) else { throw .malformed(.survey) }
@@ -1076,12 +1089,15 @@ extension LeftBehind {
         case .savedStates: self = .savedStates(try coded.value("count"))
         case .otherDisks:
             let names: [String] = try coded.value("names")
+            let notInFolder: Int = try coded.optional("notInFolder") ?? 0
             if PublishedJSON.reads(decoder) {
                 let _: [String: String]? = try coded.optional("problems")
-                self = .otherDisks(OtherDisksBehind(names))
+                self = .otherDisks(OtherDisksBehind(names, notInFolder: notInFolder))
             } else {
                 let problems: [String: SavedProblem]? = try coded.optional("problems")
-                self = .otherDisks(OtherDisksBehind(names, problems: problems?.compactMapValues(\.problem) ?? [:]))
+                self = .otherDisks(
+                    OtherDisksBehind(
+                        names, problems: problems?.compactMapValues(\.problem) ?? [:], notInFolder: notInFolder))
             }
         case .guestTools: self = .guestTools
         case .appSettings: self = .appSettings
@@ -1103,6 +1119,7 @@ extension LeftBehind {
         case .otherDisks(let disks):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(disks.names, "names")
+            if disks.notInFolder > 0 { try values.encode(disks.notInFolder, "notInFolder") }
             guard !disks.problems.isEmpty else { return }
             if PublishedJSON.writes(encoder) {
                 try values.encode(disks.problems.mapValues { $0.explanation.problem.description }, "problems")

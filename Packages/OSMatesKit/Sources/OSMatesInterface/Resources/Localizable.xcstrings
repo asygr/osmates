@@ -7498,6 +7498,16 @@
         }
       }
     },
+    "%lld disks in its settings that aren't in its folder." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ổ đĩa có trong cài đặt của máy ảo nhưng không có trong thư mục."
+          }
+        }
+      }
+    },
     "%lld displays are not supported; use %lld to %lld." : {
       "localizations" : {
         "en" : {
@@ -8423,6 +8433,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "0x%@ không phải là MIDR_EL1 của Armv8: các bit 19 đến 16 không phải là 0xF."
+          }
+        }
+      }
+    },
+    "1 disk in its settings that isn't in its folder." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 ổ đĩa có trong cài đặt của máy ảo nhưng không có trong thư mục."
           }
         }
       }

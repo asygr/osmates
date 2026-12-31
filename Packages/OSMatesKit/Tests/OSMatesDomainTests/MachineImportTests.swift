@@ -196,14 +196,17 @@ import Testing
     static let behind = LeftBehind.otherDisks(
         OtherDisksBehind(
             ["a.vmdk", "b.vmdk", "c.vmdk", "d.vmdk"],
-            problems: ["b.vmdk": .encrypted, "c.vmdk": .stillOpen(file: "c.vmdk")]))
+            problems: ["b.vmdk": .encrypted, "c.vmdk": .stillOpen(file: "c.vmdk")], notInFolder: 1))
 
     @Test func eachDiskSaysWhyItStays() {
         #expect(
             LeftBehind.lines([Self.behind], system: .linux, bitLocker: false) == [
                 "Other disks: a.vmdk, d.vmdk.", "The disk b.vmdk: Its app encrypts the machine's disk.",
-                "c.vmdk is still open in its app.",
+                "c.vmdk is still open in its app.", "1 disk in its settings that isn't in its folder.",
             ])
+        #expect(
+            LeftBehind.lines([.otherDisks(OtherDisksBehind([], notInFolder: 2))], system: .linux, bitLocker: false)
+                == ["2 disks in its settings that aren't in its folder."])
     }
 
     // A machine's file keeps the cause, which the app words in the person's language; the API's JSON has its English.

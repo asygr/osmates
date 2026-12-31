@@ -1286,6 +1286,9 @@
                   },
                   "type": "array"
                 },
+                "notInFolder": {
+                  "type": "integer"
+                },
                 "problems": {
                   "additionalProperties": {
                     "type": "string"

@@ -104,7 +104,10 @@ enum MachineImportSurveyor {
     }
 
     private struct Candidate {
-        var name: String
+        // Nil for a disk the settings place outside the folder.
+        var name: String?
+        // Its name there, as far as the settings give one.
+        var outside: String?
         var controller: ImportController?
     }
 
@@ -167,15 +170,17 @@ enum MachineImportSurveyor {
         if let plist {
             layout = .machinePlist
             ordered = true
-            candidates = plist.drives.filter(\.isDisk).compactMap { drive in
-                drive.imageName.map { Candidate(name: "Data/\($0)", controller: drive.controller) }
+            candidates = plist.drives.filter(\.isDisk).map { drive in
+                Candidate(name: drive.imageName.map { "Data/\($0)" }, controller: drive.controller)
             }
         } else if let vmx, let name = vmxNames.first {
             layout = .vmx
             if vmx.namesDevices {
                 ordered = true
-                candidates = vmx.disks.compactMap { disk in
-                    files.resolve(disk.file, from: name).map { Candidate(name: $0, controller: disk.controller) }
+                candidates = vmx.disks.map { disk in
+                    Candidate(
+                        name: files.resolve(disk.file, from: name), outside: (disk.file as NSString).lastPathComponent,
+                        controller: disk.controller)
                 }
             } else {
                 candidates = try vmdkLeaves(files).map { Candidate(name: $0, controller: nil) }
@@ -198,29 +203,30 @@ enum MachineImportSurveyor {
             ordered = true
         }
         // The current state of a disk with layers is in them, which nothing here reads as blocks (ADR-0147 point 6).
-        for candidate in candidates where hasLayers(candidate.name, entries) {
+        for name in candidates.compactMap(\.name) where hasLayers(name, entries) {
             throw .unsupported(.layeredImage)
         }
 
         // An ASIF disk is read only once converted: its settings say its system (ADR-0147 point 1).
         let settingsSystem: GuestOperatingSystem? = isVMBundle ? .macOS : plist?.operatingSystem
-        var root: (index: Int, source: Source, boot: ImportedBoot?)?
+        var root: (index: Int, name: String, source: Source, boot: ImportedBoot?)?
         var firstProblem: ImportProblem?
         for (index, candidate) in candidates.enumerated() {
             do throws(ImportProblem) {
-                let (source, _) = try open(candidate.name, files)
+                guard let name = candidate.name else { throw .outsideFolder(file: candidate.outside ?? "") }
+                let (source, _) = try open(name, files)
                 let boot: ImportedBoot?
                 switch source {
                 case .disk(let disk):
                     let encrypted = (disk as? VMDKDisk)?.encrypted == true
-                    boot = try detect(disk, encrypted: encrypted, name: candidate.name)
+                    boot = try detect(disk, encrypted: encrypted, name: name)
                 case .asif:
                     guard settingsSystem != nil else { throw .unsupported(.asifAlone) }
                     boot = nil
                 }
                 // The settings' first disk that starts a system is the machine's; among loose disks only one may.
                 guard root == nil else { throw .severalSystemDisks }
-                root = (index, source, boot)
+                root = (index, name, source, boot)
                 if ordered { break }
             } catch {
                 // The settings' first disks may be the machine's, so a later one never stands in for one not read.
@@ -235,8 +241,9 @@ enum MachineImportSurveyor {
         let system = root.boot?.system ?? settingsSystem ?? .linux
         let others = chosenDisk == nil ? candidates.enumerated().filter { $0.offset != root.index }.map(\.element) : []
         return try survey(
-            files, layout: layout, vmx: vmx, plist: plist, root: candidates[root.index], source: root.source,
-            boot: root.boot, system: system, others: others, macPlatform: macPlatform)
+            files, layout: layout, vmx: vmx, plist: plist, root: root.name,
+            controller: candidates[root.index].controller, source: root.source, boot: root.boot, system: system,
+            others: others, macPlatform: macPlatform)
     }
 
     private static func isNothingStarts(_ problem: ImportProblem) -> Bool {
@@ -269,51 +276,55 @@ enum MachineImportSurveyor {
     }
 
     private static func survey(
-        _ files: NamedFiles, layout: ImportLayout, vmx: VMXFile?, plist: MachinePlist?, root: Candidate,
-        source: Source, boot: ImportedBoot?, system: GuestOperatingSystem, others: [Candidate],
-        macPlatform: MacPlatformFiles.Check
+        _ files: NamedFiles, layout: ImportLayout, vmx: VMXFile?, plist: MachinePlist?, root: String,
+        controller: ImportController?, source: Source, boot: ImportedBoot?, system: GuestOperatingSystem,
+        others: [Candidate], macPlatform: MacPlatformFiles.Check
     ) throws(ImportProblem) -> Found {
         var savedStates = 0
         var snapshots = 0
         let disk: ImportedDisk
         switch source {
         case .disk(let reader):
-            let found = try imported(reader, name: root.name, controller: root.controller)
+            let found = try imported(reader, name: root, controller: controller)
             disk = found.disk
             snapshots = found.snapshots
             savedStates = found.savedStates
         case .asif(let input):
-            disk = asif(input, name: root.name, controller: root.controller)
+            disk = asif(input, name: root, controller: controller)
         }
         savedStates += files.entries.count {
             $0.lowercased().hasSuffix(".vmsn") || layout == .hddFolder && isSuspendState($0)
         }
 
         // The settings' other disks, or, from a folder whose settings name none, its other disk files; never beside a
-        // chosen disk. Each comes along whatever it holds; one that does not read, or past 15, stays behind
-        // (ADR-0147 point 7).
+        // chosen disk. Each comes along whatever it holds; one that does not read, past 15 or not in the folder stays
+        // behind (ADR-0147 point 7).
         var otherDisks: [ImportedDisk] = []
         var otherSources: [Source] = []
         var behind = OtherDisksBehind([])
         for other in others {
+            guard let name = other.name, files.entries.contains(name) else {
+                behind.notInFolder = min(behind.notInFolder + 1, ImportSurvey.maximumOtherDisks)
+                continue
+            }
             guard otherDisks.count < ImportSurvey.mostOtherDisks else {
-                if behind.names.count < ImportSurvey.maximumOtherDisks { behind.names.append(other.name) }
+                if behind.names.count < ImportSurvey.maximumOtherDisks { behind.names.append(name) }
                 continue
             }
             do throws(ImportProblem) {
-                let (source, _) = try open(other.name, files)
+                let (source, _) = try open(name, files)
                 switch source {
                 case .disk(let reader):
-                    otherDisks.append(try imported(reader, name: other.name, controller: other.controller).disk)
+                    otherDisks.append(try imported(reader, name: name, controller: other.controller).disk)
                 case .asif(let input):
-                    otherDisks.append(asif(input, name: other.name, controller: other.controller))
+                    otherDisks.append(asif(input, name: name, controller: other.controller))
                 }
                 otherSources.append(source)
             } catch {
                 guard behind.names.count < ImportSurvey.maximumOtherDisks else { continue }
-                behind.names.append(other.name)
+                behind.names.append(name)
                 // An installer's disc image starts nothing, which says nothing of a data disk.
-                if !Self.isNothingStarts(error) { behind.problems[other.name] = error }
+                if !Self.isNothingStarts(error) { behind.problems[name] = error }
             }
         }
 
@@ -344,7 +355,7 @@ enum MachineImportSurveyor {
         }
         if snapshots > 0 { leftBehind.append(.snapshots(snapshots)) }
         if savedStates > 0 { leftBehind.append(.savedStates(savedStates)) }
-        if !behind.names.isEmpty { leftBehind.append(.otherDisks(behind)) }
+        if !behind.isEmpty { leftBehind.append(.otherDisks(behind)) }
         leftBehind += [.guestTools, .appSettings]
         let base = (files.sourceName as NSString).deletingPathExtension
         return Found(

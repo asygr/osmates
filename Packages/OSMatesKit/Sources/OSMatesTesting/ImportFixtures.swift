@@ -382,8 +382,11 @@ public enum ImportFixtures {
         public var imageName: String?
         public var readOnly: Bool
         public var nvme: Bool
+        // Of a file outside the bundle, as older versions kept it here.
+        public var bookmark: Data?
 
-        public init(_ imageName: String?, readOnly: Bool = false, nvme: Bool = false) {
+        public init(_ imageName: String?, readOnly: Bool = false, nvme: Bool = false, bookmark: Data? = nil) {
+            self.bookmark = bookmark
             self.imageName = imageName
             self.readOnly = readOnly
             self.nvme = nvme
@@ -415,6 +418,7 @@ public enum ImportFixtures {
                     "ReadOnly": drive.readOnly, "Nvme": drive.nvme, "Identifier": UUID().uuidString,
                 ]
                 item["ImageName"] = drive.imageName
+                item["Bookmark"] = drive.bookmark
                 return item
             },
         ]

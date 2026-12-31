@@ -2055,6 +2055,9 @@
                         },
                         "type": "array"
                       },
+                      "notInFolder": {
+                        "type": "integer"
+                      },
                       "problems": {
                         "additionalProperties": {
                           "type": "string"
@@ -8404,6 +8407,9 @@
                         },
                         "type": "array"
                       },
+                      "notInFolder": {
+                        "type": "integer"
+                      },
                       "problems": {
                         "additionalProperties": {
                           "type": "string"
@@ -10460,6 +10466,9 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "notInFolder": {
+                        "type": "integer"
                       },
                       "problems": {
                         "additionalProperties": {
@@ -16833,6 +16842,9 @@
                         },
                         "type": "array"
                       },
+                      "notInFolder": {
+                        "type": "integer"
+                      },
                       "problems": {
                         "additionalProperties": {
                           "type": "string"
@@ -19831,6 +19843,9 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "notInFolder": {
+                        "type": "integer"
                       },
                       "problems": {
                         "additionalProperties": {
@@ -24437,6 +24452,9 @@
                         },
                         "type": "array"
                       },
+                      "notInFolder": {
+                        "type": "integer"
+                      },
                       "problems": {
                         "additionalProperties": {
                           "type": "string"
@@ -26781,6 +26799,9 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "notInFolder": {
+                        "type": "integer"
                       },
                       "problems": {
                         "additionalProperties": {

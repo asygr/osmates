@@ -197,6 +197,11 @@ import Virtualization
                 try MachineImportReader.checked(.converted(survey, written: 1), sent: manifest)
             }
         }
+        var many = found
+        many.leftBehind = [.otherDisks(OtherDisksBehind([], notInFolder: ImportSurvey.maximumOtherDisks + 1))]
+        #expect(throws: ImportProblem.malformed(.survey)) {
+            try MachineImportReader.checked(.surveyed(many), sent: manifest)
+        }
         var reasons = found
         let disk = "Windows 11.vmdk"
         for (given, kept) in [
