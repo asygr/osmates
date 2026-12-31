@@ -269,6 +269,10 @@ impl Bus for ZbusBus {
         Instant::now()
     }
 
+    fn pause(&mut self, time: Duration) {
+        std::thread::sleep(time);
+    }
+
     fn ask(&mut self, asks: &[Ask], wait: Duration) -> Vec<Answer> {
         let connection = &self.connection;
         let calls: Vec<Pending<'_, Answer>> = asks

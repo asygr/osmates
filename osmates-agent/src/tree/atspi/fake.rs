@@ -2,7 +2,7 @@
 // GTK 4, Qt and Gecko do, with every reply a D-Bus body, and the desktop's places of their windows; and a bus that
 // answers from a script, as the fuzz target does.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::time::{Duration, Instant};
 
 #[cfg(not(target_os = "linux"))]
@@ -120,6 +120,9 @@ pub struct FakeBus {
     pub answers: HashMap<(usize, &'static str), Answer>,
     // GrabFocus answers false, as Qt's without a SetFocus action.
     pub refuses_focus: bool,
+    // Where a smooth scroll shows its element at each pause, in place of a scroll that ends with the call.
+    pub scroll: VecDeque<i32>,
+    scrolling: Option<(usize, VecDeque<i32>)>,
     // The app that leaves the bus once this many calls were asked.
     pub leaves: Option<(usize, usize)>,
     // The connection closes once this many calls were asked, and every call after fails.
@@ -145,6 +148,8 @@ impl FakeBus {
             act_answer: None,
             answers: HashMap::new(),
             refuses_focus: false,
+            scroll: VecDeque::new(),
+            scrolling: None,
             leaves: None,
             closes: None,
             script: None,
@@ -516,6 +521,10 @@ impl FakeBus {
                 }
                 Ok(Acted::Yes(true))
             }
+            Act::ScrollTo if toolkit == super::Toolkit::Gecko && !self.scroll.is_empty() => {
+                self.scrolling = Some((index, std::mem::take(&mut self.scroll)));
+                Ok(Acted::Yes(true))
+            }
             Act::ScrollTo if toolkit == super::Toolkit::Gecko => {
                 let object = &mut self.objects[index];
                 object.states = object.states.with(state::SHOWING);
@@ -577,6 +586,19 @@ impl FakeBus {
 impl Bus for FakeBus {
     fn now(&mut self) -> Instant {
         self.clock
+    }
+
+    fn pause(&mut self, time: Duration) {
+        self.clock += time;
+        if let Some((index, places)) = &mut self.scrolling
+            && let Some(top) = places.pop_front()
+        {
+            let object = &mut self.objects[*index];
+            object.extents.1 = top;
+            if places.is_empty() {
+                object.states = object.states.with(state::SHOWING);
+            }
+        }
     }
 
     fn ask(&mut self, asks: &[Ask], wait: Duration) -> Vec<Answer> {
@@ -732,6 +754,10 @@ impl<'a> ScriptBus<'a> {
 impl Bus for ScriptBus<'_> {
     fn now(&mut self) -> Instant {
         self.clock
+    }
+
+    fn pause(&mut self, time: Duration) {
+        self.clock += time;
     }
 
     fn ask(&mut self, asks: &[Ask], wait: Duration) -> Vec<Answer> {

@@ -590,6 +590,48 @@ fn scroll_into_view_is_listed_only_for_gecko() {
     assert!(!takes(&outside).contains(&Action::ScrollIntoView));
 }
 
+// A page with a far button below the screen, and what scrolling to it answers when it moves as given.
+fn scrolled_to(places: &[i32]) -> (ActResult, usize) {
+    let mut bus = FakeBus::new(Instant::now());
+    let app = bus.app("firefox-esr", 2100, "Gecko", "153.6.0");
+    let window = bus.window(app, "Page", (0, 0, 1280, 800));
+    bus.objects[window].states = bus.objects[window].states.with(state::ACTIVE);
+    let page = bus.add(window, object(role::DOCUMENT_WEB, "Page"));
+    let mut button = object(role::PUSH_BUTTON, "far");
+    button.extents = (40, 2000, 100, 30);
+    button.states.0[0] &= !(1 << state::SHOWING);
+    button.interfaces.push(interface::ACTION);
+    button.actions = vec!["press".into()];
+    bus.add(page, button);
+    bus.scroll = places.iter().copied().collect();
+    let mut source = x11(bus);
+    let mut refs = Refs::new(1);
+    let mut all = params(Scope::Screen);
+    all.offscreen = true;
+    let tree = read(&mut source, &mut refs, &all);
+    let reference = named(&tree, "far").reference.clone();
+    let rounds = source.bus().rounds.len();
+    let result = act(
+        &mut source,
+        &mut refs,
+        &reference,
+        Action::ScrollIntoView,
+        None,
+    )
+    .unwrap();
+    (result, source.bus().rounds.len() - rounds)
+}
+
+#[test]
+fn a_smooth_scroll_is_answered_where_it_ends() {
+    let (result, _) = scrolled_to(&[2000, 2000, 1500, 900, 700]);
+    assert_eq!(result.effect, Effect::Changed);
+    assert_eq!(result.element.unwrap().bounds, Some([40, 700, 100, 30]));
+    let (still, rounds) = scrolled_to(&[2000]);
+    assert_eq!(still.effect, Effect::Unchanged);
+    assert!(rounds < 200, "{rounds}");
+}
+
 #[test]
 fn invoke_presses_else_selects_else_expands() {
     let pressed = detail(
