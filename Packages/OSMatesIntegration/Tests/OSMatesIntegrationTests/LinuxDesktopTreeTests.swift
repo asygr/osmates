@@ -552,7 +552,12 @@ extension IntegrationTests.LinuxDesktop {
             if ["nautilus", "gnome-control-center"].contains(app) {
                 #expect(read.tree.elements.allSatisfy { $0.box == nil }, "\(app): GTK 4 gives no box")
             } else {
-                let (compared, outside) = try namesInsideTheirBoxes(of: name, in: environment)
+                // A window shows before its tree is whole.
+                var (compared, outside) = (0, [String]())
+                _ = try await environment.eventually(timeout: .seconds(20)) {
+                    (compared, outside) = try namesInsideTheirBoxes(of: name, in: environment)
+                    return compared > 0
+                }
                 #expect(compared > 0 && outside.isEmpty, "\(app): \(compared) compared, outside \(outside)")
             }
             let shot = try screenshot(of: name, in: environment)
