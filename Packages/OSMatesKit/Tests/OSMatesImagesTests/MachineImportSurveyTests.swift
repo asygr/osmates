@@ -127,6 +127,103 @@ import Testing
         #expect(try loose.refusal() == nil)
     }
 
+    // MARK: - config.pvs beside .hdd folders (ADR-0117 point 3)
+
+    @Test func aPVMFolderKeepsItsNameAndResources() throws {
+        let folder = try ImportTestFolder()
+        try hdd(folder)
+        try folder.write("config.pvs", ImportFixtures.pvs(disks: [.init("Windows.hdd")]))
+        let survey = try folder.survey().survey
+        #expect(survey.layout == .hddFolder && survey.suggestedName == "Work PC")
+        #expect(survey.cpuCount == 6 && survey.memorySize == 8 << 30)
+        #expect(survey.disk.controller == .sata)
+        #expect(survey.systemUUID == nil && survey.macAddress == nil, "its UUID isn't known to be SMBIOS's")
+    }
+
+    @Test func linuxFromAPVMFolderKeepsItsFirstCardsMAC() throws {
+        let folder = try ImportTestFolder()
+        try hdd(folder, named: "Debian.hdd", Self.linux)
+        try folder.write(
+            "config.pvs",
+            ImportFixtures.pvs(
+                disks: [.init("Debian.hdd", interface: 3)], macAddresses: ["001C42AB12CD", "001C42AB12CE"]))
+        let survey = try folder.survey().survey
+        #expect(survey.system == .linux && survey.macAddress == MACAddress("00:1c:42:ab:12:cd"))
+        #expect(survey.disk.controller == .nvme)
+    }
+
+    // Without the settings, two disks that start a system are refused.
+    @Test func theBootOrderPicksTheMachinesDisk() throws {
+        let folder = try ImportTestFolder()
+        try hdd(folder, named: "Data.hdd", Data(count: 1 << 20))
+        try hdd(folder, named: "New.hdd")
+        try hdd(folder, named: "Old.hdd")
+        #expect(try folder.refusal() == .severalSystemDisks)
+        let disks: [ImportFixtures.PVSDisk] = [.init("Old.hdd"), .init("Data.hdd"), .init("New.hdd")]
+        try folder.write("config.pvs", ImportFixtures.pvs(disks: disks, boot: [2, 0]))
+        let survey = try folder.survey().survey
+        #expect(survey.disk.file == "New.hdd/DiskDescriptor.xml")
+        #expect(survey.otherDisks.map(\.file) == ["Old.hdd/DiskDescriptor.xml", "Data.hdd/DiskDescriptor.xml"])
+        // A disk it names that the folder lacks leaves the order unknown, as without the file.
+        try folder.write(
+            "config.pvs", ImportFixtures.pvs(disks: [.init("Gone.hdd")] + disks, boot: [0]))
+        #expect(try folder.refusal() == .severalSystemDisks)
+    }
+
+    @Test func aDiskThePVMNamesElsewhereIsCounted() throws {
+        let folder = try ImportTestFolder()
+        try hdd(folder)
+        try hdd(folder, named: "Unnamed.hdd", Data(count: 1 << 20))
+        try folder.write(
+            "config.pvs", ImportFixtures.pvs(disks: [.init("/Volumes/Elsewhere/data.hdd"), .init("Windows.hdd")]))
+        let survey = try folder.survey().survey
+        #expect(survey.disk.file == "Windows.hdd/DiskDescriptor.xml")
+        #expect(survey.otherDisks.map(\.file) == ["Unnamed.hdd/DiskDescriptor.xml"])
+        #expect(survey.leftBehind.contains(.otherDisks(OtherDisksBehind([], notInFolder: 1))))
+    }
+
+    @Test func aPVMFolderThatMovedFindsItsDisk() throws {
+        let folder = try ImportTestFolder()
+        try hdd(folder)
+        for path in ["/Volumes/Elsewhere/Work PC.pvm/Windows.hdd", folder.root.path + "/Windows.hdd", "./Windows.hdd"] {
+            try folder.write("config.pvs", ImportFixtures.pvs(disks: [.init(path)]))
+            let survey = try folder.survey().survey
+            #expect(survey.disk.controller == .sata, "\(path)")
+            #expect(!survey.leftBehind.contains { if case .otherDisks = $0 { true } else { false } }, "\(path)")
+        }
+    }
+
+    // The disks say enough without it, so whatever it holds, the import goes as if it were not there.
+    @Test func aConfigPVSThatDoesNotReadStopsNothing() throws {
+        let folder = try ImportTestFolder()
+        try hdd(folder)
+        let without = try folder.survey().survey
+        let whole = ImportFixtures.pvs(disks: [.init("Windows.hdd")])
+        let strange: [Data] = [
+            Data(), Data("[System]\nBoot = c\n".utf8), whole.prefix(whole.count / 2), Data(count: (1 << 20) + 1),
+            ImportFixtures.pvs(doctype: true), Data("<Machine/>".utf8),
+            ImportFixtures.pvs(
+                name: "", cpus: "0", memoryMiB: "-1", disks: [], boot: [7], macAddresses: ["nothing"]),
+            ImportFixtures.pvs(name: nil, cpus: "99999999999999999999", memoryMiB: "67108865"),
+            ImportFixtures.pvs(disks: Array(repeating: .init("Windows.hdd"), count: 65)),
+        ]
+        for (index, data) in strange.enumerated() {
+            try folder.write("config.pvs", data)
+            #expect(try folder.survey().survey == without, "\(index)")
+        }
+    }
+
+    @Test func aLockOnConfigPVSIsNotARunningMachine() throws {
+        let folder = try ImportTestFolder()
+        try hdd(folder)
+        try folder.write("config.pvs", ImportFixtures.pvs(disks: [.init("Windows.hdd")]))
+        let holder = open(folder.root.appending(path: "config.pvs").path, O_RDONLY)
+        try #require(holder >= 0)
+        defer { close(holder) }
+        try #require(flock(holder, LOCK_EX | LOCK_NB) == 0)
+        #expect(try folder.refusal() == nil)
+    }
+
     @Test func aChosenDiskIsImportedAndUnrelatedDisksStayOut() throws {
         let folder = try ImportTestFolder()
         try folder.write("a.vmdk", vmdk(name: "a.vmdk"))

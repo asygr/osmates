@@ -117,8 +117,9 @@ built on it.
    - A disk with snapshot layers beside it, `<image>.<name>.asif`, RAW or ASIF alike, is refused: its current state is
      in the layers, which neither diskutil nor DiskImageKit reads as blocks.
 7. **Other disks.**
-   - They are the settings' other disk devices; the other `.hdd` folders; or, when the person chose a folder whose
-     settings name no devices, its other disk files at the top and in `Data/`. A chosen disk file brings none.
+   - They are the settings' other disk devices; the other `.hdd` folders, those `config.pvs` names first; or, when
+     the person chose a folder whose settings name no devices, its other disk files at the top and in `Data/`. A chosen
+     disk file brings none.
    - The machine's disk is the settings' first that starts a system, as ADR-0117 picks it; the others come along
      whatever they contain. A disk the settings name before it that is not in the folder or does not read refuses the
      import, since it may be the machine's. Among loose disks, two that start a system are `severalSystemDisks`.
@@ -273,3 +274,7 @@ built on it.
 - Points 2 and 3 are amended by [ADR-0204](0204-more-linux-isos-and-installs-by-hand.md) (2026-11-13): Linux the
   person installs by hand from an ISO takes its agent as an imported Linux machine does, with no seed, the OSMATES disc
   and its never-answered hint, and a clone of it is a plain Linux machine with a seed.
+- Points 2, 6 and 7 are amended by [ADR-0117](0117-imported-windows-machines-keep-system-uuid.md) point 3 on 2027-01-01:
+  `config.pvs` beside `.hdd` folders gives a Linux machine's MAC address and its disks' order and controllers. A lock on
+  that file does not make the machine still open, and a disk it names first that is not in the folder does not refuse
+  the import: the disks are then told as without it.

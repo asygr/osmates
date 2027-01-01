@@ -300,7 +300,7 @@ enum ExpandingDiskFuzz {
     }
 }
 
-// A VMX file or a config.plist beside a small Windows disk: the settings' bytes mutated.
+// A VMX file, a config.plist or a config.pvs beside small disks: the settings' bytes mutated.
 enum MachineBundleFuzz {
     static let disk = [UInt8](SyntheticDisk.windowsDisk())
     static let linux = [UInt8](SyntheticDisk.linuxDisk(size: 2 << 20))
@@ -340,6 +340,12 @@ enum MachineBundleFuzz {
             ImportFixtures.vmx(
                 disks: [ImportFixtures.VMXDisk("nvme0:0", "disk.img"), ImportFixtures.VMXDisk("nvme0:1", "data.img")],
                 macAddress: "00:50:56:00:00:01", generatedMACAddress: "00:0c:29:3e:4f:51"))
+        let pvs = [UInt8](ImportFixtures.pvs(disks: [.init("a.hdd"), .init("b.hdd", interface: 3)], boot: [1, 0]))
+        let descriptor = [UInt8](
+            ImportFixtures.diskDescriptor(
+                sectors: linux.count / 512,
+                images: [ImportFixtures.XMLImage(guid: ImportFixtures.topGUID, file: "disk.hds")]))
+        let expanding = [UInt8](ImportFixtures.expandingImage(Data(linux)))
         // The first four are the seeds' as they were; new layouts come after them (ADR-0103 point 7 as ADR-0147 amends
         // it).
         return [
@@ -372,6 +378,12 @@ enum MachineBundleFuzz {
             Built(
                 files: ["Disk.img": linux, "data-1.img": linux, "data-2.raw": [UInt8](repeating: 0, count: 1 << 20)],
                 mutated: "data-2.raw"),
+            Built(
+                files: [
+                    "config.pvs": pvs, "a.hdd/DiskDescriptor.xml": descriptor, "a.hdd/disk.hds": expanding,
+                    "b.hdd/DiskDescriptor.xml": descriptor, "b.hdd/disk.hds": expanding,
+                ],
+                mutated: "config.pvs"),
         ]
     }()
 
@@ -381,7 +393,7 @@ enum MachineBundleFuzz {
             "uuid.bios", "fileName", "present", "|22", "-uuid", "<key>Drive</key>", "bplist00", "ethernet0.address",
             "<key>Backend</key>", "<string>Apple</string>", "<key>OperatingSystem</key>", "<key>MacPlatform</key>",
             "<key>AuxiliaryStoragePath</key>", "<key>ReadOnly</key>", "<key>Nvme</key>", "<key>MacAddress</key>",
-            "shdw",
+            "shdw", "<Hdd>", "<BootDevice>", "<SystemName>", "<MAC>", ".pvm/", "<!DOCTYPE",
         ].map {
             Array($0.utf8)
         },
@@ -424,6 +436,7 @@ enum MachineBundleFuzz {
             FuzzSeed("layer-beside-raw", program(built: 11, [])),
             FuzzSeed("asif-from-settings", program(built: 12, [])),
             FuzzSeed("loose-other-disks", program(built: 13, [])),
+            FuzzSeed("pvm-two-disks", program(built: 14, [])),
             FuzzSeed("vmx-signed-numbers", program(built: 8, [(memory, Array("+".utf8)), (address, Array("+".utf8))])),
         ]
     }

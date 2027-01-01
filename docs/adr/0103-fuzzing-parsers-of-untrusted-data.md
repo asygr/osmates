@@ -395,3 +395,5 @@ Tools on this platform:
 - Point 7 is amended by [ADR-0297](0297-androids-adbd-is-the-guest-channel.md) on 2026-12-28: `OSMatesADBTests` has
   `adb-messages`, adbd's packets in pieces with the shell's streams in them, `adb-answers`, its greeting, sync's file
   status and what Android's programs print, and `ui-dump`, the XML of `uiautomator dump`.
+- Point 7 is amended by [ADR-0117](0117-imported-windows-machines-keep-system-uuid.md) on 2027-01-01: `machine-bundle`
+  takes a `config.pvs` beside two `.hdd` folders.
