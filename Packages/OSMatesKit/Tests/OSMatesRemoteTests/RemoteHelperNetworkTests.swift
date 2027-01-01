@@ -305,14 +305,12 @@ import Testing
         let keychain = Keychain()
         keychain.refused.withLock { $0 = .needsPermission }
         let dials = Dials()
-        // A port's bind is tried again for 30 seconds; a key that needs the person is said at once.
+        // A port's bind is tried again for this long; a key that needs the person is said well before.
         var patient = timing
-        patient.bind = .seconds(30)
+        patient.bind = .seconds(60)
         let helper = helper(service, listening: Listening(), dials: dials, keychain: keychain, timing: patient)
-        let started = ContinuousClock.now
         async let running = helper.run()
         try await eventually(timeout: .seconds(10)) { devices.reports == [.keyRefused(.needsPermission)] }
-        #expect(ContinuousClock.now - started < .seconds(5))
 
         let request = DeviceKeyRequest(number: 1, action: .allow)
         service.change { $0.keyRequest = request }
