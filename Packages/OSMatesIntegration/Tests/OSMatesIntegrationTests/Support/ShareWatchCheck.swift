@@ -105,7 +105,7 @@ struct ShareWatchCheck {
         #expect(notice.title == "\(name) changed files this Mac can run")
         #expect(
             notice.body
-                == ".git/config, .git/hooks/pre-commit and .vscode/tasks.json changed in shared folder repo. Check "
+                == ".git/config, .git/hooks/pre-commit, and .vscode/tasks.json changed in shared folder repo. Check "
                 + "them before git or an editor on this Mac runs them.")
         #expect(notice.actions?.map(\.identifier) == ["show-in-finder"])
         #expect(notice.body?.contains("README") == false)
