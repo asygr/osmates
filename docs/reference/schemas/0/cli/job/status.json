@@ -2910,6 +2910,9 @@
               "properties": {
                 "macAddress": {
                   "$ref": "#/$defs/MACAddress"
+                },
+                "proxy": {
+                  "$ref": "#/$defs/NetworkProxy"
                 }
               },
               "required": [
@@ -2956,6 +2959,36 @@
       "enum": [
         "daemon",
         "worker"
+      ],
+      "type": "string"
+    },
+    "NetworkProxy": {
+      "properties": {
+        "host": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/NetworkProxy.Kind"
+        },
+        "port": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "username": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "host",
+        "kind",
+        "port"
+      ],
+      "type": "object"
+    },
+    "NetworkProxy.Kind": {
+      "enum": [
+        "socks5",
+        "http"
       ],
       "type": "string"
     },
