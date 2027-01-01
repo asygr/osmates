@@ -142,8 +142,10 @@ side:
 
 A path or name from the person, an agent or a guest reaches a child process's arguments only where it cannot parse
 as an option: as the value of an option that takes one, after `--`, as an absolute path, or after `./`. bsdtar packs
-each item for a guest as `./name`, which it never reads as an option, an archive to copy in or a folder to change to,
-and a substitution takes the `./` off each entry's name. ssh's `ProxyCommand` hands `osmates ssh-proxy` the account
+a folder for a guest as `./name`, which it never reads as an option, an archive to copy in or a folder to change to,
+and a substitution takes the `./` off each entry's name. Chosen files and a folder for Windows osmatesd or the worker
+packs itself, each item opened once and through no link, so a link a guest puts in a shared folder meanwhile never
+brings what it leads to ([ADR-0045](adr/0045-clipboard.md) point 5). ssh's `ProxyCommand` hands `osmates ssh-proxy` the account
 after `--`, as a Windows guest may report one that starts with `-`; a box's template name that starts with `-` is
 refused by the Vagrant provider before `osmates vm clone` sees it.
 

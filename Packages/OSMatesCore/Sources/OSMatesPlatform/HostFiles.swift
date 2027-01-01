@@ -63,15 +63,13 @@ public struct HostFiles: HostFileSystem {
     public func archive(_ folder: String, as name: String, keepingHardLinks: Bool) throws -> any HostByteSource {
         let url = URL(filePath: folder)
         let original = url.lastPathComponent
-        try Self.refuseDelimiter(in: [original, name], of: folder)
-        let rename = "\u{1}^\\./\(Self.literal(original))\u{1}\(Self.replacement(name))\u{1}S"
         let parent = try Self.openFolder(url.deletingLastPathComponent().path, creating: false)
         guard keepingHardLinks else {
-            var list = PackingList(keepsLinks: true)
-            let opened = try Self.path(of: parent, named: folder)
-            try list.add(opened + "/" + original, as: Array(name.utf8), readFrom: Self.operand(original))
-            return try pack(list, in: parent)
+            return TreeArchive(
+                [.init(folder: parent, path: Array(original.utf8), name: Array(name.utf8))], keepsLinks: true)
         }
+        try Self.refuseDelimiter(in: [original, name], of: folder)
+        let rename = "\u{1}^\\./\(Self.literal(original))\u{1}\(Self.replacement(name))\u{1}S"
         let process = TarProcess(
             arguments: Self.packingForGuest + ["-s", rename, Self.operand(original)], in: parent, writesOutput: true)
         try process.start()
@@ -79,27 +77,15 @@ public struct HostFiles: HostFileSystem {
     }
 
     public func archive(items: [String], under folder: String, keepingLinks: Bool) throws -> any HostByteSource {
-        var list = PackingList(keepsLinks: keepingLinks)
-        for item in items {
-            try list.add(item, under: folder)
-        }
-        return try pack(list, in: nil)
-    }
-
-    private func pack(_ list: PackingList, in folder: FolderDescriptor?) throws -> any HostByteSource {
-        let process = TarProcess(
-            arguments: Self.packingForGuest + ["@-"], in: folder, writesOutput: true, reading: Data(list.text))
-        try process.start()
-        return FileSource(handle: process.output, process: process)
-    }
-
-    // Where the opened folder is now, for a walk that takes a path.
-    private static func path(of folder: FolderDescriptor, named name: String) throws -> String {
-        var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-        guard fcntl(folder.descriptor, F_GETPATH, &path) == 0 else {
-            throw HostFileError.unreadable(name, reason(errno))
-        }
-        return String(cString: path)
+        TreeArchive(
+            try items.map { item in
+                let url = URL(filePath: item)
+                let parent = open(url.deletingLastPathComponent().path, O_EXEC | O_DIRECTORY | O_CLOEXEC)
+                guard parent >= 0 else { throw HostFileError.unreadable(item, Self.reason(errno)) }
+                let name = Array(url.lastPathComponent.utf8)
+                return .init(
+                    folder: FolderDescriptor(parent), path: name, name: Array((folder + "/").utf8) + name)
+            }, keepsLinks: keepingLinks)
     }
 
     // bsdtar reads a name that starts with - as an option, @ as an archive to copy in, and -C anywhere as a folder to
@@ -448,7 +434,6 @@ final class TarProcess: Sendable {
     private let arguments: [String]
     private let folder: FolderDescriptor?
     private let writesOutput: Bool
-    private let text: Data?
     private let outputPipe = Pipe()
     private let inputPipe = Pipe()
     private let errorPipe = Pipe()
@@ -460,16 +445,12 @@ final class TarProcess: Sendable {
     // A failed write may wait for tar while cancel does.
     private let exit = Mutex<[CheckedContinuation<Void, Never>]>([])
 
-    // `folder` nil starts tar where osmatesd is, for arguments that name absolute paths. A tar that writes output reads
-    // `text` as its standard input, or nothing.
-    init(arguments: [String], in folder: FolderDescriptor?, writesOutput: Bool, reading text: Data? = nil) {
+    // `folder` nil starts tar where osmatesd is, for arguments that name absolute paths.
+    init(arguments: [String], in folder: FolderDescriptor?, writesOutput: Bool) {
         self.arguments = arguments
         self.folder = folder
         self.writesOutput = writesOutput
-        self.text = text
     }
-
-    private var readsInput: Bool { !writesOutput || text != nil }
 
     var output: FileHandle { outputPipe.fileHandleForReading }
     var input: FileHandle { inputPipe.fileHandleForWriting }
@@ -478,16 +459,13 @@ final class TarProcess: Sendable {
         var actions: posix_spawn_file_actions_t?
         posix_spawn_file_actions_init(&actions)
         defer { posix_spawn_file_actions_destroy(&actions) }
-        if readsInput {
+        if writesOutput {
+            posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0)
+            posix_spawn_file_actions_adddup2(&actions, outputPipe.fileHandleForWriting.fileDescriptor, STDOUT_FILENO)
+        } else {
             // bsdtar may stop reading before the stream ends; the write then fails rather than raise SIGPIPE.
             _ = fcntl(inputPipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
             posix_spawn_file_actions_adddup2(&actions, inputPipe.fileHandleForReading.fileDescriptor, STDIN_FILENO)
-        } else {
-            posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0)
-        }
-        if writesOutput {
-            posix_spawn_file_actions_adddup2(&actions, outputPipe.fileHandleForWriting.fileDescriptor, STDOUT_FILENO)
-        } else {
             posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, "/dev/null", O_WRONLY, 0)
         }
         posix_spawn_file_actions_adddup2(&actions, errorPipe.fileHandleForWriting.fileDescriptor, STDERR_FILENO)
@@ -518,18 +496,11 @@ final class TarProcess: Sendable {
         }
         var pid: pid_t = 0
         let result = posix_spawn(&pid, HostFiles.tar.path, &actions, &attributes, argv, envp)
-        if writesOutput { try? outputPipe.fileHandleForWriting.close() }
-        if readsInput { try? inputPipe.fileHandleForReading.close() }
+        try? (writesOutput ? outputPipe.fileHandleForWriting : inputPipe.fileHandleForReading).close()
         try? errorPipe.fileHandleForWriting.close()
         guard result == 0 else { throw HostFileError.tarFailed(String(cString: strerror(result))) }
         // Read while tar runs: a tar blocked on a full pipe of complaints reads and writes nothing more.
         errors.start(errorPipe.fileHandleForReading)
-        if let text {
-            DispatchQueue.global().async { [input] in
-                try? input.write(contentsOf: text)
-                try? input.close()
-            }
-        }
         let spawned = pid
         child.withLock { $0 = spawned }
         DispatchQueue.global().async { [self] in

@@ -105,7 +105,6 @@ extension HostFilesFromGuestTests {
         #expect(throws: HostFileError.self) { try files.archive(plain.path, as: "x\u{1}R", keepingHardLinks: true) }
     }
 
-    // mtree(5) reads a # as a comment, a space as the end of a name and a backslash as an escape.
     @Test func archivesItemsWithAnyCharactersInTheirNames() async throws {
         defer { cleanUp() }
         let name = "#a b\\c=\u{1}\n(1)/Ảnh 😀*.txt"
@@ -117,6 +116,52 @@ extension HostFilesFromGuestTests {
             into: root.appending(path: "out").path)
 
         #expect(try String(contentsOfFile: root.path + "/out/n/" + name, encoding: .utf8) == "a")
+    }
+
+    // ustar holds 100 bytes of ASCII, or 155 more before a slash; the rest goes in pax records.
+    @Test func archivesNamesAndTargetsOfAnyLength() async throws {
+        defer { cleanUp() }
+        let long = String(repeating: "l", count: 200)
+        let deep = [String](repeating: String(repeating: "p", count: 60), count: 8).joined(separator: "/")
+        let split = String(repeating: "s", count: 60) + "/" + String(repeating: "t", count: 90)
+        for name in [long, deep + "/Ảnh.txt", split] {
+            try write(name, to: "src/" + name)
+        }
+        let target = "đích " + long
+        try FileManager.default.createSymbolicLink(atPath: root.path + "/src/link", withDestinationPath: target)
+
+        try await unpack(
+            try files.archive(items: [root.path + "/src"], under: "n", keepingLinks: true),
+            into: root.appending(path: "out").path)
+
+        for name in [long, deep + "/Ảnh.txt", split] {
+            #expect(try String(contentsOfFile: root.path + "/out/n/src/" + name, encoding: .utf8) == name)
+        }
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: root.path + "/out/n/src/link") == target)
+    }
+
+    // A guest can do so in a shared folder while the Mac packs it.
+    @Test(arguments: [true, false]) func aLinkPutInAFilesPlaceLeadsNowhere(keepingLinks: Bool) async throws {
+        defer { cleanUp() }
+        try Self.secret.write(to: try folder("outside").appending(path: "secret.txt"))
+        try write("a", to: "src/file")
+        try write("b", to: "src/folder/secret.txt")
+        let source = root.appending(path: "src").path
+        let archive = try files.archive(items: [source], under: "n", keepingLinks: keepingLinks)
+        // The first entry alone.
+        var bytes = try #require(try await archive.read(upTo: 512))
+
+        for (name, target) in [("file", "/outside/secret.txt"), ("folder", "/outside")] {
+            try FileManager.default.removeItem(atPath: source + "/" + name)
+            try FileManager.default.createSymbolicLink(
+                atPath: source + "/" + name, withDestinationPath: root.path + target)
+        }
+        while let data = try await archive.read(upTo: 65536) {
+            bytes.append(data)
+        }
+
+        #expect(bytes.range(of: Data("ustar".utf8)) != nil)
+        #expect(bytes.range(of: Self.secret) == nil)
     }
 
     // A hard link is a file, of which bsdtar's own walk would write the second as a link to the first.
@@ -176,11 +221,14 @@ extension HostFilesFromGuestTests {
         #expect(links == (kept ? 2 : 1))
     }
 
-    @Test func refusesAPipe() throws {
+    @Test func refusesAPipe() async throws {
         defer { cleanUp() }
         let item = try folder("src")
         try #require(mkfifo(item.appending(path: "pipe").path, 0o600) == 0)
 
-        #expect(throws: HostFileError.self) { try files.archive(items: [item.path], under: "n", keepingLinks: true) }
+        let archive = try files.archive(items: [item.path], under: "n", keepingLinks: true)
+        await #expect(throws: HostFileError.self) {
+            while try await archive.read(upTo: 65536) != nil {}
+        }
     }
 }

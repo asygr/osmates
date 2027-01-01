@@ -112,12 +112,12 @@ person copies passwords and tokens on the same Mac.
    which are measured before anything is copied. A part over its limit is not carried, and the parts that fit are.
    When none fits, the destination's clipboard is emptied rather than left holding an older item. The channel's
    state says what was left out and that `vm copy` moves it.
-5. **Files.** They are copied as one tar stream. To the guest, `bsdtar` on the Mac packs them under a new folder,
+5. **Files.** They are copied as one tar stream. To the guest, the Mac packs them under a new folder,
    without extended attributes, and the agent's own `osmates-agent archive extract`, started on the desktop as the
    user at the screen (ADR-0041), unpacks them into the user's `%TEMP%\OSMates Clipboard`, by its long path.
    `CF_HDROP` then names what it unpacked. To the Mac, `osmates-agent archive create` on the desktop packs them and
    `bsdtar` unpacks them into `$TMPDIR/OSMates Clipboard/<machine id>/<n>`. The archive is ustar with pax records for
-   names that are not ASCII or are long, as bsdtar writes them, and the agent takes names in Windows' wide form, which
+   names that are not ASCII or are long, and the agent takes names in Windows' wide form, which
    Windows' tar does not. In `process/start`, the program `osmates-agent` is the agent's own executable.
    - The guest's files are read and written with the user's rights, never with LocalSystem's. The helper's walk
      does not go into junctions, symbolic links or mount points, and takes OneDrive's files as files. It names paths
@@ -136,10 +136,11 @@ person copies passwords and tokens on the same Mac.
      itself is left out too, and with nothing else chosen the copy fails and says so. The result has their number and
      the first three by name: the clipboard's Last Copy and `vm info`, the line under the window's title after a
      drop, `vm clipboard write --files`, and the job's `leftOutLinks`.
-   - bsdtar packs the items from an mtree(5) specification the Mac writes, one entry for each file and folder, and each
-     link that goes. In its own walk a file's second hard link is a link to the first, which the agents refuse; from
-     the specification each is a file with its bytes. The specification names paths, so a file replaced by a link
-     after the walk is read through it, as in bsdtar's own walk between its `lstat` and its `open`.
+   - The Mac packs the items itself (`TreeArchive`). bsdtar writes a file's second hard link as a link to the first,
+     which the agents refuse, and can follow a link put in a file's place between its look and its read; a guest can put
+     one in a shared folder. Each item is opened once, through no link (`O_NOFOLLOW_ANY` with `O_SYMLINK`), and its
+     entry describes what was opened, so a hard link is a file with its bytes and a link is only ever a link. bsdtar
+     can take the list of files as an mtree(5) specification instead, but opens each path through links.
    - The agent's archive composes names (NFC), as a Mac may give them decomposed, and turns `: * ? " < > |` into
      `_`, as Windows' tar does, so `CF_HDROP` names the files that way. A Mac name
      Windows cannot represent, with a backslash or a control character, a dot or a space at its end, or a device name such
@@ -266,11 +267,11 @@ person copies passwords and tokens on the same Mac.
       one that took a second or more. Before, the agent ran `launchctl asuser`, `sudo -u` and `pbcopy` for each set
       and gave the three 10 seconds, which ran out while the Mac swapped.
     - Files unpack into the user's `$TMPDIR/OSMates Clipboard` through the agent's own archive on the desktop
-      (ADR-0041), which keeps a Mac's names as they are, and its symbolic links with the targets the Mac's bsdtar
-      packed, as an app bundle's frameworks hold them (`Versions/Current`, and each framework's binary and
+      (ADR-0041), which keeps a Mac's names as they are, and its symbolic links with the targets they had
+      on the Mac, as an app bundle's frameworks hold them (`Versions/Current`, and each framework's binary and
       `Resources` through it). The archive makes the links after every file and folder, below folders it made and
-      through no link, so no entry lands through one; a link where an entry already is fails the copy. The Mac's
-      bsdtar packs no extended attribute, so the Mac's quarantine does not reach the guest, and the archive writes
+      through no link, so no entry lands through one; a link where an entry already is fails the copy. The Mac
+      packs no extended attribute, so the Mac's quarantine does not reach the guest, and the archive writes
       none. The helper's walk follows no link, and a path that holds a line end gives no digest.
     - macOS asks the person before a program reads the general pasteboard programmatically (`accessBehavior`, from
       macOS 15.4). A guest that asks shows that alert for OSMates Agent at the helper's first read, and reads without
