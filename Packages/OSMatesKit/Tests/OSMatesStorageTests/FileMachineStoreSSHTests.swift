@@ -81,6 +81,47 @@ extension FileMachineStoreTests {
         #expect(!FileManager.default.fileExists(atPath: bundle.sshFolder.path))
     }
 
+    // FreeBSD's disk authorizes the source's key, and no agent can add another (ADR-0207).
+    @Test func aCloneWhoseDiskHoldsTheMachinesKeyTakesItWithoutThePin() async throws {
+        var source = configuration()
+        source.account.hasMachineKey = true
+        _ = try await store.create(source, rootDiskFrom: baseImage, seed: seed)
+        let key = try await store.sshKey(for: source.id, name: "bsd")
+        let hostKey = try SSHPublicKey(
+            line: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKx486SkxSYQRKNGegDs5OqhOs+OOcmWmQpF7H7BG5ql")
+        try await store.pinHostKeys([hostKey], alias: "4f2c", for: source.id)
+        var clone = configuration(name: "web")
+        clone.account.hasMachineKey = true
+
+        let bundle = try await store.clone(clone, from: source.id, files: nil, seed: nil)
+
+        #expect(try mode(of: bundle.sshFolder) == 0o700)
+        #expect(try mode(of: bundle.sshIdentity) == 0o600)
+        #expect(try await store.sshKey(for: clone.id, name: "web") == key)
+        #expect(!FileManager.default.fileExists(atPath: bundle.sshKnownHosts.path))
+    }
+
+    @Test func forgetsAPinOrNone() async throws {
+        let configuration = configuration()
+        _ = try await store.create(configuration, rootDiskFrom: baseImage, seed: seed)
+        try await store.forgetHostKeys(for: configuration.id)
+        let hostKey = try SSHPublicKey(
+            line: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKx486SkxSYQRKNGegDs5OqhOs+OOcmWmQpF7H7BG5ql")
+        try await store.pinHostKeys([hostKey], alias: "4f2c", for: configuration.id)
+        try await store.forgetHostKeys(for: configuration.id)
+        #expect(try await store.pinnedHostKeys(for: configuration.id) == nil)
+    }
+
+    // The seed of a machine being made carries its key.
+    @Test func aStagedMachinesKeyJoinsTheLibraryWithIt() async throws {
+        let configuration = configuration()
+        _ = try await store.stage(configuration)
+        let key = try await store.sshKey(for: configuration.id, name: "bsd")
+        try await store.commitStaged(configuration.id)
+        #expect(FileManager.default.fileExists(atPath: store.bundle(for: configuration.id).sshIdentity.path))
+        #expect(try await store.sshKey(for: configuration.id, name: "bsd") == key)
+    }
+
     // The bundle waits in the trash; the private key and the pin do not wait with it.
     @Test func deletesTheKeyAndThePinAtOnce() async throws {
         let (store, gate) = gatedStore()

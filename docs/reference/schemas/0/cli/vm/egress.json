@@ -113,6 +113,10 @@
         "udp"
       ],
       "type": "string"
+    },
+    "IPv4Address": {
+      "format": "ipv4",
+      "type": "string"
     }
   },
   "$id": "https://osmates.com/schemas/0/cli/vm/egress.json",
@@ -126,6 +130,9 @@
     },
     "lastRefusal": {
       "$ref": "#/$defs/EgressBlock"
+    },
+    "leasedAddress": {
+      "$ref": "#/$defs/IPv4Address"
     },
     "path": {
       "$ref": "#/$defs/EgressPath"

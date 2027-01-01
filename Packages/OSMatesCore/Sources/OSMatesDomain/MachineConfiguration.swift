@@ -540,14 +540,19 @@ public struct GuestAccount: Codable, Hashable, Sendable {
     // A Linux account given a password at its creation, which its later seeds leave unlocked; absent is none. A macOS or
     // Windows password is the Keychain's (ADR-0215).
     public var hasPassword: Bool?
+    // A FreeBSD account whose first boot authorized OSMates' key of the machine, as no agent adds it later; absent is
+    // an account that takes the person's keys alone (ADR-0207).
+    public var hasMachineKey: Bool?
 
     public init(
-        user: String, authorizedKeys: [String] = [], enablesRemoteLogin: Bool = false, hasPassword: Bool? = nil
+        user: String, authorizedKeys: [String] = [], enablesRemoteLogin: Bool = false, hasPassword: Bool? = nil,
+        hasMachineKey: Bool? = nil
     ) {
         self.user = user
         self.authorizedKeys = authorizedKeys
         self.enablesRemoteLogin = enablesRemoteLogin
         self.hasPassword = hasPassword
+        self.hasMachineKey = hasMachineKey
     }
 
     // cloud-init gives it passwordless sudo, the answer file puts it in Administrators, and macOS makes its first

@@ -346,7 +346,8 @@ import Testing
             .egressStatus(
                 EgressStatus(
                     policy: policy, path: .filtered, run: .filtered, allowed: 2, refused: 1,
-                    lastRefusal: EgressBlock(destination: "example.org", port: 443, transport: .tcp, reason: .noRule))),
+                    lastRefusal: EgressBlock(destination: "example.org", port: 443, transport: .tcp, reason: .noRule),
+                    leasedAddress: IPv4Address(0xC0A8_4102))),
             .egressApplied(.detachedUntilRestart),
             .failure(.notPausedByPerson("dev", .volumeFull(path: "/m/disk.img"))),
             .activity(

@@ -189,3 +189,5 @@ read-only USB mass storage and a 64 GiB virtio disk:
   into the engine's virtio console through the same prompt watcher.
 - Point 10 is amended by [ADR-0235](0235-machine-names-and-host-names.md) on 2026-12-05: every Linux machine whose host name changed takes it through
   its agent the same way, and its seed carries it.
+- Point 1 is amended by [ADR-0054](0054-keyboard-shortcuts-and-layouts.md) on 2027-01-01: the template's machines start
+  with PC Style keyboard shortcuts.

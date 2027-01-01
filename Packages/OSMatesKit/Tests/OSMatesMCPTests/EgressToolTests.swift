@@ -86,6 +86,26 @@ import Testing
         #expect(egress["structuredContent"]?["egress"]?["sharedNetwork"] == "lab")
     }
 
+    // A guest without an agent shows the address its lease gave it (ADR-0207).
+    @Test func infoNamesALeasedAddressWhereNoAgentNamesOne() {
+        func described(_ network: NetworkAttachment) -> String {
+            let machine = MachineConfiguration(
+                name: "bsd", operatingSystem: .freeBSD, cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30,
+                network: network, account: GuestAccount(user: "me"))
+            var info = MachineInfo(
+                status: VirtualMachineStatus(id: machine.id, name: "bsd", state: .running), configuration: machine)
+            info.egress = EgressStatus(
+                policy: .open, path: .filtered, run: .filtered, leasedAddress: IPv4Address(0xC0A8_4007))
+            return VirtualMachineToolbox.describe(info).description
+        }
+        let address = "Its address is 192.168.64.7, from its network's DHCP server."
+        let unreachable = "This Mac can't connect to it on VPN Compatible."
+        let nat = described(.nat(macAddress: .randomLocallyAdministered()))
+        #expect(nat.contains(address) && !nat.contains(unreachable))
+        #expect(
+            described(.vpnCompatible(macAddress: .randomLocallyAdministered())).contains("\(address) \(unreachable)"))
+    }
+
     @Test func egressDescribesAFilteredRunsCounts() {
         let status = EgressStatus(
             policy: EgressPolicy(mode: .allowlist, rules: [try! EgressRule("example.com")]), path: .filtered,

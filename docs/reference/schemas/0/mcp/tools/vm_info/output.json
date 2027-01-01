@@ -969,6 +969,9 @@
         "enablesRemoteLogin": {
           "type": "boolean"
         },
+        "hasMachineKey": {
+          "type": "boolean"
+        },
         "hasPassword": {
           "type": "boolean"
         },
@@ -4783,6 +4786,9 @@
             "reason"
           ],
           "type": "object"
+        },
+        "leasedAddress": {
+          "$ref": "#/$defs/IPv4Address"
         },
         "path": {
           "$ref": "#/$defs/EgressPath"

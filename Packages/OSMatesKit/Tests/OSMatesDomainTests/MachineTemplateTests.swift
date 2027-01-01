@@ -156,6 +156,8 @@ struct MachineTemplateTests {
         #expect(omarchy.display == DisplaySpec(width: 2880, height: 1800, scale: 2), "Retina (ADR-0157)")
         #expect(omarchy.downloadSize == 6_071_351_296 && omarchy.unpackedSize == omarchy.downloadSize)
         #expect(omarchy.installedSize == 6 << 30)
+        #expect(MachineTemplate.catalog().filter { $0.shortcuts != nil }.map(\.id) == ["omarchy"])
+        #expect(omarchy.shortcuts == .pc, "Hyprland is driven by Super")
         #expect(MachineTemplate.named("debian-13-desktop")?.desktopTitle == "Xfce")
         #expect(MachineTemplate.catalog(images: []).allSatisfy { $0.installer == nil }, "no installer without its ISO")
 
@@ -166,6 +168,13 @@ struct MachineTemplateTests {
             image.digest?.description
                 == "sha256:c9a9dd1107c10924eeb1e885226f9884080b1ffbf227d1f7f9ad255e4cebfb17")
         #expect(GuestImage.catalog.filter { !$0.isInstaller }.allSatisfy { $0.checksums != nil && $0.digest == nil })
+    }
+
+    @Test func onlyOmarchysISOInstalledByHandGetsPCStyle() throws {
+        let byHand = try #require(MachineTemplate.named(MachineTemplate.linuxISOID))
+        #expect(byHand.shortcuts(installing: URL(filePath: "/Discs/omarchy-4.5.0-aarch64.iso")) == .pc)
+        #expect(byHand.shortcuts(installing: URL(filePath: "/Discs/archlinux-aarch64.iso")) == nil)
+        #expect(byHand.shortcuts(installing: nil) == nil)
     }
 
     // Ubuntu Server's official arm64 ISO, its digest the one Ubuntu's signed SHA256SUMS lists, installed by its own

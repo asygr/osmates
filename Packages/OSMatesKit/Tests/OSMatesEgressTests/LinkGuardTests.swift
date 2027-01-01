@@ -131,6 +131,15 @@ import Testing
         #expect(rig.send(toNeighbor).isEmpty)
     }
 
+    @Test func theStatusNamesTheAddressOfTheLastLease() {
+        let rig = FilterRig(policy: .open)
+        #expect(rig.filter.status().leasedAddress == nil)
+        rig.lease()
+        #expect(rig.filter.status().leasedAddress == IPv4Address("192.168.65.2"))
+        rig.lease(0xC0A8_4109)
+        #expect(rig.filter.status().leasedAddress == IPv4Address("192.168.65.9"))
+    }
+
     @Test func anotherNetworkClearsThePin() {
         let rig = FilterRig(policy: EgressPolicy(mode: .allowlist, rules: [try! EgressRule("0.0.0.0/0")]))
         rig.lease()

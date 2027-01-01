@@ -243,3 +243,8 @@ the machine is paused (only the engine was seen).
   as Accessibility, so the worker names the pane by the Mac's own macOS.
 - Points 1 and 2 are amended by [ADR-0291](0291-the-right-command-key-as-the-windows-key.md) on 2026-12-26: a machine in
   Mac Style can have the right Command as the Windows key, with the left one's shortcuts unchanged.
+- Point 1 is amended on 2027-01-01: a template may name its new machines' style, and `omarchy` names PC Style, as
+  Hyprland is driven by Super. The creation writes `pc` in the machine's configuration, so a clone, a template and a
+  pushed image keep it, and a machine made before, whose setting is unset, stays in Mac Style. Linux installed by hand
+  from Omarchy's ISO gets PC Style by the ISO's official name, `omarchy-<version>-<architecture>.iso`: `osmatesd` does
+  not read the disc, and a renamed one gets Mac Style.

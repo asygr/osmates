@@ -19,10 +19,11 @@ struct SSHCommand: AsyncParsableCommand, CommandExitStatuses {
             Arguments after -- go to ssh.
 
             The machine must be running. Linux from the library always takes ssh. macOS needs Remote Login, and \
-            Windows needs OpenSSH Server, whose install commands the error gives.
+            Windows needs OpenSSH Server, whose install commands the error gives. FreeBSD takes it on every network \
+            but VPN Compatible, at the address DHCP gave.
 
             The guest's host key is pinned at the first connection. When ssh can't reach the guest directly, as \
-            behind a firewall or a VPN, it goes through the guest agent and says so.
+            behind a firewall or a VPN, it goes through the guest agent and says so. FreeBSD has no guest agent.
 
             Keys, accounts and forwards: https://osmates.com/docs/ssh
 
@@ -47,7 +48,7 @@ struct SSHCommand: AsyncParsableCommand, CommandExitStatuses {
 
     @Flag(
         help: ArgumentHelp(
-            "Pin the host keys the guest reports now, after they changed in the guest.",
+            "Pin the host keys the guest has now, after they changed in the guest.",
             discussion: "Until then, a different host key is refused."))
     var renewHostKey = false
 
@@ -57,7 +58,10 @@ struct SSHCommand: AsyncParsableCommand, CommandExitStatuses {
     func run() async throws {
         let endpoint = try await makeService().sshEndpoint(of: machine, user: user, renewHostKey: renewHostKey)
         if renewHostKey {
-            printError("osmates: the pinned host keys of \(endpoint.name) are now those its guest agent reads.")
+            printError(
+                endpoint.system.hasGuestAgent
+                    ? "osmates: the pinned host keys of \(endpoint.name) are now those its guest agent reads."
+                    : "osmates: the pinned host key of \(endpoint.name) is gone; ssh pins the one it gets now.")
         }
         var pointers = Self.arguments(to: endpoint, user: user, sshArguments).map { strdup($0) } + [nil]
         execv("/usr/bin/ssh", &pointers)
