@@ -28,11 +28,12 @@ public struct BundledNetworkHelperLauncher: NetworkHelperLauncher {
         self.executable = executable
     }
 
-    public func launch(guest: MACAddress) throws -> LaunchedNetworkHelper {
+    public func launch(guest: MACAddress, proxy: ProxyAccess?) throws -> LaunchedNetworkHelper {
         guard ConfinedProgram.claims(executable, Self.entitlements) else { throw NetworkHelperError.unconfined }
         let frames = try Self.pair(SOCK_DGRAM, send: FrameSocketPair.sendBuffer, receive: FrameSocketPair.receiveBuffer)
         let handover = try Self.pair(SOCK_STREAM)
-        let errors = try Self.errorPipe()
+        let errors = try Self.pipe()
+        let settings = try proxy.map(Self.settings)
         typealias Network = VPNCompatibleNetwork
         let process: pid_t
         do {
@@ -42,12 +43,12 @@ public struct BundledNetworkHelperLauncher: NetworkHelperLauncher {
                     "-subnet", Network.subnet, "-gateway", Network.gateway, "-guest", Network.guest,
                     "-subnet6", Network.ipv6Prefix, "-gateway6", Network.ipv6Gateway,
                     "-gateway-mac", Network.gatewayMACAddress, "-guest-mac", guest.description,
-                ],
+                ] + (settings == nil ? [] : ["-proxy"]),
                 environment: [:],
                 descriptors: [
                     STDIN_FILENO: frames.theirs.fileDescriptor, 3: handover.theirs.fileDescriptor,
                     STDERR_FILENO: errors.theirs.fileDescriptor,
-                ])
+                ].merging(settings.map { [4: $0.fileDescriptor] } ?? [:]) { _, settings in settings })
         } catch {
             throw NetworkHelperError.spawn(error.code.rawValue)
         }
@@ -80,9 +81,30 @@ public struct BundledNetworkHelperLauncher: NetworkHelperLauncher {
         return (ours, theirs)
     }
 
-    private static func errorPipe() throws(NetworkHelperError) -> (ours: FileHandle, theirs: FileHandle) {
+    // osmates-net's proxySettings, through a pipe, as any program of the person's reads another's arguments and
+    // environment.
+    private struct ProxySettings: Encodable {
+        var kind: String
+        var host: String
+        var port: UInt16
+        var username: String?
+        var password: String?
+    }
+
+    private static func settings(_ access: ProxyAccess) throws -> FileHandle {
+        let made = try Self.pipe()
+        let settings = ProxySettings(
+            kind: access.proxy.kind.rawValue, host: access.proxy.host, port: access.proxy.port,
+            username: access.proxy.username, password: access.password)
+        // Far below what a pipe holds, so it waits for no reader.
+        try made.theirs.write(contentsOf: try JSONEncoder().encode(settings))
+        try made.theirs.close()
+        return made.ours
+    }
+
+    private static func pipe() throws(NetworkHelperError) -> (ours: FileHandle, theirs: FileHandle) {
         var made: [Int32] = [-1, -1]
-        guard pipe(&made) == 0 else { throw .socket(errno) }
+        guard Darwin.pipe(&made) == 0 else { throw .socket(errno) }
         return try renumbered(made)
     }
 

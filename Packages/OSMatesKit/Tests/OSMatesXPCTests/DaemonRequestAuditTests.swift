@@ -679,6 +679,9 @@ import Testing
         #expect(secret.allSatisfy { !$0.keepsErrorText })
         #expect(secretGuests.allSatisfy { !DaemonRequest.guest($0, machine: Self.id).keepsErrorText })
         #expect(keeping == Self.everything.count - 11 - secretGuests.count, "only these drop their text")
+        let proxy = NetworkProxy(kind: .http, host: "proxy.example.com", port: 3128, username: "ana")
+        #expect(!DaemonRequest.changeSetting(.proxy(proxy, password: "pw-7f3a"), machine: "dev").keepsErrorText)
+        #expect(DaemonRequest.changeSetting(.proxy(proxy), machine: "dev").keepsErrorText)
         #expect(DaemonRequest.setPassword("pw-7f3a", machine: "dev").auditCall(by: .app)?.detail.isEmpty == true)
     }
 

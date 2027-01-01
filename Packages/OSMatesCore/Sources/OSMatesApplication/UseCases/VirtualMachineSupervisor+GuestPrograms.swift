@@ -40,7 +40,18 @@ extension VirtualMachineSupervisor {
         guard records[id]?.isWorker(worker) == true else { throw ServiceError.unknownMachine(id) }
         // A spec file's machine holds no grants.
         guard let configuration = await library.machine(id: id) else { return nil }
-        return try await broker.serve(configuration, gateway: gateway)
+        return try await serve(configuration, with: broker, gateway: gateway)
+    }
+
+    private func serve(
+        _ configuration: MachineConfiguration, with broker: CredentialBroker, gateway: IPAddress? = nil
+    ) async throws -> CredentialRoutes? {
+        let access =
+            configuration.grants.isEmpty
+            ? nil
+            : try await library.access(
+                to: configuration.network?.proxy, of: configuration.id, name: configuration.name)
+        return try await broker.serve(configuration, gateway: gateway, through: access)
     }
 
     public func admitCredentialFlow(sourcePort: UInt16, host: CredentialHost, worker: Int32, for id: VirtualMachineID)
@@ -70,13 +81,15 @@ extension VirtualMachineSupervisor {
     // Again when the last one ended during the run.
     public func startNetworkHelper(worker: Int32, for id: VirtualMachineID) async throws -> LaunchedNetworkHelper {
         guard let record = records[id], record.isWorker(worker), !record.status.state.isFinal,
-            case .vpnCompatible(let guest)? = record.spec.network
+            case .vpnCompatible(let guest, let proxy)? = record.spec.network
         else { throw ServiceError.unknownMachine(id) }
         guard let networkHelpers else {
             throw ServiceError.invalidInput("This osmatesd starts no VPN Compatible network.")
         }
-        let launched = try await Task.detached(priority: .userInitiated) { try networkHelpers.launch(guest: guest) }
-            .value
+        let access = try await library.access(to: proxy, of: id, name: record.status.name)
+        let launched = try await Task.detached(priority: .userInitiated) {
+            try networkHelpers.launch(guest: guest, proxy: access)
+        }.value
         Task { [launcher, process = launched.process] in
             await launcher.exited(worker)
             networkHelpers.end(process)
@@ -143,7 +156,7 @@ extension VirtualMachineSupervisor {
         var after = configuration
         change.apply(to: &after)
         do {
-            let routes = try await broker.serve(after)
+            let routes = try await serve(after, with: broker)
             try await answered(by: configuration.id, call: "the credential routes", within: Self.credentialRoutesAnswer)
             {
                 try await control.setCredentialRoutes(routes)
@@ -158,7 +171,7 @@ extension VirtualMachineSupervisor {
 
     func restoreCredentials(of configuration: MachineConfiguration, control: (any MachineControl)?) async {
         guard let broker, let control else { return }
-        let routes = try? await broker.serve(configuration)
+        let routes = try? await serve(configuration, with: broker)
         try? await control.setCredentialRoutes(routes)
     }
 
@@ -175,7 +188,7 @@ extension VirtualMachineSupervisor {
     // A policy change drops a host it no longer allows from the routes at once.
     func replanCredentials(of configuration: MachineConfiguration) async {
         guard let broker, let control = liveControl(of: configuration.id) else { return }
-        let routes = try? await broker.serve(configuration)
+        let routes = try? await serve(configuration, with: broker)
         try? await control.setCredentialRoutes(routes)
     }
 

@@ -266,6 +266,12 @@ extension VirtualMachineToolbox {
                     "\(host: network.name) sends through \(host: interface), whatever route the Mac takes to the "
                         + "internet.")
             }
+            if let proxy = machine.network?.proxy {
+                let signsIn = proxy.username == nil ? "" : ", which it signs in to"
+                lines.append(
+                    "Its connections go out through the \(host: proxy.kind.title) proxy at \(host: proxy.endpoint)"
+                        + "\(host: signsIn); only the person changes it.")
+            }
             if let since = machine.templateSince {
                 lines.append(
                     HostText(
@@ -391,7 +397,9 @@ extension VirtualMachineToolbox {
             lines.append(rosetta)
         }
         if let egress = info.egress {
-            lines += describe(egress, machine: info.status.name, restart: namesMacDevices ? .commandLine : .agent)
+            lines += describe(
+                egress, machine: info.status.name, isProxied: info.configuration?.network?.proxy != nil,
+                restart: namesMacDevices ? .commandLine : .agent)
         }
         for credential in info.credentials ?? [] {
             if let grant = credential.grants.first {
@@ -1396,7 +1404,10 @@ extension VirtualMachineToolbox {
             content: [
                 .text(
                     GuestData.text(
-                        Self.describe(status, machine: info.status.name, restart: .agent).joined(separator: " ")))
+                        Self.describe(
+                            status, machine: info.status.name, isProxied: info.configuration?.network?.proxy != nil,
+                            restart: .agent
+                        ).joined(separator: " ")))
             ],
             structuredContent: ["egress": try GuestData.json(status, marking: GuestFields.egress)])
     }
@@ -1424,8 +1435,11 @@ extension VirtualMachineToolbox {
             content: [
                 .text(
                     GuestData.text(
-                        ([lead] + Self.describe(status, machine: info.status.name, restart: .agent)).joined(
-                            separator: " ")))
+                        ([lead]
+                            + Self.describe(
+                                status, machine: info.status.name, isProxied: info.configuration?.network?.proxy != nil,
+                                restart: .agent)).joined(
+                                separator: " ")))
             ],
             structuredContent: ["egress": try GuestData.json(status, marking: GuestFields.egress)])
     }
@@ -1437,7 +1451,9 @@ extension VirtualMachineToolbox {
     }
 
     // `vm info`'s, vm_info's, `vm egress`'s and vm_egress's lines of a machine's network access.
-    public static func describe(_ status: EgressStatus, machine: String, restart: RestartWords) -> [HostText] {
+    public static func describe(
+        _ status: EgressStatus, machine: String, isProxied: Bool = false, restart: RestartWords
+    ) -> [HostText] {
         let policy = status.policy
         var lines: [HostText] = ["Network access: \(host: policy.mode.title + Self.path(status))."]
         if policy.mode == .allowlist {
@@ -1472,6 +1488,8 @@ extension VirtualMachineToolbox {
                 status.sharedNetwork.map { ", and it reaches the other machines on \(host: $0) directly" } ?? ""
             lines.append("Outside the filter OSMates sees none of its traffic\(neighbors).")
         }
+        // Behind a proxy, which answers that (ADR-0301).
+        if isProxied { return lines }
         // What it reaches of the Mac now, then after a restart when that differs (ADR-0153 point 11).
         let reach = status.macReachLines
         if let now = reach.now {

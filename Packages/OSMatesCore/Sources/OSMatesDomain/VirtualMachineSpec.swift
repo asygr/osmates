@@ -258,6 +258,7 @@ public struct VirtualMachineSpec: Codable, Hashable, Sendable, Identifiable {
                 throw VirtualMachineSpecError.invalidNetwork(error)
             }
         }
+        try network?.proxy?.validate()
         do {
             try display?.validate(engine: boot.engine, system: guestSystem)
             if let displayCount {
@@ -765,14 +766,18 @@ public struct DiskSpec: Codable, Hashable, Sendable {
 public enum NetworkAttachment: Codable, Hashable, Sendable {
     case nat(macAddress: MACAddress)
     // The guest's connections are opened again by a program on the Mac, so they go where the Mac's apps' go (ADR-0300).
-    case vpnCompatible(macAddress: MACAddress)
+    case vpnCompatible(macAddress: MACAddress, proxy: NetworkProxy? = nil)
     case vmnet(network: NetworkSpec, ownership: NetworkOwnership, macAddress: MACAddress)
 
     public var macAddress: MACAddress {
         switch self {
-        case .nat(let macAddress), .vpnCompatible(let macAddress), .vmnet(_, _, let macAddress):
+        case .nat(let macAddress), .vpnCompatible(let macAddress, _), .vmnet(_, _, let macAddress):
             macAddress
         }
+    }
+
+    public var proxy: NetworkProxy? {
+        if case .vpnCompatible(_, let proxy) = self { proxy } else { nil }
     }
 }
 

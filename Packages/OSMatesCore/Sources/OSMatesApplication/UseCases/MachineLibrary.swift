@@ -490,7 +490,7 @@ public actor MachineLibrary {
             uid: hostUserID,
             authorizedKeys: machine.account.authorizedKeys,
             macAddress: macAddress,
-            nameservers: hostNetwork.nameservers(),
+            nameservers: nameservers(for: machine),
             personsUserData: userData,
             desktop: template?.desktop,
             sealsTemplate: sealing,
@@ -526,7 +526,12 @@ public actor MachineLibrary {
         }
         return NuageinitSeed(
             instanceID: machine.id.description.lowercased(), hostname: machine.hostName, user: machine.account.user,
-            authorizedKeys: keys, nameservers: hostNetwork.nameservers())
+            authorizedKeys: keys, nameservers: nameservers(for: machine))
+    }
+
+    // Behind a proxy the network's own DNS answers, and the Mac's servers are not the guest's to see (ADR-0301).
+    private func nameservers(for machine: MachineConfiguration) -> [IPv4Address] {
+        machine.network?.proxy == nil ? hostNetwork.nameservers() : []
     }
 
     // The first answer of a library machine's guest agent; true when this one was it (ADR-0090).
@@ -601,7 +606,7 @@ public actor MachineLibrary {
 
     public func delete(_ machine: MachineConfiguration) async throws {
         try await storing { try await store.delete(machine.id) }
-        try? secrets.removeSecret(for: machine.id.description)
+        removeSecrets(of: machine.id)
         _ = try? await writeSSHConfiguration()
     }
 
@@ -789,6 +794,7 @@ public actor MachineLibrary {
                 throw ServiceError.invalidInput(FailureReason(error))
             }
         }
+        let before = current
         change.apply(to: &current)
         if case .keep = change {
             _ = recordsBuild(in: &current)
@@ -802,7 +808,7 @@ public actor MachineLibrary {
         if case .securityKey(false) = change {
             try await storing { [id = current.id] in try await store.removeSecurityKey(of: id) }
         }
-        try await storing { [current] in try await store.update(current) }
+        try await update(current, from: before, by: change)
         // The copy is OSMates' own, so the disc that takes its place, or an eject, frees its room (ADR-0204).
         if let copied, current.disc != copied {
             await store.discardCopiedDisc(copied)
@@ -1036,7 +1042,8 @@ public actor MachineLibrary {
         clone.network = source.network.map { network in
             switch network {
             case .nat: .nat(macAddress: MACAddress.randomLocallyAdministered())
-            case .vpnCompatible: .vpnCompatible(macAddress: MACAddress.randomLocallyAdministered())
+            case .vpnCompatible(_, let proxy):
+                .vpnCompatible(macAddress: MACAddress.randomLocallyAdministered(), proxy: proxy)
             case .vmnet(let spec, let ownership, _):
                 .vmnet(network: spec, ownership: ownership, macAddress: MACAddress.randomLocallyAdministered())
             }
@@ -1061,6 +1068,10 @@ public actor MachineLibrary {
         }
         if let password = try password(of: source) {
             try mapStorageErrors { try secrets.store(password, for: clone.id.description) }
+        }
+        // A start without it is refused, so a clone never goes out another way.
+        if let password = (try? access(to: clone.network?.proxy, of: source.id, name: source.name))?.password {
+            try mapStorageErrors { try secrets.store(password, for: Self.proxyPasswordItem(of: clone.id)) }
         }
         await joinedLibrary(clone)
         return clone

@@ -2856,6 +2856,9 @@
                     "properties": {
                       "macAddress": {
                         "$ref": "#/$defs/MACAddress"
+                      },
+                      "proxy": {
+                        "$ref": "#/$defs/NetworkProxy"
                       }
                     },
                     "required": [
@@ -2902,6 +2905,36 @@
             "enum": [
               "daemon",
               "worker"
+            ],
+            "type": "string"
+          },
+          "NetworkProxy": {
+            "properties": {
+              "host": {
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/$defs/NetworkProxy.Kind"
+              },
+              "port": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "username": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "host",
+              "kind",
+              "port"
+            ],
+            "type": "object"
+          },
+          "NetworkProxy.Kind": {
+            "enum": [
+              "socks5",
+              "http"
             ],
             "type": "string"
           },
@@ -9006,6 +9039,9 @@
                     "properties": {
                       "macAddress": {
                         "$ref": "#/$defs/MACAddress"
+                      },
+                      "proxy": {
+                        "$ref": "#/$defs/NetworkProxy"
                       }
                     },
                     "required": [
@@ -9052,6 +9088,36 @@
             "enum": [
               "daemon",
               "worker"
+            ],
+            "type": "string"
+          },
+          "NetworkProxy": {
+            "properties": {
+              "host": {
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/$defs/NetworkProxy.Kind"
+              },
+              "port": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "username": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "host",
+              "kind",
+              "port"
+            ],
+            "type": "object"
+          },
+          "NetworkProxy.Kind": {
+            "enum": [
+              "socks5",
+              "http"
             ],
             "type": "string"
           },
@@ -11133,6 +11199,9 @@
                     "properties": {
                       "macAddress": {
                         "$ref": "#/$defs/MACAddress"
+                      },
+                      "proxy": {
+                        "$ref": "#/$defs/NetworkProxy"
                       }
                     },
                     "required": [
@@ -11179,6 +11248,36 @@
             "enum": [
               "daemon",
               "worker"
+            ],
+            "type": "string"
+          },
+          "NetworkProxy": {
+            "properties": {
+              "host": {
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/$defs/NetworkProxy.Kind"
+              },
+              "port": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "username": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "host",
+              "kind",
+              "port"
+            ],
+            "type": "object"
+          },
+          "NetworkProxy.Kind": {
+            "enum": [
+              "socks5",
+              "http"
             ],
             "type": "string"
           },
@@ -17642,6 +17741,9 @@
                     "properties": {
                       "macAddress": {
                         "$ref": "#/$defs/MACAddress"
+                      },
+                      "proxy": {
+                        "$ref": "#/$defs/NetworkProxy"
                       }
                     },
                     "required": [
@@ -17688,6 +17790,36 @@
             "enum": [
               "daemon",
               "worker"
+            ],
+            "type": "string"
+          },
+          "NetworkProxy": {
+            "properties": {
+              "host": {
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/$defs/NetworkProxy.Kind"
+              },
+              "port": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "username": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "host",
+              "kind",
+              "port"
+            ],
+            "type": "object"
+          },
+          "NetworkProxy.Kind": {
+            "enum": [
+              "socks5",
+              "http"
             ],
             "type": "string"
           },
@@ -21079,6 +21211,9 @@
                     "properties": {
                       "macAddress": {
                         "$ref": "#/$defs/MACAddress"
+                      },
+                      "proxy": {
+                        "$ref": "#/$defs/NetworkProxy"
                       }
                     },
                     "required": [
@@ -21125,6 +21260,36 @@
             "enum": [
               "daemon",
               "worker"
+            ],
+            "type": "string"
+          },
+          "NetworkProxy": {
+            "properties": {
+              "host": {
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/$defs/NetworkProxy.Kind"
+              },
+              "port": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "username": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "host",
+              "kind",
+              "port"
+            ],
+            "type": "object"
+          },
+          "NetworkProxy.Kind": {
+            "enum": [
+              "socks5",
+              "http"
             ],
             "type": "string"
           },
@@ -25432,6 +25597,12 @@
               "productKey": {
                 "type": "string"
               },
+              "proxy": {
+                "$ref": "#/$defs/NetworkProxy"
+              },
+              "proxyPassword": {
+                "type": "string"
+              },
               "secureBoot": {
                 "type": "boolean"
               },
@@ -25524,6 +25695,36 @@
                 "type": "object"
               }
             ]
+          },
+          "NetworkProxy": {
+            "properties": {
+              "host": {
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/$defs/NetworkProxy.Kind"
+              },
+              "port": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "username": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "host",
+              "kind",
+              "port"
+            ],
+            "type": "object"
+          },
+          "NetworkProxy.Kind": {
+            "enum": [
+              "socks5",
+              "http"
+            ],
+            "type": "string"
           },
           "PauseReason": {
             "oneOf": [
@@ -27778,6 +27979,9 @@
                     "properties": {
                       "macAddress": {
                         "$ref": "#/$defs/MACAddress"
+                      },
+                      "proxy": {
+                        "$ref": "#/$defs/NetworkProxy"
                       }
                     },
                     "required": [
@@ -27824,6 +28028,36 @@
             "enum": [
               "daemon",
               "worker"
+            ],
+            "type": "string"
+          },
+          "NetworkProxy": {
+            "properties": {
+              "host": {
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/$defs/NetworkProxy.Kind"
+              },
+              "port": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "username": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "host",
+              "kind",
+              "port"
+            ],
+            "type": "object"
+          },
+          "NetworkProxy.Kind": {
+            "enum": [
+              "socks5",
+              "http"
             ],
             "type": "string"
           },

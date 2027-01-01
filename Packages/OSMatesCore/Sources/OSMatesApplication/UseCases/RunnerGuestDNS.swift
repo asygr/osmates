@@ -5,12 +5,13 @@ import OSMatesDomain
 // filter, which answers it by the run's policy through the Mac's resolver, so that the Mac's VPN and its split DNS
 // apply; the Mac's search domains go to the guest's resolver at the start and after each change.
 extension VirtualMachineRunner {
-    // A network that reaches past the Mac: NAT, a VPN Compatible or a shared network. A host-only one has nothing the Mac's resolver
-    // would name.
+    // A network that reaches past the Mac: NAT, a VPN Compatible or a shared network. A host-only one has nothing the
+    // Mac's resolver would name, and behind a proxy the gateway answers alone (ADR-0301).
     static func resolvesThroughAgent(_ spec: VirtualMachineSpec) -> Bool {
         guard spec.guestSystem == .linux else { return false }
         switch spec.network {
-        case .nat?, .vpnCompatible?: return true
+        case .nat?: return true
+        case .vpnCompatible(_, let proxy)?: return proxy == nil
         case .vmnet(let network, _, _)?: return network.mode == .shared
         case nil: return false
         }

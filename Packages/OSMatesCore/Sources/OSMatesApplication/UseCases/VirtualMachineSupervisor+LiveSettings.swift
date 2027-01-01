@@ -286,6 +286,8 @@ extension VirtualMachineSupervisor {
             throw ServiceError.invalidCredential(FailureReason(error))
         } catch let refusal as FixedAddressRefusal {
             throw ServiceError.fixedAddressRefused(refusal)
+        } catch let error as NetworkProxyError {
+            throw ServiceError.settingOutOfRange(FailureReason(error))
         } catch let refusal as NetworkInterfaceRefusal {
             throw ServiceError.settingOutOfRange(FailureReason(refusal))
         } catch DiscDriveError.noSuchDrive(let drive) {

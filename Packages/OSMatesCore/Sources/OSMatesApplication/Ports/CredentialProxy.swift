@@ -41,12 +41,18 @@ public struct CredentialPlan: Hashable, Sendable {
     public var gateway: IPAddress
     public var entries: [CredentialPlanEntry]
     public var policy: EgressPolicy
+    // The machine's own, which the service's side goes through as well (ADR-0301).
+    public var access: ProxyAccess?
 
-    public init(machine: VirtualMachineID, gateway: IPAddress, entries: [CredentialPlanEntry], policy: EgressPolicy) {
+    public init(
+        machine: VirtualMachineID, gateway: IPAddress, entries: [CredentialPlanEntry], policy: EgressPolicy,
+        access: ProxyAccess? = nil
+    ) {
         self.machine = machine
         self.gateway = gateway
         self.entries = entries
         self.policy = policy
+        self.access = access
     }
 
     // Every host of every grant, active or ended, so that an ended one is told why.

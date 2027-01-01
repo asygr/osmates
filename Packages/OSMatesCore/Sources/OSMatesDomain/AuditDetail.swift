@@ -81,7 +81,7 @@ public enum AuditDetail {
         }
     }
 
-    // Never the password or the product key; a user-data by its size.
+    // Never a password or the product key; a user-data by its size.
     public static func machineRequest(_ request: MachineRequest) -> Detail {
         var detail: Detail = [
             "name": AuditValue(request.name), "template": AuditValue(request.image),
@@ -290,6 +290,7 @@ public enum AuditDetail {
         case .memorySize(let size): ["memory": AuditValue(size)]
         case .network(let choice, let address, let interface):
             network(choice, address: address, interface: interface)
+        case .proxy(let proxy, _): ["proxy": AuditValue(proxy?.description ?? "none")]
         case .processorName(let name): ["processorName": AuditValue(name)]
         case .snapshotPolicy(let edit): ["snapshotPolicy": AuditValue(edit.description)]
         case .forward(let added): ["forward": .object(forward(added))]

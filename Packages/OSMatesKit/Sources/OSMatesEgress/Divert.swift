@@ -34,6 +34,8 @@ struct DivertEntry: Hashable, Sendable {
 struct UpstreamConnector: Sendable {
     var permits: @Sendable (HostAddress) -> Bool
     var parameters: @Sendable () -> NWParameters
+    // Behind a proxy, in place of a connection of the worker's own.
+    var proxied: ProxiedNetwork?
 
     static let guarded = UpstreamConnector(
         permits: { address in
@@ -78,6 +80,7 @@ final class DivertListeners: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.osmates.egress.divert")
     private let listeners: [NWListener]
     private let streams: DivertedStreams?
+    private let connector: UpstreamConnector
     // On `queue` only, as every handler's end is.
     private var connections: [ObjectIdentifier: any DivertedConnection] = [:]
     private(set) var isStopped = false
@@ -103,6 +106,7 @@ final class DivertListeners: @unchecked Sendable {
         guard !listeners.isEmpty else { return nil }
         self.listeners = listeners.map(\.0)
         streams = nil
+        connector = .guarded
         for (listener, ipv6) in listeners {
             listener.stateUpdateHandler = { [weak self, weak listener] state in
                 guard let self, case .ready = state, let port = listener?.port?.rawValue else { return }
@@ -113,10 +117,13 @@ final class DivertListeners: @unchecked Sendable {
         }
     }
 
-    init(filter: EgressFilter, streams: DivertedStreams, generation: Int) {
+    init(filter: EgressFilter, streams: DivertedStreams, proxied: ProxiedNetwork?, generation: Int) {
         self.filter = filter
         self.generation = generation
         self.streams = streams
+        var connector = UpstreamConnector.guarded
+        connector.proxied = proxied
+        self.connector = connector
         listeners = []
         streams.start(
             { [weak filter] port, ipv6 in filter?.listenerReady(port: port, ipv6: ipv6, generation: generation) },
@@ -162,12 +169,12 @@ final class DivertListeners: @unchecked Sendable {
         case .http:
             handler = HTTPRelay(
                 connection: connection, entry: entry, guest: guest, guestPort: port, filter: filter,
-                connector: .guarded
+                connector: connector
             ) { [weak self] id in self?.forget(id) }
         case .credential:
             handler = CredentialRelay(
                 connection: connection, entry: entry, guest: guest, guestPort: port, filter: filter,
-                connector: .guarded
+                connector: connector
             ) { [weak self] id in self?.forget(id) }
         case .revocation:
             handler = RevocationResponder(connection: connection, filter: filter) { [weak self] id in self?.forget(id) }
@@ -273,7 +280,7 @@ final class DNSStream: DivertedConnection, @unchecked Sendable {
 // untouched. A refusal resets both ways.
 final class HTTPRelay: DivertedConnection, @unchecked Sendable {
     private let guestConnection: any GuestConnection
-    private var upstream: NWConnection?
+    private var upstream: (any GuestConnection)?
     private let entry: DivertEntry
     private let guest: HostAddress
     private let guestPort: UInt16
@@ -356,13 +363,11 @@ final class HTTPRelay: DivertedConnection, @unchecked Sendable {
             case .bytes(let bytes):
                 guard let upstream else { continue }
                 unsent += 1
-                upstream.send(
-                    content: Data(bytes),
-                    completion: .contentProcessed { [weak self] _ in
-                        guard let self, !self.isEnded else { return }
-                        self.unsent -= 1
-                        self.proceed()
-                    })
+                upstream.send(Data(bytes)) { [weak self] _ in
+                    guard let self, !self.isEnded else { return }
+                    self.unsent -= 1
+                    self.proceed()
+                }
             }
         }
         guard !checking, waiting.isEmpty, unsent == 0, !readingGuest else { return }
@@ -382,6 +387,13 @@ final class HTTPRelay: DivertedConnection, @unchecked Sendable {
 
     private func openUpstream() {
         guard upstream == nil, let queue else { return }
+        if let proxied = connector.proxied {
+            guard let stream = proxied.connect(entry.remote.domain, entry.remotePort) else { return end(reset: true) }
+            let connection = HandedConnection(stream) {}
+            upstream = connection
+            connection.begin(on: queue) {}
+            return readUpstream(connection)
+        }
         let host = NWEndpoint.Host(entry.remote.description)
         guard let port = NWEndpoint.Port(rawValue: entry.remotePort) else { return end(reset: true) }
         let connection = NWConnection(host: host, port: port, using: connector.parameters())
@@ -401,8 +413,8 @@ final class HTTPRelay: DivertedConnection, @unchecked Sendable {
     }
 
     // The server is read again once the guest's connection took what it sent.
-    private func readUpstream(_ connection: NWConnection) {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, isComplete, error in
+    private func readUpstream(_ connection: any GuestConnection) {
+        connection.receive(upTo: 65536) { [weak self] data, isComplete, error in
             guard let self, !self.isEnded else { return }
             guard error == nil else { return self.end(reset: true) }
             guard let data, !data.isEmpty else {

@@ -97,6 +97,9 @@ public struct MachineRequest: Codable, Hashable, Sendable {
     // person's alone (ADR-0287). Nil is none, private NAT and off.
     public var forwards: [PortForward]?
     public var network: NetworkChoice?
+    // Its proxy on the VPN Compatible network, and the password, which only the Keychain keeps (ADR-0301).
+    public var proxy: NetworkProxy?
+    public var proxyPassword: String?
     public var nestedVirtualization: Bool?
     // The release of macOS to install in place of the newest; nil is Apple's newest (ADR-0292).
     public var macOSVersion: MacOSVersion?
@@ -138,6 +141,8 @@ public struct MachineRequest: Codable, Hashable, Sendable {
         shares: [SharedFolder]? = nil,
         forwards: [PortForward]? = nil,
         network: NetworkChoice? = nil,
+        proxy: NetworkProxy? = nil,
+        proxyPassword: String? = nil,
         nestedVirtualization: Bool? = nil,
         macOSVersion: MacOSVersion? = nil,
         start: CreationStart? = nil,
@@ -175,6 +180,8 @@ public struct MachineRequest: Codable, Hashable, Sendable {
         self.shares = shares
         self.forwards = forwards
         self.network = network
+        self.proxy = proxy
+        self.proxyPassword = proxyPassword
         self.nestedVirtualization = nestedVirtualization
         self.macOSVersion = macOSVersion
         self.start = start
@@ -184,7 +191,10 @@ public struct MachineRequest: Codable, Hashable, Sendable {
     // The settings a later change could make too, as those changes, which the new machine takes (ADR-0287).
     public var settings: [MachineSettingChange] {
         (shares ?? []).map { .share($0) } + (forwards ?? []).map { .forward($0) }
-            + [network.map { .network($0) }, nestedVirtualization.map { .nestedVirtualization($0) }].compactMap(\.self)
+            + [
+                network.map { .network($0) }, proxy.map { .proxy($0, password: proxyPassword) },
+                nestedVirtualization.map { .nestedVirtualization($0) },
+            ].compactMap(\.self)
     }
 
     // Nil for Apple's newest, and for a version the list lacks, which `problems` refuses.

@@ -91,10 +91,11 @@ extension MachineLibrary {
             }
         }
         do {
-            try? secrets.removeSecret(for: id.description)
+            removeSecrets(of: id)
             if let password = request.password, !password.isEmpty {
                 try secrets.store(password, for: id.description)
             }
+            try keepProxyPassword(of: request, for: id)
         } catch {
             await store.discardStaged(id)
             throw ServiceError.storageFailed(FailureReason(error))

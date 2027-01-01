@@ -3,9 +3,23 @@ import OSMatesDomain
 
 // Starts the program that carries a VPN Compatible machine's network, for its worker (ADR-0300).
 public protocol NetworkHelperLauncher: Sendable {
-    func launch(guest: MACAddress) throws -> LaunchedNetworkHelper
+    // With a proxy, every connection of the guest's goes through it or nowhere (ADR-0301).
+    func launch(guest: MACAddress, proxy: ProxyAccess?) throws -> LaunchedNetworkHelper
     // Ends the program if it still runs.
     func end(_ helper: HelperProcess)
+}
+
+// A machine's proxy with the password the Keychain keeps, for osmatesd and the program alone.
+public struct ProxyAccess: Hashable, Sendable, CustomStringConvertible {
+    public var proxy: NetworkProxy
+    public var password: String?
+
+    public init(proxy: NetworkProxy, password: String? = nil) {
+        self.proxy = proxy
+        self.password = password
+    }
+
+    public var description: String { proxy.description }
 }
 
 public struct LaunchedNetworkHelper: Sendable {

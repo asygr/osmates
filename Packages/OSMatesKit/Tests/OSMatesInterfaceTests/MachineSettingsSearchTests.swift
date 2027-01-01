@@ -64,6 +64,15 @@ struct MachineSettingsSearchTests {
         #expect(found("anthropic", in: limited) == [.modelAPIs])
     }
 
+    @Test func aProxyIsFoundOnTheVPNCompatibleNetwork() async throws {
+        let shared = try await search(try await fixtures.debian())
+        #expect(found("proxy", in: shared).isEmpty)
+        let machine = try await fixtures.debian("vpn") { machine in
+            machine.network = .vpnCompatible(macAddress: .randomLocallyAdministered())
+        }
+        #expect(found("proxy", in: try await search(machine)) == [.proxy])
+    }
+
     @Test func nothingIsFoundForAnUnknownWord() async throws {
         let search = try await search(try await fixtures.debian())
         #expect(search.results(for: "zzz").isEmpty)

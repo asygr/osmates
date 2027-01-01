@@ -118,7 +118,7 @@ extension VirtualMachineSupervisor {
         let names = MachineNames(name: configuration.name, hostName: configuration.hostName)
         try await library.reserve(names)
         do {
-            try? library.secrets.removeSecret(for: id.description)
+            await library.removeSecrets(of: id)
             try await create()
         } catch {
             await library.releaseNames(names)

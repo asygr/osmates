@@ -81,6 +81,25 @@ struct NetworkArgument: ExpressibleByArgument {
     }
 }
 
+// A proxy as --proxy takes it; its password comes from standard input alone (ADR-0301).
+struct ProxyArgument {
+    var proxy: NetworkProxy?
+
+    init(_ text: String) throws {
+        if text == "none" { return }
+        do {
+            proxy = try NetworkProxy(parsing: text)
+        } catch {
+            throw ValidationError(error.description)
+        }
+    }
+
+    static func check(_ argument: ProxyArgument?, takesPassword: Bool) throws {
+        guard takesPassword, argument?.proxy?.username == nil else { return }
+        throw ValidationError("--proxy-password-stdin goes with --proxy that names a user, as socks5://user@host:port.")
+    }
+}
+
 // A fixed address as --address takes it, in dotted-quad form.
 struct AddressArgument: ExpressibleByArgument {
     var address: IPv4Address
@@ -143,7 +162,7 @@ extension VirtualMachineCommand {
             abstract: "Change a machine's settings, at once when it runs.",
             discussion: """
                 Most settings change at once, also while the machine runs. --cpus, --memory, --processor-name, \
-                --network, --rosetta, --3d, --secure-boot, --security-key, --hdr and --nested-virtualization change \
+                --network, --proxy, --rosetta, --3d, --secure-boot, --security-key, --hdr and --nested-virtualization change \
                 only while it's shut down, and so does --displays, except on a Linux machine, which plugs its \
                 displays in at once.
 
@@ -160,6 +179,7 @@ extension VirtualMachineCommand {
                 Examples:
                 $ osmates vm set dev --cpus 8 --memory 16G
                 $ osmates vm set dev --share code=$HOME/src --forward 8080:80
+                $ osmates vm set dev --network vpn-compatible --proxy socks5://proxy.example.com:1080
                 $ osmates vm set dev --clipboard off
                 """)
 
@@ -317,6 +337,26 @@ extension VirtualMachineCommand {
                     """,
                 valueName: "interface"))
         var interface: String?
+
+        @Option(
+            help: ArgumentHelp(
+                "The proxy a machine on vpn-compatible goes out through, or none.",
+                discussion: """
+                    socks5://host:port or http://host:port, with user@ before the host when the proxy asks who you \
+                    are. Every connection of the machine goes through it, and it looks up the names; while it's \
+                    unreachable the machine has no network. Ping doesn't work, and UDP only through a SOCKS5 proxy \
+                    that takes it. Programs in the machine don't see it.
+                    """,
+                valueName: "proxy"),
+            transform: ProxyArgument.init)
+        var proxy: ProxyArgument?
+
+        @Flag(
+            name: .customLong("proxy-password-stdin"),
+            help: ArgumentHelp(
+                "Read the proxy's password from standard input.",
+                discussion: "Without it, the machine keeps the password it has for the same user."))
+        var proxyPasswordStdin = false
 
         @Option(
             help: ArgumentHelp(
@@ -554,7 +594,7 @@ extension VirtualMachineCommand {
                     || shortcuts != nil || rightCommand != nil || !sharing.share.isEmpty
                     || !unshare.isEmpty
                     || cpus != nil
-                    || memory != nil || network != nil || processorName != nil || !forward.isEmpty
+                    || memory != nil || network != nil || proxy != nil || processorName != nil || !forward.isEmpty
                     || !unforward.isEmpty || disk != nil || record != nil || mute != nil || microphone != nil
                     || camera != nil || cameraDevice != nil
                     || keepAwake != nil || startAtLogin != nil || watchdog != nil || rosetta != nil
@@ -568,10 +608,14 @@ extension VirtualMachineCommand {
             if interface != nil, network?.choice.network?.mode != .shared {
                 throw ValidationError("--interface goes with --network shared:<name>.")
             }
+            try ProxyArgument.check(proxy, takesPassword: proxyPasswordStdin)
         }
 
         func run() async throws {
             let tags = MachineTagEdit(adding: tag, removing: untag)
+            let proxyPassword =
+                proxyPasswordStdin
+                ? String(decoding: try SecretInput.read(prompt: "The proxy's password: "), as: UTF8.self) : nil
             let changes =
                 (tags == MachineTagEdit() ? [] : [MachineSettingChange.tags(tags)])
                 + unshare.map { MachineSettingChange.unshare(name: $0) }
@@ -589,6 +633,7 @@ extension VirtualMachineCommand {
                         MachineSettingChange.network(
                             $0.choice, address: address?.address, interface: interface.map(NetworkInterfaceChoice.init))
                     },
+                    proxy.map { MachineSettingChange.proxy($0.proxy, password: proxyPassword) },
                     processorName.map { MachineSettingChange.processorName($0) },
                     record.map { MachineSettingChange.recording($0.setting) },
                     mute.map { MachineSettingChange.mute($0) },
@@ -689,11 +734,12 @@ extension VirtualMachineCommand {
             if let forwards {
                 lines.append(VirtualMachineToolbox.describeForwards(forwards).description)
             }
-            if let machine = info.configuration, cpus != nil || memory != nil || network != nil {
+            if let machine = info.configuration, cpus != nil || memory != nil || network != nil || proxy != nil {
                 lines.append(
                     "\(machine.cpuCount) processors, \(ByteCount(machine.memorySize)) of memory, network "
                         + "\(NetworkChoice(machine.network))" + (info.fixedAddress.map { " at \($0)" } ?? "")
-                        + (info.networkInterface.map { " through \($0)" } ?? "") + ".")
+                        + (info.networkInterface.map { " through \($0)" } ?? "")
+                        + (machine.network?.proxy.map { " through \($0)" } ?? "") + ".")
             }
             if processorName != nil, let processor = info.configuration?.processor {
                 lines.append(VirtualMachineToolbox.describe(processor))

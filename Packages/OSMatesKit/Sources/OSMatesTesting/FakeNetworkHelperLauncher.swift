@@ -11,20 +11,21 @@ public final class FakeNetworkHelperLauncher: NetworkHelperLauncher {
         public var handover: FileHandle
     }
 
-    private let launches = Mutex<[(guest: MACAddress, program: Program)]>([])
+    private let launches = Mutex<[(guest: MACAddress, proxy: ProxyAccess?, program: Program)]>([])
     private let endings = Mutex<[HelperProcess]>([])
 
     public init() {}
 
     public var programs: [Program] { launches.withLock { $0.map(\.program) } }
     public var guests: [MACAddress] { launches.withLock { $0.map(\.guest) } }
+    public var proxies: [ProxyAccess?] { launches.withLock { $0.map(\.proxy) } }
     public var ended: [HelperProcess] { endings.withLock { $0 } }
 
-    public func launch(guest: MACAddress) throws -> LaunchedNetworkHelper {
+    public func launch(guest: MACAddress, proxy: ProxyAccess?) throws -> LaunchedNetworkHelper {
         let frames = try Self.pair(SOCK_DGRAM)
         let handover = try Self.pair(SOCK_STREAM)
         let count = launches.withLock { launches in
-            launches.append((guest, Program(frames: frames.1, handover: handover.1)))
+            launches.append((guest, proxy, Program(frames: frames.1, handover: handover.1)))
             return launches.count
         }
         return LaunchedNetworkHelper(

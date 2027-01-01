@@ -12,8 +12,8 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
     case displaySize, retina, displayCount, highDynamicRange, acceleratedGraphics, appLaunchers
     case mute, microphone
     case keepMacAwake, startAtLogin, suspendWhenIdle, timeLimit, watchdog
-    case connection, networkAccess, packageRegistries, gitHub, modelAPIs, allowedDestinations, identity, portForwards
-    case listeningPorts
+    case connection, proxy, networkAccess, packageRegistries, gitHub, modelAPIs, allowedDestinations, identity
+    case portForwards, listeningPorts
     case clipboard, dragAndDrop, macPrinter, sharedFolders
     case camera, macCamera, location, securityKey
     case usbDevices
@@ -39,8 +39,8 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
         case .displaySize, .retina, .displayCount, .highDynamicRange, .acceleratedGraphics, .appLaunchers: .display
         case .mute, .microphone: .sound
         case .keepMacAwake, .startAtLogin, .suspendWhenIdle, .timeLimit, .watchdog: .power
-        case .connection, .networkAccess, .packageRegistries, .gitHub, .modelAPIs, .allowedDestinations, .identity,
-            .portForwards, .listeningPorts:
+        case .connection, .proxy, .networkAccess, .packageRegistries, .gitHub, .modelAPIs, .allowedDestinations,
+            .identity, .portForwards, .listeningPorts:
             .network
         case .clipboard, .dragAndDrop, .macPrinter, .sharedFolders: .sharing
         case .camera, .macCamera, .location, .securityKey: .devices
@@ -89,6 +89,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
         case .timeLimit: LocalizedStringResource("Time Limit", bundle: Self.bundle)
         case .watchdog: LocalizedStringResource("Restart When Not Responding", bundle: Self.bundle)
         case .connection: LocalizedStringResource("Connection", bundle: Self.bundle)
+        case .proxy: LocalizedStringResource("Proxy", bundle: Self.bundle)
         case .networkAccess: LocalizedStringResource("Network Access", bundle: Self.bundle)
         case .packageRegistries: LocalizedStringResource("Package Registries", bundle: Self.bundle)
         case .gitHub: LocalizedStringResource("GitHub", bundle: Self.bundle)
@@ -297,6 +298,11 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
                 LocalizedStringResource("network name", bundle: Self.bundle),
                 LocalizedStringResource("New Network", bundle: Self.bundle),
             ]
+        case .proxy:
+            [
+                LocalizedStringResource("SOCKS5", bundle: Self.bundle),
+                LocalizedStringResource("HTTP CONNECT", bundle: Self.bundle),
+            ]
         case .networkAccess:
             [
                 LocalizedStringResource("egress", bundle: Self.bundle),
@@ -462,6 +468,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
             true
         case .hostName, .sharedFolders, .usbDevices: !model.isMobile
         case .timeLimit: model.timeLimit != nil
+        case .proxy: model.networkKind == .vpnCompatible
         case .portForwards, .listeningPorts: model.offersForwards
         case .processorName: model.processorName != nil
         case .firmware: model.firmware.isOffered

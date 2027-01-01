@@ -14,6 +14,8 @@ public enum GuestNetworkFailure: Codable, Hashable, Sendable, Worded {
     case filterNameServerSilent
     case allowedConnectionsSilent(Duration)
     case sharedNetworkNotMade(String)
+    // By `host:port` (ADR-0301).
+    case proxy(ProxyProblem, kind: NetworkProxy.Kind, at: String)
 
     public func description(in words: Wording) -> String {
         switch self {
@@ -45,6 +47,12 @@ public enum GuestNetworkFailure: Codable, Hashable, Sendable, Worded {
         case .filterNameServerSilent: words("the network's DNS proxy did not answer the machine's filter")
         case .allowedConnectionsSilent(let limit):
             words("allowed connections off the network got no answer for \(words.duration(limit))")
+        case .proxy(.unreachable, _, let endpoint):
+            words("the proxy at \(endpoint) can't be reached")
+        case .proxy(.notOfKind, let kind, let endpoint):
+            words("\(endpoint) doesn't answer as the kind of proxy chosen, \(kind.title)")
+        case .proxy(.refusesSignIn, _, let endpoint):
+            words("the proxy at \(endpoint) refused the sign-in")
         case .sharedNetworkNotMade(let network): words("osmatesd could not make \(network) again.")
         }
     }

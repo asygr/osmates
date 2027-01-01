@@ -860,6 +860,45 @@
                 "valueName": "network"
               },
               {
+                "abstract": "The proxy a machine on vpn-compatible goes out through.",
+                "discussion": "socks5://host:port or http://host:port, with user@ before the host when the proxy asks who you are. Every connection of the machine goes through it, and it looks up the names; while it's unreachable the machine has no network. Ping doesn't work, and UDP only through a SOCKS5 proxy that takes it. The creation itself goes out through it too.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "proxy"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "proxy"
+                },
+                "shouldDisplay": true,
+                "valueName": "proxy"
+              },
+              {
+                "abstract": "Read the proxy's password from standard input, on the line after those of --password-stdin and --product-key-stdin.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "proxy-password-stdin"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "proxy-password-stdin"
+                },
+                "shouldDisplay": true,
+                "valueName": "proxy-password-stdin"
+              },
+              {
                 "abstract": "Let a Linux machine run its own hypervisor, such as KVM. Default: off.",
                 "discussion": "It needs a Mac with an M3 chip or later. A Windows machine takes it, but WSL2 and Hyper-V don't start with it yet.",
                 "isOptional": true,
@@ -2622,6 +2661,46 @@
                 "valueName": "interface"
               },
               {
+                "abstract": "The proxy a machine on vpn-compatible goes out through, or none.",
+                "discussion": "socks5://host:port or http://host:port, with user@ before the host when the proxy asks who you are. Every connection of the machine goes through it, and it looks up the names; while it's unreachable the machine has no network. Ping doesn't work, and UDP only through a SOCKS5 proxy that takes it. Programs in the machine don't see it.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "proxy"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "proxy"
+                },
+                "shouldDisplay": true,
+                "valueName": "proxy"
+              },
+              {
+                "abstract": "Read the proxy's password from standard input.",
+                "discussion": "Without it, the machine keeps the password it has for the same user.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "proxy-password-stdin"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "proxy-password-stdin"
+                },
+                "shouldDisplay": true,
+                "valueName": "proxy-password-stdin"
+              },
+              {
                 "abstract": "The processor name a guest on the OSMates engine sees.",
                 "discussion": "It changes only while the machine is shut down. Windows shows it as the processor's name. The maker, speed and ID stay as they were when the machine was made.",
                 "isOptional": true,
@@ -3287,7 +3366,7 @@
               }
             ],
             "commandName": "set",
-            "discussion": "Most settings change at once, also while the machine runs. --cpus, --memory, --processor-name, --network, --rosetta, --3d, --secure-boot, --security-key, --hdr and --nested-virtualization change only while it's shut down, and so does --displays, except on a Linux machine, which plugs its displays in at once.\n\n--disk grows the disk of a shut-down machine as a job that Control-C cancels. The other options apply once the disk has grown.\n\nA machine from a spec file changes only while it runs. Then only its clipboard, drag and drop, shortcuts, shares, forwards, --mac-printer and --keep-awake change, and on the OSMates engine its mute, microphone and camera. A clone made with --preset agent-sandbox takes no clipboard, drag and drop, share or Mac printer.\n\nEach setting in the app: https://osmates.com/docs/settings\n\nExamples:\n$ osmates vm set dev --cpus 8 --memory 16G\n$ osmates vm set dev --share code=$HOME/src --forward 8080:80\n$ osmates vm set dev --clipboard off",
+            "discussion": "Most settings change at once, also while the machine runs. --cpus, --memory, --processor-name, --network, --proxy, --rosetta, --3d, --secure-boot, --security-key, --hdr and --nested-virtualization change only while it's shut down, and so does --displays, except on a Linux machine, which plugs its displays in at once.\n\n--disk grows the disk of a shut-down machine as a job that Control-C cancels. The other options apply once the disk has grown.\n\nA machine from a spec file changes only while it runs. Then only its clipboard, drag and drop, shortcuts, shares, forwards, --mac-printer and --keep-awake change, and on the OSMates engine its mute, microphone and camera. A clone made with --preset agent-sandbox takes no clipboard, drag and drop, share or Mac printer.\n\nEach setting in the app: https://osmates.com/docs/settings\n\nExamples:\n$ osmates vm set dev --cpus 8 --memory 16G\n$ osmates vm set dev --share code=$HOME/src --forward 8080:80\n$ osmates vm set dev --network vpn-compatible --proxy socks5://proxy.example.com:1080\n$ osmates vm set dev --clipboard off",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",

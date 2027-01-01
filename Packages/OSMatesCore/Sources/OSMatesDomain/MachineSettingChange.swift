@@ -45,6 +45,9 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
     // the address to the network's DHCP. The interface a shared network sends through is its record's too, and nil
     // keeps the one it has (ADR-0078, amended 2026-12-08).
     case network(NetworkChoice, address: IPv4Address? = nil, interface: NetworkInterfaceChoice? = nil)
+    // On the VPN Compatible network; nil goes out as the Mac's apps do. Only the Keychain keeps the password, and a nil
+    // one leaves the one it has for the username (ADR-0301).
+    case proxy(NetworkProxy?, password: String? = nil)
     case processorName(String)
     // Only the fields the edit gives (ADR-0079).
     case snapshotPolicy(SnapshotPolicyEdit)
@@ -103,7 +106,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
             .rightCommand, .forward, .unforward, .mute, .microphone, .camera, .cameraDevice, .location,
             .keepsMacAwake, .egress, .disc:
             .live
-        case .cpuCount, .memorySize, .network, .processorName, .rosetta, .acceleratedGraphics, .displayCount,
+        case .cpuCount, .memorySize, .network, .proxy, .processorName, .rosetta, .acceleratedGraphics, .displayCount,
             .highDynamicRange, .secureBoot, .securityKey, .nestedVirtualization:
             .whileStopped
         case .tags, .snapshotPolicy, .recording, .startsAtLogin, .watchdog, .suspendsAfterIdle, .endTimeLimit,
@@ -168,6 +171,10 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
                 guard let network = choice.network else { throw NetworkInterfaceRefusal.needsSharedNetwork }
                 _ = try NetworkRecords().sending(network, through: interface.name)
             }
+        case .proxy(let proxy, let password):
+            guard case .vpnCompatible? = spec.network else { throw NetworkProxyError.needsVPNCompatible }
+            try proxy?.validate()
+            if password != nil { try NetworkProxy.check(password: password, for: proxy) }
         case .processorName(let name):
             guard case .firmware(let boot) = spec.boot else { throw ProcessorModelError.notOnThisEngine }
             guard spec.guestSystem?.showsProcessorName != false else { throw ProcessorModelError.notInAndroid }
@@ -268,6 +275,10 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .cpuCount(let count): configuration.cpuCount = count
         case .memorySize(let size): configuration.memorySize = size
         case .network(let choice, _, _): configuration.network = choice.attachment(keeping: configuration.network)
+        case .proxy(let proxy, _):
+            if case .vpnCompatible(let address, _)? = configuration.network {
+                configuration.network = .vpnCompatible(macAddress: address, proxy: proxy)
+            }
         case .processorName(let name): configuration.processor?.name = name
         case .snapshotPolicy(let edit): configuration.snapshotPolicy = edit.applied(to: configuration.snapshotPolicy)
         case .forward, .unforward: configuration.forwards = Self.recorded(applied(to: configuration.forwards ?? []))
@@ -355,7 +366,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
             }
         // A running machine with display ports takes it at once (ADR-0226).
         case .displayCount(let count): spec.displayCount = count == 1 ? nil : count
-        case .rename, .tags, .cpuCount, .memorySize, .network, .processorName, .snapshotPolicy, .recording,
+        case .rename, .tags, .cpuCount, .memorySize, .network, .proxy, .processorName, .snapshotPolicy, .recording,
             .startsAtLogin, .watchdog, .suspendsAfterIdle, .endTimeLimit, .rosetta, .acceleratedGraphics,
             .highDynamicRange, .secureBoot, .securityKey, .nestedVirtualization, .grantCredential, .revokeCredential,
             .endCredential, .keep, .androidDisplay:
@@ -482,6 +493,7 @@ extension MachineSettingChange: CustomStringConvertible {
         case .memorySize(let size): "\(ResourceLimitsError.size(size)) of memory"
         case .network(let choice, let address, let interface):
             "network \(choice)" + (address.map { " at \($0)" } ?? "") + (interface.map { " through \($0)" } ?? "")
+        case .proxy(let proxy, _): proxy.map { "proxy \($0)" } ?? "no proxy"
         case .processorName(let name): "processor name \(name)"
         case .snapshotPolicy(let edit): "snapshot policy \(edit)"
         case .forward(let forward):
@@ -573,11 +585,12 @@ public enum NetworkChoice: Codable, Hashable, Sendable, CustomStringConvertible 
         try network?.validate()
     }
 
-    // The machine keeps its MAC address, so its guest keeps its interface.
+    // The machine keeps its MAC address, so its guest keeps its interface, and on VPN Compatible its proxy.
     public func attachment(keeping current: NetworkAttachment?) -> NetworkAttachment {
         let address = current?.macAddress ?? .randomLocallyAdministered()
         if let network { return .vmnet(network: network, ownership: .daemon, macAddress: address) }
-        return self == .vpnCompatible ? .vpnCompatible(macAddress: address) : .nat(macAddress: address)
+        return self == .vpnCompatible
+            ? .vpnCompatible(macAddress: address, proxy: current?.proxy) : .nat(macAddress: address)
     }
 
     public var description: String {

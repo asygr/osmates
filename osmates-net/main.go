@@ -2,7 +2,8 @@
 // opens them again with the Mac's sockets, so they take the route every Mac app's take.
 //
 // Standard input is the datagram socket the guest's Ethernet frames cross. Descriptor 3 is a stream to the worker, for
-// the connections its filter diverted, which the worker confirms with a byte each. The program ends when either one does.
+// the connections its filter diverted, and, with a proxy, the ones the worker opens for them. The program ends when
+// either one does. With -proxy, descriptor 4 has the proxy's settings, and nothing leaves but through it.
 package main
 
 import (
@@ -27,10 +28,23 @@ func main() {
 	flag.StringVar(&addresses.gateway6, "gateway6", "", "the gateway's IPv6 address")
 	flag.StringVar(&addresses.gatewayMAC, "gateway-mac", "", "the gateway's MAC address")
 	flag.StringVar(&addresses.guestMAC, "guest-mac", "", "the guest's MAC address")
+	proxied := flag.Bool("proxy", false, "read a proxy's settings from descriptor 4")
 	flag.Parse()
 	// The library logs what a guest sends it.
 	logrus.SetOutput(io.Discard)
-	if err := run(addresses.configuration(), os.Stdin, os.NewFile(3, "worker")); err != nil {
+	var settings *proxySettings
+	if *proxied {
+		source := os.NewFile(4, "proxy")
+		read, err := readProxySettings(source)
+		_ = source.Close()
+		exit(err)
+		settings = read
+	}
+	exit(run(addresses.configuration(), settings, os.Stdin, os.NewFile(3, "worker")))
+}
+
+func exit(err error) {
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -56,7 +70,7 @@ func (a addresses) configuration() *types.Configuration {
 	}
 }
 
-func run(configuration *types.Configuration, frames, worker *os.File) error {
+func run(configuration *types.Configuration, settings *proxySettings, frames, worker *os.File) error {
 	guest, err := net.FileConn(frames)
 	if err != nil {
 		return fmt.Errorf("the frame socket: %w", err)
@@ -69,12 +83,22 @@ func run(configuration *types.Configuration, frames, worker *os.File) error {
 	if !ok {
 		return fmt.Errorf("the worker's socket is %T", control)
 	}
-	network, err := virtualnetwork.New(configuration)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	handover := &handover{worker: stream}
+	var options []virtualnetwork.Option
+	var proxy *proxy
+	if settings != nil {
+		names := newNames(nameLimit)
+		proxy = newProxy(*settings, names, handover.tell)
+		handover.open = proxy.openForWorker(ctx, configuration)
+		options = []virtualnetwork.Option{virtualnetwork.WithOutbound(proxy), virtualnetwork.WithDNSHandler(names)}
+	}
+	network, err := virtualnetwork.New(configuration, options...)
 	if err != nil {
 		return err
 	}
 	ended := make(chan error, 2)
-	handover := &handover{worker: stream}
 	for _, gateway := range []string{configuration.GatewayIP, configuration.GatewayIPv6} {
 		listener, err := network.Listen("tcp", net.JoinHostPort(gateway, "0"))
 		if err != nil {
@@ -85,9 +109,12 @@ func run(configuration *types.Configuration, frames, worker *os.File) error {
 		}
 		go handover.serve(listener)
 	}
-	go func() { ended <- network.AcceptVfkit(context.Background(), namedConn{guest}) }()
+	if proxy != nil {
+		go proxy.watch(ctx)
+	}
+	go func() { ended <- network.AcceptVfkit(ctx, namedConn{guest}) }()
 	go func() {
-		handover.confirm()
+		handover.follow()
 		ended <- nil
 	}()
 	return <-ended

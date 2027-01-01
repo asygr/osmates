@@ -10,6 +10,7 @@ struct NetworkPane: View {
     @State private var newNetwork: NetworkSpec.Mode?
     @State private var addsDestination = false
     @State private var forward: ForwardSubject?
+    @State private var changesProxy = false
 
     var body: some View {
         Form {
@@ -64,6 +65,9 @@ struct NetworkPane: View {
             if let newNetwork {
                 NewNetworkSheet(model: model, mode: newNetwork)
             }
+        }
+        .sheet(isPresented: $changesProxy) {
+            ProxySheet(model: model)
         }
         .sheet(isPresented: $addsDestination) {
             AddDestinationSheet(model: model)
@@ -127,6 +131,30 @@ struct NetworkPane: View {
             .settingsItem(member: .connection)
         }
         SettingProblem(model.error(of: .network))
+        if model.networkKind == .vpnCompatible {
+            LabeledContent {
+                HStack {
+                    if let proxy = model.proxy {
+                        Text(verbatim: "\(proxy.kind.title), \(proxy.endpoint)")
+                            .foregroundStyle(.primary)
+                            .textSelection(.enabled)
+                    } else {
+                        Text("None", bundle: .module)
+                            .foregroundStyle(.primary)
+                    }
+                    Button {
+                        changesProxy = true
+                    } label: {
+                        Text("Change…", bundle: .module)
+                    }
+                    .accessibilityLabel(Text("Change Proxy", bundle: .module))
+                    .accessibilityIdentifier("settings.proxy.change")
+                }
+            } label: {
+                Text(MachineSettingsItem.proxy.title)
+            }
+            .settingsItem(.proxy)
+        }
     }
 
     @ViewBuilder private var reach: some View {

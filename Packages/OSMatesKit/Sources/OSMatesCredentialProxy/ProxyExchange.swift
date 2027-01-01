@@ -9,18 +9,21 @@ import Synchronization
 public struct ProxyPlan: Sendable {
     public var entries: [CredentialPlanEntry]
     public var policy: EgressPolicy
+    public var access: ProxyAccess?
 
-    public init(entries: [CredentialPlanEntry], policy: EgressPolicy) {
+    public init(entries: [CredentialPlanEntry], policy: EgressPolicy, access: ProxyAccess? = nil) {
         self.entries = entries
         self.policy = policy
+        self.access = access
     }
 
     public var hosts: Set<CredentialHost> { Set(entries.flatMap(\.hosts)) }
 }
 
-// The service's side of an exchange, by the grant's host name, under the machine's address rules.
+// The service's side of an exchange, by the grant's host name, under the machine's address rules and through its proxy.
 public protocol UpstreamConnecting: Sendable {
-    func connect(to host: CredentialHost, policy: EgressPolicy) async throws -> any ByteChannel
+    func connect(to host: CredentialHost, policy: EgressPolicy, through access: ProxyAccess?) async throws
+        -> any ByteChannel
 }
 
 public struct UpstreamFailure: Error, Hashable, Sendable, CustomStringConvertible {
@@ -152,7 +155,8 @@ final class ProxyExchange: @unchecked Sendable {
             service = open
         } else {
             do {
-                let channel = try await connector.connect(to: host, policy: plan.policy)
+                let channel = try await connector.connect(
+                    to: host, policy: plan.policy, through: plan.access)
                 service = (channel, ChannelReader(channel, wait: timing.read))
                 upstream = service
             } catch {

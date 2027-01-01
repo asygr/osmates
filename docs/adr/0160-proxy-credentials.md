@@ -300,3 +300,6 @@ grants doesn't become open.
   read a credential's value too, and send it only to the GitHub API host one of its uses names, in that use's header.
 - [ADR-0293](0293-print-from-windows-to-the-macs-printers.md) on 2026-12-27: the HTTP/1.1 reader is `OSMatesHTTP`'s, which the Mac's printer reads
   its requests with too.
+- Amended by [ADR-0301](0301-proxy-per-machine.md) on 2027-01-01: on a machine with a proxy, `osmatesd` reaches the
+  service through that proxy, by name. The machine's address rules aren't checked there, as only the proxy knows the
+  address.

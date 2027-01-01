@@ -412,6 +412,17 @@
         }
       }
     },
+    "%@ doesn't answer as the kind of proxy chosen, %@" : {
+      "comment" : "What is wrong with the proxy a machine goes out through, after a colon; an address, then SOCKS5 or HTTP",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ không trả lời như loại proxy đã chọn, %2$@"
+          }
+        }
+      }
+    },
     "%@ Downloads go to %@ until it's back." : {
       "localizations" : {
         "en" : {
@@ -424,6 +435,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ Các mục tải về được lưu vào %2$@ cho đến khi thư mục này có lại."
+          }
+        }
+      }
+    },
+    "%@ is not a proxy's host name or address." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ không phải là tên máy chủ hoặc địa chỉ của proxy."
           }
         }
       }
@@ -13703,6 +13724,17 @@
         }
       }
     },
+    "Change Proxy" : {
+      "comment" : "Spoken for the Change… button beside a machine’s proxy",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thay đổi proxy"
+          }
+        }
+      }
+    },
     "CLI" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -19166,6 +19198,17 @@
         }
       }
     },
+    "Every connection of the machine goes through it, and it looks up the names. While it can’t be reached, the machine has no network. Ping doesn’t work, and UDP only through a SOCKS5 proxy that takes it." : {
+      "comment" : "Under a machine’s proxy",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mọi kết nối của máy ảo đi qua proxy này và proxy tự tra cứu tên miền. Khi không kết nối được với proxy, máy ảo không có mạng. Ping không hoạt động, còn UDP chỉ hoạt động qua proxy SOCKS5 có hỗ trợ."
+          }
+        }
+      }
+    },
     "Every Day" : {
       "localizations" : {
         "vi" : {
@@ -20221,6 +20264,37 @@
         }
       }
     },
+    "Give the password the proxy takes for %@." : {
+      "comment" : "%@ is a username",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhập mật khẩu mà proxy chấp nhận cho %@."
+          }
+        }
+      }
+    },
+    "Give the proxy as socks5://host:port or http://host:port." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhập proxy theo dạng socks5://host:port hoặc http://host:port."
+          }
+        }
+      }
+    },
+    "Give the proxy's port, a number from 1 to 65535." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhập cổng của proxy, một số từ 1 đến 65535."
+          }
+        }
+      }
+    },
     "GPS" : {
       "localizations" : {
         "vi" : {
@@ -21161,6 +21235,17 @@
         }
       }
     },
+    "HTTP CONNECT" : {
+      "comment" : "A word that finds a machine’s proxy in the settings search",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTP CONNECT"
+          }
+        }
+      }
+    },
     "Hyper-V" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -21168,6 +21253,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hyper-V"
+          }
+        }
+      }
+    },
+    "In your Keychain" : {
+      "comment" : "A password field’s placeholder: the Keychain has the password already, and an empty field keeps it",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trong Chuỗi khóa của bạn"
           }
         }
       }
@@ -24841,6 +24937,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thoát toàn màn hình trên mọi màn hình và quay về số màn hình của máy ảo."
+          }
+        }
+      }
+    },
+    "Leave the password out of the proxy's address, where other programs could read it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bỏ mật khẩu khỏi địa chỉ proxy, vì các chương trình khác có thể đọc được."
           }
         }
       }
@@ -29030,6 +29136,16 @@
         }
       }
     },
+    "Only a machine on the VPN Compatible network goes out through a proxy." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ máy ảo dùng mạng Tương thích VPN mới đi ra qua proxy được."
+          }
+        }
+      }
+    },
     "OSMates" : {
       "comment" : "The app's name: stays as it is",
       "localizations" : {
@@ -32377,6 +32493,17 @@
         }
       }
     },
+    "Port" : {
+      "comment" : "A field’s label: a proxy’s port",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cổng"
+          }
+        }
+      }
+    },
     "Port %@ of the tailnet name already serves %@" : {
       "localizations" : {
         "en" : {
@@ -32861,6 +32988,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nhà cung cấp"
+          }
+        }
+      }
+    },
+    "Proxy" : {
+      "comment" : "A setting’s label: the proxy a machine goes out through",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxy"
           }
         }
       }
@@ -35804,6 +35942,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "S3"
+          }
+        }
+      }
+    },
+    "SOCKS5" : {
+      "comment" : "A word that finds a machine’s proxy in the settings search",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SOCKS5"
           }
         }
       }
@@ -39830,6 +39979,69 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "TCP và UDP"
+          }
+        }
+      }
+    },
+    "The password of %@'s proxy is not in this Mac's keychain. Enter it again in Machine Settings > Network." : {
+      "comment" : "%@ is a machine’s name",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mật khẩu proxy của “%@” không có trong chuỗi khóa của máy Mac này. Nhập lại mật khẩu trong Cài đặt máy ảo > Mạng."
+          }
+        }
+      }
+    },
+    "the proxy at %@ can't be reached" : {
+      "comment" : "What is wrong with the proxy a machine goes out through, after a colon",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "không kết nối được với proxy tại %@"
+          }
+        }
+      }
+    },
+    "the proxy at %@ refused the sign-in" : {
+      "comment" : "What is wrong with the proxy a machine goes out through, after a colon",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "proxy tại %@ từ chối thông tin đăng nhập"
+          }
+        }
+      }
+    },
+    "The proxy's password can have at most 255 bytes and no control characters." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mật khẩu của proxy dài tối đa 255 byte và không có ký tự điều khiển."
+          }
+        }
+      }
+    },
+    "The proxy's password needs a username." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mật khẩu của proxy cần đi kèm tên người dùng."
+          }
+        }
+      }
+    },
+    "The proxy's username can have at most 255 bytes, no control characters and, for an HTTP proxy, no colon." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tên người dùng của proxy dài tối đa 255 byte, không có ký tự điều khiển và không có dấu hai chấm nếu là proxy HTTP."
           }
         }
       }
@@ -48208,6 +48420,17 @@
         }
       }
     },
+    "Type" : {
+      "comment" : "A setting’s label: the kind of proxy",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loại"
+          }
+        }
+      }
+    },
     "Type it in parts, or paste it." : {
       "localizations" : {
         "vi" : {
@@ -49415,6 +49638,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "User-data chỉ dành cho máy ảo Linux."
+          }
+        }
+      }
+    },
+    "Username" : {
+      "comment" : "A field’s label: who signs in to a proxy",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tên người dùng"
           }
         }
       }

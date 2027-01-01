@@ -26,7 +26,7 @@ extension AgentGateTests {
     // Nor its forwards, network or nested virtualization (ADR-0287).
     @Test(arguments: [
         MachineSettingChange.forward(PortForward(hostPort: 18_080, guestPort: 80)), .network(.shared(name: "lab")),
-        .nestedVirtualization(true),
+        .proxy(NetworkProxy(kind: .socks5, host: "proxy.example.com", port: 1080)), .nestedVirtualization(true),
     ])
     func refusesAnAgentsNewMachineWithAPersonsSetting(_ setting: MachineSettingChange) async throws {
         try await world.grant(.newMachines, for: .always)
@@ -35,6 +35,7 @@ extension AgentGateTests {
         switch setting {
         case .forward(let forward): request.forwards = [forward]
         case .network(let choice, _, _): request.network = choice
+        case .proxy(let proxy, _): request.proxy = proxy
         default: request.nestedVirtualization = true
         }
 

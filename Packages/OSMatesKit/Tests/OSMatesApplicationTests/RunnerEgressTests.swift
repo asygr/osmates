@@ -148,6 +148,25 @@ import Testing
         await run.value
     }
 
+    // Without the agent's probes, which would go out through the proxy (ADR-0301).
+    @Test func aProxiedRunSaysWhatIsWrongWithItsProxy() async throws {
+        var spec = Self.spec()
+        spec.network = .vpnCompatible(
+            macAddress: .randomLocallyAdministered(),
+            proxy: NetworkProxy(kind: .http, host: "proxy.example.com", port: 3128))
+        let (_, machine, run, coordinator) = try await running(spec)
+        try await eventually { networks(coordinator) == [.connected] }
+        filter.say(.refusesSignIn)
+        let refused = GuestNetwork.isolated(
+            reason: .guestNetwork(.proxy(.refusesSignIn, kind: .http, at: "proxy.example.com:3128")))
+        try await eventually { networks(coordinator).last == refused }
+        #expect(refused.description == "no internet: the proxy at proxy.example.com:3128 refused the sign-in")
+        filter.say(nil)
+        try await eventually { networks(coordinator) == [.connected, refused, .connected] }
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
     // An engine run is filtered on every policy, open too, and a restart does not change that.
     @Test func anOpenEngineRunIsNotSlowUntilRestart() async throws {
         var spec = Self.spec()

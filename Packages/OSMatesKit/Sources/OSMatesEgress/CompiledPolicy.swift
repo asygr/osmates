@@ -125,7 +125,8 @@ struct CompiledPolicy: Sendable {
         switch hosts.classify(address) {
         case .never: false
         case .host: rules.contains { $0.source.destination == .host }
-        case .elsewhere: address.domain.isGloballyReachable || keepsPrivate(address)
+        case .elsewhere:
+            address.domain.isGloballyReachable || hosts.isProxiedName(address) || keepsPrivate(address)
         }
     }
 

@@ -299,6 +299,7 @@ extension VirtualMachineRunner {
             }
         }
         guard !Task.isCancelled, let info else { return nil }
+        if let proxiedNetwork { return proxiedNetwork }
         // Its filter would answer the probes: what the filter saw stands in for them (ADR-0086 decision 14).
         if let restricted = restrictedNetwork { return restricted }
         // A host-only network does not reach the Mac's name servers; its lease shows the link (ADR-0148).

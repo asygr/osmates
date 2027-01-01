@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sirupsen/logrus"
 	"gvisor.dev/gvisor/pkg/buffer"
 	"gvisor.dev/gvisor/pkg/tcpip"
 	"gvisor.dev/gvisor/pkg/tcpip/adapters/gonet"
@@ -84,8 +85,18 @@ func (r *running) confirm(t *testing.T) {
 	}
 }
 
+func TestMain(m *testing.M) {
+	logrus.SetOutput(io.Discard)
+	os.Exit(m.Run())
+}
+
 // The program with a guest's own TCP/IP stack at the other end of its frame socket.
 func start(t *testing.T) *running {
+	t.Helper()
+	return startBehind(t, nil)
+}
+
+func startBehind(t *testing.T, settings *proxySettings) *running {
 	t.Helper()
 	frames, theirFrames := pair(t, syscall.SOCK_DGRAM)
 	workerFile, theirWorker := pair(t, syscall.SOCK_STREAM)
@@ -97,7 +108,7 @@ func start(t *testing.T) *running {
 	r := &running{worker: worker.(*net.UnixConn), frames: frames, ports: map[byte]uint16{}, ended: make(chan error, 1)}
 	configuration := testAddresses.configuration()
 	configuration.NAT = map[string]string{loopback: "127.0.0.1"}
-	go func() { r.ended <- run(configuration, theirFrames, theirWorker) }()
+	go func() { r.ended <- run(configuration, settings, theirFrames, theirWorker) }()
 	for range 2 {
 		kind, family, address, _ := r.receive(t)
 		if kind != listening {

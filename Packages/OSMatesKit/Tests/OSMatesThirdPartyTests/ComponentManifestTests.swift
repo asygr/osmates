@@ -191,7 +191,7 @@ import Testing
         let digests = try Self.text("osmates-net/go.sum")
         let components = try Self.manifests().filter { $0.binaryTargets == ["osmates-net"] }
 
-        #expect(components.count == 17)
+        #expect(components.count == 18)
         for component in components {
             guard case .fixed(let version) = component.version else {
                 Issue.record("\(component.id) has no version of its own")

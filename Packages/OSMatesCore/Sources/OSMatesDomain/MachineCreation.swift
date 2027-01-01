@@ -192,6 +192,7 @@ public struct MachineCreation: Codable, Hashable, Sendable, Identifiable {
         var request = request
         request.password = nil
         request.productKey = nil
+        request.proxyPassword = nil
         request.userData = nil
         self.request = request
         self.startedAt = Date(timeIntervalSince1970: startedAt.timeIntervalSince1970.rounded(.down))
@@ -243,6 +244,7 @@ public struct MachineCreation: Codable, Hashable, Sendable, Identifiable {
         var record = self
         record.request.password = nil
         record.request.productKey = nil
+        record.request.proxyPassword = nil
         record.request.userData = nil
         return try encoder.encode(record)
     }

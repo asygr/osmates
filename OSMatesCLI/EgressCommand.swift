@@ -56,7 +56,10 @@ extension VirtualMachineCommand {
                 try output.printJSON(status)
                 return
             }
-            for line in VirtualMachineToolbox.describe(status, machine: info.status.name, restart: .commandLine) {
+            for line in VirtualMachineToolbox.describe(
+                status, machine: info.status.name, isProxied: info.configuration?.network?.proxy != nil,
+                restart: .commandLine)
+            {
                 print(line)
             }
         }

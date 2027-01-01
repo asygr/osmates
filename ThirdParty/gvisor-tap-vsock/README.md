@@ -12,6 +12,8 @@ connections again with the Mac's sockets. `osmates-net` links it.
 - `Listen` on an IPv6 address.
 - A connection to the stack's own address with no listener there is refused, where upstream connects to that address
   from the Mac.
+- Options of `New`: an outbound dialer in place of the Mac's sockets and a DNS handler in place of the Mac's resolver,
+  which a machine with a proxy has ([ADR-0301](../../docs/adr/0301-proxy-per-machine.md)).
 
 ## Updating
 

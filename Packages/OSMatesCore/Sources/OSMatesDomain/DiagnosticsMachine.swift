@@ -106,7 +106,8 @@ public struct DiagnosticsMachine: Encodable, Hashable, Sendable {
         display = configuration?.display ?? info.status.display
         switch configuration?.network {
         case .nat: network = "nat"
-        case .vpnCompatible: network = "vpn-compatible"
+        case .vpnCompatible(_, let proxy):
+            network = "vpn-compatible" + (proxy.map { ", \($0.kind.rawValue) proxy" } ?? "")
         case .vmnet(let spec, _, _): network = "vmnet \(spec.mode.rawValue)"
         case nil: network = nil
         }

@@ -72,21 +72,27 @@ public actor CredentialBroker {
     // The machine's routes as the configuration's grants have them, on `gateway` or the one its worker reported; nil,
     // with its listener stopped, when it has no grant or no gateway yet.
     @discardableResult
-    public func serve(_ configuration: MachineConfiguration, gateway: IPAddress? = nil) async throws
-        -> CredentialRoutes?
-    {
+    public func serve(
+        _ configuration: MachineConfiguration, gateway: IPAddress? = nil, through access: ProxyAccess? = nil
+    ) async throws -> CredentialRoutes? {
         let id = configuration.id
         if let gateway { gateways[id] = gateway }
         guard let gateway = gateways[id], !configuration.grants.isEmpty else {
             await stop(serving: id)
             return nil
         }
+        // Never around the machine's proxy (ADR-0301).
+        guard access?.proxy == configuration.network?.proxy else {
+            await stop(serving: id)
+            throw ServiceError.invalidInput("The machine's credentials need the proxy the machine goes through.")
+        }
         let (entries, names) = try await plan(of: configuration)
         guard entries.contains(where: { !$0.uses.isEmpty }) else {
             await stop(serving: id)
             return nil
         }
-        let plan = CredentialPlan(machine: id, gateway: gateway, entries: entries, policy: configuration.egressPolicy)
+        let plan = CredentialPlan(
+            machine: id, gateway: gateway, entries: entries, policy: configuration.egressPolicy, access: access)
         let listener = try await proxy.serve(plan)
         let authority = try await proxy.authority()
         let routes = CredentialRoutes(
