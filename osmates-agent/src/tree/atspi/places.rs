@@ -175,6 +175,14 @@ impl Places {
         }
     }
 
+    // Whether the desktop shows a window of `pid` or, as a sandboxed app's pid is its proxy's, one titled `title`.
+    pub fn shows(&self, pid: u32, title: &str) -> bool {
+        let title = plain(title);
+        self.windows.iter().any(|window| {
+            window.shown && (window.pid == pid || !title.is_empty() && window.title == title)
+        })
+    }
+
     // The window of `pid` titled `title` whose size is `own`'s, the toolkit's window in its own positions, if it is the
     // only such window and shown; `surface` for a toolkit whose positions start at the window's whole surface. On a
     // logical desktop the sizes are equal, on one in pixels a whole number of times the toolkit's, as the scale makes

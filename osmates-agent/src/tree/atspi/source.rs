@@ -1221,9 +1221,25 @@ impl<B: Bus> AtspiSource<B> {
                 windows.push((owner, node, props, raw));
             }
         }
-        let active = windows.iter().position(|(_, _, _, raw)| {
-            raw.states.has(state::ACTIVE) && raw.states.shows() && raw.child_count > 0
-        });
+        let claims: Vec<usize> = (0..windows.len())
+            .filter(|&at| {
+                let raw = &windows[at].3;
+                raw.states.has(state::ACTIVE) && raw.states.shows() && raw.child_count > 0
+            })
+            .collect();
+        // Plasma's on-screen keyboard says its window is active and shows while a text field of another app has the
+        // focus, though KWin has no such window.
+        let (real, unseen): (Vec<usize>, Vec<usize>) = match claims.len() {
+            0 | 1 => (claims, Vec::new()),
+            _ => match self.read_places() {
+                Some(places) => claims.iter().partition(|&&at| {
+                    let props = &windows[at].2;
+                    places.shows(props.process, &props.name)
+                }),
+                None => (claims, Vec::new()),
+            },
+        };
+        let active = real.first().or(unseen.first()).copied();
         let active_app = active.map(|at| windows[at].0);
         let candidates: Vec<usize> = (0..windows.len())
             .filter(|&at| {
@@ -1270,7 +1286,7 @@ impl<B: Bus> AtspiSource<B> {
                 let shown = |at: &usize| windows[*at].3.states.shows();
                 let desktop = |at: &usize| windows[*at].3.role == role::DESKTOP_FRAME;
                 let others: Vec<usize> = (0..windows.len())
-                    .filter(|at| !order.contains(at))
+                    .filter(|at| !order.contains(at) && (self.offscreen || !unseen.contains(at)))
                     .collect();
                 let fronts: Vec<usize> = others
                     .iter()
