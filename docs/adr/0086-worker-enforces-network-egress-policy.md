@@ -525,3 +525,6 @@ What the platforms give:
   is not configured is refused too, and a policy change to allowlist or blocked takes such attached devices out. The
   engine also judges every configuration a device has ([ADR-0192](0192-usb-devices-of-the-mac-on-the-engine.md) point
   13); Virtualization.framework sees only the one macOS reports. A device whose detach fails turns the machine off.
+- Decisions 11 and 12 are amended by [ADR-0301](0301-proxy-per-machine.md) on 2027-01-01 for a machine with a proxy: the
+  filter's lookups and its relays' connections go through the network helper instead of the Mac's resolver and sockets,
+  and a DNS answer in 198.18.0.0/15 is kept and bound as a public address is.

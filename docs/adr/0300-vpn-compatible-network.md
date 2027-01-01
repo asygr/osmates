@@ -65,6 +65,9 @@ programs have. That takes a TCP/IP stack, and OSMates writes none of its own
 - Checked with Linux guests on both engines and a Windows guest: addresses, DNS, HTTPS, `osmates ssh`, port forwards, an
   open and an allowlist policy, a helper killed during the run, and a suspension. Not checked: macOS guests, the Mac's
   sleep, and Ivanti Secure Access or another client that filters forwarded packets.
+- Points 2, 4 and 6 are amended by [ADR-0301](0301-proxy-per-machine.md) on 2027-01-01: a machine may have a proxy, which
+  the program then opens every connection through and answers DNS for. The handover stream also carries the proxy's
+  state to the worker and the worker's own connections to the program.
 
 ## Alternatives
 

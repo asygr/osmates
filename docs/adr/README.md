@@ -307,3 +307,4 @@ and 0137 to 0140 were never used.
 | 0298 | [An Android image is checked against its own verified boot data, and U-Boot is built from a fork](0298-an-android-image-is-checked-against-its-own-boot-data.md) | accepted |
 | 0299 | [An Android machine has three disks in the bundle's own names, and an update replaces the first](0299-an-android-machine-has-three-disks-and-is-updated-from-a-zip.md) | accepted |
 | 0300 | [A VPN Compatible network, whose connections are the Mac's own](0300-vpn-compatible-network.md) | accepted |
+| 0301 | [A proxy per machine on the VPN Compatible network](0301-proxy-per-machine.md) | accepted |

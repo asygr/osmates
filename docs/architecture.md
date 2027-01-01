@@ -558,7 +558,8 @@ later operation waiting. Network policy belongs to the separate egress adapter
 ([ADR-0008](adr/0008-vmnet-network-ownership.md), [ADR-0078](adr/0078-network-start-and-readiness.md),
 [ADR-0148](adr/0148-named-host-only-and-shared-networks.md)). A VPN Compatible machine's network is not vmnet's:
 `BundledNetworkHelperLauncher` in `OSMatesPlatform` starts its helper for `osmatesd`, and `HelperNetwork` is the
-worker's side of it ([ADR-0300](adr/0300-vpn-compatible-network.md)).
+worker's side of it ([ADR-0300](adr/0300-vpn-compatible-network.md)). Its password for the machine's proxy comes from
+`SecretStore` through `osmatesd` ([ADR-0301](adr/0301-proxy-per-machine.md)).
 
 ### `OSMatesEgress`
 
@@ -1272,7 +1273,10 @@ record of its own in the daemon, which it makes the network from.
 
 A VPN Compatible machine's network is a program instead, `osmates-net`, which ends the guest's connections in a TCP/IP
 stack of its own and opens them again with the Mac's sockets. It runs in App Sandbox, one for each run, started by the
-daemon and connected to the worker alone ([ADR-0300](adr/0300-vpn-compatible-network.md)).
+daemon and connected to the worker alone ([ADR-0300](adr/0300-vpn-compatible-network.md)). With a proxy, it opens each
+of those connections through the proxy and gives it the names; the worker's relays and lookups, and the credential
+proxy's side to the service, go the same way, and nothing goes around it
+([ADR-0301](adr/0301-proxy-per-machine.md)).
 
 The worker enforces egress policy at the frame boundary. Hypervisor.framework runs pass through the filter; a
 Virtualization.framework run that starts with a limited policy, or on the VPN Compatible network, uses the filtered
