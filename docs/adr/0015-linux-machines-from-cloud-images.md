@@ -144,9 +144,10 @@ Checks and the integration test established:
     pointing only back; 64 wait at most, each given up with SERVFAIL after 5 seconds. The worker takes queries of 12
     to 4,096 bytes under tags no waiting query has, 128 at most. Anything else closes the connection. Fuzz targets:
     `agent_dns` and `dns-queries` (ADR-0103).
-  - When the connection ends, the agent answers what waits with SERVFAIL and removes its drop-in after 5 seconds
-    unless another connection came, as one does after a restore or an update. An agent that starts removes a drop-in
-    an earlier one left after the same 5 seconds.
+  - When the connection ends, the queries that wait and those that come keep waiting, as many and as long as with one,
+    and go to the host under the next connection's tags: one comes after a restore, a revert or an update. Without one
+    the agent removes its drop-in after 5 seconds and answers with SERVFAIL. An agent that starts beside a drop-in an
+    earlier one left listens at once and does the same.
   - A host-only network has nothing the Mac's resolver would name, so its machines keep the DHCP's DNS.
 - Amended by [ADR-0187](0187-linux-on-the-engine.md): Debian, Ubuntu and Fedora from their cloud images also run on
   OSMates' own engine when the creation chooses it; the seed's console script then points the kernel at `ttyAMA0`,
