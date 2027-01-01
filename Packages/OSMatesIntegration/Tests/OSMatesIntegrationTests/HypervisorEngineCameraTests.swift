@@ -13,7 +13,8 @@ extension IntegrationTests.HypervisorEngine {
         let environment = try #require(environment)
         let probe = #"""
             systemctl mask --runtime --now serial-getty@ttyAMA0.service
-            say() { printf '%s\n' "$*" > /dev/ttyAMA0; }
+            # A new line first: the console's login prompt has none of its own.
+            say() { printf '\n%s\n' "$*" > /dev/ttyAMA0; }
             for d in /sys/bus/usb/devices/*; do
               [ "$(cat "$d/idProduct" 2>/dev/null)" = 0007 ] && say "CAMERA usb $(cat "$d/idVendor"):0007 $(cat "$d/product")"
             done

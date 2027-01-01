@@ -24,7 +24,8 @@ extension IntegrationTests.HypervisorEngine {
         // stream, then records 2 s again and again.
         let probe = #"""
             systemctl mask --runtime --now serial-getty@ttyAMA0.service
-            say() { printf '%s\n' "$*" > /dev/ttyAMA0; }
+            # A new line first: the console's login prompt has none of its own.
+            say() { printf '\n%s\n' "$*" > /dev/ttyAMA0; }
             mkdir -p /mnt/seed && mount -o ro LABEL=cidata /mnt/seed
             dpkg -i /mnt/seed/*.deb > /tmp/dpkg.log 2>&1
             say "SOUND dpkg $?"

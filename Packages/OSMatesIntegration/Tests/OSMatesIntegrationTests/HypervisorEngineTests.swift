@@ -657,7 +657,8 @@ extension IntegrationTests {
             let disc = try environment.discImage(labelled: "OSMDISC1", in: folder)
             let probe = """
                 systemctl mask --runtime --now serial-getty@ttyAMA0.service
-                say() { printf '%s\\n' "$1" > /dev/ttyAMA0; }
+                # A new line first: the console's login prompt has none of its own.
+                say() { printf '\\n%s\\n' "$1" > /dev/ttyAMA0; }
                 udevadm monitor --udev --property --subsystem-match=block | while IFS= read -r line; do
                   case "$line" in UDEV*|ID_FS_LABEL=*|DISK_EJECT_REQUEST*|DISK_MEDIA_CHANGE*) say "UDEV $line";; esac
                 done &
