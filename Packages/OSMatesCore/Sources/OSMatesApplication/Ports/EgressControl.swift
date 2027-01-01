@@ -42,11 +42,17 @@ public struct EgressFilterStatus: Hashable, Sendable {
     public var upstreamSilent: Bool
     // Allowed flows off the network got no answer for 30 seconds.
     public var isolated: Bool
+    // The guest's address by the last DHCP answer to its own request.
+    public var leasedAddress: IPv4Address?
 
-    public init(allowed: Int = 0, refused: Int = 0, upstreamSilent: Bool = false, isolated: Bool = false) {
+    public init(
+        allowed: Int = 0, refused: Int = 0, upstreamSilent: Bool = false, isolated: Bool = false,
+        leasedAddress: IPv4Address? = nil
+    ) {
         self.allowed = allowed
         self.refused = refused
         self.upstreamSilent = upstreamSilent
         self.isolated = isolated
+        self.leasedAddress = leasedAddress
     }
 }

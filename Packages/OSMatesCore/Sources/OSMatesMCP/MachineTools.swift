@@ -255,6 +255,12 @@ extension VirtualMachineToolbox {
             if let address = info.fixedAddress, let network = machine.daemonNetwork {
                 lines.append("Its address on \(host: network.name) is fixed: \(host: address.description).")
             }
+            if let address = info.leasedAddress, address != info.fixedAddress {
+                lines.append(
+                    "Its address is \(host: address.description), from its network's DHCP server."
+                        + (NetworkChoice(machine.network) == .vpnCompatible
+                            ? " This Mac can't connect to it on VPN Compatible." : ""))
+            }
             if let interface = info.networkInterface, let network = machine.daemonNetwork {
                 lines.append(
                     "\(host: network.name) sends through \(host: interface), whatever route the Mac takes to the "

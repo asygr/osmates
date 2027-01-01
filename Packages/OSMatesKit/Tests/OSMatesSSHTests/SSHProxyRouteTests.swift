@@ -112,4 +112,21 @@ import Testing
                 == "dev refused ssh on port 22: sshd does not run in the guest. Through the guest agent: the agent is "
                 + "busy")
     }
+
+    // FreeBSD has no agent to go through (ADR-0207).
+    @Test func aSystemWithoutAnAgentFailsWithWhatTheDialSaid() async {
+        let bsd = endpoint(system: .freeBSD)
+        #expect(
+            await failure(bsd, dialing: .failure(.localNetworkDenied), stream: .refused)
+                == "macOS does not let the app that runs ssh reach the local network. Allow it in System Settings > "
+                + "Privacy & Security > Local Network.")
+        #expect(
+            await failure(bsd, dialing: .failure(Self.refused), stream: .refused)
+                == "dev refused ssh on port 22: sshd does not run in the guest yet. At its first start FreeBSD updates "
+                + "itself and restarts before you can sign in.")
+        #expect(
+            await failure(bsd, dialing: .failure(Self.timedOut), stream: .refused)?.hasPrefix("ssh cannot reach dev")
+                == true)
+        #expect(streams.opened.withLock { $0 } == 0)
+    }
 }

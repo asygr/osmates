@@ -118,7 +118,9 @@ import Testing
         #expect(try FileManager.default.contentsOfDirectory(atPath: outside).isEmpty)
         try Data("secret".utf8).write(to: URL(filePath: outside + "/secret.txt"))
         #expect(throws: HostFileError.self) { try files.openFile(allowed + "/sub/secret.txt") }
-        #expect(throws: HostFileError.self) { try files.archive(allowed + "/sub/secret.txt", as: "x") }
+        #expect(throws: HostFileError.self) {
+            try files.archive(allowed + "/sub/secret.txt", as: "x", keepingHardLinks: true)
+        }
         try? FileManager.default.removeItem(at: root)
     }
 

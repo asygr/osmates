@@ -107,6 +107,9 @@ public actor FakeMachineStore: MachineStore {
         case nil: seeds[configuration.id] = nil
         }
         clones.append((configuration.id, source, files))
+        if configuration.account.hasMachineKey == true {
+            sshKeys[configuration.id] = sshKeys[source]
+        }
         if let tpm {
             tpmCopies[configuration.id] = tpm
             let clone = bundle(for: configuration.id)
@@ -1367,6 +1370,14 @@ public actor FakeMachineStore: MachineStore {
     public func pinHostKeys(_ keys: [SSHPublicKey], alias: String, for id: VirtualMachineID) async throws {
         if let failure { throw failure }
         pins[id] = (alias, keys)
+    }
+
+    public private(set) var forgottenHostKeys: [VirtualMachineID] = []
+
+    public func forgetHostKeys(for id: VirtualMachineID) async throws {
+        if let failure { throw failure }
+        pins[id] = nil
+        forgottenHostKeys.append(id)
     }
 
     public func writeSSHConfiguration(_ text: String) async throws {

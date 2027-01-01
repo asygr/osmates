@@ -56,7 +56,7 @@ extension IntegrationTests {
             let reachedLogin = try await environment.eventually(timeout: .seconds(1500), every: .seconds(10)) {
                 let console = try Self.console(of: name, in: environment)
                 address = Self.lastLease(in: console)
-                return address != nil && console.contains("\nlogin:")
+                return address != nil && console.split(whereSeparator: \.isNewline).contains { $0.hasPrefix("login:") }
             }
             if !reachedLogin { keepConsole() }
             #expect(reachedLogin, "\(name) reached no login prompt")
@@ -88,8 +88,9 @@ extension IntegrationTests {
                 (Int(blocks.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0) > 12 << 20, "/ has \(blocks) KiB")
             #expect(try signedIn("grep -c freebsd: /etc/passwd").output.hasPrefix("0"), "no default account")
 
-            let refusal = try IntegrationEnvironment.finished(environment.cli, ["ssh", name, "--", "true"])
-            #expect(!refusal.worked && (refusal.errors + refusal.output).contains("runs FreeBSD"))
+            // OSMates' own key, at the address of the Mac's lease.
+            #expect(try environment.osmatesSSHDirectly(name, "id -un") == "osmates")
+            #expect(try environment.info(of: name).leasedAddress?.description == host)
             let exec = try IntegrationEnvironment.finished(environment.cli, ["vm", "exec", name, "--", "true"])
             #expect(!exec.worked && exec.took < .seconds(30), "\(exec.errors)")
             #expect(exec.errors.contains("without OSMates' guest agent"), "\(exec.errors)")
@@ -106,11 +107,11 @@ extension IntegrationTests {
                 "\(VirtualMachineSupervisor.maximumLog)")
         }
 
-        // dhclient(8) prints "bound to <address> -- renewal in <seconds> seconds."
+        // dhclient(8) prints "bound to <address>", with " -- renewal in <seconds> seconds." after it or not.
         static func lastLease(in console: String) -> String? {
             console.components(separatedBy: "bound to ").dropFirst().last.flatMap { rest in
-                rest.split(separator: " ").first.map(String.init)
-            }.flatMap { IPv4Address($0)?.description }
+                IPv4Address(String(rest.prefix { $0.isNumber || $0 == "." }))?.description
+            }
         }
     }
 }

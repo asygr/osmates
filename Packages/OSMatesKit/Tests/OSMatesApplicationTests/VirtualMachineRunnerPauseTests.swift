@@ -206,7 +206,7 @@ extension VirtualMachineRunnerTests {
         try await eventually { coordinator.reportedStates.last == .running }
         machine.guest.holdsDrops = false
 
-        #expect(try await drop.value == .copy)
+        #expect(try await drop.value.effect == .copy)
         #expect(machine.guest.drops.map(\.paths) == [["Z:\\work\\a.txt"]])
         #expect(machine.performed.last == .move(to: point))
         machine.finish(with: .stopped)

@@ -25,20 +25,30 @@ public struct HostFiles: HostFileSystem {
 
     public func item(at path: String) throws -> HostItem? {
         let url = URL(filePath: path)
-        guard let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey]) else { return nil }
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey]
+        guard let values = try? url.resourceValues(forKeys: keys) else { return nil }
         let attributes = try FileManager.default.attributesOfItem(atPath: path)
         let mode = (attributes[.posixPermissions] as? NSNumber).map { UInt16(truncating: $0) & 0o7777 }
+        if values.isSymbolicLink == true {
+            return HostItem(kind: .file, size: 0, mode: mode, links: SymbolicLinks([url.lastPathComponent]))
+        }
         guard values.isDirectory == true else {
             return HostItem(kind: .file, size: UInt64(values.fileSize ?? 0), mode: mode)
         }
         var size: UInt64 = 0
         var count = 1
-        let contents = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.fileSizeKey])
-        while let item = contents?.nextObject() as? URL {
-            size += UInt64((try? item.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        var links = SymbolicLinks()
+        let contents = FileManager.default.enumerator(at: url, includingPropertiesForKeys: Array(keys))
+        while let contents, let item = contents.nextObject() as? URL {
             count += 1
+            let values = try? item.resourceValues(forKeys: keys)
+            if values?.isSymbolicLink == true {
+                links.add(([url.lastPathComponent] + item.pathComponents.suffix(contents.level)).joined(separator: "/"))
+            } else {
+                size += UInt64(values?.fileSize ?? 0)
+            }
         }
-        return HostItem(kind: .folder, size: size, mode: mode, count: count)
+        return HostItem(kind: .folder, size: size, mode: mode, count: count, links: links)
     }
 
     // A path with a link on the way is refused, as a guest may have put one in a shared folder (ADR-0077 point 6).
@@ -50,35 +60,32 @@ public struct HostFiles: HostFileSystem {
 
     // Entries are named after `name`, whatever the folder's own name; the targets of symbolic links stay as they are.
     // tar starts in the folder's parent, opened without following a link.
-    public func archive(_ folder: String, as name: String) throws -> any HostByteSource {
+    public func archive(_ folder: String, as name: String, keepingHardLinks: Bool) throws -> any HostByteSource {
         let url = URL(filePath: folder)
         let original = url.lastPathComponent
+        let parent = try Self.openFolder(url.deletingLastPathComponent().path, creating: false)
+        guard keepingHardLinks else {
+            return TreeArchive(
+                [.init(folder: parent, path: Array(original.utf8), name: Array(name.utf8))], keepsLinks: true)
+        }
         try Self.refuseDelimiter(in: [original, name], of: folder)
         let rename = "\u{1}^\\./\(Self.literal(original))\u{1}\(Self.replacement(name))\u{1}S"
-        let parent = try Self.openFolder(url.deletingLastPathComponent().path, creating: false)
         let process = TarProcess(
             arguments: Self.packingForGuest + ["-s", rename, Self.operand(original)], in: parent, writesOutput: true)
         try process.start()
         return FileSource(handle: process.output, process: process)
     }
 
-    // A substitution puts every entry under `folder`, and leaves the targets of symbolic links as they are.
-    public func archive(items: [String], under folder: String) throws -> any HostByteSource {
-        try Self.refuseDelimiter(in: [folder], of: folder)
-        var arguments = Self.packingForGuest + ["-s", "\u{1}^\\./\u{1}\(Self.replacement(folder))/\u{1}S"]
-        var parent: String?
-        for item in items {
-            let url = URL(filePath: item)
-            let folder = url.deletingLastPathComponent().path
-            if folder != parent {
-                arguments += ["-C", folder]
-                parent = folder
-            }
-            arguments.append(Self.operand(url.lastPathComponent))
-        }
-        let process = TarProcess(arguments: arguments, in: nil, writesOutput: true)
-        try process.start()
-        return FileSource(handle: process.output, process: process)
+    public func archive(items: [String], under folder: String, keepingLinks: Bool) throws -> any HostByteSource {
+        TreeArchive(
+            try items.map { item in
+                let url = URL(filePath: item)
+                let parent = open(url.deletingLastPathComponent().path, O_EXEC | O_DIRECTORY | O_CLOEXEC)
+                guard parent >= 0 else { throw HostFileError.unreadable(item, Self.reason(errno)) }
+                let name = Array(url.lastPathComponent.utf8)
+                return .init(
+                    folder: FolderDescriptor(parent), path: name, name: Array((folder + "/").utf8) + name)
+            }, keepsLinks: keepingLinks)
     }
 
     // bsdtar reads a name that starts with - as an option, @ as an archive to copy in, and -C anywhere as a folder to

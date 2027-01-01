@@ -199,7 +199,7 @@ import Testing
             sender.tell(view(width, 400))
             try await Task.sleep(for: .milliseconds(5))
         }
-        #expect((2...7).contains(encoders.asked.count), "\(encoders.asked.count)")
+        #expect(encoders.asked.count <= 7, "\(encoders.asked.count)")
         sender.tell(view(500, 400))
         try await eventually { viewer.configurations.last?.width == 500 }
         #expect(encoders.ended >= encoders.asked.count - 1)

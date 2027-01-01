@@ -129,11 +129,11 @@ extension VirtualMachineRunnerTests {
         let (runner, machine, run, _) = try await shareMachine(shares: [Self.work], files: files)
         try await eventually { await runner.agentStatus().guest != nil }
 
-        let effect = try await runner.drop(
+        let result = try await runner.drop(
             ["/Users/me/work/a/b.txt", "/Users/me/elsewhere/b.png"], at: DisplayPoint(x: 400, y: 300)
         ) { _ in }
 
-        #expect(effect == .copy)
+        #expect(result == DropResult(effect: .copy))
         let drop = try #require(machine.guest.drops.first)
         #expect(drop.point == DisplayPoint(x: 400, y: 300))
         #expect(drop.paths.first == "Z:\\work\\a\\b.txt", "a share's file goes as its path on the share's drive")
@@ -159,6 +159,26 @@ extension VirtualMachineRunnerTests {
 
         #expect(machine.guest.drops.first?.paths == ["Z:\\work\\folder"])
         #expect(machine.guest.commands.count == commands, "nothing is copied")
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
+    // A link into a share is not in it, so it stays out too.
+    @Test func dropsFilesInWindowsWithoutTheirLinks() async throws {
+        let files = FakeHostFileSystem()
+        files.addFolder("/Users/me/app", size: 20, count: 5, links: SymbolicLinks(["app/bin/b", "app/bin/a"]))
+        files.addChosenLink("/Users/me/work/latest")
+        let (runner, machine, run, _) = try await shareMachine(shares: [Self.work], files: files)
+        try await eventually { await runner.agentStatus().guest != nil }
+
+        let result = try await runner.drop(
+            ["/Users/me/work/latest", "/Users/me/app"], at: DisplayPoint(x: 1, y: 1)
+        ) { _ in }
+
+        #expect(result == DropResult(effect: .copy, leftOutLinks: SymbolicLinks(["app/bin/a", "app/bin/b", "latest"])))
+        let paths = try #require(machine.guest.drops.first?.paths)
+        #expect(paths.count == 1 && paths[0].hasSuffix("\\app"))
+        #expect(files.keepsLinks == [false])
         machine.finish(with: .stopped)
         await run.value
     }
@@ -291,9 +311,9 @@ extension VirtualMachineRunnerTests {
         let point = DisplayPoint(x: 500, y: 300)
         let performed = machine.performed.count
 
-        let effect = try await runner.drop(["/Users/me/report.pdf", "/Users/me/work/a.txt"], at: point) { _ in }
+        let result = try await runner.drop(["/Users/me/report.pdf", "/Users/me/work/a.txt"], at: point) { _ in }
 
-        #expect(effect == .copy)
+        #expect(result == DropResult(effect: .copy))
         #expect(machine.guest.readies == 1)
         let paths = try #require(machine.guest.drops.first?.paths)
         #expect(paths.count == 2)

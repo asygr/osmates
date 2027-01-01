@@ -129,6 +129,18 @@ final class Hook: Sendable {
         #expect(set.origin == .mac && set.content.text == "the Mac's" && pressed == [0, 1])
     }
 
+    @Test func aPasteSaysWhichLinksItLeftOut() async throws {
+        let links = SymbolicLinks(["project/a", "project/b"])
+        files.addFolder("/Users/me/project", size: 10, count: 5, links: links)
+        let sync = await makeSync()
+
+        await sync.paste(pasted(ClipboardContent(files: ["/Users/me/project"])))
+
+        let carry = try #require(await sync.status.lastCarry)
+        #expect(carry.parts == [.files])
+        #expect(carry.leftOut == [ClipboardLeftOut(.files, .linksLeftOut(links))])
+    }
+
     // The guest's clipboard is empty while the files copy, and the shortcut waits for them.
     @Test func pastesFilesAfterTheyArrive() async throws {
         files[file: "/Users/me/Ảnh.png"] = Data("pixels".utf8)

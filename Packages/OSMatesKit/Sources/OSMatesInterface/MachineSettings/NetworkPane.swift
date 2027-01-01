@@ -36,8 +36,8 @@ struct NetworkPane: View {
                     }
                 }
                 LabeledContent {
-                    if let addresses = model.info?.agent?.guest?.addresses, !addresses.isEmpty {
-                        Text(verbatim: addresses.map(\.address).joined(separator: ", "))
+                    if let addresses = model.info?.addresses, !addresses.isEmpty {
+                        Text(verbatim: addresses.joined(separator: ", "))
                             .foregroundStyle(.primary)
                             .textSelection(.enabled)
                     } else if model.isRunning {

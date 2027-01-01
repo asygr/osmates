@@ -129,6 +129,8 @@ import Testing
                     destination: HostileGuest.hostile, port: 443, transport: .tcp, reason: .noRule),
                 applied: .live),
             EgressStatus(policy: .blocked, path: .direct, run: .detached, applied: .detached),
+            EgressStatus(
+                policy: .open, path: .filtered, run: .filtered, leasedAddress: IPv4Address(0xC0A8_4102)),
         ]
         let validator = try SchemaValidator(try TypeSchema.document(for: EgressStatus.self, context: .commandLine))
         for form in [HostText.Form.escaped, .marked] {

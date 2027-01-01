@@ -14,6 +14,7 @@ public final class FakeEgressControl: EgressControl {
         var admit: CredentialAdmission?
         var dnsQueries: [(message: [UInt8], overTCP: Bool)] = []
         var pending: [EgressRecord] = []
+        var leasedAddress: IPv4Address?
     }
 
     private let state = Mutex(State())
@@ -78,7 +79,11 @@ public final class FakeEgressControl: EgressControl {
     }
 
     public func status() -> EgressFilterStatus {
-        EgressFilterStatus()
+        EgressFilterStatus(leasedAddress: state.withLock { $0.leasedAddress })
+    }
+
+    public func lease(_ address: IPv4Address?) {
+        state.withLock { $0.leasedAddress = address }
     }
 
     public func send(_ records: [EgressRecord]) {

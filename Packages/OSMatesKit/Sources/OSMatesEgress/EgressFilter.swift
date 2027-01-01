@@ -215,7 +215,8 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
         return withStateNow { state, now in
             EgressFilterStatus(
                 allowed: state.allowed, refused: state.refused, upstreamSilent: state.forwarder.upstreamSilent,
-                isolated: state.unansweredSince.map { now &- $0 > Self.isolationWait } ?? false)
+                isolated: state.unansweredSince.map { now &- $0 > Self.isolationWait } ?? false,
+                leasedAddress: state.guardian?.lease.map { IPv4Address($0) })
         }
     }
 

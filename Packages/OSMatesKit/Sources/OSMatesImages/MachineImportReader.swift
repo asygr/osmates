@@ -124,10 +124,11 @@ public struct MachineImportReader: MachineImporter {
         return UInt64(max(status.st_blocks, 0)) * 512
     }
 
-    // Each handed file's size and modification time, which the read must find unchanged at its end.
+    // Each handed file's size and modification time, which the read must find unchanged at its end. A config.pvs is
+    // read whole at the start and never stops an import, so its app may write it meanwhile.
     static func stamps(_ source: HandedSource) throws -> [String: (Int64, timespec)] {
         var stamps: [String: (Int64, timespec)] = [:]
-        for file in source.files {
+        for file in source.files where file.name != PVSFile.fileName {
             var status = stat()
             guard fstat(file.handle.fileDescriptor, &status) == 0 else {
                 throw ImportProblem.changedWhileRead(file: file.name)

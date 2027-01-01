@@ -6,6 +6,7 @@ public struct NuageinitSeed: Hashable, Sendable {
     public var instanceID: String
     public var hostname: String
     public var user: String
+    // The person's, and the machine's own, which no agent can add later (ADR-0207).
     public var authorizedKeys: [String]
     // Put before the DHCP server's, as the Linux seed's are (ADR-0015).
     public var nameservers: [IPv4Address]

@@ -119,6 +119,25 @@ extension LibraryModelTests {
         running.cancel()
     }
 
+    // FreeBSD has no agent to name an address, so the library shows the one DHCP gave (ADR-0207).
+    @Test func showsTheLeasedAddressWithoutAnAgent() async throws {
+        let template = try #require(MachineTemplate.named(GuestImage.freeBSDID))
+        let bsd = try await supervisor.createMachine(MachineRequest(template: template, name: "bsd"))
+        control.egressRun = EgressStatus(
+            policy: .open, path: .filtered, run: .filtered, leasedAddress: IPv4Address("192.168.64.7"))
+        control.guest.disconnect()
+        try await runMachine(bsd)
+        let model = makeModel()
+        let running = try await run(model)
+        try await observing { item(model, "bsd")?.state == .running }
+        model.selection = bsd.id
+        let entry = try #require(item(model, "bsd"))
+
+        try await observing { model.sshAddress(of: entry) != nil }
+        #expect(model.sshAddress(of: entry) == IPv4Address("192.168.64.7"))
+        running.cancel()
+    }
+
     @Test func showsTheAddressSSHDialsAndTheCommand() async throws {
         let dev = try await runSSHMachine()
         let model = makeModel()

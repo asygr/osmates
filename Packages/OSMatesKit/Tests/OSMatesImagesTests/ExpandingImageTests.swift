@@ -238,7 +238,7 @@ import Testing
         for data in refused {
             #expect(throws: ImportProblem.malformed(.diskDescriptor)) { try DiskDescriptorXML(data) }
         }
-        #expect(DiskDescriptorXML.isUTF8(Data([0xEF, 0xBB, 0xBF]) + plain))
+        #expect(BoundedXMLReader.isUTF8(Data([0xEF, 0xBB, 0xBF]) + plain))
         #expect(try DiskDescriptorXML(Data([0xEF, 0xBB, 0xBF]) + plain).chain.map(\.file) == ["disk.hds"])
     }
 

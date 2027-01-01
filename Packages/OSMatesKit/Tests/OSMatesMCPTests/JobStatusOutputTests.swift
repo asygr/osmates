@@ -51,7 +51,10 @@ import Testing
         case .run: .run(RunResult(clone: "dev-run-1", machine: VirtualMachineID(), exit: exited, copiedOut: [transfer]))
         case .transfer: .transfer(transfer)
         case .installedApp: .installedApp(AppInstallResult(files: 2, bytes: 4096))
-        case .clipboard: .clipboard(ClipboardFileCopy(paths: [HostileGuest.hostile], bytes: 12))
+        case .clipboard:
+            .clipboard(
+                ClipboardFileCopy(
+                    paths: [HostileGuest.hostile], bytes: 12, leftOutLinks: SymbolicLinks([HostileGuest.hostile])))
         case .compaction:
             .compaction(
                 DiskCompaction(

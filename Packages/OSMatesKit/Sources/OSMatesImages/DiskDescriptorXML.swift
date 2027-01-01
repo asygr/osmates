@@ -16,9 +16,6 @@ struct DiskDescriptorXML: Equatable {
     }
 
     static let fileName = "DiskDescriptor.xml"
-    static let largestFile = 1 << 20
-    static let deepestNesting = 16
-    static let mostElements = 10_000
     static let mostImages = 256
     static let deepestChain = 256
     static let predefinedTop = UUID(uuidString: "5FBAABE3-6958-40FF-92A7-860E329AAB41")
@@ -34,17 +31,8 @@ struct DiskDescriptorXML: Equatable {
     var encrypted: Bool
 
     init(_ data: Data) throws(ImportProblem) {
-        guard data.count <= Self.largestFile else { throw .malformed(.diskDescriptor) }
-        // A document type could declare entities; none is taken, and the check sees it only in UTF-8.
-        guard Self.isUTF8(data), data.range(of: Data("<!DOCTYPE".utf8)) == nil else {
-            throw .malformed(.diskDescriptor)
-        }
         let reader = Reader()
-        let parser = XMLParser(data: data)
-        parser.shouldResolveExternalEntities = false
-        parser.shouldProcessNamespaces = false
-        parser.delegate = reader
-        guard parser.parse(), !reader.refused else { throw .malformed(.diskDescriptor) }
+        guard reader.read(data) else { throw .malformed(.diskDescriptor) }
         guard reader.storages == 1 else {
             throw reader.storages > 1 ? .unsupported(.splitStorage) : .malformed(.diskDescriptor)
         }
@@ -107,20 +95,8 @@ struct DiskDescriptorXML: Equatable {
         encrypted = reader.encrypted
     }
 
-    // XML holds no NUL, so one means UTF-16 or UTF-32, as a byte order mark does; a declaration names UTF-8 or none.
-    static func isUTF8(_ data: Data) -> Bool {
-        let body = data.starts(with: [0xEF, 0xBB, 0xBF]) ? data.dropFirst(3) : data[...]
-        guard body.first == UInt8(ascii: "<"), !body.contains(0) else { return false }
-        guard body.starts(with: Data("<?xml".utf8)), let end = body.range(of: Data("?>".utf8)) else { return true }
-        let declaration = String(decoding: body[..<end.lowerBound], as: UTF8.self)
-        guard declaration.contains("encoding") else { return true }
-        guard let named = declaration.firstMatch(of: /encoding\s*=\s*["']([A-Za-z0-9._-]+)["']/) else { return false }
-        return ["utf-8", "utf8", "us-ascii"].contains(named.1.lowercased())
-    }
-
-    // XMLParser's delegate, which counts and keeps only what the chain needs, and stops at any declaration of a
-    // document type.
-    private final class Reader: NSObject, XMLParserDelegate {
+    // Keeps only what the chain needs.
+    private final class Reader: BoundedXMLReader {
         struct PartialImage {
             var guid: UUID?
             var type: String?
@@ -132,10 +108,6 @@ struct DiskDescriptorXML: Equatable {
             var parent: UUID?
         }
 
-        var path: [String] = []
-        var elements = 0
-        var text = ""
-        var refused = false
         var diskSize: UInt64?
         var padding: UInt64 = 0
         var start: UInt64?
@@ -147,43 +119,18 @@ struct DiskDescriptorXML: Equatable {
         var topGUID: UUID?
         var encrypted = false
 
-        func parser(
-            _ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName: String?,
-            attributes: [String: String] = [:]
-        ) {
-            elements += 1
-            guard elements <= DiskDescriptorXML.mostElements, path.count < DiskDescriptorXML.deepestNesting else {
-                refuse(parser)
-                return
-            }
-            path.append(elementName)
-            text = ""
-            switch Array(path.dropFirst()) {
+        override func began(_ inside: [String]) -> Bool {
+            switch inside {
             case ["StorageData", "Storage"]: storages += 1
-            case ["StorageData", "Storage", "Image"]:
-                images.append(PartialImage())
-                if images.count > DiskDescriptorXML.mostImages { refuse(parser) }
-            case ["Snapshots", "Shot"]:
-                shots.append(PartialShot())
-                if shots.count > DiskDescriptorXML.mostImages { refuse(parser) }
+            case ["StorageData", "Storage", "Image"]: images.append(PartialImage())
+            case ["Snapshots", "Shot"]: shots.append(PartialShot())
             default: break
             }
+            return images.count <= DiskDescriptorXML.mostImages && shots.count <= DiskDescriptorXML.mostImages
         }
 
-        func parser(_ parser: XMLParser, foundCharacters string: String) {
-            guard text.utf8.count + string.utf8.count <= 4096 else {
-                refuse(parser)
-                return
-            }
-            text += string
-        }
-
-        func parser(
-            _ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName: String?
-        ) {
-            let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        override func ended(_ inside: [String], _ value: String) {
             let number = value.isASCIIDigits() ? UInt64(value) : nil
-            let inside = Array(path.dropFirst())
             if inside.count >= 2, inside[0] == "Disk_Parameters", inside[1] == "Encryption", !value.isEmpty,
                 Self.guid(value) != DiskDescriptorXML.none
             {
@@ -203,8 +150,6 @@ struct DiskDescriptorXML: Equatable {
             case ["Snapshots", "Shot", "ParentGUID"]: setShot { $0.parent = Self.guid(value) }
             default: break
             }
-            path.removeLast()
-            text = ""
         }
 
         private func setImage(_ change: (inout PartialImage) -> Void) {
@@ -215,47 +160,6 @@ struct DiskDescriptorXML: Equatable {
         private func setShot(_ change: (inout PartialShot) -> Void) {
             guard !shots.isEmpty else { return }
             change(&shots[shots.count - 1])
-        }
-
-        func parser(_ parser: XMLParser, foundInternalEntityDeclarationWithName name: String, value: String?) {
-            refuse(parser)
-        }
-
-        func parser(
-            _ parser: XMLParser, foundExternalEntityDeclarationWithName name: String, publicID: String?,
-            systemID: String?
-        ) {
-            refuse(parser)
-        }
-
-        func parser(
-            _ parser: XMLParser, foundUnparsedEntityDeclarationWithName name: String, publicID: String?,
-            systemID: String?, notationName: String?
-        ) {
-            refuse(parser)
-        }
-
-        func parser(_ parser: XMLParser, foundElementDeclarationWithName elementName: String, model: String) {
-            refuse(parser)
-        }
-
-        func parser(
-            _ parser: XMLParser, foundAttributeDeclarationWithName attributeName: String,
-            forElement elementName: String,
-            type: String?, defaultValue: String?
-        ) {
-            refuse(parser)
-        }
-
-        func parser(
-            _ parser: XMLParser, foundNotationDeclarationWithName name: String, publicID: String?, systemID: String?
-        ) {
-            refuse(parser)
-        }
-
-        private func refuse(_ parser: XMLParser) {
-            refused = true
-            parser.abortParsing()
         }
 
         // A GUID in braces.

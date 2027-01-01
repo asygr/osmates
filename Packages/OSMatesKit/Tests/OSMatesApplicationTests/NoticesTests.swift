@@ -775,6 +775,19 @@ import Testing
         try await eventually(timeout: .seconds(10), every: .milliseconds(5)) { presenter.openings.count == 1 }
     }
 
+    // osmatesd cannot tell that the app went, so the wait runs to its end.
+    @Test func aWaitTheAppLeftBehindDoesNotCountAgainAtItsEnd() async throws {
+        var timing = Self.short
+        timing.appFollows = .milliseconds(100)
+        let (notices, running) = makeNotices(timing)
+        defer { running.cancel() }
+
+        _ = try await notices.notices(after: nil, waiting: .milliseconds(150), delivering: true)
+        note(
+            notices, .workspaceDiffTaken(path: "/d", changes: 1, returnPaths: 0, atStop: true), VirtualMachineID(), "s")
+        try await eventually(timeout: .seconds(10), every: .milliseconds(5)) { presenter.openings.count == 1 }
+    }
+
     @Test func opensNoAppWhileOneFollowsOrNotificationsAreOff() async throws {
         let (notices, running) = makeNotices()
         defer { running.cancel() }

@@ -126,6 +126,17 @@ import Testing
         await run.value
     }
 
+    @Test func aFilteredRunReportsTheAddressItsLeaseHasNow() async throws {
+        let (runner, machine, run, _) = try await running(Self.spec(Self.allowlist))
+        #expect(await runner.egressStatus().leasedAddress == nil)
+        filter.lease(IPv4Address(0xC0A8_4102))
+        #expect(await runner.egressStatus().leasedAddress == IPv4Address(0xC0A8_4102))
+        filter.lease(IPv4Address(0xC0A8_4103))
+        #expect(await runner.egressStatus().leasedAddress == IPv4Address(0xC0A8_4103))
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
     @Test func anOpenVPNCompatibleRunIsNotSlowUntilRestart() async throws {
         var spec = Self.spec()
         spec.network = .vpnCompatible(macAddress: .randomLocallyAdministered())

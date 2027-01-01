@@ -7,6 +7,8 @@ public enum ExitTestParent {
 
     private static let parent: String = {
         setenv(variable, "\(getpid())", 0)
+        // Xcode 27.1's Swift Testing takes a variable whose name starts SWT_EXIT_TEST_ID, such as S, for that one.
+        for name in ["S", "SW", "SWT"] { unsetenv(name) }
         return getenv(variable).map { String(cString: $0) } ?? ""
     }()
 

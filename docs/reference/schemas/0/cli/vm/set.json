@@ -1083,6 +1083,9 @@
         "lastRefusal": {
           "$ref": "#/$defs/EgressBlock"
         },
+        "leasedAddress": {
+          "$ref": "#/$defs/IPv4Address"
+        },
         "path": {
           "$ref": "#/$defs/EgressPath"
         },
@@ -1269,6 +1272,9 @@
           "type": "array"
         },
         "enablesRemoteLogin": {
+          "type": "boolean"
+        },
+        "hasMachineKey": {
           "type": "boolean"
         },
         "hasPassword": {

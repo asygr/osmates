@@ -729,10 +729,13 @@ public struct ClipboardFileTransfer: Codable, Hashable, Sendable {
 public struct ClipboardFileCopy: Codable, Hashable, Sendable {
     public var paths: [String]
     public var bytes: UInt64
+    // The Mac's symbolic links a copy to a guest that takes none went without.
+    public var leftOutLinks: SymbolicLinks?
 
-    public init(paths: [String], bytes: UInt64) {
+    public init(paths: [String], bytes: UInt64, leftOutLinks: SymbolicLinks? = nil) {
         self.paths = paths
         self.bytes = bytes
+        self.leftOutLinks = leftOutLinks
     }
 }
 

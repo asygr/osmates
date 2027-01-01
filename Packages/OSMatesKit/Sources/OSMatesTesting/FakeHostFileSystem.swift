@@ -14,6 +14,7 @@ public final class FakeHostFileSystem: HostFileSystem {
         var keepsNoQuarantine = false
         var removed: [String] = []
         var opened: [String] = []
+        var keepsLinks: [Bool] = []
         var moved: [(from: String, to: String)] = []
         var unpackedLink: String?
         var links: Set<String> = []
@@ -35,8 +36,19 @@ public final class FakeHostFileSystem: HostFileSystem {
         set { state.withLock { $0.files[path] = newValue } }
     }
 
-    public func addFolder(_ path: String, size: UInt64 = 100, count: Int = 1) {
-        state.withLock { $0.folders[path] = HostItem(kind: .folder, size: size, count: count) }
+    public func addFolder(
+        _ path: String, size: UInt64 = 100, count: Int = 1, links: SymbolicLinks = SymbolicLinks()
+    ) {
+        state.withLock { $0.folders[path] = HostItem(kind: .folder, size: size, count: count, links: links) }
+    }
+
+    // A symbolic link the person chose itself.
+    public func addChosenLink(_ path: String) {
+        let name = (path as NSString).lastPathComponent
+        state.withLock { state in
+            state.folders[path] = HostItem(kind: .file, size: 0, links: SymbolicLinks([name]))
+            state.links.insert(path)
+        }
     }
 
     // A symbolic link at `path`, which what is below it is reached through.
@@ -51,6 +63,11 @@ public final class FakeHostFileSystem: HostFileSystem {
     // The files `openFile` read, in order.
     public var opened: [String] {
         state.withLock { $0.opened }
+    }
+
+    // For each archive of items, in order, whether their symbolic links went in.
+    public var keepsLinks: [Bool] {
+        state.withLock { $0.keepsLinks }
     }
 
     public var moved: [(from: String, to: String)] {
@@ -97,12 +114,13 @@ public final class FakeHostFileSystem: HostFileSystem {
         return Source(data: data)
     }
 
-    public func archive(_ folder: String, as name: String) throws -> any HostByteSource {
-        Source(data: Data("tar of \(folder) as \(name)".utf8))
+    public func archive(_ folder: String, as name: String, keepingHardLinks: Bool) throws -> any HostByteSource {
+        Source(data: Data("tar of \(folder) as \(name)\(keepingHardLinks ? "" : ", hard links as files")".utf8))
     }
 
-    public func archive(items: [String], under folder: String) throws -> any HostByteSource {
-        Source(data: Data("tar of \(items.joined(separator: ", ")) under \(folder)".utf8))
+    public func archive(items: [String], under folder: String, keepingLinks: Bool) throws -> any HostByteSource {
+        state.withLock { $0.keepsLinks.append(keepingLinks) }
+        return Source(data: Data("tar of \(items.joined(separator: ", ")) under \(folder)".utf8))
     }
 
     public func contents(of folder: String) throws -> [String] {

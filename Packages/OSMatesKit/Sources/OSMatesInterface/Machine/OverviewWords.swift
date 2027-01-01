@@ -46,6 +46,8 @@ public enum OverviewWords {
         case .roams: String(localized: "A machine that roams can’t be a template.", bundle: .module)
         case .goesWithItsOwner:
             String(localized: "It goes with the agent or program that started it.", bundle: .module)
+        case .notOnFreeBSD:
+            String(localized: "VS Code can’t run its server on FreeBSD. Use a terminal.", bundle: .module)
         case .roamJob: String(localized: "Its checkpoint or move isn’t done yet.", bundle: .module)
         default: nil
         }
@@ -228,11 +230,12 @@ public enum OverviewWords {
                 bundle: .module)
         case .windows:
             String(localized: "Windows needs OpenSSH Server, which OSMates does not install.", bundle: .module)
-        case .freeBSD:
+        case .freeBSD where NetworkChoice(entry.configuration?.network) == .vpnCompatible:
             String(
-                localized: "FreeBSD has no OSMates guest agent: use ssh with the address in the machine’s console log.",
+                localized:
+                    "This Mac can’t connect to FreeBSD on the VPN Compatible network. Shut it down and choose another network in its settings.",
                 bundle: .module)
-        case .linux, .android, nil: nil
+        case .linux, .freeBSD, .android, nil: nil
         }
     }
 

@@ -204,7 +204,8 @@ struct FoundMachine: Sendable {
         case .roaming(let place): return problem(.machineInUse, Self.title(place, of: name))
         case .origin(.template): return problem(.isTemplate, "“\(name)” is a template, which never runs or changes.")
         case .notRoaming: return problem(.moveUnavailable, "“\(name)” isn’t set up to move between Macs.")
-        case .origin, .notWindowsOnTheEngine, .disc, .noDiscDrive, .noDisc, .notMacOS, .noConsole, .roams,
+        case .origin, .notWindowsOnTheEngine, .disc, .noDiscDrive, .noDisc, .notMacOS, .noConsole, .notOnFreeBSD,
+            .roams,
             .goesWithItsOwner:
             return problem(.callerNotAllowed, "“\(name)” doesn’t do this.")
         }

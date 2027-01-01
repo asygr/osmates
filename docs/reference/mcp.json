@@ -1634,6 +1634,9 @@
               "enablesRemoteLogin": {
                 "type": "boolean"
               },
+              "hasMachineKey": {
+                "type": "boolean"
+              },
               "hasPassword": {
                 "type": "boolean"
               },
@@ -5903,6 +5906,33 @@
               "job": {
                 "type": "string"
               },
+              "leftOutLinks": {
+                "properties": {
+                  "count": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "names": {
+                    "properties": {
+                      "guestData": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "guestData"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "count",
+                  "names"
+                ],
+                "type": "object"
+              },
               "listed": {
                 "minimum": 0,
                 "type": "integer"
@@ -8346,6 +8376,9 @@
               "enablesRemoteLogin": {
                 "type": "boolean"
               },
+              "hasMachineKey": {
+                "type": "boolean"
+              },
               "hasPassword": {
                 "type": "boolean"
               },
@@ -10503,6 +10536,9 @@
               "enablesRemoteLogin": {
                 "type": "boolean"
               },
+              "hasMachineKey": {
+                "type": "boolean"
+              },
               "hasPassword": {
                 "type": "boolean"
               },
@@ -12400,6 +12436,10 @@
               "udp"
             ],
             "type": "string"
+          },
+          "IPv4Address": {
+            "format": "ipv4",
+            "type": "string"
           }
         },
         "properties": {
@@ -12444,6 +12484,9 @@
                   "reason"
                 ],
                 "type": "object"
+              },
+              "leasedAddress": {
+                "$ref": "#/$defs/IPv4Address"
               },
               "path": {
                 "$ref": "#/$defs/EgressPath"
@@ -16859,6 +16902,9 @@
               "enablesRemoteLogin": {
                 "type": "boolean"
               },
+              "hasMachineKey": {
+                "type": "boolean"
+              },
               "hasPassword": {
                 "type": "boolean"
               },
@@ -19844,6 +19890,9 @@
                 "type": "array"
               },
               "enablesRemoteLogin": {
+                "type": "boolean"
+              },
+              "hasMachineKey": {
                 "type": "boolean"
               },
               "hasPassword": {
@@ -23692,6 +23741,9 @@
                 ],
                 "type": "object"
               },
+              "leasedAddress": {
+                "$ref": "#/$defs/IPv4Address"
+              },
               "path": {
                 "$ref": "#/$defs/EgressPath"
               },
@@ -27262,6 +27314,9 @@
                 "type": "array"
               },
               "enablesRemoteLogin": {
+                "type": "boolean"
+              },
+              "hasMachineKey": {
                 "type": "boolean"
               },
               "hasPassword": {

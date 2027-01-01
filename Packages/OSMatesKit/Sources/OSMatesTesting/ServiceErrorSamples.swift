@@ -557,6 +557,9 @@ public enum ServiceErrorSamples {
         case .sshUnavailable:
             [
                 .sshUnavailable(.ssh(.noHostKeys(machine, .macOS))), .sshUnavailable(.ssh(.noServer(machine))),
+                .sshUnavailable(.ssh(.noLease(machine))), .sshUnavailable(.ssh(.vpnCompatible(machine))),
+                .sshUnavailable(.ssh(.withoutNetwork(machine))),
+                .sshUnavailable(.ssh(.noDeviceTerminal(machine))),
                 .sshUnavailable(
                     .ssh(
                         .stepFailed(

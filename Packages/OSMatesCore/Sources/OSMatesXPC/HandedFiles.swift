@@ -21,7 +21,7 @@ public enum HandedFiles {
     // platform files and ASIF disks too (ADR-0147 point 4).
     static let importedSuffixes = [".vmx", ".vmdk", ".qcow2", ".img", ".raw", ".asif"]
     static let importedNames = [
-        "config.plist", "DiskDescriptor.xml", "HardwareModel", "MachineIdentifier", "AuxiliaryStorage",
+        "config.plist", "config.pvs", "DiskDescriptor.xml", "HardwareModel", "MachineIdentifier", "AuxiliaryStorage",
     ]
     static let deepest = 2
     // Apps keep saved states further down; below `deepest` the walk lists only those (ADR-0147 point 6).

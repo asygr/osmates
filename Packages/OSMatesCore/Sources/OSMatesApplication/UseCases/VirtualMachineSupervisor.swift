@@ -2905,8 +2905,9 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         guard Self.isAccountName(user) else {
             throw ServiceError.invalidInput("\"\(GuestText.printable(user))\" is not an account name.")
         }
-        // Its account takes the person's keys at its first boot; OSMates' key and the host key pin need the agent.
-        try Self.refuseSSHWithoutAgent(machine)
+        if machine.operatingSystem == .android {
+            throw ServiceError.sshUnavailable(.ssh(.android(machine.name)))
+        }
         try refuseWhileBusy(machine.id, name: machine.name)
         switch records[machine.id]?.status.state {
         case .starting?, .running?, .paused?:
@@ -2917,6 +2918,9 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         }
         let id = machine.id
         _ = try await startedMachine(id)
+        if machine.operatingSystem == .freeBSD {
+            return try await leasedSSHEndpoint(of: machine, user: user, renewHostKey: renewHostKey)
+        }
         let started = SuspendingClock.now
         let hasNetwork = records[id]?.spec.network != nil
         var info: GuestInfo
@@ -2954,6 +2958,36 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         return SSHEndpoint(
             name: machine.name, hostName: names[id]?.dialed ?? SSHHostNames.qualified(machine.hostName),
             system: machine.operatingSystem, home: home, addresses: addresses,
+            configuration: library.sshConfiguration)
+    }
+
+    // FreeBSD has no guest agent: its address is the lease the filter saw, its account took the machine's key at the
+    // first boot, and ssh itself keeps the host keys it meets first (ADR-0207).
+    private func leasedSSHEndpoint(of machine: MachineConfiguration, user: String, renewHostKey: Bool) async throws
+        -> SSHEndpoint
+    {
+        guard let network = records[machine.id]?.spec.network else {
+            throw ServiceError.sshUnavailable(.ssh(.withoutNetwork(machine.name)))
+        }
+        if NetworkChoice(network) == .vpnCompatible {
+            throw ServiceError.sshUnavailable(.ssh(.vpnCompatible(machine.name)))
+        }
+        let deadline = SuspendingClock.now + timing.sshAddressWait
+        var address = await egressStatus(of: machine, records[machine.id])?.leasedAddress
+        while address == nil, SuspendingClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(500))
+            _ = try await startedMachine(machine.id)
+            address = await egressStatus(of: machine, records[machine.id])?.leasedAddress
+        }
+        guard let address else { throw ServiceError.sshUnavailable(.ssh(.noLease(machine.name))) }
+        _ = try await library.sshKey(of: machine)
+        if renewHostKey {
+            try await library.forgetHostKeys(of: machine)
+        }
+        let names = try await library.writeSSHConfiguration()
+        return SSHEndpoint(
+            name: machine.name, hostName: names[machine.id]?.dialed ?? SSHHostNames.qualified(machine.hostName),
+            system: machine.operatingSystem, home: user == "root" ? "/root" : "/home/\(user)", addresses: [address],
             configuration: library.sshConfiguration)
     }
 
@@ -3009,9 +3043,9 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     // A phone waits for an answer, so it is asked to come again instead of a minute's wait for cloud-init.
     private static let deviceSSH = SSHAccess.Timing(hostKeyWait: .seconds(15), pinsWhileSettingUp: false)
 
-    private static func refuseSSHWithoutAgent(_ machine: MachineConfiguration) throws {
+    private static func refuseDeviceSSHWithoutAgent(_ machine: MachineConfiguration) throws {
         switch machine.operatingSystem {
-        case .freeBSD: throw ServiceError.sshUnavailable(.ssh(.freeBSD(machine.name, user: machine.account.user)))
+        case .freeBSD: throw ServiceError.sshUnavailable(.ssh(.noDeviceTerminal(machine.name)))
         case .android: throw ServiceError.sshUnavailable(.ssh(.android(machine.name)))
         case .linux, .macOS, .windows: break
         }
@@ -3021,7 +3055,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         guard let machine = try await lookUp(id.description).0 else {
             throw ServiceError.noSuchMachine(id.description)
         }
-        try Self.refuseSSHWithoutAgent(machine)
+        try Self.refuseDeviceSSHWithoutAgent(machine)
         if let user, !Self.isAccountName(user) {
             throw ServiceError.sshUnavailable(.ssh(.noAccount(user: GuestText.printable(user), machine: machine.name)))
         }

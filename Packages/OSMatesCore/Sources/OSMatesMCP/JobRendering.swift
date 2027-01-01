@@ -188,13 +188,20 @@ extension VirtualMachineToolbox {
             let items = copy.paths.map { JSONValue.string(GuestMarkup.value($0)) }
             let listing = GuestMarkup.listing(
                 copy.paths, jsonSizes: items.map(Self.jsonSize), source: .clipboardFiles, budget: &budget)
-            return MCPToolResult(
-                content: [.text("Copied \(copy.bytes) bytes through the clipboard to:\n" + listing.block)],
-                structuredContent: [
-                    "bytes": .number(Double(copy.bytes)),
-                    "paths": GuestData.listing(Array(items.prefix(listing.shown))),
-                    "listed": .number(Double(listing.shown)), "count": .number(Double(copy.paths.count)),
-                ])
+            var text = "Copied \(copy.bytes) bytes through the clipboard to:\n" + listing.block
+            var members: [String: JSONValue] = [
+                "bytes": .number(Double(copy.bytes)),
+                "paths": GuestData.listing(Array(items.prefix(listing.shown))),
+                "listed": .number(Double(listing.shown)), "count": .number(Double(copy.paths.count)),
+            ]
+            if let links = copy.leftOutLinks {
+                text += "\nSymbolic links left out, which the machine does not take: \(links.count)."
+                members["leftOutLinks"] = [
+                    "count": .number(Double(links.count)),
+                    "names": GuestData.listing(links.names.map { .string(GuestMarkup.value($0)) }),
+                ]
+            }
+            return MCPToolResult(content: [.text(text)], structuredContent: .object(members))
         case .process(let exit):
             return MCPToolResult(content: [.text("The program \(Self.ending(of: exit)).")])
         case .run(let run):

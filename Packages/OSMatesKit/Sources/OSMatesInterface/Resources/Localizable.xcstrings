@@ -2031,6 +2031,22 @@
         }
       }
     },
+    "%@ has no address yet: no DHCP server has given it one. If it is still starting, try again in a moment. An address set by hand in FreeBSD does not work, as OSMates lets through only the one DHCP gave. To go back to DHCP, run sysrc ifconfig_vtnet0=SYNCDHCP as root in %@, then restart it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ has no address yet: no DHCP server has given it one. If it is still starting, try again in a moment. An address set by hand in FreeBSD does not work, as OSMates lets through only the one DHCP gave. To go back to DHCP, run sysrc ifconfig_vtnet0=SYNCDHCP as root in %2$@, then restart it."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@” chưa có địa chỉ: chưa có máy chủ DHCP nào cấp địa chỉ cho máy ảo này. Nếu máy ảo đang khởi động, hãy thử lại sau giây lát. Địa chỉ đặt tay trong FreeBSD không dùng được, vì OSMates chỉ cho qua địa chỉ do DHCP cấp. Để quay lại DHCP, hãy chạy sysrc ifconfig_vtnet0=SYNCDHCP bằng quyền root trong “%2$@” rồi khởi động lại máy ảo."
+          }
+        }
+      }
+    },
     "%@ has no OpenSSH Server, which OSMates does not install. Add it, and let its firewall rule cover OSMates' network, with Microsoft's commands: in an administrator PowerShell in %@, run: %@." : {
       "localizations" : {
         "en" : {
@@ -5021,22 +5037,6 @@
         }
       }
     },
-    "%@ runs FreeBSD, which has no OSMates guest agent to set up OSMates' ssh. Its account %@ takes the keys it was made with: run ssh %@@<address>, with the address after \"bound to\" in its console log." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ runs FreeBSD, which has no OSMates guest agent to set up OSMates' ssh. Its account %2$@ takes the keys it was made with: run ssh %3$@@<address>, with the address after \"bound to\" in its console log."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%1$@” chạy FreeBSD, hệ thống không có phần mềm hỗ trợ của OSMates để thiết lập ssh. Tài khoản %2$@ nhận các khóa có từ lúc tạo máy ảo: hãy chạy ssh %3$@@<address> với địa chỉ sau \"bound to\" trong nhật ký bảng điều khiển."
-          }
-        }
-      }
-    },
     "%@ runs OSMates %@ at %@. Turn this on to use this copy." : {
       "localizations" : {
         "en" : {
@@ -5244,6 +5244,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ chạy với %2$@"
+          }
+        }
+      }
+    },
+    "%@ runs without its network, and FreeBSD has no OSMates guest agent to go through instead. Shut it down and start it again with its network." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” đang chạy không có mạng, và FreeBSD không có phần mềm hỗ trợ của OSMates để đi đường khác. Hãy tắt máy ảo rồi khởi động lại với mạng."
           }
         }
       }
@@ -10502,6 +10512,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy ảo tạm thời không tạo snapshot tự động."
+          }
+        }
+      }
+    },
+    "A terminal on iPhone or iPad goes through OSMates' guest agent, which FreeBSD does not have. Open %@ in Terminal on the Mac." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminal trên iPhone hoặc iPad cần phần mềm hỗ trợ của OSMates, mà FreeBSD không có. Hãy mở “%@” trong Terminal trên máy Mac."
           }
         }
       }
@@ -20056,16 +20076,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "FreeBSD mở rộng hệ thống tệp gốc sau khi “service growfs onestart” chạy với quyền root trong máy ảo."
-          }
-        }
-      }
-    },
-    "FreeBSD has no OSMates guest agent: use ssh with the address in the machine’s console log." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FreeBSD không có phần mềm hỗ trợ của OSMates: hãy dùng ssh với địa chỉ trong nhật ký bảng điều khiển của máy ảo."
           }
         }
       }
@@ -45905,6 +45915,22 @@
         }
       }
     },
+    "This Mac can't connect to %@ on the VPN Compatible network, and FreeBSD has no OSMates guest agent to go through instead. Shut %@ down and choose another network in its settings, such as Shared with the Mac." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This Mac can't connect to %1$@ on the VPN Compatible network, and FreeBSD has no OSMates guest agent to go through instead. Shut %2$@ down and choose another network in its settings, such as Shared with the Mac."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac này không thể kết nối với “%1$@” trên mạng Tương thích VPN, và FreeBSD không có phần mềm hỗ trợ của OSMates để đi đường khác. Hãy tắt “%2$@” rồi chọn mạng khác trong cài đặt của máy ảo, chẳng hạn Dùng chung với máy Mac."
+          }
+        }
+      }
+    },
     "This Mac cannot run macOS %@ from %@." : {
       "localizations" : {
         "en" : {
@@ -45917,6 +45943,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy Mac này không chạy được macOS %1$@ từ %2$@."
+          }
+        }
+      }
+    },
+    "This Mac can’t connect to FreeBSD on the VPN Compatible network. Shut it down and choose another network in its settings." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac này không thể kết nối với FreeBSD trên mạng Tương thích VPN. Hãy tắt máy ảo rồi chọn mạng khác trong cài đặt của máy ảo."
           }
         }
       }
@@ -47358,6 +47394,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mã băm của dòng này không khớp: dòng đã bị thay đổi."
+          }
+        }
+      }
+    },
+    "This machine does not take symbolic links, and nothing else was chosen; copy the files they lead to instead." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo này không nhận liên kết tượng trưng và bạn không chọn gì khác; hãy sao chép các tệp mà chúng trỏ đến."
+          }
+        }
+      }
+    },
+    "This machine does not take symbolic links, so %lld were left out, among them %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This machine does not take symbolic links, so %1$lld were left out, among them %2$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo này không nhận liên kết tượng trưng nên %1$lld liên kết đã bị bỏ lại, trong đó có %2$@."
+          }
+        }
+      }
+    },
+    "This machine does not take symbolic links, so %lld were left out: %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This machine does not take symbolic links, so %1$lld were left out: %2$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo này không nhận liên kết tượng trưng nên %1$lld liên kết đã bị bỏ lại: %2$@."
+          }
+        }
+      }
+    },
+    "This machine does not take symbolic links, so 1 was left out: %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo này không nhận liên kết tượng trưng nên 1 liên kết đã bị bỏ lại: %@."
           }
         }
       }
@@ -49633,6 +49721,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tương thích VPN"
+          }
+        }
+      }
+    },
+    "VS Code can’t run its server on FreeBSD. Use a terminal." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VS Code không chạy được máy chủ của mình trên FreeBSD. Hãy dùng terminal."
           }
         }
       }

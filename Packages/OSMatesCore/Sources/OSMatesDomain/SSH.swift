@@ -387,15 +387,22 @@ public struct SSHHostEntry: Hashable, Sendable {
     public var names: SSHNames
     public var id: VirtualMachineID
     public var user: String
-    public var identity: URL
+    // Nil for an account that takes the person's keys alone, which ssh then offers.
+    public var identity: URL?
     public var knownHosts: URL
+    // No guest agent reads the host keys, so ssh keeps the ones of its first connection and refuses others after it.
+    public var keepsFirstHostKey: Bool
 
-    public init(names: SSHNames, id: VirtualMachineID, user: String, identity: URL, knownHosts: URL) {
+    public init(
+        names: SSHNames, id: VirtualMachineID, user: String, identity: URL?, knownHosts: URL,
+        keepsFirstHostKey: Bool = false
+    ) {
         self.names = names
         self.id = id
         self.user = user
         self.identity = identity
         self.knownHosts = knownHosts
+        self.keepsFirstHostKey = keepsFirstHostKey
     }
 }
 
@@ -416,6 +423,8 @@ public enum SSHConfiguration {
         let proxy = "\(ShellWords.quoted(command.path).replacing("%", with: "%%")) ssh-proxy --"
         let blocks = entries.sorted { $0.names.hostName < $1.names.hostName }.map { entry in
             let user = isPlainUser(entry.user) ? "\n  User \(entry.user)" : ""
+            let identity =
+                entry.identity.map { "\n  IdentityFile \(quoted($0.path))\n  IdentitiesOnly yes" } ?? ""
             return """
 
                 Host \(entry.names.served.joined(separator: " "))\(user)
@@ -423,12 +432,10 @@ public enum SSHConfiguration {
                   HostKeyAlias \(alias(of: entry.id))
                   UserKnownHostsFile \(quoted(entry.knownHosts.path))
                   GlobalKnownHostsFile /dev/null
-                  StrictHostKeyChecking yes
+                  StrictHostKeyChecking \(entry.keepsFirstHostKey ? "accept-new" : "yes")
                   UpdateHostKeys no
                   CheckHostIP no
-                  CanonicalizeHostname no
-                  IdentityFile \(quoted(entry.identity.path))
-                  IdentitiesOnly yes
+                  CanonicalizeHostname no\(identity)
                   PreferredAuthentications publickey
                   AddKeysToAgent no
                   ForwardAgent no

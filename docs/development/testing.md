@@ -131,9 +131,10 @@ other runs the backtracer makes the slow-input exit tests of `FuzzRunnerTests` e
 such as `tar` and `ssh-keygen` print a warning into the output their tests read.
 
 An exit test's child that doesn't find its exit test runs the whole suite, whose exit tests start children again. On
-24 December 2026 that took a Mac down with 27,000 test processes. `ExitTestParent.claim()` before each
-`processExitsWith` ends such a child; `FuzzCampaign.make` calls it for the fuzz targets. A run by hand of a target with
-fuzz suites passes `--skip FuzzTests`, as `make test-swift` does.
+24 December 2026 that took a Mac down with 27,000 test processes. Swift Testing in Xcode 27.1 loses the exit test when
+the environment holds a variable whose name starts `SWT_EXIT_TEST_ID`, such as `S`. `ExitTestParent.claim()` before each
+`processExitsWith` removes those variables and ends a child that still runs the suite; `FuzzCampaign.make` calls it for
+the fuzz targets. A run by hand of a target with fuzz suites passes `--skip FuzzTests`, as `make test-swift` does.
 
 Each run also writes Swift Testing's events to `.build/test-results/<run>.jsonl` (`unit`, `application-hypervisor`,
 `roaming`, `repository`, `timing`, `fuzz`, `roaming-model`, `capture`, `metal`, `remote-api-tools`, `remote-api`, `mobile-app`), one

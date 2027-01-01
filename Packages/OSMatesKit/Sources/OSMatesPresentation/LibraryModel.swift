@@ -764,9 +764,11 @@ public final class LibraryModel {
             }
             selectedInfo = info
             let networks = ssh.macNetworks()
-            selectedSSHAddress = info.agent?.guest.flatMap {
-                SSHRoute.candidates($0.addresses, subnets: networks.subnets, macAddresses: networks.addresses).first
-            }
+            selectedSSHAddress =
+                SSHRoute.candidates(
+                    info.addresses.compactMap { IPv4Address($0) }, subnets: networks.subnets,
+                    macAddresses: networks.addresses
+                ).first
         }
     }
 

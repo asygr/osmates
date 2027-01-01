@@ -88,8 +88,9 @@ extension IntegrationTests {
                     let staging = library.appending(path: ".\(creation.id).creating", directoryHint: .isDirectory)
                     bundles = [MachineBundle(library: library, id: creation.id), MachineBundle(url: staging)]
                     for worker in environment.workers(of: creation.id) {
-                        if case .installingDesktop = step {
-                            setUpWorkerFound = true
+                        switch step {
+                        case .installingDesktop, .installingLinux: setUpWorkerFound = true
+                        default: break
                         }
                         windows = max(windows, IntegrationTests.StartAtLogin.windows(of: worker))
                     }
@@ -340,9 +341,12 @@ extension IntegrationTests {
             #expect(
                 try await screenLine(typed, on: name, session: session, in: environment, where: inTheDialog) != nil,
                 "the typed text in the entry")
-            guard try await click("OK", on: name, session: session, in: environment, where: inTheDialog) else {
-                Issue.record("the dialog's OK on the screen")
-                return keysWithoutAClick
+            // Vision misses some words this short; the element tree has the button all the same.
+            if !(try await click("OK", on: name, session: session, in: environment, where: inTheDialog)) {
+                let ok = try #require(
+                    try environment.elements(of: name).tree.elements.first { $0.role == .button && $0.name == "OK" },
+                    "the dialog's OK")
+                _ = try environment.act(name, ok.ref, "invoke")
             }
             let output = try await jobOutput(job, session: session, in: environment)
             #expect(output.contains(typed) && !output.contains(early), "\(output)")
@@ -480,11 +484,12 @@ extension IntegrationTests {
             try await checkLockedAndUnlock(name, after: "the user menu's Lock Screen", in: environment)
 
             _ = try environment.detach(name, ["xfce4-session-logout", "--logout"], options: ["--desktop"])
-            #expect(
-                try await environment.eventually(timeout: .seconds(30)) {
-                    try environment.run(environment.cli, "vm", "info", name).contains("the login screen shows")
-                })
-            let refused = environment.failure(["vm", "exec", name, "--desktop", "--", "id", "-un"])
+            // The lock screen is LightDM's greeter too, so `vm info` already lists a login screen.
+            var refused: String?
+            _ = try await environment.eventually(timeout: .seconds(30)) {
+                refused = environment.failure(["vm", "exec", name, "--desktop", "--", "id", "-un"])
+                return refused?.contains("signs in by itself at its next start") == true
+            }
             #expect(refused?.contains("signs in by itself at its next start") == true, "\(refused ?? "it ran")")
             // The login screen stays until a restart (ADR-0146).
             let greeter = environment.failure(["vm", "elements", name])
@@ -580,6 +585,7 @@ extension IntegrationTests {
             #expect(machine.memorySize == 4 << 30 && machine.diskSize == 32 << 30)
             #expect(machine.display == DisplaySpec(width: 2880, height: 1800, scale: 2))
             #expect(machine.clipboard == .both)
+            #expect(try environment.info(of: name).configuration?.shortcuts == .pc)
             #expect(created.setUpWorkerFound, "the install worker, looked for while the desktop installs")
             #expect(created.windows == 0, "the install worker opens no window")
             #expect(created.steps.contains(.installingDesktop(fraction: 1)), "\(created.steps)")

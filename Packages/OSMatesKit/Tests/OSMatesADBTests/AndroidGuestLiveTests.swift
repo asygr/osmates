@@ -87,7 +87,7 @@ struct AndroidGuestLiveTests {
         _ = try await Self.sh(guest, clean)
         for _ in 0..<2 {
             try await AndroidDrop.copy(
-                paths, host: HostFiles(),
+                paths, bytes: AndroidDrop.measure(paths, host: HostFiles()).bytes, host: HostFiles(),
                 start: { request in
                     let id = GuestProcessID.makeProcess()
                     let started = try await guest.startProcess(request, id: id, again: false)

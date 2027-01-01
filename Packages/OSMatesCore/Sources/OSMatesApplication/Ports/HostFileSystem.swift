@@ -5,10 +5,12 @@ import OSMatesDomain
 public protocol HostFileSystem: Sendable {
     func item(at path: String) throws -> HostItem?
     func openFile(_ path: String) throws -> any HostByteSource
-    // A tar stream of a folder, whose entries are under `name` in it.
-    func archive(_ folder: String, as name: String) throws -> any HostByteSource
-    // A tar stream of files and folders, each under `folder` in it by its own name.
-    func archive(items: [String], under folder: String) throws -> any HostByteSource
+    // A tar stream of a folder, whose entries are under `name` in it. The Windows agent unpacks no hard link, so for it
+    // each goes as a file of its own.
+    func archive(_ folder: String, as name: String, keepingHardLinks: Bool) throws -> any HostByteSource
+    // A tar stream of files and folders, each under `folder` in it by its own name, hard links as files of their own. The
+    // symbolic links in them go as links or stay out, never followed.
+    func archive(items: [String], under folder: String, keepingLinks: Bool) throws -> any HostByteSource
     // Replaces the file once every byte is written and `finish` succeeds; makes the folders it needs, refusing a link in
     // place of one.
     func createFile(_ path: String) throws -> any HostByteSink
@@ -137,12 +139,19 @@ public struct HostItem: Hashable, Sendable {
     public var mode: UInt16?
     // The item and what a folder holds.
     public var count: Int
+    // Those of `count` that are symbolic links; the item itself when it is one.
+    public var links: SymbolicLinks
 
-    public init(kind: Kind, size: UInt64, mode: UInt16? = nil, count: Int = 1) {
+    public var isLink: Bool { kind == .file && links.count > 0 }
+
+    public init(
+        kind: Kind, size: UInt64, mode: UInt16? = nil, count: Int = 1, links: SymbolicLinks = SymbolicLinks()
+    ) {
         self.kind = kind
         self.size = size
         self.mode = mode
         self.count = count
+        self.links = links
     }
 }
 

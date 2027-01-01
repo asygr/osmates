@@ -210,7 +210,7 @@ extension VirtualMachineRunner {
             } ?? false,
             allowed: counts?.allowed ?? 0,
             refused: counts?.refused ?? 0, lastRefusal: egressState.activity.lastRefusal,
-            sharedNetwork: sharedNetworkName)
+            sharedNetwork: sharedNetworkName, leasedAddress: counts?.leasedAddress)
     }
 
     private var sharedNetworkName: String? {

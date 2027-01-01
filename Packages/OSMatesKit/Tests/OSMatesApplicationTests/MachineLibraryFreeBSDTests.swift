@@ -32,7 +32,9 @@ import Testing
         #expect(await store.seeds[machine.id] == nil)
         let seed = try #require(await store.nuageinitSeeds[machine.id])
         #expect(seed.hostname == "bsd" && seed.user == "me")
-        #expect(seed.authorizedKeys == ["ssh-ed25519 AAAAC3Nza me@mac"])
+        let key = try #require(await store.sshKeys[machine.id])
+        #expect(machine.account.hasMachineKey == true)
+        #expect(seed.authorizedKeys == ["ssh-ed25519 AAAAC3Nza me@mac", "\(key.line) osmates bsd"])
         #expect(seed.instanceID == machine.id.description.lowercased())
 
         let spec = machine.spec(in: store.bundle(for: machine.id))
@@ -56,6 +58,33 @@ import Testing
         #expect(clone.operatingSystem == .freeBSD && clone.engine == .hypervisor)
         #expect(await store.nuageinitSeeds[clone.id]?.hostname == "copy")
         #expect(await store.seeds[clone.id] == nil)
+    }
+
+    @Test func aCloneSignsInWithItsSourcesKey() async throws {
+        let machine = try await create(name: "source")
+        let clone = try await library.clone(
+            machine, files: nil, snapshot: nil, as: "copy", isEphemeral: false, owner: nil)
+        let key = try #require(await store.sshKeys[machine.id])
+        #expect(clone.account.hasMachineKey == true)
+        #expect(await store.sshKeys[clone.id] == key)
+        #expect(await store.nuageinitSeeds[clone.id]?.authorizedKeys == ["\(key.line) osmates source"])
+        #expect(machine.forImage().account.hasMachineKey == nil, "the key stays in the bundle")
+        #expect(machine.receiving(machine.forCheckpoint()).account.hasMachineKey == true)
+    }
+
+    // One made before its account took the key keeps its configuration and signs in with the person's keys.
+    @Test func sshOffersTheMachinesKeyOnlyWhereItsAccountTakesIt() async throws {
+        var machine = try await create(name: "bsd")
+        let identity = store.bundle(for: machine.id).sshIdentity.path
+        try await library.writeSSHConfiguration()
+        let now = try #require(await store.writtenSSHConfigurations.last)
+        #expect(now.contains("IdentityFile \"\(identity)\"") && now.contains("StrictHostKeyChecking accept-new"))
+
+        machine.account.hasMachineKey = nil
+        try await store.update(machine)
+        try await library.writeSSHConfiguration()
+        let before = try #require(await store.writtenSSHConfigurations.last)
+        #expect(!before.contains("IdentityFile") && before.contains("StrictHostKeyChecking accept-new"))
     }
 
     @Test func refusesWhatOnlyTheAgentCarriesOut() async throws {

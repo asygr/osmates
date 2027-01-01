@@ -65,9 +65,11 @@ final class NamedFiles {
     }
 
     // The first handed file another process holds a lock on, as Virtualization.framework holds a running machine's
-    // disk (ADR-0124's probe, ADR-0147 point 6).
+    // disk (ADR-0124's probe, ADR-0147 point 6). A config.pvs never stops an import, so a lock on it says nothing.
     func lockedFile() -> String? {
-        handed.first { name in inputs[name].map { Self.isLocked($0.descriptor) } == true }
+        handed.first { name in
+            name != PVSFile.fileName && inputs[name].map { Self.isLocked($0.descriptor) } == true
+        }
     }
 
     // F_GETLK meets any other process's flock, fcntl or OFD lock, QEMU's shared byte locks too, and takes none.
@@ -161,38 +163,40 @@ enum MachineImportSurveyor {
 
         let layout: ImportLayout
         var candidates: [Candidate] = []
-        // The settings name the disks in their order, the machine's first.
-        var ordered = false
+        let pvs = isHDDFolder ? try? PVSFile(read(PVSFile.fileName, files, .survey)) : nil
+        // How many of the first candidates the settings name in their order, the machine's first.
+        var ordered = 0
         let chosenDisk = try chosen.flatMap { name throws(ImportProblem) -> String? in
             let lower = name.lowercased()
             return lower.hasSuffix(".vmx") || name == MachinePlist.fileName ? nil : try disk(of: name, files)
         }
         if let plist {
             layout = .machinePlist
-            ordered = true
             candidates = plist.drives.filter(\.isDisk).map { drive in
                 Candidate(name: drive.imageName.map { "Data/\($0)" }, controller: drive.controller)
             }
+            ordered = candidates.count
         } else if let vmx, let name = vmxNames.first {
             layout = .vmx
             if vmx.namesDevices {
-                ordered = true
                 candidates = vmx.disks.map { disk in
                     Candidate(
                         name: files.resolve(disk.file, from: name), outside: (disk.file as NSString).lastPathComponent,
                         controller: disk.controller)
                 }
+                ordered = candidates.count
             } else {
                 candidates = try vmdkLeaves(files).map { Candidate(name: $0, controller: nil) }
             }
         } else if isHDDFolder {
             layout = .hddFolder
-            candidates = hddFolders(files).map { Candidate(name: $0, controller: nil) }
+            (candidates, ordered) = hddCandidates(files, settings: pvs)
         } else if isVMBundle {
             layout = .vmBundle
-            ordered = files.has(bundleDisk)
+            let hasBundleDisk = files.has(bundleDisk)
             let disks = try looseDisks(files).filter { $0 != bundleDisk }
-            candidates = ((ordered ? [bundleDisk] : []) + disks).map { Candidate(name: $0, controller: nil) }
+            candidates = ((hasBundleDisk ? [bundleDisk] : []) + disks).map { Candidate(name: $0, controller: nil) }
+            ordered = hasBundleDisk ? candidates.count : 0
         } else {
             layout = .disk
             candidates = try looseDisks(files).map { Candidate(name: $0, controller: nil) }
@@ -200,7 +204,7 @@ enum MachineImportSurveyor {
         if let chosenDisk {
             let controller = candidates.first { $0.name == chosenDisk }?.controller
             candidates = [Candidate(name: chosenDisk, controller: controller)]
-            ordered = true
+            ordered = 1
         }
         // The current state of a disk with layers is in them, which nothing here reads as blocks (ADR-0147 point 6).
         for name in candidates.compactMap(\.name) where hasLayers(name, entries) {
@@ -227,10 +231,10 @@ enum MachineImportSurveyor {
                 // The settings' first disk that starts a system is the machine's; among loose disks only one may.
                 guard root == nil else { throw .severalSystemDisks }
                 root = (index, name, source, boot)
-                if ordered { break }
+                if index < ordered { break }
             } catch {
                 // The settings' first disks may be the machine's, so a later one never stands in for one not read.
-                if error == .severalSystemDisks || ordered && !Self.isNothingStarts(error) { throw error }
+                if error == .severalSystemDisks || index < ordered && !Self.isNothingStarts(error) { throw error }
                 if firstProblem == nil, !Self.isNothingStarts(error) { firstProblem = error }
             }
         }
@@ -241,7 +245,7 @@ enum MachineImportSurveyor {
         let system = root.boot?.system ?? settingsSystem ?? .linux
         let others = chosenDisk == nil ? candidates.enumerated().filter { $0.offset != root.index }.map(\.element) : []
         return try survey(
-            files, layout: layout, vmx: vmx, plist: plist, root: root.name,
+            files, layout: layout, vmx: vmx, plist: plist, pvs: pvs, root: root.name,
             controller: candidates[root.index].controller, source: root.source, boot: root.boot, system: system,
             others: others, macPlatform: macPlatform)
     }
@@ -276,8 +280,8 @@ enum MachineImportSurveyor {
     }
 
     private static func survey(
-        _ files: NamedFiles, layout: ImportLayout, vmx: VMXFile?, plist: MachinePlist?, root: String,
-        controller: ImportController?, source: Source, boot: ImportedBoot?, system: GuestOperatingSystem,
+        _ files: NamedFiles, layout: ImportLayout, vmx: VMXFile?, plist: MachinePlist?, pvs: PVSFile?,
+        root: String, controller: ImportController?, source: Source, boot: ImportedBoot?, system: GuestOperatingSystem,
         others: [Candidate], macPlatform: MacPlatformFiles.Check
     ) throws(ImportProblem) -> Found {
         var savedStates = 0
@@ -361,10 +365,12 @@ enum MachineImportSurveyor {
         return Found(
             survey: ImportSurvey(
                 layout: layout, system: system, sourceName: files.sourceName,
-                suggestedName: ImportSurvey.name(from: vmx?.displayName ?? plist?.name ?? base, system: system),
+                suggestedName: ImportSurvey.name(
+                    from: vmx?.displayName ?? plist?.name ?? pvs?.name ?? base, system: system),
                 disk: disk, otherDisks: otherDisks, systemUUID: systemUUID, uuidOrigin: origin,
-                macAddress: system == .linux ? vmx?.macAddress ?? plist?.macAddress : nil, platformDigest: digest,
-                cpuCount: vmx?.cpuCount ?? plist?.cpuCount, memorySize: vmx?.memorySize ?? plist?.memorySize,
+                macAddress: system == .linux ? vmx?.macAddress ?? plist?.macAddress ?? pvs?.macAddress : nil,
+                platformDigest: digest, cpuCount: vmx?.cpuCount ?? plist?.cpuCount ?? pvs?.cpuCount,
+                memorySize: vmx?.memorySize ?? plist?.memorySize ?? pvs?.memorySize,
                 settingsEncrypted: vmx?.isEncrypted == true, boot: boot, savedStates: savedStates,
                 leftBehind: leftBehind),
             disk: source, others: otherSources, platform: platform)
@@ -541,6 +547,38 @@ enum MachineImportSurveyor {
     // The DiskDescriptor.xml of each .hdd folder, at the top or one level down.
     private static func hddFolders(_ files: NamedFiles) -> [String] {
         files.entries.filter { ($0 as NSString).lastPathComponent == DiskDescriptorXML.fileName && files.has($0) }
+    }
+
+    // Every .hdd folder handed: those config.pvs names first, in its order, then the rest as without it, then the disks
+    // it names elsewhere, which only count as left behind. The order holds once its first disk is one of the folders.
+    private static func hddCandidates(_ files: NamedFiles, settings: PVSFile?) -> ([Candidate], ordered: Int) {
+        let folders = hddFolders(files)
+        var inside: [Candidate] = []
+        var elsewhere: [Candidate] = []
+        var firstIsInside = false
+        for (index, disk) in (settings?.disks ?? []).enumerated() {
+            let name = entry(ofHDD: disk.file, files).map { "\($0)/\(DiskDescriptorXML.fileName)" }
+            guard let name, folders.contains(name) else {
+                elsewhere.append(
+                    Candidate(name: nil, outside: (disk.file as NSString).lastPathComponent, controller: nil))
+                continue
+            }
+            guard !inside.contains(where: { $0.name == name }) else { continue }
+            if index == 0 { firstIsInside = true }
+            inside.append(Candidate(name: name, controller: disk.controller))
+        }
+        let rest = folders.filter { folder in !inside.contains { $0.name == folder } }
+        return (
+            inside + rest.map { Candidate(name: $0, controller: nil) } + elsewhere,
+            ordered: firstIsInside ? inside.count : 0
+        )
+    }
+
+    // An absolute path may be from before the .pvm folder moved.
+    private static func entry(ofHDD path: String, _ files: NamedFiles) -> String? {
+        if let entry = files.resolve(path, from: PVSFile.fileName) { return entry }
+        guard let bundle = path.range(of: ".pvm/", options: .backwards) else { return nil }
+        return files.resolve(String(path[bundle.upperBound...]), from: PVSFile.fileName)
     }
 
     // An image that the DiskDescriptor.xml beside it names is one layer of a disk, whose current state is the chain's.

@@ -504,21 +504,29 @@ public actor MachineLibrary {
         )
     }
 
-    private func cloneSeed(for clone: MachineConfiguration) -> MachineSeed? {
+    private func cloneSeed(for clone: MachineConfiguration, of source: MachineConfiguration) async throws
+        -> MachineSeed?
+    {
         switch clone.operatingSystem {
         case .linux: seed(for: clone, userData: nil).map(MachineSeed.cloudInit)
-        case .freeBSD: freeBSDSeed(for: clone).map(MachineSeed.nuageinit)
+        case .freeBSD: try await freeBSDSeed(for: clone, keyOf: source).map(MachineSeed.nuageinit)
         case .macOS, .windows, .android: nil
         }
     }
 
     // nuageinit reads it at the image's first boot alone, so a clone of a machine that started has it for nothing
-    // (ADR-0207).
-    func freeBSDSeed(for machine: MachineConfiguration) -> NuageinitSeed? {
+    // (ADR-0207). `owner` is the machine whose key the account takes: itself, or a clone's source.
+    func freeBSDSeed(for machine: MachineConfiguration, keyOf owner: MachineConfiguration) async throws
+        -> NuageinitSeed?
+    {
         guard machine.operatingSystem == .freeBSD, machine.network != nil else { return nil }
+        var keys = machine.account.authorizedKeys
+        if machine.account.hasMachineKey == true {
+            keys.append("\(try await sshKey(of: owner).line) osmates \(owner.hostName)")
+        }
         return NuageinitSeed(
             instanceID: machine.id.description.lowercased(), hostname: machine.hostName, user: machine.account.user,
-            authorizedKeys: machine.account.authorizedKeys, nameservers: nameservers(for: machine))
+            authorizedKeys: keys, nameservers: nameservers(for: machine))
     }
 
     // Behind a proxy the network's own DNS answers, and the Mac's servers are not the guest's to see (ADR-0301).
@@ -1050,10 +1058,11 @@ public actor MachineLibrary {
         defer { releaseNames(names) }
         try await staging?()
         // A clone is a new instance: the person's user-data, which its source ran, stays behind (ADR-0090).
+        let seed = try await cloneSeed(for: clone, of: source)
         try await storing {
             try await stagingBundle { outOfBackups in
                 _ = try await store.clone(
-                    clone, from: source.id, files: files, seed: cloneSeed(for: clone), outOfBackups: outOfBackups,
+                    clone, from: source.id, files: files, seed: seed, outOfBackups: outOfBackups,
                     tpm: tpmCopy?.copy)
             }
         }
@@ -1192,6 +1201,10 @@ public actor MachineLibrary {
         }
     }
 
+    public func forgetHostKeys(of machine: MachineConfiguration) async throws {
+        try await storing { try await store.forgetHostKeys(for: machine.id) }
+    }
+
     // OSMates' ssh_config for the library as it is now, the person's configuration read again, with each machine's
     // names. Writes reach the store one after another, and one a newer write overtook is dropped, so the file never
     // goes back to an older library.
@@ -1206,9 +1219,11 @@ public actor MachineLibrary {
             let served = SSHHostNames.names(for: machine, taken: patterns, reserved: reservedHostNames)
             names[machine.id] = served
             let bundle = store.bundle(for: machine.id)
+            let isFreeBSD = machine.operatingSystem == .freeBSD
             return SSHHostEntry(
-                names: served, id: machine.id, user: machine.account.user, identity: bundle.sshIdentity,
-                knownHosts: bundle.sshKnownHosts)
+                names: served, id: machine.id, user: machine.account.user,
+                identity: isFreeBSD && machine.account.hasMachineKey != true ? nil : bundle.sshIdentity,
+                knownHosts: bundle.sshKnownHosts, keepsFirstHostKey: isFreeBSD)
         }
         guard write == sshWrites else { return names }
         let text = SSHConfiguration.text(for: entries, command: sshCommand)

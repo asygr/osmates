@@ -543,13 +543,16 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                     try await self?.dropInAndroid(paths, runner)
                     return
                 }
-                let effect = try await runner.drop(paths, at: point) { [weak self] fraction in
+                let result = try await runner.drop(paths, at: point) { [weak self] fraction in
                     await self?.windowController?.showDrop(
                         fraction.map { String(localized: "Copying to the guest: \(Formats.percent($0))") }
                             ?? String(localized: "Copying to the guest"))
                 }
-                self?.windowController?.showDrop(
-                    effect == .none ? String(localized: "Nothing in the guest took the dropped files") : nil)
+                let done = DropWords.done(result)
+                self?.windowController?.showDrop(done)
+                guard result.leftOutLinks != nil, done != nil else { return }
+                try? await Task.sleep(for: .seconds(6))
+                self?.windowController?.endDrop(done)
             } catch {
                 self?.windowController?.showDrop(nil)
                 self?.windowController?.alert(
