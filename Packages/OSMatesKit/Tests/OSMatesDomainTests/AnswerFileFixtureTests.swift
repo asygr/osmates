@@ -114,6 +114,7 @@ import Testing
             Generated("agama post", AgamaAnswers.setUpCommand),
             Generated("agama pre", AgamaAnswers.profileWatchStart),
             Generated("agama watch", AgamaAnswers.profileWatch),
+            Generated("nuageinit lease hook", NuageinitSeed.leaseHook),
             Generated("omarchy set-up", omarchy.setUpScript),
             Generated("omarchy set-up without the Mac's user ID", withoutUID.setUpScript),
         ] + desktops

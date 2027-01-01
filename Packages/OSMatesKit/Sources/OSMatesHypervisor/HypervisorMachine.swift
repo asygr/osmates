@@ -344,7 +344,8 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             )
         }
         self.interruptController = interruptController
-        let tpmInterrupt = interruptController.firstSPI + MemoryMap.tpmInterrupt
+        let firstSPI = interruptController.firstSPI
+        let tpmInterrupt = firstSPI + MemoryMap.tpmInterrupt
         let tpm = trustedPlatformModule.map {
             tpmInterface.makeDevice(tpm: $0) { level in hv_gic_set_spi(tpmInterrupt, level) }
         }
@@ -360,9 +361,10 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         try variables.mapForReading()
         variablesFlash = variables
         let console = console
-        let uart = PL011(base: MemoryMap.uart) { byte in
-            withUnsafeBytes(of: byte) { console?.append($0, from: .uart) }
-        }
+        let uartInterrupt = firstSPI + MemoryMap.uartInterrupt
+        let uart = PL011(
+            base: MemoryMap.uart, line: { level in hv_gic_set_spi(uartInterrupt, level) },
+            output: { byte in withUnsafeBytes(of: byte) { console?.append($0, from: .uart) } })
         let realTimeClock = PL031(base: MemoryMap.rtc, file: boot.realTimeClock)
         self.realTimeClock = realTimeClock
         let caches = Self.processorCaches()
@@ -372,7 +374,6 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             highPCIMemory: graphics?.highWindow, el2: el2)
         let generationCounter = spec.generation.map { GenerationCounter(memory: ram, generation: $0) }
         self.generationCounter = generationCounter
-        let firstSPI = interruptController.firstSPI
         // Whether the machine has a battery is decided here, for the whole run.
         let battery = powerSource.battery()
         let eventInterrupt = firstSPI + MemoryMap.genericEventInterrupt

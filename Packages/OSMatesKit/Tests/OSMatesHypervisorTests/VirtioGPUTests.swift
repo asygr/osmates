@@ -674,6 +674,12 @@ extension VirtioGPUTests {
         #expect(driver.messages.isEmpty && !driver.line)
     }
 
+    // FreeBSD's driver polls for its answers while it attaches, and sets DRIVER_OK after.
+    @Test func answersCommandsBeforeDriverOK() {
+        let (driver, gpu) = Self.driven(ready: false)
+        #expect(Self.displayInfo(on: driver, gpu) == [1920, 1200])
+    }
+
     @Test func displayInfoAndEDIDGiveTheNewSize() {
         let (driver, gpu) = Self.driven()
         _ = gpu.setPreferredSize(width: 1600, height: 1000)
