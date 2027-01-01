@@ -101,6 +101,9 @@ extension VirtualMachineCommand {
                     let job = try await service.startJob(.clipboard(transfer))
                     guard case .clipboard(let copy) = try result(of: try await follow(job, in: service)) else { return }
                     print("Copied \(copy.bytes) bytes onto the clipboard as:\n" + copy.paths.joined(separator: "\n"))
+                    if let links = copy.leftOutLinks {
+                        printError(ClipboardError.linksLeftOut(links).description)
+                    }
                     return
                 }
                 var content = ClipboardContent()

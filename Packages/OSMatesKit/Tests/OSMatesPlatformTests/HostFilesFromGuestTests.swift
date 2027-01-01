@@ -660,23 +660,28 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: staging))
     }
 
-    // The Mac's packing: bsdtar names each item it cannot read, 121,939 bytes for these 1,500, and writes on.
+    // The Mac's packing: bsdtar names each item it cannot read, over 120,000 bytes for these 1,500, and writes on.
     @Test func complaintsPastAPipesRoomDoNotHoldThePacking() async throws {
         defer { cleanUp() }
-        let archive = try files.archive(
-            items: (1...1500).map { root.appending(path: "missing-file-with-a-longer-name-\($0)").path }, under: "n")
+        let tar = TarProcess(
+            arguments: HostFiles.packingForGuest
+                + (1...1500).map { root.appending(path: "missing-file-with-a-longer-name-\($0)").path },
+            in: nil, writesOutput: true)
+        try tar.start()
+        let io = BlockingIO()
 
         // A bsdtar that waits on a full pipe of complaints writes no more, and the read waits with it.
         await #expect {
             try await withDeadline(.seconds(30)) {
-                while try await archive.read(upTo: 65536) != nil {}
-                _ = try await archive.finish()
+                while try await io.run({ [output = tar.output] in try output.read(upToCount: 65536) })?.isEmpty == false
+                {}
+                try await tar.waitForSuccess()
             }
         } throws: { error in
             guard case .tarFailed(let reason) = error as? HostFileError else { return false }
             return reason.contains("Cannot stat") && reason.utf8.count == 65536
         }
-        await archive.cancel()
+        tar.terminate()
     }
 
     // A guest's tree of `folders` folders of `count` empty files each, copied: where.
@@ -719,7 +724,7 @@ import Testing
             items: [
                 root.appending(path: "a/Ghi chú.txt").path, root.appending(path: "a/Ảnh").path,
                 root.appending(path: "b/c.txt").path,
-            ], under: "n")
+            ], under: "n", keepingLinks: true)
         let unpacked = root.appending(path: "out").path
         try await unpack(archive, into: unpacked)
 
@@ -748,7 +753,7 @@ import Testing
 
         for archive in [
             try files.archive(root.appending(path: "src").path, as: "proj"),
-            try files.archive(items: [hole.path, named.path], under: "n"),
+            try files.archive(items: [hole.path, named.path], under: "n", keepingLinks: true),
         ] {
             var bytes = Data()
             while let data = try await archive.read(upTo: 65536) {
@@ -779,7 +784,7 @@ import Testing
         try await unpack(
             try files.archive(root.appending(path: "src").path, as: name), into: root.appending(path: "one").path)
         try await unpack(
-            try files.archive(items: [root.appending(path: "src/a.txt").path], under: name),
+            try files.archive(items: [root.appending(path: "src/a.txt").path], under: name, keepingLinks: true),
             into: root.appending(path: "two").path)
 
         #expect(try files.contents(of: root.appending(path: "one").path) == [name])

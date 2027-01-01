@@ -86,6 +86,51 @@ import Testing
         }
     }
 
+    // Windows gets the files without the Mac's links, which count toward no limit there.
+    @Test func leavesLinksOutForWindows() async throws {
+        let names = (0..<5000).map { "app/node_modules/.bin/\($0)" }
+        host.addFolder("/Users/me/app", size: 20, count: 5100, links: SymbolicLinks(names))
+        host.addChosenLink("/Users/me/latest")
+
+        let (copy, _) = try await files.put(
+            ["/Users/me/app", "/Users/me/latest"], origin: .mac, concealed: false
+        ) { _ in }
+
+        #expect(copy.paths.count == 1 && copy.paths[0].hasSuffix("\\app"))
+        #expect(copy.leftOutLinks?.count == 5001)
+        #expect(
+            copy.leftOutLinks?.names
+                == ["app/node_modules/.bin/0", "app/node_modules/.bin/1", "app/node_modules/.bin/10"])
+        #expect(host.keepsLinks == [false])
+    }
+
+    // A folder of links alone arrives empty. Links alone, with no folder, leave nothing to copy.
+    @Test func aCopyOfNothingButLinks() async throws {
+        host.addFolder("/Users/me/links", size: 0, count: 3, links: SymbolicLinks(["links/a", "links/b"]))
+        let (copy, _) = try await files.put(["/Users/me/links"], origin: .mac, concealed: false) { _ in }
+        #expect(copy.paths.count == 1 && copy.leftOutLinks?.count == 2)
+
+        host.addChosenLink("/Users/me/latest")
+        let sets = guest.clipboardSets.count
+        await #expect(throws: ServiceError.clipboardLeftOut(.clipboard(.onlyLinks))) {
+            _ = try await files.put(["/Users/me/latest"], origin: .mac, concealed: false) { _ in }
+        }
+        #expect(guest.clipboardSets.count == sets, "the guest's clipboard stays as it was")
+    }
+
+    @Test func keepsLinksForAMacOSGuest() async throws {
+        guest.clipboardStagingFolder = "/private/var/folders/x1/T/OSMates Clipboard"
+        host.addFolder("/Users/me/Tool.app", size: 20, count: 9, links: SymbolicLinks(["Tool.app/Current"]))
+        host.addChosenLink("/Users/me/latest")
+
+        let (copy, _) = try await files.put(
+            ["/Users/me/Tool.app", "/Users/me/latest"], origin: .mac, concealed: false
+        ) { _ in }
+
+        #expect(copy.paths.count == 2 && copy.leftOutLinks == nil)
+        #expect(host.keepsLinks == [true])
+    }
+
     @Test func packsAMacOSGuestsFiles() throws {
         #expect(
             try ClipboardFiles.packing(["/Users/me/Desktop/a.txt", "/Users/me/Desktop/b", "/tmp/c"])

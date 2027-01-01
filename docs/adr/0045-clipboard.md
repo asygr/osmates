@@ -129,6 +129,17 @@ person copies passwords and tokens on the same Mac.
      does not take what the guest sends past the files' size and their headers, and puts nothing on the pasteboard
      unless each listed name is a file or a folder holding only files and folders: no symbolic link, hard link,
      device, pipe or socket.
+   - A copy to Windows goes without the Mac's symbolic links, and an Android machine's drop too: Windows makes one only
+     for a user with the right to, and Android's shared storage makes none. The Mac leaves them out as it packs, so the
+     agent's refusal of a link stays a check of the archive, and an older agent takes the copy. They are counted, never
+     followed, toward none of point 4's limits. A folder that holds only links arrives empty. A link the person chose
+     itself is left out too, and with nothing else chosen the copy fails and says so. The result has their number and
+     the first three by name: the clipboard's Last Copy and `vm info`, the line under the window's title after a
+     drop, `vm clipboard write --files`, and the job's `leftOutLinks`.
+   - bsdtar packs the items from an mtree(5) specification the Mac writes, one entry for each file and folder, and each
+     link that goes. In its own walk a file's second hard link is a link to the first, which the agents refuse; from
+     the specification each is a file with its bytes. The specification names paths, so a file replaced by a link
+     after the walk is read through it, as in bsdtar's own walk between its `lstat` and its `open`.
    - The agent's archive composes names (NFC), as a Mac may give them decomposed, and turns `: * ? " < > |` into
      `_`, as Windows' tar does, so `CF_HDROP` names the files that way. A Mac name
      Windows cannot represent, with a backslash or a control character, a dot or a space at its end, or a device name such
@@ -369,6 +380,10 @@ Point 5's archive was tried on the `tar` crate 0.4.46 on 2026-11-03 and stays th
 - Points 5 and 12 are amended on 2026-12-11: a macOS guest's archive unpacks the symbolic links the Mac packs, so an
   app bundle a person drops or pastes keeps its frameworks' links. Before, it refused the whole copy at the first
   link. Windows guests still refuse links. A copy from the guest to the Mac still leaves them out.
+- Points 4 and 5 are amended on 2027-01-01: a copy to Windows, and a drop on an Android machine, leaves the Mac's
+  symbolic links out and says how many, where one link refused the whole copy before. Hard links go to every guest as
+  files, where a file with two names in the copied folder was refused. `vm copy` still makes links in Windows, as
+  [ADR-0032](0032-agent-protocol-2.md) has it: the agent's service has the right to.
 - Points 2, 3, 7 and 12 are amended by [ADR-0290](0290-images-and-files-on-a-linux-clipboard.md) on 2026-12-26: a Linux
   guest shares images and files too, through a helper that owns the clipboard, in place of `wl-paste`, `wl-copy` and
   `xclip`. It replaces the amendments above on Linux's text alone and on putting a group's text back.

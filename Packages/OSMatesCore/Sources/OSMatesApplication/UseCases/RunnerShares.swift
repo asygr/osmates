@@ -189,6 +189,12 @@ extension VirtualMachineRunner {
     static let dragStep = Duration.milliseconds(50)
 }
 
+public struct DropResult: Hashable, Sendable {
+    public var effect: DropEffect
+    // The Mac's symbolic links the drop went without, as the machine takes none.
+    public var leftOutLinks: SymbolicLinks?
+}
+
 // Files the person drops on the machine's window (ADR-0043).
 extension VirtualMachineRunner {
     // At a point of the display, in guest pixels: those in a share go as their path on its drive or mount point, the
@@ -196,7 +202,7 @@ extension VirtualMachineRunner {
     // It holds the machine's input turn, as a paste does, while the agent's helper or the host moves the pointer there.
     public func drop(
         _ files: [String], at point: DisplayPoint, progress: @escaping @Sendable (Double?) async -> Void
-    ) async throws -> DropEffect {
+    ) async throws -> DropResult {
         guard let host = clipboardHost?.files, let system = dragSystem else {
             throw ServiceError.guestFeatureUnavailable(.dragAndDrop(.notOnThisGuest(nil)))
         }
@@ -224,7 +230,7 @@ extension VirtualMachineRunner {
                 // The agent puts Windows' pointer at the point, and may have when the drop failed: the tablet goes
                 // there too, so that a resize puts the pointer back from where it is (ADR-0044).
                 try? await send([.move(to: point)])
-                return try dropped.get()
+                return DropResult(effect: try dropped.get(), leftOutLinks: copy.leftOutLinks)
             }
         }
     }

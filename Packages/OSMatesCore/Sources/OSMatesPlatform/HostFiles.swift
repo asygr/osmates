@@ -25,20 +25,30 @@ public struct HostFiles: HostFileSystem {
 
     public func item(at path: String) throws -> HostItem? {
         let url = URL(filePath: path)
-        guard let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey]) else { return nil }
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey]
+        guard let values = try? url.resourceValues(forKeys: keys) else { return nil }
         let attributes = try FileManager.default.attributesOfItem(atPath: path)
         let mode = (attributes[.posixPermissions] as? NSNumber).map { UInt16(truncating: $0) & 0o7777 }
+        if values.isSymbolicLink == true {
+            return HostItem(kind: .file, size: 0, mode: mode, links: SymbolicLinks([url.lastPathComponent]))
+        }
         guard values.isDirectory == true else {
             return HostItem(kind: .file, size: UInt64(values.fileSize ?? 0), mode: mode)
         }
         var size: UInt64 = 0
         var count = 1
-        let contents = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.fileSizeKey])
-        while let item = contents?.nextObject() as? URL {
-            size += UInt64((try? item.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        var links = SymbolicLinks()
+        let contents = FileManager.default.enumerator(at: url, includingPropertiesForKeys: Array(keys))
+        while let contents, let item = contents.nextObject() as? URL {
             count += 1
+            let values = try? item.resourceValues(forKeys: keys)
+            if values?.isSymbolicLink == true {
+                links.add(([url.lastPathComponent] + item.pathComponents.suffix(contents.level)).joined(separator: "/"))
+            } else {
+                size += UInt64(values?.fileSize ?? 0)
+            }
         }
-        return HostItem(kind: .folder, size: size, mode: mode, count: count)
+        return HostItem(kind: .folder, size: size, mode: mode, count: count, links: links)
     }
 
     // A path with a link on the way is refused, as a guest may have put one in a shared folder (ADR-0077 point 6).
@@ -62,21 +72,13 @@ public struct HostFiles: HostFileSystem {
         return FileSource(handle: process.output, process: process)
     }
 
-    // A substitution puts every entry under `folder`, and leaves the targets of symbolic links as they are.
-    public func archive(items: [String], under folder: String) throws -> any HostByteSource {
-        try Self.refuseDelimiter(in: [folder], of: folder)
-        var arguments = Self.packingForGuest + ["-s", "\u{1}^\\./\u{1}\(Self.replacement(folder))/\u{1}S"]
-        var parent: String?
+    public func archive(items: [String], under folder: String, keepingLinks: Bool) throws -> any HostByteSource {
+        var list = PackingList(folder: folder, keepsLinks: keepingLinks)
         for item in items {
-            let url = URL(filePath: item)
-            let folder = url.deletingLastPathComponent().path
-            if folder != parent {
-                arguments += ["-C", folder]
-                parent = folder
-            }
-            arguments.append(Self.operand(url.lastPathComponent))
+            try list.add(item)
         }
-        let process = TarProcess(arguments: arguments, in: nil, writesOutput: true)
+        let process = TarProcess(
+            arguments: Self.packingForGuest + ["@-"], in: nil, writesOutput: true, reading: Data(list.text))
         try process.start()
         return FileSource(handle: process.output, process: process)
     }
@@ -427,6 +429,7 @@ final class TarProcess: Sendable {
     private let arguments: [String]
     private let folder: FolderDescriptor?
     private let writesOutput: Bool
+    private let text: Data?
     private let outputPipe = Pipe()
     private let inputPipe = Pipe()
     private let errorPipe = Pipe()
@@ -438,12 +441,16 @@ final class TarProcess: Sendable {
     // A failed write may wait for tar while cancel does.
     private let exit = Mutex<[CheckedContinuation<Void, Never>]>([])
 
-    // `folder` nil starts tar where osmatesd is, for arguments that name absolute paths.
-    init(arguments: [String], in folder: FolderDescriptor?, writesOutput: Bool) {
+    // `folder` nil starts tar where osmatesd is, for arguments that name absolute paths. A tar that writes output reads
+    // `text` as its standard input, or nothing.
+    init(arguments: [String], in folder: FolderDescriptor?, writesOutput: Bool, reading text: Data? = nil) {
         self.arguments = arguments
         self.folder = folder
         self.writesOutput = writesOutput
+        self.text = text
     }
+
+    private var readsInput: Bool { !writesOutput || text != nil }
 
     var output: FileHandle { outputPipe.fileHandleForReading }
     var input: FileHandle { inputPipe.fileHandleForWriting }
@@ -452,13 +459,16 @@ final class TarProcess: Sendable {
         var actions: posix_spawn_file_actions_t?
         posix_spawn_file_actions_init(&actions)
         defer { posix_spawn_file_actions_destroy(&actions) }
-        if writesOutput {
-            posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0)
-            posix_spawn_file_actions_adddup2(&actions, outputPipe.fileHandleForWriting.fileDescriptor, STDOUT_FILENO)
-        } else {
+        if readsInput {
             // bsdtar may stop reading before the stream ends; the write then fails rather than raise SIGPIPE.
             _ = fcntl(inputPipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
             posix_spawn_file_actions_adddup2(&actions, inputPipe.fileHandleForReading.fileDescriptor, STDIN_FILENO)
+        } else {
+            posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0)
+        }
+        if writesOutput {
+            posix_spawn_file_actions_adddup2(&actions, outputPipe.fileHandleForWriting.fileDescriptor, STDOUT_FILENO)
+        } else {
             posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, "/dev/null", O_WRONLY, 0)
         }
         posix_spawn_file_actions_adddup2(&actions, errorPipe.fileHandleForWriting.fileDescriptor, STDERR_FILENO)
@@ -489,11 +499,18 @@ final class TarProcess: Sendable {
         }
         var pid: pid_t = 0
         let result = posix_spawn(&pid, HostFiles.tar.path, &actions, &attributes, argv, envp)
-        try? (writesOutput ? outputPipe.fileHandleForWriting : inputPipe.fileHandleForReading).close()
+        if writesOutput { try? outputPipe.fileHandleForWriting.close() }
+        if readsInput { try? inputPipe.fileHandleForReading.close() }
         try? errorPipe.fileHandleForWriting.close()
         guard result == 0 else { throw HostFileError.tarFailed(String(cString: strerror(result))) }
         // Read while tar runs: a tar blocked on a full pipe of complaints reads and writes nothing more.
         errors.start(errorPipe.fileHandleForReading)
+        if let text {
+            DispatchQueue.global().async { [input] in
+                try? input.write(contentsOf: text)
+                try? input.close()
+            }
+        }
         let spawned = pid
         child.withLock { $0 = spawned }
         DispatchQueue.global().async { [self] in

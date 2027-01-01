@@ -73,7 +73,7 @@ extension HostFilesFromGuestTests {
             .write(to: root.appending(path: "src/x.tar"))
         let items = [folder.path, root.appending(path: "src/-C").path, root.appending(path: "src/@x.tar").path]
 
-        let (entries, bytes) = try await listing(try files.archive(items: items, under: "n"))
+        let (entries, bytes) = try await listing(try files.archive(items: items, under: "n", keepingLinks: true))
 
         #expect(entries == ["n/--files-from=list/", "n/--files-from=list/a.txt", "n/-C", "n/@x.tar"])
         #expect(bytes.range(of: Self.secret) == nil)
@@ -102,6 +102,64 @@ extension HostFilesFromGuestTests {
 
         #expect(throws: HostFileError.self) { try files.archive(odd.path, as: "proj") }
         #expect(throws: HostFileError.self) { try files.archive(plain.path, as: "x\u{1}R") }
-        #expect(throws: HostFileError.self) { try files.archive(items: [odd.path], under: "n\u{1}") }
+    }
+
+    // mtree(5) reads a # as a comment, a space as the end of a name and a backslash as an escape.
+    @Test func archivesItemsWithAnyCharactersInTheirNames() async throws {
+        defer { cleanUp() }
+        let name = "#a b\\c=\u{1}\n(1)/Ảnh 😀*.txt"
+        try write("a", to: "src/\(name)")
+        let item = root.appending(path: "src").path + "/#a b\\c=\u{1}\n(1)"
+
+        try await unpack(
+            try files.archive(items: [item + "/"], under: "n", keepingLinks: true),
+            into: root.appending(path: "out").path)
+
+        #expect(try String(contentsOfFile: root.path + "/out/n/" + name, encoding: .utf8) == "a")
+    }
+
+    // A hard link is a file, of which bsdtar's own walk would write the second as a link to the first.
+    @Test func leavesSymbolicLinksOutAndHardLinksIn() async throws {
+        defer { cleanUp() }
+        let manager = FileManager.default
+        try Self.secret.write(to: try folder("outside").appending(path: "secret.txt"))
+        try write("a", to: "src/app/a.txt")
+        try manager.linkItem(
+            at: root.appending(path: "src/app/a.txt"), to: root.appending(path: "src/app/b.txt"))
+        for (link, target) in [
+            ("src/app/gone", "nowhere"), ("src/app/out", "../../outside"), ("src/only/z", "z"), ("src/chosen", "app"),
+        ] {
+            let url = root.appending(path: link)
+            try manager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try manager.createSymbolicLink(atPath: url.path, withDestinationPath: target)
+        }
+        let items = ["app", "only", "chosen"].map { root.appending(path: "src/\($0)").path }
+
+        let (entries, bytes) = try await listing(try files.archive(items: items, under: "n", keepingLinks: false))
+        try await unpack(
+            try files.archive(items: items, under: "n", keepingLinks: true), into: root.appending(path: "kept").path)
+
+        #expect(entries == ["n/app/", "n/app/a.txt", "n/app/b.txt", "n/only/"])
+        #expect(bytes.range(of: Self.secret) == nil)
+        let kept = root.appending(path: "kept/n").path
+        #expect(try manager.destinationOfSymbolicLink(atPath: kept + "/app/out") == "../../outside")
+        #expect(try manager.destinationOfSymbolicLink(atPath: kept + "/chosen") == "app")
+        #expect(try String(contentsOfFile: kept + "/app/b.txt", encoding: .utf8) == "a")
+        #expect(
+            try manager.attributesOfItem(atPath: kept + "/app/b.txt")[.referenceCount] as? Int == 1,
+            "a file of its own")
+
+        let app = try #require(try files.item(at: items[0]))
+        #expect(app.count == 5 && app.size == 2)
+        #expect(app.links == SymbolicLinks(["app/gone", "app/out"]))
+        #expect(try files.item(at: items[2])?.isLink == true)
+    }
+
+    @Test func refusesAPipe() throws {
+        defer { cleanUp() }
+        let item = try folder("src")
+        try #require(mkfifo(item.appending(path: "pipe").path, 0o600) == 0)
+
+        #expect(throws: HostFileError.self) { try files.archive(items: [item.path], under: "n", keepingLinks: true) }
     }
 }

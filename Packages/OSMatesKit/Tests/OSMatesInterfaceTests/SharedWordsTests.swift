@@ -106,6 +106,9 @@ struct SharedWordsTests {
         #expect(
             ClipboardWords.lastCopy(carry, locale: locale, timeZone: zone) == "Text and image, to the Mac, \(time)")
         #expect(carry.leftOut.map { ClipboardWords.leftOut($0) } == ["Left out: files. Too large to copy."])
+        #expect(
+            !ClipboardWords.leftOut(ClipboardLeftOut(.files, .linksLeftOut(SymbolicLinks(["a/b"])))).contains("files"),
+            "the files went")
         let nothing = ClipboardTransfer(direction: .toGuest, parts: [], bytes: 0, date: date)
         #expect(
             ClipboardWords.lastCopy(nothing, locale: locale, timeZone: zone) == "Nothing, to the machine, \(time)")
