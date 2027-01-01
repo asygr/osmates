@@ -199,9 +199,13 @@ OSMates doesn't do ([ADR-0251](../../docs/adr/0251-windows-compatibility-pack-le
   - `4597ca2` releases a texture opened from a shared handle. Upstream's import takes one reference too many, so the
     texture and its memory stayed for the life of the process. Windows' compositor opens one for each buffer of each
     window, menu and size, so a Windows machine's 3D filled its memory limit, and then no program got a device.
+  - `2a767d54` runs what the Direct3D 11 devices of a process do to a shared texture in the order they flushed it, as
+    Windows does. Each device has a Metal queue of its own, so one could read the texture before the other's writes:
+    WinUI's compositor copied old text into its atlas, and menus and buttons showed other words. A new shared texture
+    is also filled as it is made, not by its device's first commands, which cleared what another device had drawn.
 
   The series' own tests are in `tests/native`, offscreen suites that run on the Mac, here on an empty shader cache: on
-  `4597ca2` the Direct3D 11 suite's 21611 checks and the Direct3D 12 suite's 3631 pass. Their README in the fork says
+  `2a767d54` the Direct3D 11 suite's 21758 checks and the Direct3D 12 suite's 3631 pass. Their README in the fork says
   what each covers. All 159 compute and 148 graphics programs of Godot 4.8's Truck Town make a pipeline on `96409b7`;
   on `71adb00`, 13 of the compute ones crashed Metal's compiler when compiled fresh.
 - What the library does without a guest: `RenderServerTests` checks that the built library answers the interface
