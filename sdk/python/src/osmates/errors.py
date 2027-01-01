@@ -19,6 +19,8 @@ ERROR_CODES: frozenset[str] = frozenset(
         "ambiguousSnapshot",
         "ambiguousMachine",
         "ambiguousUSBDevice",
+        "androidImageRefused",
+        "androidUpdateRefused",
         "approvalPending",
         "approvalRefused",
         "auditUnavailable",
