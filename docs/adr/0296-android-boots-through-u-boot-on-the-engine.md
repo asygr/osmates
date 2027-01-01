@@ -44,11 +44,12 @@ date: 2026-12-28
 8. **adbd is not on the network.** The image's adbd takes TCP 5555 and asks for no key, so the worker's filter drops
    every segment to that port, over IPv4 and IPv6, whatever the machine's network access is. OSMates reaches adbd over
    the virtio socket.
-9. **OSMates doesn't offer it yet.** `GuestOperatingSystem.offersAndroid` is one constant, which no setting, environment
-   variable or defaults key changes. While it is off, New Machine, the commands' help, MCP's tools and guide and
-   `docs/reference` don't name Android, and a request for an Android image, update or app is refused as an unknown one
-   is, by `osmatesd` too. A test holds the reference and the tools to it. It turns on once the machine's window is done.
-   The remote API and the reports have no word for Android, so they name no system for it or leave the machine out.
+9. **One constant offers it.** `GuestOperatingSystem.offersAndroid` is on since 0.11.0, when the machine's window was
+   done. No setting, environment variable or defaults key changes it. Off, New Machine, the commands' help, MCP's tools
+   and guide and `docs/reference` don't name Android, and a request for an Android image, update or app is refused as an
+   unknown one is, by `osmatesd` too. Tests hold both sides. The remote API and a Mac's report to its team have no word
+   for Android, so they name no system for it or leave the machine out. Usage statistics count it as `android`
+   ([ADR-0126](0126-optional-crash-reports-and-usage-statistics.md)).
 10. **A place that stays put, off by default.** The GNSS service writes `CMD_GET_LOCATION` on `/dev/gnss1`, and the
     host answers with one line, as AOSP's `FixLocationParser` reads it. The machine's setting holds the place, and a
     change reaches the guest at once. Agents can't change it, their audit records don't name it, and clones, images and

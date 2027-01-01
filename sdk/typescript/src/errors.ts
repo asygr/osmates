@@ -15,6 +15,8 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
     'ambiguousSnapshot',
     'ambiguousMachine',
     'ambiguousUSBDevice',
+    'androidImageRefused',
+    'androidUpdateRefused',
     'approvalPending',
     'approvalRefused',
     'auditUnavailable',

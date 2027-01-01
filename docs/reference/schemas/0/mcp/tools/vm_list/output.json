@@ -502,7 +502,8 @@
         "linux",
         "macOS",
         "windows",
-        "freeBSD"
+        "freeBSD",
+        "android"
       ],
       "type": "string"
     },
@@ -1722,6 +1723,9 @@
         "bytes": {
           "minimum": 0,
           "type": "integer"
+        },
+        "cameraDevice": {
+          "type": "boolean"
         },
         "discController": {
           "type": "boolean"

@@ -31,6 +31,32 @@
       ],
       "type": "object"
     },
+    "AndroidImage": {
+      "properties": {
+        "build": {
+          "type": "string"
+        },
+        "buildID": {
+          "type": "string"
+        },
+        "pageSize": {
+          "type": "integer"
+        },
+        "securityPatch": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "build",
+        "buildID",
+        "securityPatch",
+        "version"
+      ],
+      "type": "object"
+    },
     "AppBuild": {
       "properties": {
         "engine": {
@@ -46,6 +72,22 @@
       "required": [
         "signature",
         "version"
+      ],
+      "type": "object"
+    },
+    "AppInstallResult": {
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bytes",
+        "files"
       ],
       "type": "object"
     },
@@ -1118,7 +1160,8 @@
         "linux",
         "macOS",
         "windows",
-        "freeBSD"
+        "freeBSD",
+        "android"
       ],
       "type": "string"
     },
@@ -1323,6 +1366,13 @@
     },
     "ImageSource": {
       "properties": {
+        "android": {
+          "$ref": "#/$defs/AndroidImage"
+        },
+        "androidSavedAs": {
+          "format": "uuid",
+          "type": "string"
+        },
         "build": {
           "type": "string"
         },
@@ -1450,6 +1500,7 @@
         "run",
         "transfer",
         "clipboard",
+        "install-app",
         "compact",
         "grow-disk",
         "workspace-push",
@@ -1458,6 +1509,7 @@
         "move",
         "update-macos",
         "update-firmware",
+        "update-android",
         "move-image-cache",
         "template-push",
         "template-pull",
@@ -1965,6 +2017,25 @@
             "signedIn"
           ],
           "type": "object"
+        },
+        {
+          "properties": {
+            "installedApp": {
+              "properties": {
+                "result": {
+                  "$ref": "#/$defs/AppInstallResult"
+                }
+              },
+              "required": [
+                "result"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "installedApp"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -2458,6 +2529,9 @@
         "fourKiBPages": {
           "type": "boolean"
         },
+        "guestLocation": {
+          "$ref": "#/$defs/MachineLocation"
+        },
         "highDynamicRange": {
           "type": "boolean"
         },
@@ -2649,6 +2723,33 @@
         "memorySize"
       ],
       "type": "object"
+    },
+    "MachineLocation": {
+      "oneOf": [
+        {
+          "properties": {
+            "place": {
+              "properties": {
+                "latitude": {
+                  "type": "number"
+                },
+                "longitude": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "latitude",
+                "longitude"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "place"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "MachineMoveResult": {
       "properties": {
@@ -3638,6 +3739,12 @@
     },
     "SnapshotRecord": {
       "properties": {
+        "android": {
+          "$ref": "#/$defs/ImageSource"
+        },
+        "cameraDevice": {
+          "type": "boolean"
+        },
         "createdAt": {
           "format": "date-time",
           "type": "string"
@@ -3812,6 +3919,9 @@
         "bytes": {
           "minimum": 0,
           "type": "integer"
+        },
+        "cameraDevice": {
+          "type": "boolean"
         },
         "discController": {
           "type": "boolean"

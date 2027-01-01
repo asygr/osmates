@@ -331,6 +331,9 @@
           "minimum": 0,
           "type": "integer"
         },
+        "cameraDevice": {
+          "type": "boolean"
+        },
         "discController": {
           "type": "boolean"
         },

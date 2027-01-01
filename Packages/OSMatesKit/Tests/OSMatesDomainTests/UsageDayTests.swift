@@ -77,6 +77,16 @@ import Testing
         #expect(!UsageDay.linuxImages.contains(GuestImage.freeBSDID))
     }
 
+    @Test func countsAndroidMachinesUnderTheirOwnSystem() throws {
+        let phone = Self.machine("phone", .android, image: "android-sha256-0a1b")
+        let usage = Self.make(
+            [phone], records: [Self.state(phone.id, .starting, at: 0), Self.state(phone.id, .running, at: 5)])
+        #expect(
+            usage.systems == [UsageDay.Machines(system: .android, image: nil, machines: 1, starts: 1, failedStarts: 0)])
+        #expect(UsageDay.System.android.rawValue == "android", "the word the site takes")
+        try usage.check()
+    }
+
     @Test func givesADeletedCloneItsSourcesSystem() {
         let source = Self.machine("win", .windows)
         let clone = VirtualMachineID()

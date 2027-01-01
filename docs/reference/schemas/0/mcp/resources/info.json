@@ -31,6 +31,32 @@
       ],
       "type": "object"
     },
+    "AndroidImage": {
+      "properties": {
+        "build": {
+          "type": "string"
+        },
+        "buildID": {
+          "type": "string"
+        },
+        "pageSize": {
+          "type": "integer"
+        },
+        "securityPatch": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "build",
+        "buildID",
+        "securityPatch",
+        "version"
+      ],
+      "type": "object"
+    },
     "AppBuild": {
       "properties": {
         "engine": {
@@ -1164,7 +1190,8 @@
         "linux",
         "macOS",
         "windows",
-        "freeBSD"
+        "freeBSD",
+        "android"
       ],
       "type": "string"
     },
@@ -1177,6 +1204,13 @@
     },
     "ImageSource": {
       "properties": {
+        "android": {
+          "$ref": "#/$defs/AndroidImage"
+        },
+        "androidSavedAs": {
+          "format": "uuid",
+          "type": "string"
+        },
         "build": {
           "type": "string"
         },
@@ -1900,6 +1934,33 @@
         "renewedAt"
       ],
       "type": "object"
+    },
+    "MachineLocation": {
+      "oneOf": [
+        {
+          "properties": {
+            "place": {
+              "properties": {
+                "latitude": {
+                  "type": "number"
+                },
+                "longitude": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "latitude",
+                "longitude"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "place"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "MachineMemory": {
       "properties": {
@@ -3190,6 +3251,9 @@
           "minimum": 0,
           "type": "integer"
         },
+        "cameraDevice": {
+          "type": "boolean"
+        },
         "discController": {
           "type": "boolean"
         },
@@ -4375,6 +4439,9 @@
         "fourKiBPages": {
           "type": "boolean"
         },
+        "guestLocation": {
+          "$ref": "#/$defs/MachineLocation"
+        },
         "highDynamicRange": {
           "type": "boolean"
         },
@@ -4934,6 +5001,12 @@
     "snapshots": {
       "items": {
         "properties": {
+          "android": {
+            "$ref": "#/$defs/ImageSource"
+          },
+          "cameraDevice": {
+            "type": "boolean"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"

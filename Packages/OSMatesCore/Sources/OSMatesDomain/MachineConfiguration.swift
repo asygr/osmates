@@ -603,7 +603,7 @@ public enum GuestOperatingSystem: String, Codable, Hashable, Sendable, CaseItera
 extension GuestOperatingSystem {
     // The one switch for Android machines (ADR-0296 point 9). While it is off, no list, schema, help or reference names
     // Android, and a request that does is refused as an unknown value is.
-    public static let offersAndroid = false
+    public static let offersAndroid = true
 
     // As a sentence names it.
     public var spoken: String {

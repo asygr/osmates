@@ -242,9 +242,10 @@ date: 2026-11-01
   than No Reports.
 - Point 7 is amended by [ADR-0156](0156-omarchy-installs-from-its-signed-iso.md): the catalog's images include
   `omarchy`, which a day's Linux machines count under as under the others.
-- Point 7 is amended by [ADR-0207](0207-windows-server-and-freebsd-on-the-engine.md) (2026-11-13): the systems are
-  linux, macOS, windows, freeBSD or unknown, and FreeBSD machines name no image. The site's list of systems takes
-  `freeBSD` before an app that sends it.
+- Point 7 is amended by [ADR-0207](0207-windows-server-and-freebsd-on-the-engine.md) (2026-11-13) and
+  [ADR-0296](0296-android-boots-through-u-boot-on-the-engine.md) (2026-12-28): the systems are linux, macOS, windows,
+  freeBSD, android or unknown, and only Linux machines name an image. The site's list of systems takes a new one before
+  an app that sends it.
 - Point 5 is amended by [ADR-0221](0221-current-and-previous-macos.md) (2026-12-03): before macOS 27, hangs come from
   `MXMetricManager`'s diagnostic payloads, whose call stack tree's documented JSON becomes the same `HangReading`; its
   subscriber is added the first time the crash switch goes on.

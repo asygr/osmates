@@ -31,6 +31,32 @@
       ],
       "type": "object"
     },
+    "AndroidImage": {
+      "properties": {
+        "build": {
+          "type": "string"
+        },
+        "buildID": {
+          "type": "string"
+        },
+        "pageSize": {
+          "type": "integer"
+        },
+        "securityPatch": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "build",
+        "buildID",
+        "securityPatch",
+        "version"
+      ],
+      "type": "object"
+    },
     "AppBuild": {
       "properties": {
         "engine": {
@@ -647,7 +673,8 @@
         "linux",
         "macOS",
         "windows",
-        "freeBSD"
+        "freeBSD",
+        "android"
       ],
       "type": "string"
     },
@@ -708,6 +735,13 @@
     },
     "ImageSource": {
       "properties": {
+        "android": {
+          "$ref": "#/$defs/AndroidImage"
+        },
+        "androidSavedAs": {
+          "format": "uuid",
+          "type": "string"
+        },
         "build": {
           "type": "string"
         },
@@ -1324,6 +1358,9 @@
         "fourKiBPages": {
           "type": "boolean"
         },
+        "guestLocation": {
+          "$ref": "#/$defs/MachineLocation"
+        },
         "highDynamicRange": {
           "type": "boolean"
         },
@@ -1515,6 +1552,33 @@
         "memorySize"
       ],
       "type": "object"
+    },
+    "MachineLocation": {
+      "oneOf": [
+        {
+          "properties": {
+            "place": {
+              "properties": {
+                "latitude": {
+                  "type": "number"
+                },
+                "longitude": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "latitude",
+                "longitude"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "place"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "MachineOrigin": {
       "properties": {
@@ -2400,6 +2464,12 @@
     },
     "SnapshotRecord": {
       "properties": {
+        "android": {
+          "$ref": "#/$defs/ImageSource"
+        },
+        "cameraDevice": {
+          "type": "boolean"
+        },
         "createdAt": {
           "format": "date-time",
           "type": "string"
@@ -2574,6 +2644,9 @@
         "bytes": {
           "minimum": 0,
           "type": "integer"
+        },
+        "cameraDevice": {
+          "type": "boolean"
         },
         "discController": {
           "type": "boolean"
@@ -3176,6 +3249,9 @@
         },
         "fourKiBPages": {
           "type": "boolean"
+        },
+        "guestLocation": {
+          "$ref": "#/$defs/MachineLocation"
         },
         "highDynamicRange": {
           "type": "boolean"
@@ -3784,6 +3860,12 @@
     },
     {
       "properties": {
+        "android": {
+          "$ref": "#/$defs/ImageSource"
+        },
+        "cameraDevice": {
+          "type": "boolean"
+        },
         "createdAt": {
           "format": "date-time",
           "type": "string"
@@ -3901,6 +3983,12 @@
         },
         "savedBefore": {
           "properties": {
+            "android": {
+              "$ref": "#/$defs/ImageSource"
+            },
+            "cameraDevice": {
+              "type": "boolean"
+            },
             "createdAt": {
               "format": "date-time",
               "type": "string"
@@ -5456,6 +5544,12 @@
     },
     {
       "properties": {
+        "android": {
+          "$ref": "#/$defs/ImageSource"
+        },
+        "cameraDevice": {
+          "type": "boolean"
+        },
         "createdAt": {
           "format": "date-time",
           "type": "string"
@@ -5581,6 +5675,27 @@
         "status"
       ],
       "title": "signedIn",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files": {
+          "type": "integer"
+        },
+        "job": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bytes",
+        "files",
+        "job"
+      ],
+      "title": "installedApp",
       "type": "object"
     }
   ],

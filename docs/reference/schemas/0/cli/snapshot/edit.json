@@ -31,6 +31,32 @@
       ],
       "type": "object"
     },
+    "AndroidImage": {
+      "properties": {
+        "build": {
+          "type": "string"
+        },
+        "buildID": {
+          "type": "string"
+        },
+        "pageSize": {
+          "type": "integer"
+        },
+        "securityPatch": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "build",
+        "buildID",
+        "securityPatch",
+        "version"
+      ],
+      "type": "object"
+    },
     "AppBuild": {
       "properties": {
         "engine": {
@@ -53,6 +79,15 @@
       "enum": [
         "claude",
         "codex"
+      ],
+      "type": "string"
+    },
+    "DiskImageFormat": {
+      "enum": [
+        "qcow2",
+        "raw",
+        "asif",
+        "xz"
       ],
       "type": "string"
     },
@@ -108,6 +143,159 @@
       "required": [
         "plays",
         "records"
+      ],
+      "type": "object"
+    },
+    "ImageSource": {
+      "properties": {
+        "android": {
+          "$ref": "#/$defs/AndroidImage"
+        },
+        "androidSavedAs": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "build": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "format": {
+          "$ref": "#/$defs/DiskImageFormat"
+        },
+        "image": {
+          "type": "string"
+        },
+        "installedOn": {
+          "type": "string"
+        },
+        "linuxLocale": {
+          "$ref": "#/$defs/LinuxLocale"
+        },
+        "location": {
+          "type": "string"
+        },
+        "macOSLocale": {
+          "$ref": "#/$defs/MacOSLocale"
+        },
+        "version": {
+          "type": "string"
+        },
+        "virtualSize": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "windows": {
+          "$ref": "#/$defs/WindowsSetup"
+        },
+        "xcode": {
+          "$ref": "#/$defs/XcodeApp"
+        }
+      },
+      "required": [
+        "image"
+      ],
+      "type": "object"
+    },
+    "LinuxLocale": {
+      "properties": {
+        "keyboardSource": {
+          "$ref": "#/$defs/LinuxLocale.KeyboardSource"
+        },
+        "keyboards": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "locale": {
+          "type": "string"
+        },
+        "localeSource": {
+          "$ref": "#/$defs/LinuxLocale.LocaleSource"
+        },
+        "timeZone": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "keyboardSource",
+        "keyboards",
+        "localeSource",
+        "timeZone"
+      ],
+      "type": "object"
+    },
+    "LinuxLocale.KeyboardSource": {
+      "enum": [
+        "chosen",
+        "mac",
+        "agent"
+      ],
+      "type": "string"
+    },
+    "LinuxLocale.LocaleSource": {
+      "enum": [
+        "chosen",
+        "mac",
+        "macLanguage"
+      ],
+      "type": "string"
+    },
+    "MacOSLocale": {
+      "properties": {
+        "keyboardLayouts": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "languages": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "notSet": {
+          "$ref": "#/$defs/MacOSLocale.NotSet"
+        },
+        "region": {
+          "type": "string"
+        },
+        "systemLanguage": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "keyboardLayouts",
+        "languages",
+        "region",
+        "systemLanguage",
+        "timeZone"
+      ],
+      "type": "object"
+    },
+    "MacOSLocale.NotSet": {
+      "properties": {
+        "keyboardLayouts": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "systemLanguage": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "keyboardLayouts"
       ],
       "type": "object"
     },
@@ -591,11 +779,121 @@
         "failed"
       ],
       "type": "string"
+    },
+    "WindowsSetup": {
+      "properties": {
+        "build": {
+          "type": "string"
+        },
+        "edition": {
+          "type": "string"
+        },
+        "imageEditionID": {
+          "type": "string"
+        },
+        "imageIndex": {
+          "type": "integer"
+        },
+        "keyboardSource": {
+          "$ref": "#/$defs/WindowsSetup.KeyboardSource"
+        },
+        "keyboards": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "language": {
+          "type": "string"
+        },
+        "region": {
+          "type": "string"
+        },
+        "regionSource": {
+          "$ref": "#/$defs/WindowsSetup.RegionSource"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "timeZoneSource": {
+          "$ref": "#/$defs/WindowsSetup.TimeZoneSource"
+        },
+        "upgradeKey": {
+          "type": "string"
+        },
+        "usesProductKey": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "edition",
+        "imageEditionID",
+        "imageIndex",
+        "keyboardSource",
+        "keyboards",
+        "language",
+        "region",
+        "regionSource",
+        "timeZone",
+        "timeZoneSource",
+        "usesProductKey"
+      ],
+      "type": "object"
+    },
+    "WindowsSetup.KeyboardSource": {
+      "enum": [
+        "chosen",
+        "mac",
+        "agent"
+      ],
+      "type": "string"
+    },
+    "WindowsSetup.RegionSource": {
+      "enum": [
+        "chosen",
+        "macLocale",
+        "macRegion",
+        "displayLanguage"
+      ],
+      "type": "string"
+    },
+    "WindowsSetup.TimeZoneSource": {
+      "enum": [
+        "chosen",
+        "mac",
+        "unmapped"
+      ],
+      "type": "string"
+    },
+    "XcodeApp": {
+      "properties": {
+        "build": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "build",
+        "path",
+        "version"
+      ],
+      "type": "object"
     }
   },
   "$id": "https://osmates.com/schemas/0/cli/snapshot/edit.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "properties": {
+    "android": {
+      "$ref": "#/$defs/ImageSource"
+    },
+    "cameraDevice": {
+      "type": "boolean"
+    },
     "createdAt": {
       "format": "date-time",
       "type": "string"
