@@ -478,6 +478,26 @@
                 "valueName": "iso"
               },
               {
+                "abstract": "Android: the zip of a public Android build for Cuttlefish on arm64.",
+                "discussion": "OSMates checks it against its own verified boot data and downloads nothing. The builds are at https://ci.android.com/builds/branches/aosp-android-latest-release/grid.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "android-image"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "android-image"
+                },
+                "shouldDisplay": true,
+                "valueName": "android-image"
+              },
+              {
                 "abstract": "Read the account's password from standard input: Windows, Linux desktops and macOS 27 on a Mac with macOS 27 need one.",
                 "discussion": "OSMates keeps a macOS or Windows password in your Keychain, to sign in. A Linux password is hashed on this Mac for the guest and never kept. It signs in at the guest's screen and console; SSH takes keys only.",
                 "isOptional": true,
@@ -900,7 +920,7 @@
                 "valueName": "volume"
               },
               {
-                "abstract": "Go on with the interrupted creation of this name; with --iso, --ipsw or --image <path> when osmatesd needs the file again.",
+                "abstract": "Go on with the interrupted creation of this name; with --iso, --ipsw, --android-image or --image <path> when osmatesd needs the file again.",
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "flag",
@@ -979,7 +999,7 @@
               }
             ],
             "commandName": "create",
-            "discussion": "With no options, makes a Debian 13 machine. `osmates vm images` lists the other systems and their defaults.\n\nWindows needs Microsoft's Windows 11 ISO for Arm in --iso, and a password from --password-stdin. macOS downloads Apple's newest restore image, tens of gigabytes, unless --macos-version names another release or --ipsw a file. From macOS 27 on, on a Mac with macOS 27 or later, it needs --password-stdin too, as a Linux desktop does. A Linux server takes one if you give it.\n\nControl-C deletes the unfinished machine and keeps the download. A creation that failed or stopped with osmatesd goes on with --resume, or goes with `osmates vm delete`. With --start, osmatesd starts the machine once it is made, also when osmatesd restarted during the creation.\n\nEach system's options: https://osmates.com/docs/create-machine\n\nExamples:\n$ osmates vm create dev --start\n$ osmates vm create \"Build Server\" --image ubuntu-26.04 --memory 8G\n$ osmates vm create web --share code=$HOME/src --forward 8080:80 --start\n$ printf '%s\\n' \"$PASSWORD\" | osmates vm create win --image windows --iso Win11_Arm64.iso --password-stdin\n$ osmates vm create old --image macos --macos-version 26.6.2\n$ printf '%s\\n' \"$PASSWORD\" | osmates vm create desk --image ubuntu-26.04-desktop --password-stdin",
+            "discussion": "With no options, makes a Debian 13 machine. `osmates vm images` lists the other systems and their defaults.\n\nWindows needs Microsoft's Windows 11 ISO for Arm in --iso, and a password from --password-stdin. macOS downloads Apple's newest restore image, tens of gigabytes, unless --macos-version names another release or --ipsw a file. From macOS 27 on, on a Mac with macOS 27 or later, it needs --password-stdin too, as a Linux desktop does. A Linux server takes one if you give it.\n\nControl-C deletes the unfinished machine and keeps the download. A creation that failed or stopped with osmatesd goes on with --resume, or goes with `osmates vm delete`. With --start, osmatesd starts the machine once it is made, also when osmatesd restarted during the creation.\n\nEach system's options: https://osmates.com/docs/create-machine\n\nExamples:\n$ osmates vm create dev --start\n$ osmates vm create \"Build Server\" --image ubuntu-26.04 --memory 8G\n$ osmates vm create web --share code=$HOME/src --forward 8080:80 --start\n$ printf '%s\\n' \"$PASSWORD\" | osmates vm create win --image windows --iso Win11_Arm64.iso --password-stdin\n$ osmates vm create old --image macos --macos-version 26.6.2\n$ osmates vm create phone --image android --android-image aosp_cf_arm64_only_phone-img-17174557.zip\n$ printf '%s\\n' \"$PASSWORD\" | osmates vm create desk --image ubuntu-26.04-desktop --password-stdin",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",
@@ -6507,6 +6527,103 @@
                 ]
               }
             ],
+            "superCommands": [
+              "osmates",
+              "vm"
+            ]
+          },
+          {
+            "abstract": "Install an app in a running Android machine.",
+            "arguments": [
+              {
+                "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "machine"
+              },
+              {
+                "abstract": "The app's APK files.",
+                "completionKind": {
+                  "file": {
+                    "extensions": [
+                      "apk"
+                    ]
+                  }
+                },
+                "isOptional": false,
+                "isRepeating": true,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "files"
+              }
+            ],
+            "commandName": "install-app",
+            "discussion": "A split app needs its base and every split it uses in one command. A version already installed is replaced and keeps its data.\n\nExample:\n$ osmates vm install-app phone base.apk split_config.arm64_v8a.apk",
+            "shouldDisplay": true,
+            "superCommands": [
+              "osmates",
+              "vm"
+            ]
+          },
+          {
+            "abstract": "Save a stopped Android machine, then replace its Android with a newer public build.",
+            "arguments": [
+              {
+                "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "machine"
+              },
+              {
+                "abstract": "The zip of a public Android build for Cuttlefish on arm64.",
+                "completionKind": {
+                  "file": {
+                    "extensions": []
+                  }
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "file"
+              },
+              {
+                "abstract": "Print machine-readable JSON.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "json"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "json"
+                },
+                "shouldDisplay": true,
+                "valueName": "json"
+              }
+            ],
+            "commandName": "update-android",
+            "discussion": "OSMates checks the zip as it does for a new machine, saves the machine as a snapshot named \"Before Android <version>, build <number>\", and replaces the system disk. Apps and data stay. An older Android version, security patch or build is refused, as it may not open the machine's data. The machine must be shut down first. To go back, revert to the snapshot.",
+            "shouldDisplay": true,
             "superCommands": [
               "osmates",
               "vm"

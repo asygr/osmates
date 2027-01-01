@@ -27,7 +27,8 @@
         "linux",
         "macOS",
         "windows",
-        "freeBSD"
+        "freeBSD",
+        "android"
       ],
       "type": "string"
     },
@@ -119,7 +120,8 @@
         "installationMedia",
         "diskImage",
         "otherApp",
-        "installerDisc"
+        "installerDisc",
+        "androidImage"
       ],
       "type": "string"
     },

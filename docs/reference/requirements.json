@@ -256,6 +256,20 @@
     {
       "defaults": {
         "cpuCount": 4,
+        "diskSize": 34359738368,
+        "memorySize": 4294967296
+      },
+      "id": "android",
+      "minimums": {
+        "cpuCount": 2,
+        "diskSize": 8589934592,
+        "memorySize": 4294967296
+      },
+      "title": "Android"
+    },
+    {
+      "defaults": {
+        "cpuCount": 4,
         "diskSize": 68719476736,
         "memorySize": 8589934592
       },
