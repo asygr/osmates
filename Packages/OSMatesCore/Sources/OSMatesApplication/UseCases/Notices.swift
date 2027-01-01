@@ -656,9 +656,10 @@ public actor Notices: MachineEventSink, NoticeService {
             throw ServiceError.invalidInput("A wait for notices lasts at most 30 seconds.")
         }
         let deadline = ContinuousClock.now + wait
+        // Once, as an app that quits leaves its wait running here.
+        lastPoll = .now
+        lastDelivering = delivering
         while true {
-            lastPoll = .now
-            lastDelivering = delivering
             trim()
             let found = notices.values.filter { $0.sequence > (sequence ?? 0) }.sorted { $0.sequence < $1.sequence }
             // A sequence past this osmatesd's comes from an earlier one: the page's start tells the app at once.
