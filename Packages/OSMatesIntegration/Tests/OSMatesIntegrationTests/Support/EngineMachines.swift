@@ -54,6 +54,7 @@ extension IntegrationEnvironment {
         processor: ProcessorModel = .standard,
         seedFiles: [URL] = [], sound: SoundSettings? = nil, egress: EgressPolicy? = nil,
         machine: VirtualMachineID = VirtualMachineID(), displayCount: Int? = nil, camera: CameraSettings? = nil,
+        diskSize: UInt64? = nil,
         prepare: () throws -> [URL] = { [] }
     ) async throws -> (VirtualMachineSpec, [URL]) {
         let image = try #require(GuestImage.catalog.first { $0.id == id })
@@ -64,6 +65,11 @@ extension IntegrationEnvironment {
         let disc = seed.appendingPathExtension("iso")
         try FileManager.default.copyItem(at: base.url, to: disk)
         try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: disk.path)
+        if let diskSize {
+            let handle = try FileHandle(forWritingTo: disk)
+            try handle.truncate(atOffset: diskSize)
+            try handle.close()
+        }
         try FileManager.default.createDirectory(at: seed, withIntermediateDirectories: true)
         let content = ("#!/bin/sh\n" + script).split(separator: "\n", omittingEmptySubsequences: false)
             .map { "      " + $0 }.joined(separator: "\n")

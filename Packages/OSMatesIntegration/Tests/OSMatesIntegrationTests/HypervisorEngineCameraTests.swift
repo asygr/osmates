@@ -13,7 +13,8 @@ extension IntegrationTests.HypervisorEngine {
         let environment = try #require(environment)
         let probe = #"""
             systemctl mask --runtime --now serial-getty@ttyAMA0.service
-            say() { printf '%s\n' "$*" > /dev/ttyAMA0; }
+            # A new line first: the console's login prompt has none of its own.
+            say() { printf '\n%s\n' "$*" > /dev/ttyAMA0; }
             for d in /sys/bus/usb/devices/*; do
               [ "$(cat "$d/idProduct" 2>/dev/null)" = 0007 ] && say "CAMERA usb $(cat "$d/idVendor"):0007 $(cat "$d/product")"
             done
@@ -56,7 +57,7 @@ extension IntegrationTests.HypervisorEngine {
         defer { _ = try? environment.run(defaults, "delete", Self.testCamera.domain, Self.testCamera.key) }
         let (spec, files) = try await environment.startEngineLinux(
             named: "uefi-camera", running: probe, network: .nat(macAddress: .randomLocallyAdministered()),
-            memorySize: 2 << 30, machine: id, camera: CameraSettings(on: true))
+            memorySize: 2 << 30, machine: id, camera: CameraSettings(on: true), diskSize: 16 << 30)
         defer { remove(files) }
         defer { environment.stop(spec) }
 
@@ -71,7 +72,7 @@ extension IntegrationTests.HypervisorEngine {
         let report = lines()
         #expect(report.contains("CAMERA usb 1209:0007 OSMates Camera"), "\(report)")
         #expect(report.contains("CAMERA apt 0"), "\(report)")
-        #expect(report.contains("CAMERA name OSMates Camera"), "\(report)")
+        #expect(report.contains { $0.hasPrefix("CAMERA name OSMates Camera") }, "\(report)")
         #expect(report.contains { $0.contains("'MJPG' (Motion-JPEG") }, "\(report)")
         #expect(report.contains { $0.contains("'YUYV' (YUYV 4:2:2)") }, "\(report)")
         #expect(report.contains { $0.contains("Size: Discrete 1920x1080") }, "\(report)")

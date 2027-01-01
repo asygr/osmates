@@ -24,9 +24,11 @@ extension IntegrationTests.HypervisorEngine {
         // stream, then records 2 s again and again.
         let probe = #"""
             systemctl mask --runtime --now serial-getty@ttyAMA0.service
-            say() { printf '%s\n' "$*" > /dev/ttyAMA0; }
+            # A new line first: the console's login prompt has none of its own.
+            say() { printf '\n%s\n' "$*" > /dev/ttyAMA0; }
             mkdir -p /mnt/seed && mount -o ro LABEL=cidata /mnt/seed
-            dpkg -i /mnt/seed/*.deb > /tmp/dpkg.log 2>&1
+            # libgomp1 asks for the gcc-16-base of its own build, and the image may have a newer one.
+            dpkg -i --force-depends-version /mnt/seed/*.deb > /tmp/dpkg.log 2>&1
             say "SOUND dpkg $?"
             say "SOUND modinfo $(modinfo -n snd-usb-audio)"
             card=$(awk '/OSMates Audio/ { print $1; exit }' /proc/asound/cards)

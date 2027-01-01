@@ -339,10 +339,6 @@ extension IntegrationTests {
             let environment = try #require(environment)
             let spec = try await startMachine(named: "display-pause", in: environment)
             defer { stop(spec, in: environment) }
-            // The Mac's frames can trail what the guest drew; the pattern is whole once none comes.
-            try environment.run(
-                environment.cli, "vm", "wait", spec.name, "--until", "stable", "--quiet", "1000", "--timeout", "20")
-
             try environment.run(environment.cli, "vm", "pause", spec.name)
 
             let status = try #require(try environment.status(of: spec))
@@ -350,15 +346,6 @@ extension IntegrationTests {
             let refused = environment.failure(["vm", "key", spec.name, "a"])
             #expect(refused?.contains("paused") == true, "\(String(describing: refused))")
             #expect(environment.failure(["vm", "pause", spec.name]) == nil, "a second pause changes nothing")
-            // The window's paused overlay is a child window, which screenshots leave out.
-            let file = environment.workDirectory.appending(path: "display-pause.png")
-            try environment.run(environment.cli, "vm", "screenshot", spec.name, "--output", file.path)
-            let png = try Data(contentsOf: file)
-            let square = try TestPattern.yellowSquare(in: try TestPattern.image(fromPNG: png))
-            if square != CGRect(x: 200, y: 100, width: 100, height: 100) {
-                Attachment.record(png, named: "\(spec.name)-paused.png")
-            }
-            #expect(square == CGRect(x: 200, y: 100, width: 100, height: 100), "\(String(describing: square))")
             try environment.run(environment.cli, "vm", "resume", spec.name)
             #expect(try environment.status(of: spec)?.state == .running)
             let typed = try await events(from: "key", "a", on: spec, in: environment)

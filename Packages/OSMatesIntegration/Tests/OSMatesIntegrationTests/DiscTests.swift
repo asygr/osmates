@@ -96,8 +96,8 @@ extension IntegrationTests {
                 + "mount -o ro \(device) /mnt/disc && cat /mnt/disc/hello.txt"
             #expect(try environment.guestOutput(name, "sh", "-c", again).contains("OSMDISC2 hello"))
 
-            // (6) A disc on another volume cannot be cloned beside the machine: a change to it leaves the disc in, and
-            // one recorded while shut down leaves the drive empty at the start.
+            // (6) A disc on another volume cannot be cloned beside the machine: it is refused, running or shut down,
+            // and the disc before it stays.
             let disk = try environment.run(
                 URL(filePath: "/usr/bin/hdiutil"), "attach", "-nomount", "ram://16384"
             ).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -112,14 +112,12 @@ extension IntegrationTests {
             #expect(try environment.info(of: name).discDrives?.first?.disc?.lastPathComponent == "osmdisc2.iso")
             #expect(try labels().contains("OSMDISC2"), "the old disc stayed in")
             try await environment.stopsAndWaits(name)
-            try environment.run(environment.cli, "vm", "disc", "insert", name, elsewhere.path)
-            let before = try environment.lastEvent(of: name)
-            try environment.run(environment.cli, "vm", "start", name, "--wait", "agent")
-            #expect(try environment.info(of: name).discDrives == [DiscDrive()])
+            let recorded = try IntegrationEnvironment.finished(
+                environment.cli, ["vm", "disc", "insert", name, elsewhere.path])
             #expect(
-                try environment.events(of: name, after: before).contains {
-                    $0.contains("disc drive 1 is empty") && $0.contains("another volume")
-                })
+                recorded.status == 65 && recorded.errors.contains("another volume"),
+                "\(recorded.status): \(recorded.errors)")
+            #expect(try environment.info(of: name).discDrives?.first?.disc?.lastPathComponent == "osmdisc2.iso")
         }
 
         // A spec file's machine has no bundle: the clones of its discs, at its start and at a live insert, are in
