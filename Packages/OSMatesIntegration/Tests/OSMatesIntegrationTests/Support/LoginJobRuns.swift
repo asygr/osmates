@@ -19,6 +19,9 @@ extension IntegrationEnvironment {
     // Without asking osmatesd, which a request would start.
     var daemonPid: Int32? { Self.launchdJob(Self.daemonLabel)?.pid }
 
+    // While This Network is on, osmates-remoted waits on osmatesd and has launchd start it again (ADR-0151).
+    var staysEnded: Bool { daemonPid == nil || Self.launchdJob("com.osmates.OSMates.Remote")?.pid != nil }
+
     var sessionRecord: URL {
         URL.applicationSupportDirectory.appending(path: "OSMates/\(StartAtLogin.record)")
     }
