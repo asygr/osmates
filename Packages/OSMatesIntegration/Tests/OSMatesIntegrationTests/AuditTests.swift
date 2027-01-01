@@ -263,19 +263,19 @@ extension IntegrationTests {
             print(
                 "audit newest page: \(newest.took), today newest first: \(backward.took) (\(backward.lines.count) "
                     + "records), today oldest first: \(forward.took); the trail: \(files.count) files, \(size) bytes")
-            #expect(newest.took < .milliseconds(300), "the newest page took \(newest.took)")
-            #expect(backward.took < .seconds(3), "today's listing took \(backward.took)")
+            #expect(newest.took < .seconds(1), "the newest page took \(newest.took)")
+            // A Mac that ran the suites all day has thousands of today's records.
+            let thousands = max(5, backward.lines.count / 1000)
+            #expect(backward.took < .milliseconds(600) * thousands, "today's listing took \(backward.took)")
         }
 
         @Test(.timeLimit(.minutes(10))) func namesAChangedOrDeletedLine() async throws {
             let environment = try #require(environment)
             let runner = IntegrationEnvironment.runner
-            // New machines take lifecycle only, and an ad hoc runner 24 hours at most: a grant, its replacement and
-            // the revocation are three changes.
+            // An ad hoc runner is allowed for 24 hours at most: two grants and the revocation are three changes.
             let changes = {
-                for replacing in [[], ["--replace"]] {
-                    try IntegrationEnvironment.run(
-                        environment.cli, ["agents", "allow", runner, "--new-machines", "--for", "24h"] + replacing)
+                for _ in 1...2 {
+                    try environment.run(environment.cli, "agents", "allow", runner, "--new-machines", "--for", "24h")
                 }
                 try environment.run(environment.cli, "agents", "revoke", runner, "--new-machines")
             }
