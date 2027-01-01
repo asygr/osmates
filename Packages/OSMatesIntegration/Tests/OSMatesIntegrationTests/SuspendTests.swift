@@ -127,7 +127,7 @@ extension IntegrationTests {
                 #expect(
                     try await environment.eventually(timeout: .seconds(30)) {
                         try environment.workerLog(of: name, since: quitting).contains {
-                            $0.contains("The quit's suspend failed, so the machine stays")
+                            $0.contains("The quit failed, so the machine stays")
                         }
                     }, "the quit's suspend fails")
                 return worker
