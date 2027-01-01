@@ -47186,6 +47186,58 @@
         }
       }
     },
+    "This machine does not take symbolic links, and nothing else was chosen; copy the files they lead to instead." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo này không nhận liên kết tượng trưng và bạn không chọn gì khác; hãy sao chép các tệp mà chúng trỏ đến."
+          }
+        }
+      }
+    },
+    "This machine does not take symbolic links, so %lld were left out, among them %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This machine does not take symbolic links, so %1$lld were left out, among them %2$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo này không nhận liên kết tượng trưng nên %1$lld liên kết đã bị bỏ lại, trong đó có %2$@."
+          }
+        }
+      }
+    },
+    "This machine does not take symbolic links, so %lld were left out: %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This machine does not take symbolic links, so %1$lld were left out: %2$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo này không nhận liên kết tượng trưng nên %1$lld liên kết đã bị bỏ lại: %2$@."
+          }
+        }
+      }
+    },
+    "This machine does not take symbolic links, so 1 was left out: %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo này không nhận liên kết tượng trưng nên 1 liên kết đã bị bỏ lại: %@."
+          }
+        }
+      }
+    },
     "This machine doesn’t take that size. Choose one within the sizes below." : {
       "localizations" : {
         "vi" : {

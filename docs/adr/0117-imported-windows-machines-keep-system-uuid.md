@@ -21,7 +21,9 @@ Those apps keep a machine as a folder of files:
   - Lock folders exist while the machine runs, and a suspended machine keeps its state in files of its own.
 - **A `.hdd` folder**: `DiskDescriptor.xml` names images and the snapshots that chain them.
   - The images are expanding (`WithoutFreeSpace`, `WithouFreSpacExt`) or plain. QEMU documents both formats.
-  - The machine's own settings file has no public format, and its maker documents no way to read the hardware UUID.
+  - Parallels Desktop keeps it in a `.pvm` folder beside `config.pvs`, the machine's settings in XML. Its maker
+    published the schema and code of its server product's file, and its desktop SDK's documentation gives the
+    constants. They do not say which field SMBIOS's UUID comes from.
 - **A folder with `config.plist` and `Data/`**, which holds qcow2 or RAW disks, the firmware's variables and a TPM's
   state.
   - It starts QEMU with `-uuid`.
@@ -73,11 +75,25 @@ OSMates' agent answers. The agent needs only Windows' own USB serial driver.
    - Refused with the reason: seSparse, vmfsSparse, raw device maps, NOACCESS extents, split `.hdd` storage,
      padding, 4096-byte sectors, VHD, VHDX, VDI, and ADR-0090's qcow2 refusals. Only what `qemu-img` converts is told
      to go through it.
-3. **Settings, read for three things only:** the identity, the processors and memory, and which disk state is
-   current.
+3. **Settings, read for a few things only:** the identity, the name, the processors and memory, the disks and which
+   disk state is current.
    - A partly encrypted VMX file gives only its plaintext keys, and OSMates never decrypts the rest.
    - `-uuid` among a bundle's extra arguments makes its UUID unknown.
-   - Nothing else is read, and no settings file of a `.hdd` folder's machine.
+   - Beside `.hdd` folders, `config.pvs` at the chosen folder's top gives:
+     - the name from `Identification/VmName`;
+     - the processors from `Hardware/Cpu/Number`, and the memory in MiB from `Hardware/Memory/RAM`;
+     - a Linux machine's MAC address from the first enabled `Hardware/NetworkAdapter`, 12 hex digits;
+     - the enabled `Hardware/Hdd` by `SystemName`, those the boot order uses first, by `BootingNumber`, and each one's
+       controller from `InterfaceType`.
+   - `config.pvs` itself never stops an import. It is read within point 7's bounds; one that is missing or does not read, or a
+     value out of its bounds, leaves the import as without it. A lock on it and a change to it during the copy say
+     nothing.
+   - Its disks' order counts once its first disk is a `.hdd` folder that was handed. The other handed folders follow as
+     without it, and a disk it names elsewhere is counted as staying behind. An absolute path counts from its last
+     `.pvm/`, since a moved machine may keep the old one.
+   - Its UUIDs, `VmUuid` and `SourceVmUuid`, are not read: a wrong one makes Windows another PC without a word. Nor are
+     its firmware type, which the disk's own check makes needless, or a TPM, for which the schema has no field.
+   - Nothing else is read.
 4. **Handing the files.**
    - The client opens what the person chose, without following links, to depth 2, and a chosen folder's saved states
      to depth 4 ([ADR-0147](0147-importing-machines-and-exporting-disks.md) point 6). It hands every entry's relative
@@ -234,7 +250,7 @@ OSMates' agent answers. The agent needs only Windows' own USB serial driver.
 - An imported machine takes the disk's allocated size again; the source is never changed.
 - The first-run tools flag now resets at a resume and a revert too, for macOS machines as well.
 - The VMX and `config.plist` keys and the apps' own variants were not checked on files the apps wrote; a real file
-  that differs fails with a named reason.
+  that differs fails with a named reason. `config.pvs` was not either; one that differs imports as without it.
 
 ## Alternatives
 
@@ -358,3 +374,17 @@ OSMates' agent answers. The agent needs only Windows' own USB serial driver.
   `--import-machine`) starts with `POSIX_SPAWN_SETSIGDEF` for every signal and `POSIX_SPAWN_SETSIGMASK` with an empty
   mask, as `TarProcess` does. Before, a child kept `osmatesd`'s ignored SIGTERM and the spawning thread's mask, so a
   cancel waited out the 5 seconds and ended the child with SIGKILL.
+- Point 3 is amended on 2027-01-01: `config.pvs` gives a Parallels Desktop machine's name, processors, memory, MAC address
+  and disks in order. Before, they came in with the folder's name and the template's resources, and two disks that
+  start a system were refused. What it rests on, of which no code was copied:
+  - the schema `VmConfig.xsd` and its tests' files in
+    [libprlxmlmodel](https://github.com/aleskin/libprlxmlmodel) (LGPL-2.1);
+  - how the boot order matches a disk, by type and index, in
+    [prl-disp-service](https://github.com/unipolar/prl-disp-service) (GPL-2.0), and a `config.pvs` in its tests;
+  - the constants and units in Parallels Desktop 20's
+    [C API reference](https://download.parallels.com/desktop/v20/docs/en_US/Parallels%20C%20API%20Reference/PRL_MASS_STORAGE_INTERFACE_TYPE.html):
+    `InterfaceType` 3 is NVMe there and virtio in the server product, and OSMates takes the desktop's.
+
+  Parallels staff on [its forum](https://forum.parallels.com/threads/manually-setting-bios-serial-number-for-use-through-wmi.32400/)
+  name `VmUuid` in 2008 and `SourceVmUuid` in 2015 as what the BIOS serial shows, so the UUID waits for a real machine to
+  compare. `DiskDescriptor.xml` and `config.pvs` share one bounded XML reader.

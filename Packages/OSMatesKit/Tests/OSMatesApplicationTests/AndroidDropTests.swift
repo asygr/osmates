@@ -48,6 +48,25 @@ extension VirtualMachineRunnerTests {
         await run.value
     }
 
+    // Android's shared storage holds no links.
+    @Test(.timeLimit(.minutes(1))) func leavesLinksOutOfADropOnAndroid() async throws {
+        let files = FakeHostFileSystem()
+        files.addFolder("/Users/me/site", size: 20, count: 4, links: SymbolicLinks(["site/current"]))
+        files.addChosenLink("/Users/me/latest.apk")
+        let (runner, machine, run, sent) = try await phone(files, AppInstallTests.PackageManager())
+        let result = try await runner.dropInAndroid(["/Users/me/site/", "/Users/me/latest.apk"]) { _ in }
+
+        #expect(result.copied == 1 && result.installed == 0)
+        #expect(result.leftOutLinks == SymbolicLinks(["site/current", "latest.apk"]))
+        #expect(files.keepsLinks == [false])
+        await #expect(throws: ServiceError.clipboardLeftOut(.clipboard(.onlyLinks))) {
+            _ = try await runner.dropInAndroid(["/Users/me/latest.apk"]) { _ in }
+        }
+        #expect(sent().count == 1)
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
     @Test(.timeLimit(.minutes(1))) func keepsTheCopiedFilesWhenAndroidRefusesTheApp() async throws {
         let files = FakeHostFileSystem()
         files[file: "/Users/me/base.apk"] = Data("base".utf8)

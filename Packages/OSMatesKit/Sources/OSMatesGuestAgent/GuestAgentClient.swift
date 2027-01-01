@@ -775,7 +775,7 @@ public final class GuestAgentClient: GuestAgent {
         } catch let error as ClipboardError {
             switch error {
             case .textTooLarge, .imageTooLarge, .pngTooLarge, .tooManyFiles, .filesTooLarge, .filesNotListed,
-                .textOnly, .notAWindowsName:
+                .linksLeftOut, .onlyLinks, .textOnly, .notAWindowsName:
                 throw ServiceError.clipboardLeftOut(FailureReason(error))
             case .notOnThisGuest, .notAPNG, .malformed:
                 throw ServiceError.invalidGuestRequest(error.description)

@@ -179,6 +179,9 @@
           "minimum": 0,
           "type": "integer"
         },
+        "leftOutLinks": {
+          "$ref": "#/$defs/SymbolicLinks"
+        },
         "paths": {
           "items": {
             "type": "string"
@@ -3961,6 +3964,24 @@
         "networkPath",
         "savedAt",
         "withoutNetwork"
+      ],
+      "type": "object"
+    },
+    "SymbolicLinks": {
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "names": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "count",
+        "names"
       ],
       "type": "object"
     },

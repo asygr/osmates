@@ -16,23 +16,6 @@ public struct ClipboardFiles: Sendable {
         self.host = host
     }
 
-    // The Mac's files and folders, measured against the limits before anything is copied.
-    public func measure(_ paths: [String]) throws -> (count: Int, bytes: UInt64) {
-        var count = 0
-        var bytes: UInt64 = 0
-        for path in paths {
-            guard let item = try host.item(at: path) else {
-                throw ServiceError.invalidGuestRequest("\(path) does not exist on this Mac.")
-            }
-            count += item.count
-            bytes += item.size
-        }
-        guard ClipboardLimits.filesFit(count: count, bytes: bytes) else {
-            throw ServiceError.clipboardLeftOut(FailureReason(ClipboardError.filesTooLarge(count: count, bytes: bytes)))
-        }
-        return (count, bytes)
-    }
-
     // The guest's clipboard is empty while the Mac's files unpack into a new folder of its staging folder, and then
     // holds them. A file in one of `shares` is not copied: the guest's clipboard names it on the share's drive
     // (ADR-0043). Returns where they are in the guest, and the clipboard's sequence.
@@ -62,12 +45,14 @@ public struct ClipboardFiles: Sendable {
     // The guest's path of each file, or nil for one to copy, checked against the limits before anything changes.
     private struct Placement {
         var guestPaths: [String?]
-        var copied: [String]
-        var names: [String]
-        var bytes: UInt64
+        var copied: [String] = []
+        var names: [String] = []
+        var bytes: UInt64 = 0
+        var leftOutLinks = SymbolicLinks()
     }
 
-    // A file in a share goes as its path when folders lead to it there: the guest cannot follow a link.
+    // A file in a share goes as its path when folders lead to it there: the guest cannot follow a link. A Mac's symbolic
+    // links stay out of a copy to Windows, whose agent refuses them: making one takes a right the user may lack.
     private func place(_ paths: [String], shares: SharePaths?, staging: String) throws -> Placement {
         guard paths.count <= ClipboardLimits.maximumFiles else {
             throw ServiceError.clipboardLeftOut(FailureReason(ClipboardError.tooManyFiles(paths.count)))
@@ -80,20 +65,50 @@ public struct ClipboardFiles: Sendable {
             else { return nil }
             return guestPath
         }
-        let copied = zip(paths, guestPaths).filter { $0.1 == nil }.map(\.0)
-        guard !copied.isEmpty else { return Placement(guestPaths: guestPaths, copied: [], names: [], bytes: 0) }
-        let (_, bytes) = try measure(copied)
-        return Placement(
-            guestPaths: guestPaths, copied: copied, names: try Self.names(of: copied, in: staging), bytes: bytes)
+        var placement = Placement(guestPaths: [])
+        var count = 0
+        for (path, guestPath) in zip(paths, guestPaths) {
+            if guestPath == nil {
+                let item = try Self.item(at: path, of: host)
+                count += item.count
+                placement.bytes += item.size
+                if !Self.takesLinks(staging) {
+                    count -= item.links.count
+                    placement.leftOutLinks.add(item.links)
+                    if item.isLink { continue }
+                }
+                placement.copied.append(path)
+            }
+            placement.guestPaths.append(guestPath)
+        }
+        guard !placement.guestPaths.isEmpty || paths.isEmpty else {
+            throw ServiceError.clipboardLeftOut(FailureReason(ClipboardError.onlyLinks))
+        }
+        guard ClipboardLimits.filesFit(count: count, bytes: placement.bytes) else {
+            throw ServiceError.clipboardLeftOut(
+                FailureReason(ClipboardError.filesTooLarge(count: count, bytes: placement.bytes)))
+        }
+        placement.names = try Self.names(of: placement.copied, in: staging)
+        return placement
+    }
+
+    static func item(at path: String, of host: any HostFileSystem) throws -> HostItem {
+        guard let item = try host.item(at: path) else {
+            throw ServiceError.invalidGuestRequest("\(path) does not exist on this Mac.")
+        }
+        return item
     }
 
     private func copy(_ placement: Placement, staging: String, progress: Progress) async throws -> ClipboardFileCopy {
+        let leftOutLinks = placement.leftOutLinks.count > 0 ? placement.leftOutLinks : nil
         guard !placement.copied.isEmpty else {
-            return ClipboardFileCopy(paths: placement.guestPaths.compactMap(\.self), bytes: 0)
+            return ClipboardFileCopy(
+                paths: placement.guestPaths.compactMap(\.self), bytes: 0, leftOutLinks: leftOutLinks)
         }
         await progress(0)
         let name = Self.folderName()
-        let archive = try host.archive(items: placement.copied, under: name)
+        let archive = try host.archive(
+            items: placement.copied, under: name, keepingLinks: Self.takesLinks(staging))
         let channel: any GuestProcessChannel
         do {
             channel = try await clipboard.startOnDesktop(Self.archive + ["extract", staging], takesInput: true)
@@ -110,12 +125,16 @@ public struct ClipboardFiles: Sendable {
         let target = GuestFile.appending(name, to: staging)
         var copies = placement.names.map { GuestFile.appending($0, to: target) }.makeIterator()
         let paths = placement.guestPaths.compactMap { $0 ?? copies.next() }
-        return ClipboardFileCopy(paths: paths, bytes: sent)
+        return ClipboardFileCopy(paths: paths, bytes: sent, leftOutLinks: leftOutLinks)
     }
 
     // The staging folder's form tells Windows from macOS and Linux.
     static func names(of paths: [String], in staging: String) throws -> [String] {
         GuestFile.isWindowsPath(staging) ? try windowsNames(of: paths) : try unixNames(of: paths)
+    }
+
+    static func takesLinks(_ staging: String) -> Bool {
+        !GuestFile.isWindowsPath(staging)
     }
 
     // As the agent's archive keeps them in macOS and Linux. Two that differ only in case are one on most Macs, where a

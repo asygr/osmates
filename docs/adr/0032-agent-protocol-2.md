@@ -114,6 +114,10 @@ copy into the guest ran at 4 MB/s, and often stopped.
   its map at the start of the data, which the Windows agent's `archive extract` does not read. Measured with
   bsdtar 3.5.3 (libarchive 3.7.4) on macOS 27.0.1: a 1 MiB file of holes went as a 512-byte entry holding
   only the map.
+- Point 9 is amended on 2027-01-01: to Windows, a folder's hard links go as files of their own, packed by the
+  Mac as in [ADR-0045](0045-clipboard.md) point 5, and a workspace's too
+  ([ADR-0082](0082-workspaces-and-shares-on-virtualization.md)). Its agent unpacks no hard link, so one file with two
+  names in the folder failed the whole copy. A Linux or macOS guest's `tar` makes the link again.
 - [ADR-0172](0172-firmware-updates-between-bitlocker-suspend-and-resume.md) adds `bitlocker/status`, `bitlocker/suspend` and `bitlocker/resume`, which the Windows
   agent answers through WMI's `Win32_EncryptableVolume` and the other agents with `-32007`.
 - [ADR-0174](0174-remote-view-and-control.md) adds `capture/open`, which the Linux agent answers inline on a vsock

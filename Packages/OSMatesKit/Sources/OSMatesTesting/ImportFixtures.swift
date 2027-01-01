@@ -331,6 +331,51 @@ public enum ImportFixtures {
         return Data((lines.joined(separator: "\n") + "\n").utf8)
     }
 
+    public struct PVSDisk: Sendable {
+        public var file: String
+        public var interface: Int?
+        public var isEnabled: Bool
+
+        public init(_ file: String, interface: Int? = 2, isEnabled: Bool = true) {
+            self.file = file
+            self.interface = interface
+            self.isEnabled = isEnabled
+        }
+    }
+
+    // A .pvm folder's config.pvs with the elements of its maker's published schema, each disk indexed by its place.
+    // `boot` names the disks' indexes in the boot order, after an empty optical drive.
+    public static func pvs(
+        name: String? = "Work PC", cpus: String? = "6", memoryMiB: String? = "8192", disks: [PVSDisk] = [],
+        boot: [Int] = [0], macAddresses: [String] = ["001C42AB12CD"], notes: String = "", doctype: Bool = false
+    ) -> Data {
+        func element(_ name: String, _ value: String?) -> String { value.map { "<\(name)>\($0)</\(name)>" } ?? "" }
+        func bootDevice(_ type: Int, _ index: Int, _ number: Int, inUse: Bool) -> String {
+            "<BootDevice>\(element("Index", "\(index)"))\(element("Type", "\(type)"))"
+                + "\(element("BootingNumber", "\(number)"))\(element("InUse", inUse ? "1" : "0"))</BootDevice>"
+        }
+        var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+        if doctype { xml += "<!DOCTYPE Machine [<!ENTITY a \"aaaa\">]>\n" }
+        xml += "<Machine schemaVersion=\"1.0\">\n<Identification>"
+        xml += element("VmUuid", "{0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0}") + element("VmName", name)
+        xml += "</Identification>\n<Settings><General>\(element("VmDescription", notes))</General><Startup>"
+        xml += "<BootingOrder>" + bootDevice(5, 0, 0, inUse: false)
+        // The order is BootingNumber's, not the elements'.
+        for (place, index) in boot.enumerated().reversed() { xml += bootDevice(6, index, place + 1, inUse: true) }
+        xml += "</BootingOrder></Startup></Settings>\n<Hardware><Cpu>\(element("Number", cpus))</Cpu>"
+        xml += "<Memory>\(element("RAM", memoryMiB))</Memory>\n"
+        for (index, disk) in disks.enumerated() {
+            xml += "<Hdd>" + element("Index", "\(index)") + element("Enabled", disk.isEnabled ? "1" : "0")
+            xml += element("SystemName", disk.file) + element("InterfaceType", disk.interface.map(String.init))
+            xml += "</Hdd>\n"
+        }
+        for (index, address) in macAddresses.enumerated() {
+            xml += "<NetworkAdapter>" + element("Index", "\(index)") + element("Enabled", "1")
+            xml += element("MAC", address) + "</NetworkAdapter>\n"
+        }
+        return Data((xml + "</Hardware>\n</Machine>\n").utf8)
+    }
+
     public struct PlistDrive: Sendable {
         public var imageName: String
         public var imageType: String

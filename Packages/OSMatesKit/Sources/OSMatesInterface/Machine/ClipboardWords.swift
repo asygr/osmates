@@ -55,7 +55,10 @@ public enum ClipboardWords {
     }
 
     public static func leftOut(_ leftOut: ClipboardLeftOut, in words: Wording = .app) -> String {
-        String(localized: "Left out: \(part(leftOut.part)). \(leftOut.reason.description(in: words))", bundle: .module)
+        // The files themselves went.
+        if case .clipboard(.linksLeftOut) = leftOut.reason { return leftOut.reason.description(in: words) }
+        return String(
+            localized: "Left out: \(part(leftOut.part)). \(leftOut.reason.description(in: words))", bundle: .module)
     }
 
     public static func part(_ part: ClipboardPart) -> String {

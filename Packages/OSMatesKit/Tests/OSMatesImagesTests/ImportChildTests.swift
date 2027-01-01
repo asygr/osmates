@@ -240,6 +240,19 @@ import Virtualization
             try MachineImportReader.unchanged(source, since: grown)
         }
     }
+
+    // Its app may rewrite it while a long copy runs, and the disks' own stamps see a machine that started.
+    @Test func aConfigPVSWrittenMeanwhileStopsNothing() throws {
+        let folder = try machine()
+        try folder.write("config.pvs", ImportFixtures.pvs())
+        let source = try folder.source()
+        let before = try MachineImportReader.stamps(source)
+        let handle = try FileHandle(forWritingTo: folder.root.appending(path: "config.pvs"))
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data([0]))
+        try handle.close()
+        try MachineImportReader.unchanged(source, since: before)
+    }
 }
 
 // Linux and macOS machines, their other disks and ASIF through the child (ADR-0147).

@@ -147,6 +147,39 @@ public struct ClipboardContent: Codable, Hashable, Sendable {
     }
 }
 
+// Symbolic links in the Mac's files: how many, and the first of them by name, each below the folder the files were
+// chosen in.
+public struct SymbolicLinks: Codable, Hashable, Sendable {
+    public static let maximumNames = 3
+
+    public private(set) var count = 0
+    public private(set) var names: [String] = []
+
+    public init(_ names: [String] = []) {
+        for name in names {
+            add(name)
+        }
+    }
+
+    public mutating func add(_ name: String) {
+        count += 1
+        keep(name)
+    }
+
+    public mutating func add(_ others: SymbolicLinks) {
+        count += others.count
+        for name in others.names {
+            keep(name)
+        }
+    }
+
+    private mutating func keep(_ name: String) {
+        if names.count == Self.maximumNames, let last = names.last, name >= last { return }
+        names.insert(name, at: names.firstIndex { name < $0 } ?? names.count)
+        names = Array(names.prefix(Self.maximumNames))
+    }
+}
+
 public struct ClipboardLeftOut: Codable, Hashable, Sendable {
     public var part: ClipboardPart
     public var reason: FailureReason
@@ -601,10 +634,19 @@ public enum ClipboardError: Error, Codable, Hashable, Sendable {
     case tooManyFiles(Int)
     case filesTooLarge(count: Int, bytes: UInt64)
     case filesNotListed
+    // The files went without them.
+    case linksLeftOut(SymbolicLinks)
+    case onlyLinks
     // What a Mac with OSMates 0.9 says of a Linux guest's image or files.
     case textOnly(ClipboardPart)
     case notAWindowsName(String)
     case malformed(String)
+}
+
+extension SymbolicLinks {
+    fileprivate var shownNames: [String] {
+        names.map { URL(filePath: $0).lastPathComponent.debugDescription }
+    }
 }
 
 extension ClipboardError: Worded {
@@ -652,6 +694,26 @@ extension ClipboardError: Worded {
             words(
                 """
                 The guest could not list every file, as in a folder its user cannot open; copy them as files \
+                instead.
+                """)
+        case .linksLeftOut(let links) where links.count == 1:
+            words("This machine does not take symbolic links, so 1 was left out: \(words.list(links.shownNames)).")
+        case .linksLeftOut(let links) where links.count > links.names.count:
+            words(
+                """
+                This machine does not take symbolic links, so \(links.count) were left out, among them \
+                \(words.list(links.shownNames)).
+                """)
+        case .linksLeftOut(let links):
+            words(
+                """
+                This machine does not take symbolic links, so \(links.count) were left out: \
+                \(words.list(links.shownNames)).
+                """)
+        case .onlyLinks:
+            words(
+                """
+                This machine does not take symbolic links, and nothing else was chosen; copy the files they lead to \
                 instead.
                 """)
         case .textOnly(.files):

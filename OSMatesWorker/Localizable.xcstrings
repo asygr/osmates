@@ -101,6 +101,41 @@
         }
       }
     },
+    "%lld symbolic links left out" : {
+      "comment" : "Under the machine's name after a drop, alone or after what was copied",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "1 symbolic link left out"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld symbolic links left out"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld liên kết tượng trưng bị bỏ lại"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "A program in “%@” asks to open this file with a Mac app. Open it only if you chose Open on Mac in Windows." : {
       "localizations" : {
         "vi" : {

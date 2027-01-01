@@ -16,7 +16,7 @@ import Testing
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         for name in [
             "Windows 11.vmx", "Windows 11.vmdk", "Windows 11.nvram", "machine.log", "Data/disk.qcow2",
-            "Data/deep/too-deep.vmdk", "W.hdd/DiskDescriptor.xml", "W.hdd/W.hdd.0.{x}.hds",
+            "Data/deep/too-deep.vmdk", "W.hdd/DiskDescriptor.xml", "W.hdd/W.hdd.0.{x}.hds", "config.pvs",
         ] {
             let file = root.appending(path: name)
             try FileManager.default.createDirectory(
@@ -38,7 +38,7 @@ import Testing
         #expect(
             source.files.map(\.name).sorted() == [
                 "Data/disk.qcow2", "W.hdd/DiskDescriptor.xml", "W.hdd/W.hdd.0.{x}.hds", "Windows 11.vmdk",
-                "Windows 11.vmx",
+                "Windows 11.vmx", "config.pvs",
             ])
         #expect(!source.files.contains { $0.name == "linked.vmdk" })
     }

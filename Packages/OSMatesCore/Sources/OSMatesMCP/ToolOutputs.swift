@@ -568,7 +568,11 @@ public enum ToolOutputs {
     }
 
     static let clipboardFiles = JSONSchema.object(
-        ["bytes": .unsigned, "paths": guestData(.array(.string)), "listed": .unsigned, "count": .unsigned],
+        [
+            "bytes": .unsigned, "paths": guestData(.array(.string)), "listed": .unsigned, "count": .unsigned,
+            "leftOutLinks": .object(
+                ["count": .unsigned, "names": guestData(.array(.string))], required: ["count", "names"]),
+        ],
         required: ["bytes", "paths", "listed", "count"])
 }
 

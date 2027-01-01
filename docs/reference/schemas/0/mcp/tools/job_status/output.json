@@ -4734,6 +4734,33 @@
         "job": {
           "type": "string"
         },
+        "leftOutLinks": {
+          "properties": {
+            "count": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "names": {
+              "properties": {
+                "guestData": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "guestData"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "count",
+            "names"
+          ],
+          "type": "object"
+        },
         "listed": {
           "minimum": 0,
           "type": "integer"

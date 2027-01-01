@@ -219,6 +219,9 @@ public actor ClipboardSync {
                     content.files = put.copy.paths
                     bytes = put.copy.bytes
                     sequence = put.sequence
+                    if let links = put.copy.leftOutLinks {
+                        leftOut.append(ClipboardLeftOut(.files, .linksLeftOut(links)))
+                    }
                 } catch ServiceError.clipboardLeftOut(let reason) {
                     content.files = nil
                     leftOut.append(ClipboardLeftOut(.files, reason))

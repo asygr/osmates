@@ -59,8 +59,10 @@ public struct FileTransfers: Sendable {
                 verification: Self.compare(local, copy.sha256, bytes: copy.size),
                 sha256: local == copy.sha256 ? local : nil)
         case .folder:
-            let archive = try host.archive(source, as: GuestFile.lastComponent(of: destination))
             let parent = GuestFile.parent(of: destination)
+            let archive = try host.archive(
+                source, as: GuestFile.lastComponent(of: destination),
+                keepingHardLinks: !GuestFile.isWindowsPath(parent))
             let unpack =
                 GuestFile.isWindowsPath(parent)
                 ? [GuestAgentPackage.program(for: .windows), "archive", "extract", "--links", "--replace", parent]

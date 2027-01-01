@@ -112,12 +112,12 @@ person copies passwords and tokens on the same Mac.
    which are measured before anything is copied. A part over its limit is not carried, and the parts that fit are.
    When none fits, the destination's clipboard is emptied rather than left holding an older item. The channel's
    state says what was left out and that `vm copy` moves it.
-5. **Files.** They are copied as one tar stream. To the guest, `bsdtar` on the Mac packs them under a new folder,
+5. **Files.** They are copied as one tar stream. To the guest, the Mac packs them under a new folder,
    without extended attributes, and the agent's own `osmates-agent archive extract`, started on the desktop as the
    user at the screen (ADR-0041), unpacks them into the user's `%TEMP%\OSMates Clipboard`, by its long path.
    `CF_HDROP` then names what it unpacked. To the Mac, `osmates-agent archive create` on the desktop packs them and
    `bsdtar` unpacks them into `$TMPDIR/OSMates Clipboard/<machine id>/<n>`. The archive is ustar with pax records for
-   names that are not ASCII or are long, as bsdtar writes them, and the agent takes names in Windows' wide form, which
+   names that are not ASCII or are long, and the agent takes names in Windows' wide form, which
    Windows' tar does not. In `process/start`, the program `osmates-agent` is the agent's own executable.
    - The guest's files are read and written with the user's rights, never with LocalSystem's. The helper's walk
      does not go into junctions, symbolic links or mount points, and takes OneDrive's files as files. It names paths
@@ -129,6 +129,18 @@ person copies passwords and tokens on the same Mac.
      does not take what the guest sends past the files' size and their headers, and puts nothing on the pasteboard
      unless each listed name is a file or a folder holding only files and folders: no symbolic link, hard link,
      device, pipe or socket.
+   - A copy to Windows goes without the Mac's symbolic links, and an Android machine's drop too: Windows makes one only
+     for a user with the right to, and Android's shared storage makes none. The Mac leaves them out as it packs, so the
+     agent's refusal of a link stays a check of the archive, and an older agent takes the copy. They are counted, never
+     followed, toward none of point 4's limits. A folder that holds only links arrives empty. A link the person chose
+     itself is left out too, and with nothing else chosen the copy fails and says so. The result has their number and
+     the first three by name: the clipboard's Last Copy and `vm info`, the line under the window's title after a
+     drop, `vm clipboard write --files`, and the job's `leftOutLinks`.
+   - The Mac packs the items itself (`TreeArchive`). bsdtar writes a file's second hard link as a link to the first,
+     which the agents refuse, and can follow a link put in a file's place between its look and its read; a guest can put
+     one in a shared folder. Each item is opened once, through no link (`O_NOFOLLOW_ANY` with `O_SYMLINK`), and its
+     entry describes what was opened, so a hard link is a file with its bytes and a link is only ever a link. bsdtar
+     can take the list of files as an mtree(5) specification instead, but opens each path through links.
    - The agent's archive composes names (NFC), as a Mac may give them decomposed, and turns `: * ? " < > |` into
      `_`, as Windows' tar does, so `CF_HDROP` names the files that way. A Mac name
      Windows cannot represent, with a backslash or a control character, a dot or a space at its end, or a device name such
@@ -255,11 +267,11 @@ person copies passwords and tokens on the same Mac.
       one that took a second or more. Before, the agent ran `launchctl asuser`, `sudo -u` and `pbcopy` for each set
       and gave the three 10 seconds, which ran out while the Mac swapped.
     - Files unpack into the user's `$TMPDIR/OSMates Clipboard` through the agent's own archive on the desktop
-      (ADR-0041), which keeps a Mac's names as they are, and its symbolic links with the targets the Mac's bsdtar
-      packed, as an app bundle's frameworks hold them (`Versions/Current`, and each framework's binary and
+      (ADR-0041), which keeps a Mac's names as they are, and its symbolic links with the targets they had
+      on the Mac, as an app bundle's frameworks hold them (`Versions/Current`, and each framework's binary and
       `Resources` through it). The archive makes the links after every file and folder, below folders it made and
-      through no link, so no entry lands through one; a link where an entry already is fails the copy. The Mac's
-      bsdtar packs no extended attribute, so the Mac's quarantine does not reach the guest, and the archive writes
+      through no link, so no entry lands through one; a link where an entry already is fails the copy. The Mac
+      packs no extended attribute, so the Mac's quarantine does not reach the guest, and the archive writes
       none. The helper's walk follows no link, and a path that holds a line end gives no digest.
     - macOS asks the person before a program reads the general pasteboard programmatically (`accessBehavior`, from
       macOS 15.4). A guest that asks shows that alert for OSMates Agent at the helper's first read, and reads without
@@ -369,6 +381,10 @@ Point 5's archive was tried on the `tar` crate 0.4.46 on 2026-11-03 and stays th
 - Points 5 and 12 are amended on 2026-12-11: a macOS guest's archive unpacks the symbolic links the Mac packs, so an
   app bundle a person drops or pastes keeps its frameworks' links. Before, it refused the whole copy at the first
   link. Windows guests still refuse links. A copy from the guest to the Mac still leaves them out.
+- Points 4 and 5 are amended on 2027-01-01: a copy to Windows, and a drop on an Android machine, leaves the Mac's
+  symbolic links out and says how many, where one link refused the whole copy before. Hard links go to every guest as
+  files, where a file with two names in the copied folder was refused. `vm copy` still makes links in Windows, as
+  [ADR-0032](0032-agent-protocol-2.md) has it: the agent's service has the right to.
 - Points 2, 3, 7 and 12 are amended by [ADR-0290](0290-images-and-files-on-a-linux-clipboard.md) on 2026-12-26: a Linux
   guest shares images and files too, through a helper that owns the clipboard, in place of `wl-paste`, `wl-copy` and
   `xclip`. It replaces the amendments above on Linux's text alone and on putting a group's text back.
