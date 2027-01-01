@@ -318,10 +318,10 @@ extension VirtualMachineSupervisorTests {
         let endpoint = try await supervisor.sshEndpoint(of: "bsd", user: "jane", renewHostKey: false)
 
         #expect(endpoint.system == .freeBSD && endpoint.home == "/home/jane" && endpoint.hostName == "bsd")
-        #expect(endpoint.addresses == [Self.lease])
+        #expect(endpoint.addresses == [Self.freeBSDLease])
         #expect(control.guest.commands.isEmpty, "no agent is asked")
         let info = try await supervisor.info(of: "bsd", includingSpace: false)
-        #expect(info.leasedAddress == Self.lease && info.addresses == ["192.168.64.7"])
+        #expect(info.leasedAddress == Self.freeBSDLease && info.addresses == ["192.168.64.7"])
         #expect(await store.forgottenHostKeys.isEmpty)
 
         _ = try await supervisor.sshEndpoint(of: "bsd", user: nil, renewHostKey: true)
@@ -335,13 +335,13 @@ extension VirtualMachineSupervisorTests {
         let control = control
         let leasing = Task {
             try await Task.sleep(for: .milliseconds(100))
-            control.egressRun.leasedAddress = Self.lease
+            control.egressRun.leasedAddress = Self.freeBSDLease
         }
 
         let endpoint = try await supervisor.sshEndpoint(of: "bsd", user: nil, renewHostKey: false)
 
         try await leasing.value
-        #expect(endpoint.addresses == [Self.lease])
+        #expect(endpoint.addresses == [Self.freeBSDLease])
     }
 
     @Test func refusesAFreeBSDMachineWithoutALease() async throws {
