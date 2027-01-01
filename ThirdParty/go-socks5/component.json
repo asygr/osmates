@@ -1,0 +1,24 @@
+{
+  "name": "go-socks5",
+  "supplier": "Organization: things-go",
+  "version": "v0.1.5",
+  "homepage": "https://github.com/things-go/go-socks5",
+  "source": {
+    "url": "https://proxy.golang.org/github.com/things-go/go-socks5/@v/v0.1.5.zip"
+  },
+  "files": {
+    "LICENSE": "831892cd31b9eef0311bb1de9014527ef5d3592eed7add1f9f829510d2065e62"
+  },
+  "purl": "pkg:golang/github.com/things-go/go-socks5",
+  "license": "MIT",
+  "copyright": "Copyright (c) 2014 Armon Dadgar",
+  "notices": [
+    "LICENSE"
+  ],
+  "usage": [
+    "inOSMates"
+  ],
+  "binaryTargets": [
+    "osmates-net"
+  ]
+}

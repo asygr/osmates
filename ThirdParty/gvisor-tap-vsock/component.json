@@ -1,11 +1,11 @@
 {
   "name": "gvisor-tap-vsock",
   "supplier": "Organization: TablePro",
-  "version": "d10288a49ed1f0ef413796649b692d42708f373d",
+  "version": "249088d63e53bcc4cbbc598968cb22d25a68cd9e",
   "homepage": "https://github.com/containers/gvisor-tap-vsock",
   "source": {
-    "url": "https://github.com/osmates/gvisor-tap-vsock/archive/d10288a49ed1f0ef413796649b692d42708f373d.tar.gz",
-    "sha256": "be12d70d4483366c1c1aef7e9da2183c132c72627bfdf0c03abe567be102ebf9"
+    "url": "https://github.com/osmates/gvisor-tap-vsock/archive/249088d63e53bcc4cbbc598968cb22d25a68cd9e.tar.gz",
+    "sha256": "6cd05c2b9c75f7cb7386f69bc9272168d08038b9d1c420b4baea814f4cab0310"
   },
   "fork": {
     "repository": "https://github.com/osmates/gvisor-tap-vsock",
