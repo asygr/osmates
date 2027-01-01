@@ -260,6 +260,12 @@ extension VirtualMachineToolbox {
                     "\(host: network.name) sends through \(host: interface), whatever route the Mac takes to the "
                         + "internet.")
             }
+            if let proxy = machine.network?.proxy {
+                let signsIn = proxy.username == nil ? "" : ", which it signs in to"
+                lines.append(
+                    "Its connections go out through the \(host: proxy.kind.title) proxy at \(host: proxy.endpoint)"
+                        + "\(host: signsIn); only the person changes it.")
+            }
             if let since = machine.templateSince {
                 lines.append(
                     HostText(

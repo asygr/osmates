@@ -239,7 +239,12 @@ final class MachineSettingsFixtures {
         case .linuxWithSound:
             machine = try await fixtures.debian("desk") { $0.sound = .standard }
         case .linuxWithoutADisplay:
-            machine = try await fixtures.debian("server") { $0.display = nil }
+            machine = try await fixtures.debian("server") { machine in
+                machine.display = nil
+                machine.network = .vpnCompatible(
+                    macAddress: .randomLocallyAdministered(),
+                    proxy: NetworkProxy(kind: .socks5, host: "proxy.example.com", port: 1080))
+            }
         case .linuxAllowlistStopped, .linuxAllowlistRunning:
             let networked = try await fixtures.networked("lab")
             try await fixtures.history(of: networked)

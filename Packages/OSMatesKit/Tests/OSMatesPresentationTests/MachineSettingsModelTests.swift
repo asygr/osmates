@@ -259,6 +259,51 @@ import Testing
         #expect(model.knownNetworks(.hostOnly) == ["lab"] && model.knownNetworks(.shared).isEmpty)
     }
 
+    // ADR-0301.
+    @Test func setsAndRemovesAProxy() async throws {
+        let model = try await model(try await machine())
+        await model.setNetwork(NetworkChoice.vpnCompatible)
+        let proxy = NetworkProxy(kind: .socks5, host: "proxy.example.com", port: 1080, username: "ana")
+
+        #expect(await !model.setProxy(proxy, password: nil), "the Keychain has no password for ana")
+        #expect(model.error(of: .proxy) != nil && model.proxy == nil)
+        #expect(await model.setProxy(proxy, password: "pw"))
+        #expect(model.proxy == proxy && model.error(of: .proxy) == nil)
+        #expect(try await library.machine(named: "dev").network?.proxy == proxy)
+        let changes = service.calls("change")
+        #expect(await model.setProxy(proxy, password: nil))
+        #expect(service.calls("change") == changes, "nothing to change")
+        #expect(await model.setProxy(nil, password: nil))
+        #expect(model.proxy == nil && model.networkKind == .vpnCompatible)
+    }
+
+    @Test func checksAProxyAsItIsTyped() async throws {
+        let model = try await model(try await machine())
+        await model.setNetwork(NetworkChoice.vpnCompatible)
+        var draft = ProxyDraft()
+        #expect(model.checkProxy(draft) == .proxy(nil, password: nil))
+        draft.kind = .http
+        #expect(model.checkProxy(draft) == .blank)
+        draft.host = " proxy.example.com "
+        draft.port = "99999"
+        #expect(model.checkProxy(draft) == .refused(.invalidPort))
+        draft.port = "3128"
+        var proxy = NetworkProxy(kind: .http, host: "proxy.example.com", port: 3128)
+        #expect(model.checkProxy(draft) == .proxy(proxy, password: nil))
+        draft.username = "ana"
+        proxy.username = "ana"
+        #expect(model.checkProxy(draft) == .blank, "the password is not given yet")
+        draft.password = "pw"
+        #expect(model.checkProxy(draft) == .proxy(proxy, password: "pw"))
+        #expect(await model.setProxy(proxy, password: "pw"))
+
+        draft = ProxyDraft(model.proxy)
+        #expect(draft.password.isEmpty && model.keepsProxyPassword(draft))
+        #expect(model.checkProxy(draft) == .proxy(proxy, password: nil), "the saved one stays")
+        draft.username = "ben"
+        #expect(model.checkProxy(draft) == .blank)
+    }
+
     @Test func displayUsesResizeDisplay() async throws {
         var machine = try await machine()
         machine.display = DisplaySpec(width: 1280, height: 800)

@@ -22,6 +22,13 @@ extension MachineSettingsWords {
         }
     }
 
+    static var proxyReach: String {
+        String(
+            localized:
+                "Every connection of the machine goes through it, and it looks up the names. While it can’t be reached, the machine has no network. Ping doesn’t work, and UDP only through a SOCKS5 proxy that takes it.",
+            bundle: .module)
+    }
+
     static var namedNetworkRestarts: String {
         String(
             localized:

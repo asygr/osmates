@@ -288,6 +288,26 @@ extension VirtualMachineCommand {
                 valueName: "network"))
         var network: NetworkArgument?
 
+        @Option(
+            help: ArgumentHelp(
+                "The proxy a machine on vpn-compatible goes out through.",
+                discussion: """
+                    socks5://host:port or http://host:port, with user@ before the host when the proxy asks who you \
+                    are. Every connection of the machine goes through it, and it looks up the names; while it's \
+                    unreachable the machine has no network. Ping doesn't work, and UDP only through a SOCKS5 proxy \
+                    that takes it. The creation itself goes out through it too.
+                    """,
+                valueName: "proxy"),
+            transform: ProxyArgument.init)
+        var proxy: ProxyArgument?
+
+        @Flag(
+            name: .customLong("proxy-password-stdin"),
+            help:
+                "Read the proxy's password from standard input, on the line after those of --password-stdin and --product-key-stdin."
+        )
+        var proxyPasswordStdin = false
+
         @Flag(
             inversion: .prefixedNo,
             help: ArgumentHelp(
@@ -390,10 +410,15 @@ extension VirtualMachineCommand {
                 throw ValidationError(
                     "A resumed creation installs the version its first command gave; leave out --macos-version.")
             }
-            if resume, !sharing.share.isEmpty || !forward.isEmpty || network != nil || nestedVirtualization != nil {
+            try ProxyArgument.check(proxy, takesPassword: proxyPasswordStdin)
+            if resume,
+                !sharing.share.isEmpty || !forward.isEmpty || network != nil || proxy != nil
+                    || nestedVirtualization != nil
+            {
                 throw ValidationError(
                     "A resumed creation keeps the settings its first command gave; leave out --share, --forward, "
-                        + "--network and --nested-virtualization, and change them with `osmates vm set` afterwards.")
+                        + "--network, --proxy and --nested-virtualization, and change them with `osmates vm set` afterwards."
+                )
             }
         }
 
@@ -555,6 +580,8 @@ extension VirtualMachineCommand {
             request.shares = sharing.share.isEmpty ? nil : sharing.folders
             request.forwards = forward.isEmpty ? nil : forward
             request.network = network?.choice
+            request.proxy = proxy?.proxy
+            request.proxyPassword = proxyPasswordStdin ? readLine(strippingNewline: true) ?? "" : nil
             request.nestedVirtualization = nestedVirtualization
             request.start = start ? CreationStart(opensWindow: !noWindow) : nil
             request.windows = edition.map { WindowsChoices(edition: $0) }

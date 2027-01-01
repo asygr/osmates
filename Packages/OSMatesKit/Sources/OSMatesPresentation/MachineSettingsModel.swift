@@ -10,7 +10,7 @@ import Observation
 public final class MachineSettingsModel {
     // Where an error shows: under its control, or for a share under its row.
     public enum Field: Hashable, Sendable {
-        case name, hostName
+        case name, hostName, proxy
         case processors, memory, processorName, display, network, clipboard, dragAndDrop, policy, recording, mute,
             microphone, isolate, appLaunchers, macPrinter
         case keepsMacAwake, startsAtLogin, suspendsAfterIdle, timeLimit, watchdog, rosetta, acceleratedGraphics,
@@ -659,6 +659,42 @@ public final class MachineSettingsModel {
     public func setNetwork(_ choice: NetworkChoice) async {
         guard choice != network else { return }
         await enqueue(.setting(.network(choice)), field: .network)
+    }
+
+    public var proxy: NetworkProxy? {
+        configuration?.network?.proxy
+    }
+
+    // The Keychain has one for the username as it is.
+    public func keepsProxyPassword(_ draft: ProxyDraft) -> Bool {
+        !draft.username.isEmpty && draft.username == proxy?.username
+    }
+
+    public func checkProxy(_ draft: ProxyDraft) -> ProxyCheck {
+        guard let kind = draft.kind else { return .proxy(nil, password: nil) }
+        let host = draft.host.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !host.isEmpty, !draft.port.isEmpty else { return .blank }
+        guard let port = UInt16(draft.port) else { return .refused(.invalidPort) }
+        let proxy = NetworkProxy(
+            kind: kind, host: host, port: port, username: draft.username.isEmpty ? nil : draft.username)
+        let password = draft.username.isEmpty || draft.password.isEmpty ? nil : draft.password
+        do {
+            try proxy.validate()
+            if password != nil || proxy.username == nil {
+                try NetworkProxy.check(password: password, for: proxy)
+            } else if !keepsProxyPassword(draft) {
+                return .blank
+            }
+        } catch {
+            return .refused(error)
+        }
+        return .proxy(proxy, password: password)
+    }
+
+    // True once osmatesd took it, which closes the sheet.
+    public func setProxy(_ proxy: NetworkProxy?, password: String?) async -> Bool {
+        guard proxy != self.proxy || password != nil else { return true }
+        return await enqueue(.setting(.proxy(proxy, password: password)), field: .proxy)
     }
 
     // Spaces around a name are no part of it. osmatesd refuses a name another machine or a running network holds with
