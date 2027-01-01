@@ -1634,6 +1634,9 @@
               "enablesRemoteLogin": {
                 "type": "boolean"
               },
+              "hasMachineKey": {
+                "type": "boolean"
+              },
               "hasPassword": {
                 "type": "boolean"
               },
@@ -8313,6 +8316,9 @@
               "enablesRemoteLogin": {
                 "type": "boolean"
               },
+              "hasMachineKey": {
+                "type": "boolean"
+              },
               "hasPassword": {
                 "type": "boolean"
               },
@@ -10437,6 +10443,9 @@
               "enablesRemoteLogin": {
                 "type": "boolean"
               },
+              "hasMachineKey": {
+                "type": "boolean"
+              },
               "hasPassword": {
                 "type": "boolean"
               },
@@ -12301,6 +12310,10 @@
               "udp"
             ],
             "type": "string"
+          },
+          "IPv4Address": {
+            "format": "ipv4",
+            "type": "string"
           }
         },
         "properties": {
@@ -12345,6 +12358,9 @@
                   "reason"
                 ],
                 "type": "object"
+              },
+              "leasedAddress": {
+                "$ref": "#/$defs/IPv4Address"
               },
               "path": {
                 "$ref": "#/$defs/EgressPath"
@@ -16760,6 +16776,9 @@
               "enablesRemoteLogin": {
                 "type": "boolean"
               },
+              "hasMachineKey": {
+                "type": "boolean"
+              },
               "hasPassword": {
                 "type": "boolean"
               },
@@ -19712,6 +19731,9 @@
                 "type": "array"
               },
               "enablesRemoteLogin": {
+                "type": "boolean"
+              },
+              "hasMachineKey": {
                 "type": "boolean"
               },
               "hasPassword": {
@@ -23527,6 +23549,9 @@
                 ],
                 "type": "object"
               },
+              "leasedAddress": {
+                "$ref": "#/$defs/IPv4Address"
+              },
               "path": {
                 "$ref": "#/$defs/EgressPath"
               },
@@ -27061,6 +27086,9 @@
                 "type": "array"
               },
               "enablesRemoteLogin": {
+                "type": "boolean"
+              },
+              "hasMachineKey": {
                 "type": "boolean"
               },
               "hasPassword": {

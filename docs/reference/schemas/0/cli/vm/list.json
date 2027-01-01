@@ -778,6 +778,9 @@
         "enablesRemoteLogin": {
           "type": "boolean"
         },
+        "hasMachineKey": {
+          "type": "boolean"
+        },
         "hasPassword": {
           "type": "boolean"
         },

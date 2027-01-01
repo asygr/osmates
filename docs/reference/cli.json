@@ -2363,7 +2363,7 @@
                   "mac",
                   "pc"
                 ],
-                "discussion": "mac, which new machines have, makes Command-C Ctrl+C, Command-Tab Alt+Tab and Command-Space the Windows or Super key. pc makes Command the Windows or Super key. An agent's keys go as named either way. macOS machines get the Mac's keys as they are.",
+                "discussion": "mac, which new machines have, makes Command-C Ctrl+C, Command-Tab Alt+Tab and Command-Space the Windows or Super key. pc, which new Omarchy machines have, makes Command the Windows or Super key. An agent's keys go as named either way. macOS machines get the Mac's keys as they are.",
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "option",
@@ -8968,7 +8968,7 @@
             "valueName": "user"
           },
           {
-            "abstract": "Pin the host keys the guest reports now, after they changed in the guest.",
+            "abstract": "Pin the host keys the guest has now, after they changed in the guest.",
             "discussion": "Until then, a different host key is refused.",
             "isOptional": true,
             "isRepeating": false,
@@ -8998,7 +8998,7 @@
           }
         ],
         "commandName": "ssh",
-        "discussion": "Runs /usr/bin/ssh with the OSMates configuration alone, so it offers the machine's key and no other. Arguments after -- go to ssh.\n\nThe machine must be running. Linux from the library always takes ssh. macOS needs Remote Login, and Windows needs OpenSSH Server, whose install commands the error gives.\n\nThe guest's host key is pinned at the first connection. When ssh can't reach the guest directly, as behind a firewall or a VPN, it goes through the guest agent and says so.\n\nKeys, accounts and forwards: https://osmates.com/docs/ssh\n\nExamples:\n$ osmates ssh dev\n$ osmates ssh dev -- uname -a\n$ osmates ssh dev --user other",
+        "discussion": "Runs /usr/bin/ssh with the OSMates configuration alone, so it offers the machine's key and no other. Arguments after -- go to ssh.\n\nThe machine must be running. Linux from the library always takes ssh. macOS needs Remote Login, and Windows needs OpenSSH Server, whose install commands the error gives. FreeBSD takes it on every network but VPN Compatible, at the address DHCP gave.\n\nThe guest's host key is pinned at the first connection. When ssh can't reach the guest directly, as behind a firewall or a VPN, it goes through the guest agent and says so. FreeBSD has no guest agent.\n\nKeys, accounts and forwards: https://osmates.com/docs/ssh\n\nExamples:\n$ osmates ssh dev\n$ osmates ssh dev -- uname -a\n$ osmates ssh dev --user other",
         "shouldDisplay": true,
         "superCommands": [
           "osmates"
