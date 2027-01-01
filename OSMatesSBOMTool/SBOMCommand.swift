@@ -21,8 +21,8 @@ struct BundleCommand: ParsableCommand {
     var repository: String
     @Option(help: "The app's resources, with GuestAgents.json; Acknowledgments goes there.")
     var resources: String
-    @Option(help: "The agent's `cargo metadata` for one system, as linux=<file>, macOS=<file> or windows=<file>.")
-    var cargo: [String]
+    @Option(help: "The folder with the agent's <system>.json from `cargo metadata` and <system>.txt from `cargo tree`.")
+    var cargo: String
     @Option(help: "Rust's COPYRIGHT-library as text.")
     var rustNotices: String
     @Option(help: "The Rust release, from rustc -vV.")
@@ -43,12 +43,12 @@ struct BundleCommand: ParsableCommand {
             let root = URL(filePath: repository)
             let resources = URL(filePath: resources)
             var crates: [GuestOperatingSystem: [Crate]] = [:]
-            for entry in cargo {
-                let parts = entry.split(separator: "=", maxSplits: 1).map(String.init)
-                guard parts.count == 2, let system = GuestOperatingSystem(rawValue: parts[0]) else {
-                    throw ValidationError("--cargo takes <linux|macOS|windows>=<file>, not \(entry).")
-                }
-                crates[system] = try CargoMetadata.decoded(from: Data(contentsOf: URL(filePath: parts[1]))).crates()
+            for system in [GuestOperatingSystem.linux, .macOS, .windows] {
+                let file = URL(filePath: cargo).appending(path: system.rawValue)
+                let tree = try String(contentsOf: file.appendingPathExtension("txt"), encoding: .utf8)
+                crates[system] = try CargoMetadata.decoded(
+                    from: Data(contentsOf: file.appendingPathExtension("json"))
+                ).crates(tree: tree)
             }
             let agents = try JSONDecoder().decode(
                 GuestAgentManifest.self, from: Data(contentsOf: resources.appending(path: GuestAgentManifest.fileName)))

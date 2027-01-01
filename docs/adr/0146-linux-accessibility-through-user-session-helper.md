@@ -95,9 +95,7 @@ What OSMates had:
 1. **Library.** The Linux agent links `atspi` 0.30.0 with its proxies only, `zbus` 5.19.0 with `async-io` only, and
    `async-io` and `futures-lite` from the same tree, as Linux-only dependencies; the Windows and macOS agents' dependencies
    and SBOMs stay the same. The reply decoding takes zbus's re-export of zvariant in Linux, the `fuzz` feature's zvariant in the fuzz
-   crate's build, and a dev-dependency in the tests on the Mac: a dependency that is both a dev-dependency and a
-   Linux-only one would show in `cargo metadata --filter-platform` for macOS with its normal kind, and the macOS
-   agent's SBOM would list crates `cargo tree` does not. The helper runs the calls under `async_io::block_on`, so the
+   crate's build, and a dev-dependency in the tests on the Mac. The helper runs the calls under `async_io::block_on`, so the
    agent keeps no runtime of its own. Proxies cache no property. atspi's proxies carry the calls that act; children,
    role, states, interfaces, properties, extents, texts, values and action names come through zbus as plain D-Bus
    bodies, decoded and checked by OSMates, so no reply can stop the helper and a role, state or interface atspi does

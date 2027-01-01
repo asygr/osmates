@@ -1,0 +1,19 @@
+osmates-agent v0.2.0 (/osmates/osmates-agent)
+libc v0.2.192
+serde v1.0.230
+serde_core v1.0.230
+serde_json v1.0.157
+itoa v1.0.18
+memchr v2.8.3
+serde_core v1.0.230
+zmij v1.0.23
+sha2 v0.11.3
+cfg-if v1.0.5
+cpufeatures v0.3.1
+libc v0.2.192
+digest v0.11.3
+block-buffer v0.12.1
+hybrid-array v0.4.15
+typenum v1.20.1
+crypto-common v0.2.2
+hybrid-array v0.4.15 (*)

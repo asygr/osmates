@@ -9,79 +9,39 @@ public struct CargoMetadata: Decodable, Sendable {
         public var license: String?
         public var licenseFile: String?
         public var manifestPath: String
-        public var targets: [Target]
 
         enum CodingKeys: String, CodingKey {
-            case id, name, version, license, targets
+            case id, name, version, license
             case licenseFile = "license_file"
             case manifestPath = "manifest_path"
         }
-
-        var isProcMacro: Bool {
-            targets.contains { $0.kind.contains("proc-macro") }
-        }
-    }
-
-    public struct Target: Decodable, Hashable, Sendable {
-        public var kind: [String]
-    }
-
-    public struct Resolve: Decodable, Sendable {
-        public var nodes: [Node]
-        public var root: String?
-    }
-
-    public struct Node: Decodable, Sendable {
-        public var id: String
-        public var deps: [Dependency]
-    }
-
-    public struct Dependency: Decodable, Sendable {
-        public var pkg: String
-        public var depKinds: [Kind]
-
-        enum CodingKeys: String, CodingKey {
-            case pkg
-            case depKinds = "dep_kinds"
-        }
-
-        // A null kind is a normal dependency; the others are "dev" and "build".
-        var isNormal: Bool {
-            depKinds.contains { $0.kind == nil }
-        }
-    }
-
-    public struct Kind: Decodable, Sendable {
-        public var kind: String?
     }
 
     public var packages: [Package]
-    public var resolve: Resolve
+
+    public init(packages: [Package]) {
+        self.packages = packages
+    }
 
     public static func decoded(from data: Data) throws -> CargoMetadata {
         try JSONDecoder().decode(CargoMetadata.self, from: data)
     }
 
-    // A proc-macro crate runs in the compiler, so nothing behind it is linked; the root is OSMates' own.
-    public func shippedPackages() throws -> [Package] {
-        guard let root = resolve.root else { throw ThirdPartyError.missingInput("cargo metadata's resolve root") }
-        let packages = Dictionary(self.packages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let nodes = Dictionary(resolve.nodes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        var seen: Set<String> = [root]
-        var queue = [root]
-        while let id = queue.popLast() {
-            for dependency in nodes[id]?.deps ?? [] where dependency.isNormal && !seen.contains(dependency.pkg) {
-                guard let package = packages[dependency.pkg], !package.isProcMacro else { continue }
-                seen.insert(dependency.pkg)
-                queue.append(dependency.pkg)
-            }
-        }
-        seen.remove(root)
-        return self.packages.filter { seen.contains($0.id) }.sorted { ($0.name, $0.version) < ($1.name, $1.version) }
+    // What `cargo tree -e normal,no-proc-macro` links, in `{p}` lines. The metadata's own graph also holds the
+    // dev-dependencies, and can't tell a crate linked on one system from one only its tests take.
+    public func linkedPackages(tree: String) throws -> [Package] {
+        let packages = Dictionary(
+            self.packages.map { ("\($0.name) v\($0.version)", $0) }, uniquingKeysWith: { first, _ in first })
+        let lines = tree.split(separator: "\n").map { $0.split(separator: " ").prefix(2).joined(separator: " ") }
+        guard let root = lines.first else { throw ThirdPartyError.missingInput("cargo tree's crates") }
+        return try Set(lines).subtracting([root]).map { line in
+            guard let package = packages[line] else { throw ThirdPartyError.missingInput("cargo metadata's \(line)") }
+            return package
+        }.sorted { ($0.name, $0.version) < ($1.name, $1.version) }
     }
 
-    public func crates() throws -> [Crate] {
-        try shippedPackages().map { package in
+    public func crates(tree: String) throws -> [Crate] {
+        try linkedPackages(tree: tree).map { package in
             let directory = URL(filePath: package.manifestPath).deletingLastPathComponent()
             let license: LicenseExpression
             if let declared = package.license {

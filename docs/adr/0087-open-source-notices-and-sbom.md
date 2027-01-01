@@ -76,11 +76,12 @@ title in the Window menu through its scene command, which `commandsRemoved()` re
    with typed usages and sections from standard relationships only. `OSMatesThirdParty` (Foundation, CryptoKit,
    Domain, SBOM) holds the manifests, `cargo metadata`, `Package.resolved`, license expressions, the policy and the
    builder; only the build tool `osmates-sbom`, its tests and the integration tests link it.
-4. **Crates.** The agent's crates come from `cargo metadata --filter-platform` for each of its three targets: the
-   normal dependencies reachable from `osmates-agent`, not through proc-macro crates, with the license files beside
-   each crate's `Cargo.toml` (LICENSE, LICENCE, UNLICENSE, COPYING, COPYRIGHT and NOTICE, in any case). A crate without
-   one fails the build. Cargo's legacy `A/B` is `A OR B`. `IntegrationTests.Acknowledgments` checks the document's
-   crates against `cargo tree`, which shares no code with the reader.
+4. **Crates.** What the agent links comes from `cargo tree --edges normal,no-proc-macro` for each of its three targets,
+   and each crate's license and folder from `cargo metadata --filter-platform`, whose own graph also holds the
+   dev-dependencies and can't tell them from a crate linked on another system. The license files are those beside the
+   crate's `Cargo.toml` (LICENSE, LICENCE, UNLICENSE, COPYING, COPYRIGHT and NOTICE, in any case). A crate without one
+   fails the build, as one the metadata lacks does. Cargo's legacy `A/B` is `A OR B`.
+   `IntegrationTests.Acknowledgments` checks a built app's document against `cargo tree`.
 5. **License policy.** Code linked into anything OSMates ships is under MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause,
    BSD-2-Clause-Patent, ISC, Zlib, Unicode-3.0, NCSA, BSL-1.0, Apache-2.0 WITH LLVM-exception, Apache-2.0 WITH
    Swift-exception, GPL-3.0-or-later WITH Bison-exception-2.2 (a parser Bison generates, which may ship under any
@@ -106,8 +107,8 @@ title in the Window menu through its scene command, which `commandsRemoved()` re
    Anything else fails the build and CI. Identifiers match in any case, as SPDX 2.3 annex D.2 says, and the document
    spells a term the policy names as the policy does.
 6. **The app's document.** The build phase "Write Acknowledgments", after "Build Guest Agent", runs
-   `scripts/build/write-acknowledgments.sh`, which reads `cargo metadata` offline for the three targets, the toolchains'
-   versions, Rust's `COPYRIGHT-library` as text from `textutil` and the commit, and runs `osmates-sbom bundle`. That
+   `scripts/build/write-acknowledgments.sh`, which reads `cargo tree` and `cargo metadata` offline for the three targets,
+   the toolchains' versions, Rust's `COPYRIGHT-library` as text from `textutil` and the commit, and runs `osmates-sbom bundle`. That
    tool target has `SKIP_INSTALL`, so no bundle or archive carries it. It writes
    `Contents/Resources/Acknowledgments/OSMates.spdx.json` and the notice files beside it:
    - packages: OSMates at its version and commit, MIT; the guest agent for Linux, macOS and Windows, each with the
@@ -183,7 +184,7 @@ title in the Window menu through its scene command, which `commandsRemoved()` re
 - Every license in the About panel's credits: a 1.5 MB scroll in a small panel, with no search.
 - A notices file, an SPDX document or a component table kept by hand, or versions copied from the scripts into
   Swift: each drifts from `Cargo.lock`, the build scripts and `WindowsDriver`.
-- cargo-about or cargo-deny: a tool and a configuration outside the toolchain, for what reading `cargo metadata` does.
+- cargo-about or cargo-deny: a tool and a configuration outside the toolchain, for what cargo itself prints.
 - GitHub's dependency graph SBOM: it describes the manifests of the default branch, not a build, and misses what is
   vendored or fetched by scripts.
 - One document per commit with the same bytes: the macOS agent's signature carries a time, and so does the app's.
@@ -271,3 +272,5 @@ title in the Window menu through its scene command, which `commandsRemoved()` re
   carries none.
 - Points 5 and 10 are rewritten in place on 2026-12-28: `GPL-2.0-only` is allowed for a file OSMates carries apart,
   with its source beside each release, because Android machines start from U-Boot ([U-Boot](../../ThirdParty/u-boot/README.md)).
+- Points 4 and 6 are rewritten in place on 2027-01-01: the crates came from the metadata's graph alone, which listed 33
+  crates that only the tests take for the macOS agent and 20 for the Windows one.
