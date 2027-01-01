@@ -289,6 +289,9 @@ import Testing
             "ssh does not reach a spec-file machine", M(state: .running, origin: .specFile), .openTerminal,
             library: false, window: nil),
         Gate(
+            "FreeBSD opens in Terminal without a guest agent", M(state: .running, system: .freeBSD), .openTerminal,
+            library: true, window: nil),
+        Gate(
             "a paused guest answers no ssh", M(state: .paused, pause: .person), .openTerminal, library: false,
             window: nil),
         Gate(
@@ -596,6 +599,8 @@ import Testing
         #expect(refusal(M(state: .running, hasDiscDrive: false), .insertDisc) == .noDiscDrive)
         #expect(refusal(M(state: .running), .ejectDisc) == .noDisc)
         #expect(refusal(M(state: .running), .suspend) == .cannotSuspendNow)
+        let freeBSD = try #require(M(state: .running, system: .freeBSD).entry)
+        #expect(MachineActions(freeBSD.condition).refusal(of: .openVSCode) == .notOnFreeBSD)
         #expect(refusal(M(state: .running, agent: .paused), .takeControl) == .agentPaused)
         #expect(refusal(M(state: .running, agent: .driving), .resumeAgent) == .agentDriving)
         #expect(refusal(M(state: .running), .takeControl) == .noAgent)

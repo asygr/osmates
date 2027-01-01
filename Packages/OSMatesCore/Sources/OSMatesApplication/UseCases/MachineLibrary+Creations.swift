@@ -280,7 +280,8 @@ extension MachineLibrary {
             template, diskSize: machine.diskSize, file: nil, imageInfo: base.info, cached: true,
             volume: creation.request.volume)
         machine.source = source
-        guard let seed = freeBSDSeed(for: machine) else {
+        machine.account.hasMachineKey = true
+        guard let seed = try await freeBSDSeed(for: machine, keyOf: machine) else {
             throw ServiceError.invalidSpecification("A machine from an image needs a network.")
         }
         let firmware = try await fetching { try await images.firmware(.edk2) }

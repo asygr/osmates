@@ -110,9 +110,9 @@ public enum CreatorWords {
                     "The host name is the machine’s name in ssh, and Windows takes it as its computer name, \(hostName.uppercased()).",
                 bundle: .module)
         case .windows, .macOS: String(localized: "The host name is the machine’s name in ssh.", bundle: .module)
-        case .freeBSD, .android:
+        case .android:
             String(localized: "The host name is the machine’s name on the network.", bundle: .module)
-        case .linux, nil:
+        case .linux, .freeBSD, nil:
             String(localized: "The host name is the machine’s name on the network and in ssh.", bundle: .module)
         }
     }

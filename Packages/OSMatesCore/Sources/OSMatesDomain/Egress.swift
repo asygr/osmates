@@ -597,11 +597,13 @@ public struct EgressStatus: Codable, Hashable, Sendable {
     public var applied: EgressApplied?
     // The shared or host-only network a run is on; nil on NAT, which a direct run takes from Virtualization.framework.
     public var sharedNetwork: String?
+    // The IPv4 address the network's DHCP server gave a filtered run, the only one its filter lets the guest use.
+    public var leasedAddress: IPv4Address?
 
     public init(
         policy: EgressPolicy, path: EgressPath? = nil, run: EgressRunState? = nil, restartNeeded: Bool = false,
         pathFollowsPolicy: Bool = false, allowed: Int = 0, refused: Int = 0, lastRefusal: EgressBlock? = nil,
-        applied: EgressApplied? = nil, sharedNetwork: String? = nil
+        applied: EgressApplied? = nil, sharedNetwork: String? = nil, leasedAddress: IPv4Address? = nil
     ) {
         self.policy = policy
         self.path = path
@@ -613,6 +615,7 @@ public struct EgressStatus: Codable, Hashable, Sendable {
         self.lastRefusal = lastRefusal
         self.applied = applied
         self.sharedNetwork = sharedNetwork
+        self.leasedAddress = leasedAddress
     }
 
     // A filtered Virtualization.framework run set to Open lets everything through at the relay's speed until its next

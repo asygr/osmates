@@ -18,7 +18,7 @@ struct OverviewConnect: View {
         let refused = agent?.session?.isAccessibilityAllowed == false
         if entry.isInLibrary || agent?.guest != nil || neverAnswered != nil {
             PageSection(String(localized: "Connect", bundle: .module)) {
-                addresses(agent)
+                addresses
                 if entry.isInLibrary, takesSSH {
                     buttons
                     if let note = OverviewWords.sshNote(entry) {
@@ -42,7 +42,7 @@ struct OverviewConnect: View {
 
     private var takesSSH: Bool { facts.entry.system?.hasAccount != false }
 
-    private func addresses(_ agent: GuestAgentStatus?) -> some View {
+    private var addresses: some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 8) {
             if facts.entry.isInLibrary {
                 if takesSSH {
@@ -63,7 +63,7 @@ struct OverviewConnect: View {
                     }
                 }
             }
-            if let others = otherAddresses(agent) {
+            if let others = otherAddresses {
                 row(
                     facts.entry.isInLibrary
                         ? Text("Other Addresses", bundle: .module) : Text("Addresses", bundle: .module)
@@ -151,8 +151,8 @@ struct OverviewConnect: View {
             : String(localized: "Shown while it runs", bundle: .module)
     }
 
-    private func otherAddresses(_ agent: GuestAgentStatus?) -> String? {
-        let others = (agent?.guest?.addresses ?? []).map(\.address).filter {
+    private var otherAddresses: String? {
+        let others = (facts.entry.state == .running ? facts.info?.addresses ?? [] : []).filter {
             !facts.entry.isInLibrary || $0 != facts.ssh.address?.description
         }
         return others.isEmpty ? nil : others.joined(separator: ", ")

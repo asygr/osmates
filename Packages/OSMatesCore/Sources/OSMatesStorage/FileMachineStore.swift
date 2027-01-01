@@ -305,6 +305,11 @@ public struct FileMachineStore: MachineStore {
                 }
                 try identifier.write(to: staging.machineIdentifier, options: .withoutOverwriting)
             }
+            // The clone's disk authorizes its source's key, and no agent can add another (ADR-0207).
+            if configuration.account.hasMachineKey == true, exists(original.sshIdentity) {
+                try Self.makePrivateFolder(staging.sshFolder, withParents: false)
+                try FileManager.default.copyItem(at: original.sshIdentity, to: staging.sshIdentity)
+            }
             if let seed {
                 try await SeedImage.write(seed, guestAgent: guestAgent, to: staging.seed, hdiutil: tools.hdiutil)
             }
@@ -985,7 +990,8 @@ public struct FileMachineStore: MachineStore {
     private static let keyMaking = TurnQueue()
 
     public func sshKey(for id: VirtualMachineID, name: String) async throws -> SSHPublicKey {
-        let bundle = bundle(for: id)
+        let joined = bundle(for: id)
+        let bundle = exists(joined.url) ? joined : stagingBundle(for: id)
         guard exists(bundle.url) else { throw StorageError.noBundle(id) }
         let identity = bundle.sshIdentity
         let publicKey = identity.appendingPathExtension("pub")
@@ -1041,6 +1047,17 @@ public struct FileMachineStore: MachineStore {
         guard exists(bundle.url) else { throw StorageError.noBundle(id) }
         let text = keys.map { $0.knownHostsLine(alias: alias) + "\n" }.joined()
         try Self.writePrivately(Data(text.utf8), to: bundle.sshKnownHosts)
+    }
+
+    public func forgetHostKeys(for id: VirtualMachineID) async throws {
+        let file = bundle(for: id).sshKnownHosts
+        do {
+            try FileManager.default.removeItem(at: file)
+        } catch let error as CocoaError where error.code == .fileNoSuchFile {
+            return
+        } catch {
+            throw StorageError.writeFailed(file.path, error.localizedDescription)
+        }
     }
 
     public func writeSSHConfiguration(_ text: String) async throws {

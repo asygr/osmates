@@ -268,6 +268,20 @@ enum SSHKeyLines {
         text.components(separatedBy: "\nHost ").dropFirst().map { "Host " + $0 }
     }
 
+    // FreeBSD's account may take the person's keys alone, and no agent reads its host keys (ADR-0207).
+    @Test func aBlockWithoutTheMachinesKeyOffersThePersonsAndKeepsTheFirstHostKey() {
+        var bsd = entry("bsd")
+        bsd.keepsFirstHostKey = true
+        let authorized = SSHConfiguration.text(for: [bsd], command: command)
+        #expect(authorized.contains("\n  StrictHostKeyChecking accept-new\n"))
+        #expect(authorized.contains("\n  IdentitiesOnly yes\n"))
+
+        bsd.identity = nil
+        let personal = SSHConfiguration.text(for: [bsd], command: command)
+        #expect(!personal.contains("IdentityFile") && !personal.contains("IdentitiesOnly"))
+        #expect(personal.contains("\n  CanonicalizeHostname no\n  PreferredAuthentications publickey\n"))
+    }
+
     @Test func rendersABlockForEachMachineSortedByName() throws {
         let web = entry("web")
         let dev = entry("dev")
@@ -278,7 +292,7 @@ enum SSHKeyLines {
                 "Host dev dev.osmates", "Host dev-2 dev-2.osmates", "Host web web.osmates",
             ])
         let first = try #require(blocks.first)
-        let identity = dev.identity.path
+        let identity = try #require(dev.identity).path
         let knownHosts = dev.knownHosts.path
         #expect(
             first == """

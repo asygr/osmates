@@ -641,6 +641,17 @@ public struct MachineInfo: Codable, Hashable, Sendable {
     }
 }
 
+extension MachineInfo {
+    // The address DHCP gave a guest whose agent names no IPv4 address, or that has no agent.
+    public var leasedAddress: IPv4Address? {
+        SSHRoute.ipv4(agent?.guest?.addresses ?? []).isEmpty ? egress?.leasedAddress : nil
+    }
+
+    public var addresses: [String] {
+        (agent?.guest?.addresses ?? []).map(\.address) + (leasedAddress.map { [$0.description] } ?? [])
+    }
+}
+
 public enum BasicDisplayCause: String, Codable, Hashable, Sendable, CaseIterable {
     case startedWithoutGPU
     case fellBack

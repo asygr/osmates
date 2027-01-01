@@ -6,7 +6,11 @@ public indirect enum SSHFailure: Codable, Hashable, Sendable, Worded {
     case fromSpecFile(String)
     case notRunning(String)
     case noAgent(String, FailureReason)
-    case freeBSD(String, user: String)
+    // FreeBSD, which has no guest agent: what its address and network leave ssh (ADR-0207).
+    case noLease(String)
+    case vpnCompatible(String)
+    case withoutNetwork(String)
+    case noDeviceTerminal(String)
     case android(String)
     case noServer(String)
     case serverStopped(String)
@@ -41,12 +45,31 @@ public indirect enum SSHFailure: Codable, Hashable, Sendable, Worded {
                 OSMates sets up ssh to \(machine) through its guest agent, which does not answer: \
                 \(words.clause(reason)).
                 """)
-        case .freeBSD(let machine, let user):
+        case .noLease(let machine):
             words(
                 """
-                \(machine) runs FreeBSD, which has no OSMates guest agent to set up OSMates' ssh. Its account \(user) \
-                takes the keys it was made with: run ssh \(user)@<address>, with the address after "bound to" in its \
-                console log.
+                \(machine) has no address yet: no DHCP server has given it one. If it is still starting, try again in \
+                a moment. An address set by hand in FreeBSD does not work, as OSMates lets through only the one DHCP \
+                gave. To go back to DHCP, run sysrc ifconfig_vtnet0=SYNCDHCP as root in \(machine), then restart it.
+                """)
+        case .vpnCompatible(let machine):
+            words(
+                """
+                This Mac can't connect to \(machine) on the VPN Compatible network, and FreeBSD has no OSMates guest \
+                agent to go through instead. Shut \(machine) down and choose another network in its settings, such as \
+                Shared with the Mac.
+                """)
+        case .withoutNetwork(let machine):
+            words(
+                """
+                \(machine) runs without its network, and FreeBSD has no OSMates guest agent to go through instead. \
+                Shut it down and start it again with its network.
+                """)
+        case .noDeviceTerminal(let machine):
+            words(
+                """
+                A terminal on iPhone or iPad goes through OSMates' guest agent, which FreeBSD does not have. Open \
+                \(machine) in Terminal on the Mac.
                 """)
         case .android(let machine):
             words("\(machine) runs Android, which has no ssh server. Run commands in it with osmates vm exec.")

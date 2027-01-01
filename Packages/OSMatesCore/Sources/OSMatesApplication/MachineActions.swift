@@ -70,6 +70,8 @@ public enum MachineActionRefusal: Hashable, Sendable {
     case notMacOS
     // macOS writes no console log.
     case noConsole
+    // VS Code has no remote server for FreeBSD.
+    case notOnFreeBSD
     // A roaming machine that isn't on this Mac (ADR-0260 points 10 and 12).
     case roaming(RoamingPlace)
     // A roaming machine is never a template (ADR-0260 point 17).
@@ -189,7 +191,11 @@ public struct MachineActions: Hashable, Sendable {
         case .restart: first(phase(in: [.running, .paused]), origin(in: [.library]))
         case .cancelStart: phase(is: .waitingToStart)
         case .showWindow: first(phase(in: [.running, .paused, .stopping]), worker, display)
-        case .openTerminal, .openVSCode: first(phase(is: .running), origin(in: [.library, .temporary]), worker)
+        case .openTerminal: first(phase(is: .running), origin(in: [.library, .temporary]), worker)
+        case .openVSCode:
+            first(
+                phase(is: .running), origin(in: [.library, .temporary]), worker,
+                condition.system == .freeBSD ? .notOnFreeBSD : nil)
         case .takeControl: controlRefusal(paused: false)
         case .resumeAgent: controlRefusal(paused: true)
         case .endAgentSession: condition.agent == nil ? .noAgent : nil

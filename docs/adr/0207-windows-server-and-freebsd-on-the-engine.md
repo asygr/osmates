@@ -270,3 +270,25 @@ Every page and file below was read on 2026-11-13.
 
 - Amended by [ADR-0235](0235-machine-names-and-host-names.md) on 2026-12-05: nuageinit's seed carries the host name at the first boot alone, so a
   FreeBSD guest keeps its own host name when the machine's changes.
+- 2027-01-01: points 8, 9 and 10, and the alternative "`osmates ssh` without the agent". `osmates ssh`, ssh by name and
+  Open in Terminal reach a FreeBSD machine.
+  - **Address.** The IPv4 address of the last DHCPACK the egress filter took for the machine's MAC, which is the only
+    one it lets the guest use ([ADR-0086](0086-worker-enforces-network-egress-policy.md)). The worker reports it as
+    `EgressStatus.leasedAddress`, and nothing stores it: a renewal or a new address replaces it, and a resume or a
+    revert with memory makes a new filter, which learns it from the guest's next DHCPACK. The Overview, the Network
+    settings, `vm info` and MCP show it. ssh waits for it as it does for a guest agent's.
+  - **IPv4 only.** With SLAAC the guest makes its own IPv6 address, and no lease names it.
+  - **An address set by hand** has no lease, and the filter drops what it sends. The error says so, and how to go back
+    to DHCP.
+  - **Networks.** The Mac reaches the machine on Shared with the Mac, a shared network and a host-only one. It can't on
+    VPN Compatible ([ADR-0300](0300-vpn-compatible-network.md)) or without a network, and with no agent there is no
+    other way in: the error says to choose another network, or to start with one.
+  - **Key.** The seed's account takes the machine's key after the person's, and `account.hasMachineKey` in `config.json`
+    says so. A clone copies its source's key, since its disk authorizes that one and no agent can add another. Without
+    the flag, as on a machine made before or from an image, ssh offers the person's own keys.
+  - **Host key.** No agent reads it, so ssh keeps the first one it meets (`StrictHostKeyChecking accept-new`) in the
+    machine's `known_hosts` under the machine's ID. A clone and a machine made again have a new ID and an empty file.
+    `--renew-host-key` and Use the New Key remove the file. A host key made on the Mac and put in the seed would be a
+    private key on a disc the guest keeps, and clones and the machines people have would still need this.
+  - **Not offered.** Open in VS Code, whose server has no FreeBSD build, and a terminal on iPhone or iPad, which goes
+    through the agent.

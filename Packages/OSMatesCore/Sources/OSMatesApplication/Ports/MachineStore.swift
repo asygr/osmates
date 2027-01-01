@@ -248,11 +248,13 @@ public protocol MachineStore: Sendable {
 
     // OSMates' ssh_config file, outside every bundle (ADR-0056).
     var sshConfiguration: URL { get }
-    // The machine's SSH key in its bundle, made the first time it is asked for; the private key never leaves the Mac.
+    // The machine's SSH key in its bundle, or in its creation's before it joins the library, made the first time it is
+    // asked for; the private key never leaves the Mac.
     func sshKey(for id: VirtualMachineID, name: String) async throws -> SSHPublicKey
     // Nil until the machine's first connection pinned its guest's host keys; a pin that cannot be read throws.
     func pinnedHostKeys(for id: VirtualMachineID) async throws -> [SSHPublicKey]?
     func pinHostKeys(_ keys: [SSHPublicKey], alias: String, for id: VirtualMachineID) async throws
+    func forgetHostKeys(for id: VirtualMachineID) async throws
     func writeSSHConfiguration(_ text: String) async throws
 }
 

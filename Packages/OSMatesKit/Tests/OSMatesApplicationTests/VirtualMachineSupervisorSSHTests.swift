@@ -296,4 +296,86 @@ extension VirtualMachineSupervisorTests {
             return reason.description.contains("guest agent")
         }
     }
+
+    // MARK: - FreeBSD, without a guest agent (ADR-0207)
+
+    static let freeBSDLease = IPv4Address(0xC0A8_4007)
+
+    func freeBSDMachine(_ supervisor: VirtualMachineSupervisor, leased: IPv4Address? = Self.freeBSDLease) async throws
+        -> MachineConfiguration
+    {
+        let template = try #require(MachineTemplate.named(GuestImage.freeBSDID))
+        let machine = try await supervisor.createMachine(MachineRequest(template: template, name: "bsd"))
+        control.egressRun = EgressStatus(policy: .open, path: .filtered, run: .filtered, leasedAddress: leased)
+        return machine
+    }
+
+    @Test func givesAFreeBSDMachineTheAddressOfItsLease() async throws {
+        let supervisor = makeSupervisor()
+        let machine = try await freeBSDMachine(supervisor)
+        try await run(machine, in: supervisor)
+
+        let endpoint = try await supervisor.sshEndpoint(of: "bsd", user: "jane", renewHostKey: false)
+
+        #expect(endpoint.system == .freeBSD && endpoint.home == "/home/jane" && endpoint.hostName == "bsd")
+        #expect(endpoint.addresses == [Self.lease])
+        #expect(control.guest.commands.isEmpty, "no agent is asked")
+        let info = try await supervisor.info(of: "bsd", includingSpace: false)
+        #expect(info.leasedAddress == Self.lease && info.addresses == ["192.168.64.7"])
+        #expect(await store.forgottenHostKeys.isEmpty)
+
+        _ = try await supervisor.sshEndpoint(of: "bsd", user: nil, renewHostKey: true)
+        #expect(await store.forgottenHostKeys == [machine.id], "ssh keeps the next one it meets")
+    }
+
+    @Test func waitsForAFreeBSDMachinesLease() async throws {
+        let supervisor = makeSupervisor(sshAddressWait: .seconds(10))
+        let machine = try await freeBSDMachine(supervisor, leased: nil)
+        try await run(machine, in: supervisor)
+        let control = control
+        let leasing = Task {
+            try await Task.sleep(for: .milliseconds(100))
+            control.egressRun.leasedAddress = Self.lease
+        }
+
+        let endpoint = try await supervisor.sshEndpoint(of: "bsd", user: nil, renewHostKey: false)
+
+        try await leasing.value
+        #expect(endpoint.addresses == [Self.lease])
+    }
+
+    @Test func refusesAFreeBSDMachineWithoutALease() async throws {
+        let supervisor = makeSupervisor()
+        let machine = try await freeBSDMachine(supervisor, leased: nil)
+        try await run(machine, in: supervisor)
+
+        await #expect(throws: ServiceError.sshUnavailable(.ssh(.noLease("bsd")))) {
+            _ = try await supervisor.sshEndpoint(of: "bsd", user: nil, renewHostKey: false)
+        }
+    }
+
+    @Test func refusesAFreeBSDMachineTheMacCannotReach() async throws {
+        let supervisor = makeSupervisor()
+        let machine = try await freeBSDMachine(supervisor)
+        _ = try await supervisor.change(.network(.vpnCompatible), of: "bsd")
+        _ = try await supervisor.startMachine(named: "bsd")
+        _ = try await supervisor.checkIn(machine.id, worker: 7, control: control)
+        try await supervisor.report(.running, detail: nil, for: machine.id)
+
+        await #expect(throws: ServiceError.sshUnavailable(.ssh(.vpnCompatible("bsd")))) {
+            _ = try await supervisor.sshEndpoint(of: "bsd", user: nil, renewHostKey: false)
+        }
+    }
+
+    @Test func refusesAFreeBSDMachineStartedWithoutItsNetwork() async throws {
+        let supervisor = makeSupervisor()
+        let machine = try await freeBSDMachine(supervisor)
+        _ = try await supervisor.startMachine(named: "bsd", options: StartOptions(withoutNetwork: true))
+        _ = try await supervisor.checkIn(machine.id, worker: 7, control: control)
+        try await supervisor.report(.running, detail: nil, for: machine.id)
+
+        await #expect(throws: ServiceError.sshUnavailable(.ssh(.withoutNetwork("bsd")))) {
+            _ = try await supervisor.sshEndpoint(of: "bsd", user: nil, renewHostKey: false)
+        }
+    }
 }

@@ -1,7 +1,8 @@
 import Foundation
 import OSMatesDomain
 
-// ssh-proxy's path to a guest: the dial, and the guest agent's stream when the dial cannot reach sshd (ADR-0084).
+// ssh-proxy's path to a guest: the dial, and the guest agent's stream when the dial cannot reach sshd (ADR-0084), on a
+// system that has an agent.
 public enum SSHProxyRoute {
     public enum StreamFailure: Error, Hashable, Sendable {
         // Nothing listens on the port in the guest, as the agent found.
@@ -32,6 +33,7 @@ public enum SSHProxyRoute {
         // Why the dial did not reach the guest, and whether sshd refused it.
         let direct: String
         var refused = false
+        var denied = ""
         if candidates.isEmpty {
             let addresses = endpoint.addresses.map(\.description).formatted(
                 .list(type: .and).locale(Wording.english.locale))
@@ -54,8 +56,12 @@ public enum SSHProxyRoute {
                     direct = failure.reason(reaching: endpoint, port: port)
                 case .localNetworkDenied:
                     direct = "macOS does not let the app that runs ssh reach the local network."
+                    denied = " Allow it in System Settings > Privacy & Security > Local Network."
                 }
             }
+        }
+        guard endpoint.system.hasGuestAgent else {
+            throw Failure(message: refused ? SSHDialer.refusal(by: endpoint, port: port) : direct + denied)
         }
         let stream: FileHandle
         do throws(StreamFailure) {
