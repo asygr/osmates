@@ -54,7 +54,7 @@ public final class NetworkCredentialProxy: CredentialProxy, @unchecked Sendable 
     public func serve(_ plan: CredentialPlan) async throws -> CredentialListener {
         let hosts = plan.hosts
         guard !hosts.isEmpty else { throw ServiceError.invalidInput("A credential listener serves at least one host.") }
-        let served = ProxyPlan(entries: plan.entries, policy: plan.policy)
+        let served = ProxyPlan(entries: plan.entries, policy: plan.policy, access: plan.access)
         let renewalLine = now().addingTimeInterval(CredentialPlan.renewal.timeInterval)
         if let kept = await machines.update(
             plan.machine, hosts: hosts, gateway: plan.gateway, plan: served, after: renewalLine)

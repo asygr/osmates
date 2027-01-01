@@ -138,11 +138,18 @@ struct AddressRange: Hashable, Sendable {
 struct CompiledHosts: Sendable {
     let loopback: Set<HostAddress>
     let mac: Set<HostAddress>
+    // The addresses that stand for names behind a proxy.
+    let names: AddressRange?
 
     // The loopback set keeps only what the static test misses, lo0's aliases, so that it is empty on most Macs.
-    init(_ source: HostAddresses) {
+    init(_ source: HostAddresses, names: AddressRange? = nil) {
+        self.names = names
         loopback = Set(source.loopback.map(HostAddress.init).filter { !$0.isNever })
         mac = Set(source.mac.map(HostAddress.init))
+    }
+
+    func isProxiedName(_ address: HostAddress) -> Bool {
+        names?.contains(address) == true
     }
 
     func isNever(_ address: HostAddress) -> Bool {

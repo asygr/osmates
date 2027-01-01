@@ -45,6 +45,25 @@ import Testing
         #expect(try problems("debian-13") { $0.network = .shared(name: "") }.map(\.field) == [.network])
     }
 
+    // ADR-0301: on VPN Compatible alone, a username with its password.
+    @Test func takesAProxyOnTheVPNCompatibleNetwork() throws {
+        let proxy = NetworkProxy(kind: .socks5, host: "proxy.example.com", port: 1080, username: "ana")
+        #expect(
+            try problems("debian-13") {
+                $0.network = .vpnCompatible
+                $0.proxy = proxy
+                $0.proxyPassword = "pw"
+            }.isEmpty)
+        #expect(
+            try problems("debian-13") {
+                $0.network = .vpnCompatible
+                $0.proxy = proxy
+            } == [MachineRequestProblem(.proxy, .settingRefused(.networkProxy(.needsPassword(username: "ana"))))])
+        #expect(
+            try problems("debian-13") { $0.proxy = proxy }
+                == [MachineRequestProblem(.proxy, .settingRefused(.networkProxy(.needsVPNCompatible)))])
+    }
+
     @Test func refusesNestedVirtualizationWhereItIsNot() throws {
         let refusal = { MachineRequestProblem(.nestedVirtualization, .settingRefused(.nestedVirtualization($0))) }
         #expect(

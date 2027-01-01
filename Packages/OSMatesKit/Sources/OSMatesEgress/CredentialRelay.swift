@@ -45,7 +45,7 @@ struct ClientHelloBuffer: Sendable {
 // back.
 final class CredentialRelay: DivertedConnection, @unchecked Sendable {
     private let guestConnection: any GuestConnection
-    private var other: NWConnection?
+    private var other: (any GuestConnection)?
     private let entry: DivertEntry
     private let guest: HostAddress
     private let guestPort: UInt16
@@ -156,6 +156,13 @@ final class CredentialRelay: DivertedConnection, @unchecked Sendable {
         guard !isEnded else { return }
         guard passes, connector.permits(entry.remote), let queue, let port = NWEndpoint.Port(rawValue: entry.remotePort)
         else { return end(reset: true) }
+        if let proxied = connector.proxied {
+            guard let stream = proxied.connect(entry.remote.domain, entry.remotePort) else { return end(reset: true) }
+            let connection = HandedConnection(stream) {}
+            other = connection
+            connection.begin(on: queue) {}
+            return splice(connection)
+        }
         let connection = NWConnection(
             host: NWEndpoint.Host(entry.remote.description), port: port, using: connector.parameters())
         other = connection
@@ -171,7 +178,7 @@ final class CredentialRelay: DivertedConnection, @unchecked Sendable {
     }
 
     // The hello first, then both ways.
-    private func splice(_ connection: NWConnection) {
+    private func splice(_ connection: any GuestConnection) {
         connection.send(Data(hello.bytes)) { [weak self] error in
             guard let self, !self.isEnded else { return }
             guard error == nil else { return self.end(reset: true) }

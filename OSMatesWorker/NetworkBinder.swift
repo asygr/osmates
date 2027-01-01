@@ -138,12 +138,17 @@ struct NetworkBinder {
                 try await coordinator.startNetworkHelper(worker: getpid(), for: machine)
             })
         typealias Addresses = VPNCompatibleNetwork
+        var proxied: ProxiedNetwork?
+        if attachment.proxy != nil, let names = IPRange(Addresses.proxiedNames) {
+            proxied = ProxiedNetwork(names: names, connect: network.connect)
+            network.followProxy { [weak filter] in filter?.noteProxy($0) }
+        }
         return filter.port(
             network: EgressFilter.Network(
                 guestMAC: attachment.macAddress, gateway: IPv4Address(Addresses.gateway),
                 subnet: IPv4Subnet(Addresses.subnet), gatewayIPv6: IPv6Address(Addresses.ipv6Gateway),
                 ipv6Prefix: IPRange(Addresses.ipv6Prefix), gatewayMAC: MACAddress(Addresses.gatewayMACAddress),
-                connectsAsTheMac: true, hostRead: hostRead, identity: addresses),
+                connectsAsTheMac: true, hostRead: hostRead, proxied: proxied, identity: addresses),
             upstream: FrameLink(
                 maximumFrameSize: Addresses.maximumFrameSize, write: network.write, read: network.read(into:),
                 onReadable: network.onReadable, stop: network.stop),

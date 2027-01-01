@@ -29,12 +29,13 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
         public var connectsAsTheMac: Bool
         // The Mac's addresses from a read that succeeded, which a port is never made without.
         public var hostRead: HostAddressRead
+        public var proxied: ProxiedNetwork?
 
         public init(
             guestMAC: MACAddress, gateway: IPv4Address? = nil, subnet: IPv4Subnet? = nil,
             gatewayIPv6: IPv6Address? = nil, ipv6Prefix: IPRange? = nil, gatewayMAC: MACAddress? = nil,
             mode: NetworkSpec.Mode = .shared, connectsAsTheMac: Bool = false, hostRead: HostAddressRead,
-            identity: (any AnyObject & Sendable)? = nil
+            proxied: ProxiedNetwork? = nil, identity: (any AnyObject & Sendable)? = nil
         ) {
             self.guestMAC = guestMAC
             self.identity = identity
@@ -46,6 +47,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
             self.mode = mode
             self.connectsAsTheMac = connectsAsTheMac
             self.hostRead = hostRead
+            self.proxied = proxied
         }
 
         // Without `gatewayIPv6`, which the bridge takes some 16 seconds after the network's first interface starts.
@@ -59,6 +61,10 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
             HostAddresses(
                 hostRead.interfaces,
                 gateways: [gateway.map(IPAddress.ipv4), gatewayIPv6.map(IPAddress.ipv6)].compactMap(\.self))
+        }
+
+        var hosts: CompiledHosts {
+            CompiledHosts(hostAddresses, names: proxied.map { AddressRange($0.names) })
         }
 
         var bridgeBroadcasts: [UInt32] {
@@ -92,7 +98,9 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
     static let routeWait: UInt64 = 500_000_000
 
     let machine: VirtualMachineID
-    let resolver: any NameResolving
+    private let resolver: any NameResolving
+    // Behind a proxy, its names' addresses come from the program that has the network, never from the Mac.
+    private let proxiedResolver = Mutex<ProxiedNameResolver?>(nil)
     let routeMTU: any HostRouteMTU
     let clock: @Sendable () -> UInt64
     let limits: Limits
@@ -102,6 +110,8 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
     private let continuation: AsyncStream<[EgressRecord]>.Continuation
     public let gateways: AsyncStream<IPAddress>
     private let gatewayContinuation: AsyncStream<IPAddress>.Continuation
+    public let proxyProblems: AsyncStream<ProxyProblem?>
+    private let proxyContinuation: AsyncStream<ProxyProblem?>.Continuation
     private let timer: DispatchSourceTimer
     // The listeners the diverts of the current port reach, which a newer port's replace; none once the filter stopped.
     let listeners = Mutex<(current: DivertListeners?, generation: Int, stopped: Bool)>((nil, 0, false))
@@ -135,6 +145,8 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
         (records, continuation) = AsyncStream.makeStream(of: [EgressRecord].self, bufferingPolicy: .bufferingNewest(64))
         (gateways, gatewayContinuation) = AsyncStream.makeStream(
             of: IPAddress.self, bufferingPolicy: .bufferingNewest(4))
+        (proxyProblems, proxyContinuation) = AsyncStream.makeStream(
+            of: ProxyProblem?.self, bufferingPolicy: .bufferingNewest(1))
         self.makeListeners = makeListeners
         timer = DispatchSource.makeTimerSource(queue: queue)
         let interval = DispatchTimeInterval.nanoseconds(Int(DNSLookupBudget.tickInterval / .nanoseconds(1)))
@@ -147,6 +159,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
         timer.cancel()
         continuation.finish()
         gatewayContinuation.finish()
+        proxyContinuation.finish()
     }
 
     struct State {
@@ -215,7 +228,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
             guard changed, var network = state.network else { return [] }
             network.hostRead = read
             state.network = network
-            state.hosts = CompiledHosts(network.hostAddresses)
+            state.hosts = network.hosts
             state.guardian?.broadcasts = network.bridgeBroadcasts
             return endRefusedFlows(&state, now: now, policyChanged: false)
         }
@@ -228,12 +241,25 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
         state.withLock { state in body(&state, clock()) }
     }
 
+    // What is wrong with the network's proxy, as its program says; nil while it answers (ADR-0301).
+    public func noteProxy(_ problem: ProxyProblem?) {
+        proxyContinuation.yield(problem)
+    }
+
+    // Also asked with the state locked, so it takes no time.
+    private var names: any NameResolving {
+        proxiedResolver.withLock { $0 } ?? resolver
+    }
+
     // MARK: - Ports
 
     // The guest's side of a new link through the filter to `upstream`. Its read joins the filter as the monitor's do.
     // `streams` are the listeners of a network with a stack of its own; without them they are on the Mac's address.
     public func port(network: Network, upstream: FrameLink, streams: DivertedStreams? = nil) -> MadePort {
         updateHostAddresses(network.hostRead)
+        if let proxied = network.proxied, let gateway = network.gateway {
+            proxiedResolver.withLock { $0 = ProxiedNameResolver(network: proxied, gateway: .ipv4(gateway)) }
+        }
         let port = Port(filter: self, upstream: upstream)
         let link = FrameLink(
             maximumFrameSize: upstream.maximumFrameSize,
@@ -262,7 +288,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
                 prefixes: network.ipv6Prefix.map { [AddressRange($0)] } ?? [])
             if let previous { state.guardian?.inheritIdentity(from: previous) }
             state.guardian?.broadcasts = network.bridgeBroadcasts
-            state.hosts = CompiledHosts(network.hostAddresses)
+            state.hosts = network.hosts
             state.toGuest = []
             state.diverts = [:]
             state.listenerPorts = [:]
@@ -279,7 +305,9 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
             gatewayContinuation.yield(gateway)
         }
         let made =
-            streams.map { DivertListeners(filter: self, streams: $0, generation: generation) }
+            streams.map {
+                DivertListeners(filter: self, streams: $0, proxied: network.proxied, generation: generation)
+            }
             ?? makeListeners?(self, network, generation)
         let replaced = listeners.withLock { listeners -> DivertListeners? in
             guard !listeners.stopped, generation > listeners.generation else { return made }
@@ -318,6 +346,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
         }
         continuation.finish()
         gatewayContinuation.finish()
+        proxyContinuation.finish()
     }
 
     // MARK: - Credential routes
@@ -723,7 +752,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
             return queue.async { self.heldResolved(key, name: name, .noSuchRecord) }
         }
         let type = key.remote.isIPv6 ? DNSMessage.RecordType.aaaa : DNSMessage.RecordType.a
-        resolver.resolve(.name(name), type: type) { [weak self] resolution in
+        names.resolve(.name(name), type: type) { [weak self] resolution in
             guard let self else { return }
             self.queue.async { self.heldResolved(key, name: name, resolution) }
         }
@@ -810,7 +839,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
                 self.answerQuery(query, .failed, guest: guest, guestPort: guestPort, server: server, macs: macs)
             }
         }
-        resolver.resolve(asked, type: query.questions[0].type) { [weak self] resolution in
+        names.resolve(asked, type: query.questions[0].type) { [weak self] resolution in
             guard let self else { return }
             self.queue.async {
                 self.answerQuery(query, resolution, guest: guest, guestPort: guestPort, server: server, macs: macs)
@@ -920,7 +949,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
         if let bytes = local.1 { return answer(bytes) }
         guard let query = local.0, let asked = DNSForwarder.asked(in: query) else { return answer(nil) }
         let limit = Self.answerLimit(of: query, overTCP: overTCP)
-        resolver.resolve(asked, type: query.questions[0].type) { [weak self] resolution in
+        names.resolve(asked, type: query.questions[0].type) { [weak self] resolution in
             guard let self else { return answer(nil) }
             let bytes = self.withStateNow { state, now -> [UInt8]? in
                 guard !state.stopped else { return nil }
@@ -1032,7 +1061,8 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
             guard !state.stopped else { return false }
             let decided: Bool?
             if state.policy.allowsName(name, transport: .tcp, port: 80) == nil
-                || !(entry.remote.domain.isGloballyReachable || state.policy.keepsPrivate(entry.remote))
+                || !(entry.remote.domain.isGloballyReachable || state.hosts.isProxiedName(entry.remote)
+                    || state.policy.keepsPrivate(entry.remote))
             {
                 decided = false
             } else {
@@ -1047,7 +1077,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
         }
         if let decided { return answer(decided) }
         let type = entry.remote.isIPv6 ? DNSMessage.RecordType.aaaa : DNSMessage.RecordType.a
-        resolver.resolve(.name(name), type: type) { [weak self] resolution in
+        names.resolve(.name(name), type: type) { [weak self] resolution in
             guard let self else { return answer(false) }
             let holds = self.withStateNow { state, now -> Bool in
                 guard !state.stopped else { return false }
@@ -1102,7 +1132,7 @@ public final class EgressFilter: EgressControl, @unchecked Sendable {
         }
         if let decided { return answer(decided) }
         let type = entry.remote.isIPv6 ? DNSMessage.RecordType.aaaa : DNSMessage.RecordType.a
-        resolver.resolve(.name(name), type: type) { [weak self] resolution in
+        names.resolve(.name(name), type: type) { [weak self] resolution in
             guard let self else { return answer(false) }
             let holds = self.withStateNow { state, now -> Bool in
                 guard !state.stopped else { return false }

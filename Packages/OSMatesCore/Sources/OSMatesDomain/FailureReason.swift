@@ -34,6 +34,7 @@ public indirect enum FailureReason: Codable, Hashable, Sendable {
     case forwarding(ForwardProblem)
     case credential(CredentialError)
     case interface(NetworkInterfaceRefusal)
+    case networkProxy(NetworkProxyError)
     case snapshot(SnapshotError)
     case snapshotPolicy(SnapshotPolicyError)
     case configuration(MachineConfigurationError)
@@ -106,6 +107,7 @@ extension FailureReason {
         case let error as ForwardProblem: self = .forwarding(error)
         case let error as CredentialError: self = .credential(error)
         case let error as NetworkInterfaceRefusal: self = .interface(error)
+        case let error as NetworkProxyError: self = .networkProxy(error)
         case let error as SnapshotError: self = .snapshot(error)
         case let error as SnapshotPolicyError: self = .snapshotPolicy(error)
         case let error as MachineConfigurationError: self = .configuration(error)
@@ -153,6 +155,7 @@ extension FailureReason {
         case .forwarding(let reason): reason
         case .credential(let reason): reason
         case .interface(let reason): reason
+        case .networkProxy(let reason): reason
         case .snapshot(let reason): reason
         case .snapshotPolicy(let reason): reason
         case .configuration(let reason): reason

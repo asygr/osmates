@@ -135,7 +135,9 @@ final class FakeService: UpstreamConnecting, Sendable {
 
     var connects: Int { state.withLock { $0.connects } }
 
-    func connect(to host: CredentialHost, policy: EgressPolicy) async throws -> any ByteChannel {
+    func connect(to host: CredentialHost, policy: EgressPolicy, through access: ProxyAccess?) async throws
+        -> any ByteChannel
+    {
         if let failure = state.withLock({ $0.failure }) { throw failure }
         state.withLock { $0.connects += 1 }
         let (proxySide, serviceSide) = MemoryChannel.pair()

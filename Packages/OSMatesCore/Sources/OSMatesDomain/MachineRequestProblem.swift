@@ -20,7 +20,7 @@ public struct MachineRequestProblem: Codable, Hashable, Sendable, Worded {
         // The folders a new machine shares (ADR-0201).
         case shares
         // The rest of what `vm set` changes later (ADR-0287).
-        case forwards, network, nestedVirtualization
+        case forwards, network, proxy, nestedVirtualization
         // The start once the machine is ready (ADR-0233).
         case start
     }
@@ -573,6 +573,13 @@ extension MachineRequest {
         }
         if let network {
             check(.network) { try network.validate() }
+        }
+        if proxy != nil || proxyPassword != nil {
+            check(.proxy) {
+                guard network == .vpnCompatible else { throw NetworkProxyError.needsVPNCompatible }
+                try proxy?.validate()
+                try NetworkProxy.check(password: proxyPassword, for: proxy)
+            }
         }
         if let nestedVirtualization {
             check(.nestedVirtualization) {

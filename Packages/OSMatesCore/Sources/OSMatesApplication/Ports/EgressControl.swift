@@ -22,6 +22,8 @@ public protocol EgressControl: Sendable {
     func setCredentialRoutes(_ routes: CredentialRoutes?, admit: CredentialAdmission?)
     // The address the guest reaches the Mac at, each time a port on a network with another one takes over.
     var gateways: AsyncStream<IPAddress> { get }
+    // What is wrong with the proxy the run's network goes through, each time it changes; nil while it answers (ADR-0301).
+    var proxyProblems: AsyncStream<ProxyProblem?> { get }
     // The answer to a DNS query a program in the guest sent its agent, over UDP or TCP: by the run's policy, as the
     // filter answers DNS over TCP, through the Mac's resolver, within the size its transport takes (ADR-0015,
     // amended).

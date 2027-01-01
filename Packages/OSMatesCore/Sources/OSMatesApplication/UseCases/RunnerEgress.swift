@@ -10,6 +10,8 @@ struct RunnerEgress {
     var revision = 0
     var activity = EgressActivity()
     var records: Task<Void, Never>?
+    var proxy: Task<Void, Never>?
+    var proxyProblem: ProxyProblem?
     let turns = TurnQueue()
 }
 
@@ -76,6 +78,9 @@ extension VirtualMachineRunner {
         if path == .filtered {
             followCredentialGateways()
         }
+        if spec.network?.proxy != nil {
+            followProxy()
+        }
         writeEgressLog([.policy(spec.egressPolicy, path: egressState.run, machine: id)])
         publishEgress()
     }
@@ -84,6 +89,8 @@ extension VirtualMachineRunner {
     // a stopped window keeps none of it (ADR-0048).
     func endEgress() async {
         endCredentialRoutes()
+        egressState.proxy?.cancel()
+        egressState.proxy = nil
         egress?.stop()
         await egressState.records?.value
         egressState.records = nil
@@ -231,6 +238,31 @@ extension VirtualMachineRunner {
         } else if egressState.run == .filtered, egressPolicy.isFiltering, readiness.network != nil {
             startReadinessCheck()
         }
+    }
+
+    private func followProxy() {
+        guard let egress, egressState.proxy == nil else { return }
+        let stream = egress.proxyProblems
+        egressState.proxy = Task { [weak self] in
+            for await problem in stream {
+                await self?.take(problem)
+            }
+        }
+    }
+
+    private func take(_ problem: ProxyProblem?) {
+        guard problem != egressState.proxyProblem else { return }
+        egressState.proxyProblem = problem
+        startReadinessCheck()
+    }
+
+    // The probes of network/check would go through the proxy to the Mac's own name servers, so what the network's program
+    // sees of the proxy stands in for them (ADR-0301).
+    var proxiedNetwork: GuestNetwork? {
+        guard let proxy = assignment?.spec.network?.proxy else { return nil }
+        guard let problem = egressState.proxyProblem else { return restrictedNetwork ?? .connected }
+        guard egressPolicy.mode != .blocked else { return .restricted(mode: .blocked) }
+        return .isolated(reason: .guestNetwork(.proxy(problem, kind: proxy.kind, at: proxy.endpoint)))
     }
 
     var detachedNetwork: GuestNetwork? {

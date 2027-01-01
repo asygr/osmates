@@ -17,7 +17,7 @@ import Testing
 
     private func start() async throws -> HelperNetwork {
         try await HelperNetwork.start(retries: [.zero, .milliseconds(20)]) { [launcher] in
-            try launcher.launch(guest: Self.guest)
+            try launcher.launch(guest: Self.guest, proxy: nil)
         }
     }
 
@@ -136,7 +136,7 @@ import Testing
         let launches = Mutex(0)
         let network = try await HelperNetwork.start(retries: [.zero, .milliseconds(10), .seconds(60)]) { [launcher] in
             launches.withLock { $0 += 1 }
-            let launched = try launcher.launch(guest: Self.guest)
+            let launched = try launcher.launch(guest: Self.guest, proxy: nil)
             shutdown(try #require(launcher.programs.last).handover.fileDescriptor, SHUT_RDWR)
             return launched
         }
@@ -148,7 +148,7 @@ import Testing
 
     @Test func aHelperThatRanForAWhileGetsItsSuccessorAtOnce() async throws {
         let network = try await HelperNetwork.start(retries: [.zero, .seconds(60)], settled: .zero) { [launcher] in
-            try launcher.launch(guest: Self.guest)
+            try launcher.launch(guest: Self.guest, proxy: nil)
         }
         defer { network.stop() }
         for count in 1...3 {
@@ -166,6 +166,64 @@ import Testing
         try await Task.sleep(for: .milliseconds(100))
         #expect(launcher.programs.count == 1)
         #expect(Self.read(network).isEmpty)
+    }
+
+    // MARK: - Proxy (ADR-0301)
+
+    @Test func tellsWhatIsWrongWithTheProxyOncePerChange() async throws {
+        let network = try await start()
+        defer { network.stop() }
+        let handover = try #require(launcher.programs.first).handover
+        let told = Mutex<[ProxyProblem?]>([])
+        network.followProxy { problem in told.withLock { $0.append(problem) } }
+        #expect(told.withLock { $0 } == [nil])
+        for kind: UInt8 in [0, 1, 1, 3, 2, 0] { try handover.write(contentsOf: Self.message(2, kind, port: 0)) }
+        try await eventually { told.withLock { $0.count } == 5 }
+        #expect(told.withLock { $0 } == [nil, .unreachable, .refusesSignIn, .notOfKind, nil])
+    }
+
+    // The program's end of the socket comes with the address, and a connection it never made ends.
+    @Test func opensAConnectionThroughTheProgram() async throws {
+        let network = try await start()
+        defer { network.stop() }
+        let handover = try #require(launcher.programs.first).handover
+        let stream = try #require(network.connect(to: IPAddress("198.18.0.1")!, port: 443))
+        let (message, socket) = try Self.takeSocket(from: handover)
+        #expect(message == [1, 4, 1, 187, 198, 18, 0, 1] + [UInt8](repeating: 0, count: 12))
+        try handover.write(contentsOf: Self.message(3, 0, port: 0))
+        try await stream.write(Data("hello".utf8))
+        #expect(try socket.read(upToCount: 5) == Data("hello".utf8))
+        try socket.write(contentsOf: Data("back".utf8))
+        #expect(try await stream.read(upTo: 100) == Data("back".utf8))
+        try socket.close()
+        #expect(try await stream.read(upTo: 100) == nil)
+        stream.close(reset: false)
+    }
+
+    @Test func opensNoConnectionOnceStopped() async throws {
+        let network = try await start()
+        network.stop()
+        #expect(network.connect(to: IPAddress("198.18.0.1")!, port: 443) == nil)
+    }
+
+    static func takeSocket(from handover: FileHandle) throws -> ([UInt8], FileHandle) {
+        let header = (MemoryLayout<cmsghdr>.size + 3) & ~3
+        var control = [UInt8](repeating: 0, count: header + 4)
+        var bytes = [UInt8](repeating: 0, count: 20)
+        let received = control.withUnsafeMutableBytes { control in
+            bytes.withUnsafeMutableBytes { bytes in
+                var vector = iovec(iov_base: bytes.baseAddress, iov_len: bytes.count)
+                return withUnsafeMutablePointer(to: &vector) { vector in
+                    var message = msghdr(
+                        msg_name: nil, msg_namelen: 0, msg_iov: vector, msg_iovlen: 1,
+                        msg_control: control.baseAddress, msg_controllen: socklen_t(control.count), msg_flags: 0)
+                    return recvmsg(handover.fileDescriptor, &message, MSG_WAITALL)
+                }
+            }
+        }
+        try #require(received == 20, "errno \(errno)")
+        let socket = control.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: header, as: Int32.self) }
+        return (bytes, FileHandle(fileDescriptor: socket, closeOnDealloc: true))
     }
 
     @Test(arguments: [[2, 4], [0, 5], [1, 4]] as [[UInt8]]) func endsOnWhatNoHelperSends(_ start: [UInt8]) {
@@ -198,7 +256,7 @@ import Testing
         let folder = FileManager.default.temporaryDirectory.appending(path: "network-helper-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         let launcher = BundledNetworkHelperLauncher(workerApplication: try bundled(in: folder))
-        let launched = try launcher.launch(guest: Self.guest)
+        let launched = try launcher.launch(guest: Self.guest, proxy: nil)
         let network = try await HelperNetwork.start(retries: [.seconds(60)]) { launched }
         let ports = Mutex<[Bool: UInt16]>([:])
         network.follow(listening: { port, ipv6 in ports.withLock { $0[ipv6] = port } }, accepted: { _ in })
@@ -239,7 +297,7 @@ import Testing
         try sign.run()
         sign.waitUntilExit()
         #expect(throws: NetworkHelperError.self) {
-            try BundledNetworkHelperLauncher(workerApplication: worker).launch(guest: Self.guest)
+            try BundledNetworkHelperLauncher(workerApplication: worker).launch(guest: Self.guest, proxy: nil)
         }
     }
 }

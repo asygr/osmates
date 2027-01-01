@@ -47,6 +47,19 @@ import Testing
         try await credentials.add(CredentialRequest(name: name, uses: uses), value: Self.value)
     }
 
+    // The service's side never goes around the machine's proxy (ADR-0301).
+    @Test func aProxiedMachinesPlanNeedsItsProxy() async throws {
+        let gh = try await add()
+        var machine = machine([CredentialGrant(credential: gh.id, expiry: .never)])
+        let proxy = NetworkProxy(kind: .socks5, host: "proxy.example.com", port: 1080)
+        machine.network = .vpnCompatible(macAddress: .randomLocallyAdministered(), proxy: proxy)
+        let broker = broker()
+        await #expect(throws: ServiceError.self) { try await broker.serve(machine, gateway: Self.gateway) }
+        #expect(self.proxy.plans.isEmpty)
+        _ = try await broker.serve(machine, gateway: Self.gateway, through: ProxyAccess(proxy: proxy))
+        #expect(self.proxy.plans.map(\.access) == [ProxyAccess(proxy: proxy)])
+    }
+
     @Test func plansCarryTheValuesOfActiveGrantsOnly() async throws {
         let gh = try await add()
         let old = try await add(

@@ -9,4 +9,6 @@ public enum VPNCompatibleNetwork {
     public static let ipv6Gateway = "fd6f:736d:6174:6573::1"
     public static let gatewayMACAddress = "5a:94:ef:e4:0c:dd"
     public static let maximumFrameSize = 1514
+    // Behind a proxy a name has an address of its own here, which stands for it in the guest (ADR-0301).
+    public static let proxiedNames = "198.18.0.0/15"
 }

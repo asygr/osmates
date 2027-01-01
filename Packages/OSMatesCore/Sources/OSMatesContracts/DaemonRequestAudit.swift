@@ -365,6 +365,7 @@ extension DaemonRequest {
         case .perform, .setPassword, .signIn, .addCredential, .changeCredential, .registerPasskey, .cloudToken,
             .finishBrowserSignIn, .importAccountFile, .authorizeTPM:
             false
+        case .changeSetting(.proxy(_, password: _?), _): false
         case .roaming(let request): !request.carriesSecret
         case .guest(let request, _):
             switch request {

@@ -7,7 +7,8 @@ import Synchronization
 
 // The worker's side of a VPN Compatible run's network helper (ADR-0300): the guest's frames, and the connections the
 // helper's listeners took. A helper that ends during the run gets a successor, which has the same addresses, so the
-// guest keeps its lease and only its open connections end.
+// guest keeps its lease and only its open connections end. With a proxy, the worker opens its own connections for the
+// guest through the helper too (ADR-0301).
 public final class HelperNetwork: Sendable {
     public typealias Launch = @Sendable () async throws -> LaunchedNetworkHelper
 
@@ -24,6 +25,9 @@ public final class HelperNetwork: Sendable {
         var readable: (@Sendable () -> Void)?
         var handlers: Handlers?
         var ports: [Bool: UInt16] = [:]
+        // What is wrong with the proxy; nil while it answers, and until a helper says.
+        var proxyProblem: ProxyProblem?
+        var proxyFollower: (@Sendable (ProxyProblem?) -> Void)?
         var takenAt = ContinuousClock.now
         // Launches since a helper last ran for `settled`.
         var attempts = 0
@@ -90,6 +94,15 @@ public final class HelperNetwork: Sendable {
             let stream = DescriptorStream(descriptor: socket, peer: peer)
             guard let handlers = state.withLock({ $0.handlers }) else { return stream.close(reset: true) }
             handlers.accepted(stream)
+        case .proxy(let problem):
+            let follower = state.withLock { state -> (@Sendable (ProxyProblem?) -> Void)? in
+                guard state.helper === helper, state.proxyProblem != problem else { return nil }
+                state.proxyProblem = problem
+                return state.proxyFollower
+            }
+            follower?(problem)
+        case .held:
+            helper?.held()
         }
     }
 
@@ -172,12 +185,39 @@ public final class HelperNetwork: Sendable {
         state.withLock { $0.handlers = nil }
     }
 
+    // MARK: - Proxy
+
+    // Each change of what is wrong with the proxy, and what is now.
+    public func followProxy(_ follower: @escaping @Sendable (ProxyProblem?) -> Void) {
+        let problem = state.withLock { state in
+            state.proxyFollower = follower
+            return state.proxyProblem
+        }
+        follower(problem)
+    }
+
+    // A connection of the worker's own through the proxy, which ends at once when the proxy opens none.
+    public func connect(to address: IPAddress, port: UInt16) -> (any HostStream)? {
+        guard let helper = state.withLock({ $0.helper }) else { return nil }
+        var ends: [Int32] = [-1, -1]
+        guard socketpair(AF_UNIX, SOCK_STREAM, 0, &ends) == 0 else { return nil }
+        ends.forEach(Sockets.configure)
+        guard helper.open(address, port: port, through: FileHandle(fileDescriptor: ends[1], closeOnDealloc: true))
+        else {
+            close(ends[0])
+            return nil
+        }
+        Sockets.setNonBlocking(ends[0])
+        return DescriptorStream(descriptor: ends[0], peer: HostPeer(address: address, port: port))
+    }
+
     public func stop() {
         let helper = state.withLock { state -> Helper? in
             defer { state.helper = nil }
             state.stopped = true
             state.readable = nil
             state.handlers = nil
+            state.proxyFollower = nil
             return state.helper
         }
         helper?.stop()
@@ -188,12 +228,26 @@ enum HandoverMessage: Sendable {
     case listening(port: UInt16, ipv6: Bool)
     // The descriptor is the receiver's to close.
     case accepted(HostPeer, socket: Int32)
+    case proxy(ProxyProblem?)
+    // The helper holds the oldest socket sent with a request of the worker's.
+    case held
 
     static let size = 20
 
     // osmates-net's `message`: the kind, 4 or 6, the port in network order, and 16 bytes of address.
     init?(_ bytes: [UInt8], socket: Int32?) {
-        guard bytes.count == Self.size, bytes[1] == 4 || bytes[1] == 6 else { return nil }
+        guard bytes.count == Self.size else { return nil }
+        switch (bytes[0], socket) {
+        case (2, nil):
+            guard bytes[1] <= 3 else { return nil }
+            self = .proxy(bytes[1] == 0 ? nil : ProxyProblem.allCases[Int(bytes[1]) - 1])
+            return
+        case (3, nil):
+            self = .held
+            return
+        default: break
+        }
+        guard bytes[1] == 4 || bytes[1] == 6 else { return nil }
         let ipv6 = bytes[1] == 6
         let port = UInt16(bytes[2]) << 8 | UInt16(bytes[3])
         switch (bytes[0], socket) {
@@ -212,6 +266,16 @@ enum HandoverMessage: Sendable {
             return nil
         }
     }
+
+    // osmates-net's `dial`: 1, then as above.
+    static func opening(_ address: IPAddress, port: UInt16) -> [UInt8] {
+        let (family, octets): (UInt8, [UInt8]) =
+            switch address {
+            case .ipv4(let address): (4, address.octets + [UInt8](repeating: 0, count: 12))
+            case .ipv6(let address): (6, address.bytes)
+            }
+        return [1, family, UInt8(port >> 8), UInt8(port & 0xFF)] + octets
+    }
 }
 
 // One helper's sockets, until it ends or the network stops.
@@ -227,6 +291,9 @@ private final class Helper: Sendable {
     let frames: FileHandle
     private let handover: FileHandle
     private let readiness: Mutex<Readiness>
+    // The ends sent and not yet held, oldest first: macOS can shut down a socket whose only reference is a message on
+    // its way. The lock also keeps what this side writes whole.
+    private let sent = Mutex<[FileHandle]>([])
 
     init(_ launched: LaunchedNetworkHelper) {
         frames = launched.frames
@@ -251,9 +318,9 @@ private final class Helper: Sendable {
                 readable()
             }
         }
-        Thread.detachNewThread { [handover] in
+        Thread.detachNewThread { [weak self, handover] in
             while let next = Self.receive(from: handover.fileDescriptor) {
-                if case .accepted = next { Self.confirm(on: handover.fileDescriptor) }
+                if case .accepted = next { self?.confirm() }
                 message(next)
             }
             ended()
@@ -299,9 +366,52 @@ private final class Helper: Sendable {
     }
 
     // The helper keeps its own copy of the socket until this byte.
-    private static func confirm(on socket: Int32) {
-        var byte: UInt8 = 0
-        while send(socket, &byte, 1, 0) < 0 && errno == EINTR {}
+    private func confirm() {
+        sent.withLock { _ in
+            var byte: UInt8 = 0
+            while send(handover.fileDescriptor, &byte, 1, 0) < 0 && errno == EINTR {}
+        }
+    }
+
+    func open(_ address: IPAddress, port: UInt16, through end: FileHandle) -> Bool {
+        sent.withLock { sent in
+            guard Self.pass(HandoverMessage.opening(address, port: port), with: end.fileDescriptor, to: handover)
+            else { return false }
+            sent.append(end)
+            return true
+        }
+    }
+
+    func held() {
+        sent.withLock { sent in
+            if !sent.isEmpty { sent.removeFirst() }
+        }
+    }
+
+    private static func pass(_ bytes: [UInt8], with descriptor: Int32, to handover: FileHandle) -> Bool {
+        let header = (MemoryLayout<cmsghdr>.size + 3) & ~3
+        var control = [UInt8](repeating: 0, count: header + MemoryLayout<Int32>.size)
+        let rights = cmsghdr(
+            cmsg_len: socklen_t(control.count), cmsg_level: SOL_SOCKET, cmsg_type: SCM_RIGHTS)
+        var bytes = bytes
+        return control.withUnsafeMutableBytes { control in
+            control.storeBytes(of: rights, as: cmsghdr.self)
+            control.storeBytes(of: descriptor, toByteOffset: header, as: Int32.self)
+            return bytes.withUnsafeMutableBytes { bytes in
+                var vector = iovec(iov_base: bytes.baseAddress, iov_len: bytes.count)
+                return withUnsafeMutablePointer(to: &vector) { vector in
+                    var message = msghdr(
+                        msg_name: nil, msg_namelen: 0, msg_iov: vector, msg_iovlen: 1,
+                        msg_control: control.baseAddress, msg_controllen: socklen_t(control.count), msg_flags: 0)
+                    var written: Int
+                    // A helper that reads no more refuses the connection: the lock waits for nothing.
+                    repeat {
+                        written = sendmsg(handover.fileDescriptor, &message, MSG_DONTWAIT)
+                    } while written < 0 && errno == EINTR
+                    return written == bytes.count
+                }
+            }
+        }
     }
 
     // Nil at the stream's end, and for what no helper sends.

@@ -127,6 +127,12 @@ import Testing
                         network: .vmnet(
                             network: NetworkSpec(name: "lab", mode: .hostOnly), ownership: .daemon, macAddress: mac)))))
         #expect(!VirtualMachineRunner.resolvesThroughAgent(Self.linux(Fixtures.spec(network: nil))))
+        let proxy = NetworkProxy(kind: .socks5, host: "proxy.example.com", port: 1080)
+        for (proxy, resolves) in [(nil, true), (proxy, false)] as [(NetworkProxy?, Bool)] {
+            let network = NetworkAttachment.vpnCompatible(macAddress: .randomLocallyAdministered(), proxy: proxy)
+            #expect(
+                VirtualMachineRunner.resolvesThroughAgent(Self.linux(Fixtures.spec(network: network))) == resolves)
+        }
         var windows = Fixtures.spec()
         windows.guestSystem = .windows
         #expect(!VirtualMachineRunner.resolvesThroughAgent(windows))

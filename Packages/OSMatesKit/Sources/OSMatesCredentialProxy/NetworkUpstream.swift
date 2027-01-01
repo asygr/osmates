@@ -1,12 +1,14 @@
 import Foundation
 import Network
+import OSMatesApplication
 import OSMatesDomain
 import Security
 import Synchronization
 
 // The service's connection: an NWConnection by the grant's host name with TLS 1.2 or later, ALPN http/1.1 and Network's
 // own trust evaluation, never over loopback. Once it is ready, its remote address must pass the machine's address
-// rules before a byte of the request goes (ADR-0160 point 5, ADR-0086 decision 9).
+// rules before a byte of the request goes (ADR-0160 point 5, ADR-0086 decision 9). Through a machine's proxy the name
+// goes to the proxy, which alone knows the address (ADR-0301).
 public struct NetworkUpstream: UpstreamConnecting {
     public static let connectWait = Duration.seconds(30)
 
@@ -37,7 +39,9 @@ public struct NetworkUpstream: UpstreamConnecting {
         self.testing = testing
     }
 
-    public func connect(to host: CredentialHost, policy: EgressPolicy) async throws -> any ByteChannel {
+    public func connect(to host: CredentialHost, policy: EgressPolicy, through access: ProxyAccess?) async throws
+        -> any ByteChannel
+    {
         let tls = NWProtocolTLS.Options()
         let security = tls.securityProtocolOptions
         sec_protocol_options_set_min_tls_protocol_version(security, .TLSv12)
@@ -56,24 +60,18 @@ public struct NetworkUpstream: UpstreamConnecting {
                 }, queue)
         }
         let parameters = NWParameters(tls: tls, tcp: NWProtocolTCP.Options())
-        if testing == nil {
+        if let access {
+            parameters.setPrivacyContext(try Self.context(through: access))
+        } else if testing == nil {
             parameters.prohibitedInterfaceTypes = [.loopback]
         }
         let endpoint =
             testing?.endpoint(host)
             ?? .hostPort(host: NWEndpoint.Host(host.name), port: NWEndpoint.Port(rawValue: host.port) ?? .https)
         let connection = NWConnection(to: endpoint, using: parameters)
-        try await ready(connection, host: host)
-        guard let remote = Self.address(of: connection.currentPath?.remoteEndpoint) else {
-            connection.forceCancel()
-            throw UpstreamFailure(.destinationUnavailable, "The service's address could not be read.")
-        }
-        let permitted = testing.map { $0.permits(remote, policy) } ?? policy.allowsUpstream(remote)
-        guard permitted else {
-            connection.forceCancel()
-            throw UpstreamFailure(
-                .destinationIPProhibited,
-                "\(host.name) resolved to \(remote), which the machine's network access refuses.")
+        try await ready(connection, host: host, isProxied: access != nil)
+        if access == nil {
+            try checkAddress(of: connection, host: host, policy: policy)
         }
         // The negotiated protocol, when there is one, is HTTP/1.1.
         if let metadata = connection.metadata(definition: NWProtocolTLS.definition) as? NWProtocolTLS.Metadata,
@@ -86,7 +84,42 @@ public struct NetworkUpstream: UpstreamConnecting {
         return ConnectionChannel(connection, queue: queue)
     }
 
-    private func ready(_ connection: NWConnection, host: CredentialHost) async throws {
+    private func checkAddress(of connection: NWConnection, host: CredentialHost, policy: EgressPolicy) throws {
+        guard let remote = Self.address(of: connection.currentPath?.remoteEndpoint) else {
+            connection.forceCancel()
+            throw UpstreamFailure(.destinationUnavailable, "The service's address could not be read.")
+        }
+        let permitted = testing.map { $0.permits(remote, policy) } ?? policy.allowsUpstream(remote)
+        guard permitted else {
+            connection.forceCancel()
+            throw UpstreamFailure(
+                .destinationIPProhibited,
+                "\(host.name) resolved to \(remote), which the machine's network access refuses.")
+        }
+    }
+
+    // A context of its own, as the default one is every connection's of osmatesd.
+    private static func context(through access: ProxyAccess) throws -> NWParameters.PrivacyContext {
+        let proxy = access.proxy
+        guard let port = NWEndpoint.Port(rawValue: proxy.port) else {
+            throw UpstreamFailure(.destinationUnavailable, "The machine's proxy has no port.")
+        }
+        let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(proxy.host), port: port)
+        var configuration =
+            switch proxy.kind {
+            case .socks5: ProxyConfiguration(socksv5Proxy: endpoint)
+            case .http: ProxyConfiguration(httpCONNECTProxy: endpoint)
+            }
+        configuration.allowFailover = false
+        if let username = proxy.username {
+            configuration.applyCredential(username: username, password: access.password ?? "")
+        }
+        let context = NWParameters.PrivacyContext(description: "com.osmates.machine-proxy")
+        context.proxyConfigurations = [configuration]
+        return context
+    }
+
+    private func ready(_ connection: NWConnection, host: CredentialHost, isProxied: Bool) async throws {
         let settled = Mutex(false)
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             @Sendable func settle(_ result: Result<Void, UpstreamFailure>) {
@@ -104,7 +137,7 @@ public struct NetworkUpstream: UpstreamConnecting {
                 case .ready:
                     settle(.success(()))
                 case .failed(let error), .waiting(let error):
-                    settle(.failure(Self.failure(error, host: host)))
+                    settle(.failure(Self.failure(error, host: host, isProxied: isProxied)))
                 case .cancelled:
                     settle(.failure(UpstreamFailure(.destinationUnavailable, "The service's connection ended.")))
                 default:
@@ -119,7 +152,7 @@ public struct NetworkUpstream: UpstreamConnecting {
         connection.stateUpdateHandler = nil
     }
 
-    static func failure(_ error: NWError, host: CredentialHost) -> UpstreamFailure {
+    static func failure(_ error: NWError, host: CredentialHost, isProxied: Bool = false) -> UpstreamFailure {
         switch error {
         case .tls(let status):
             let certificate: Set<OSStatus> = [
@@ -129,6 +162,9 @@ public struct NetworkUpstream: UpstreamConnecting {
             return certificate.contains(status)
                 ? UpstreamFailure(.tlsCertificateError, "\(host.name)'s certificate was not trusted.")
                 : UpstreamFailure(.tlsProtocolError, "TLS with \(host.name) failed (\(status)).")
+        case .dns where isProxied, .posix where isProxied:
+            return UpstreamFailure(
+                .destinationUnavailable, "The machine's proxy did not open a connection to \(host.name).")
         case .dns:
             return UpstreamFailure(.destinationUnavailable, "\(host.name) did not resolve.")
         case .posix(.ECONNREFUSED):

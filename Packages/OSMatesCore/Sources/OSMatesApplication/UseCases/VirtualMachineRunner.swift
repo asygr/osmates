@@ -2877,8 +2877,9 @@ extension VirtualMachineRunner: MachineControl {
         // A machine with ports takes a monitor plugged in or out (ADR-0226).
         case .displayCount(let count) where hasDisplayPorts:
             try await connectDisplays(count: count)
-        case .tags, .cpuCount, .memorySize, .network, .processorName, .snapshotPolicy, .recording, .startsAtLogin,
-            .watchdog, .rosetta, .acceleratedGraphics, .displayCount, .highDynamicRange, .secureBoot, .securityKey,
+        case .tags, .cpuCount, .memorySize, .network, .proxy, .processorName, .snapshotPolicy, .recording,
+            .startsAtLogin, .watchdog, .rosetta, .acceleratedGraphics, .displayCount, .highDynamicRange, .secureBoot,
+            .securityKey,
             .nestedVirtualization, .grantCredential, .revokeCredential, .endCredential, .suspendsAfterIdle,
             .endTimeLimit, .androidDisplay:
             throw ServiceError.invalidInput("A running machine does not take \(change); osmatesd records it.")

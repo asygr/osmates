@@ -111,9 +111,10 @@ extension MachineLibrary {
             {
                 try secrets.store(key, for: Self.productKeyItem(of: creation.id))
             }
+            try keepProxyPassword(of: request, for: creation.id)
         } catch {
             await store.discardStaged(creation.id)
-            try? secrets.removeSecret(for: creation.id.description)
+            removeSecrets(of: creation.id)
             throw ServiceError.storageFailed(FailureReason(error))
         }
         return creation
@@ -1026,8 +1027,7 @@ extension MachineLibrary {
         let record = creations.first { $0.id == id }
         let digest = downloads.removeValue(forKey: id) ?? record.flatMap(Self.downloadDigest)
         guard await store.discardStaged(id) else { return false }
-        try? secrets.removeSecret(for: id.description)
-        try? secrets.removeSecret(for: Self.productKeyItem(of: id))
+        removeSecrets(of: id)
         if removingPartial, let digest,
             !creations.contains(where: { $0.id != id && Self.downloadDigest(of: $0) == digest })
         {

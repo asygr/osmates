@@ -21,10 +21,18 @@ public final class FakeEgressControl: EgressControl {
     private let continuation: AsyncStream<[EgressRecord]>.Continuation
     public let gateways: AsyncStream<IPAddress>
     private let gatewayContinuation: AsyncStream<IPAddress>.Continuation
+    public let proxyProblems: AsyncStream<ProxyProblem?>
+    private let proxyContinuation: AsyncStream<ProxyProblem?>.Continuation
 
     public init() {
         (records, continuation) = AsyncStream.makeStream(of: [EgressRecord].self)
         (gateways, gatewayContinuation) = AsyncStream.makeStream(of: IPAddress.self)
+        (proxyProblems, proxyContinuation) = AsyncStream.makeStream(of: ProxyProblem?.self)
+    }
+
+    // What the network's program says of the proxy.
+    public func say(_ problem: ProxyProblem?) {
+        proxyContinuation.yield(problem)
     }
 
     // The credential routes the runner set, in order (ADR-0160).
@@ -119,5 +127,6 @@ public final class FakeEgressControl: EgressControl {
         for batch in last { continuation.yield(batch) }
         continuation.finish()
         gatewayContinuation.finish()
+        proxyContinuation.finish()
     }
 }
