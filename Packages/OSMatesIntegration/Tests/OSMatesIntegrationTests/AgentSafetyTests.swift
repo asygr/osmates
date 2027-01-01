@@ -75,9 +75,13 @@ extension IntegrationTests {
             let name = try machine("safety-copy", in: environment)
             defer { environment.remove(name) }
             revoke(environment)
-            let folder = environment.workDirectory.appending(path: "safety-copies", directoryHint: .isDirectory)
-            try? FileManager.default.removeItem(at: folder)
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            // Not in the work directory: a yes for a folder below one whose name starts with a dot is for one copy.
+            let made = FileManager.default.temporaryDirectory.appending(
+                path: "safety-copies-\(UUID().uuidString)", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: made, withIntermediateDirectories: true)
+            let folder = URL(
+                filePath: try #require(made.resourceValues(forKeys: [.canonicalPathKey]).canonicalPath),
+                directoryHint: .isDirectory)
             defer { try? FileManager.default.removeItem(at: folder) }
             let session = try MCPSession(environment: environment, machine: name)
             defer { session.close() }
@@ -96,8 +100,7 @@ extension IntegrationTests {
             let window = try #require(
                 try await environment.question(replies: replies) {
                     if case .folder(let path, .into, _) = $0 {
-                        path == folder.resolvingSymlinksInPath().path(percentEncoded: false)
-                            || path == folder.resolvingSymlinksInPath().path
+                        path == folder.path(percentEncoded: false) || path == folder.path
                     } else {
                         false
                     }
