@@ -99,11 +99,9 @@ final class TreeArchive: HostByteSource {
 
         private mutating func open(_ item: Item) throws {
             let shown = String(decoding: item.path, as: UTF8.self)
-            let descriptor = (item.path.map(CChar.init(bitPattern:)) + [0]).withUnsafeBufferPointer {
-                openat(
-                    item.folder.descriptor, $0.baseAddress!,
-                    O_RDONLY | O_SYMLINK | O_NOFOLLOW_ANY | O_NONBLOCK | O_CLOEXEC)
-            }
+            let descriptor = openat(
+                item.folder.descriptor, item.path.map(CChar.init(bitPattern:)) + [0],
+                O_RDONLY | O_SYMLINK | O_NOFOLLOW_ANY | O_NONBLOCK | O_CLOEXEC)
             // A socket, which no archive holds and bsdtar passes over too.
             if descriptor < 0, errno == EOPNOTSUPP { return }
             guard descriptor >= 0 else { throw HostFileError.unreadable(shown, HostFiles.reason(errno)) }
@@ -127,12 +125,13 @@ final class TreeArchive: HostByteSource {
                 file = (handle, size, TarHeader.padding(after: size), shown)
             case S_IFLNK:
                 guard keepsLinks else { return }
-                var target = [UInt8](repeating: 0, count: Int(PATH_MAX))
-                let length = target.withUnsafeMutableBytes {
-                    freadlink(descriptor, $0.baseAddress!.assumingMemoryBound(to: CChar.self), $0.count)
-                }
+                var target = [CChar](repeating: 0, count: Int(PATH_MAX))
+                let length = freadlink(descriptor, &target, target.count)
                 guard length >= 0 else { throw HostFileError.unreadable(shown, HostFiles.reason(errno)) }
-                ready = TarHeader(.link, name: item.name, status, target: Array(target.prefix(length))).data
+                ready =
+                    TarHeader(
+                        .link, name: item.name, status, target: target.prefix(length).map(UInt8.init(bitPattern:))
+                    ).data
             default:
                 throw HostFileError.notPlain(shown)
             }
