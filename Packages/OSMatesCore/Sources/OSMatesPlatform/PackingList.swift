@@ -8,17 +8,21 @@ import Foundation
 struct PackingList {
     private(set) var text = Array("#mtree\n".utf8)
 
-    private let folder: String
     private let keepsLinks: Bool
 
-    init(folder: String, keepsLinks: Bool) {
-        self.folder = folder
+    init(keepsLinks: Bool) {
         self.keepsLinks = keepsLinks
     }
 
     // The item under `folder` by its own name, with what it holds, through no link.
-    mutating func add(_ item: String) throws {
+    mutating func add(_ item: String, under folder: String) throws {
         let item = item.count > 1 && item.hasSuffix("/") ? String(item.dropLast()) : item
+        let name = item.utf8.split(separator: UInt8(ascii: "/")).last.map(Array.init) ?? []
+        try add(item, as: Array((folder + "/").utf8) + name, readFrom: item)
+    }
+
+    // The item as `name`, its bytes read at `place`, which names it from the folder bsdtar starts in.
+    mutating func add(_ item: String, as name: [UInt8], readFrom place: String) throws {
         guard let root = strdup(item) else { throw HostFileError.unreadable(item, HostFiles.reason(errno)) }
         defer { free(root) }
         var arguments: [UnsafeMutablePointer<CChar>?] = [root, nil]
@@ -26,23 +30,24 @@ struct PackingList {
             throw HostFileError.unreadable(item, HostFiles.reason(errno))
         }
         defer { fts_close(stream) }
-        let parent = item.utf8.count - (item.utf8.split(separator: UInt8(ascii: "/")).last?.count ?? 0)
+        let place = Array(place.utf8)
         while true {
             errno = 0
             guard let entry = fts_read(stream) else {
                 guard errno == 0 else { throw HostFileError.unreadable(item, HostFiles.reason(errno)) }
                 return
             }
-            guard let name = entry.pointee.fts_path else { continue }
-            let path = UnsafeRawBufferPointer(start: name, count: strlen(name))
+            guard let start = entry.pointee.fts_path else { continue }
+            let path = UnsafeRawBufferPointer(start: start, count: strlen(start))
+            let below = path.dropFirst(item.utf8.count)
             switch Int32(entry.pointee.fts_info) {
             case FTS_D:
-                add(path, below: parent, " type=dir")
+                add(name + below, " type=dir", from: place + below)
             case FTS_F:
-                add(path, below: parent, " type=file nlink=1")
+                add(name + below, " type=file nlink=1", from: place + below)
             case FTS_SL, FTS_SLNONE:
                 guard keepsLinks else { continue }
-                add(path, below: parent, " type=link link=", target: try Self.target(of: name))
+                add(name + below, " type=link link=", target: try Self.target(of: start), from: place + below)
             case FTS_DP:
                 continue
             case FTS_DEFAULT:
@@ -56,16 +61,12 @@ struct PackingList {
         }
     }
 
-    private mutating func add(
-        _ path: UnsafeRawBufferPointer, below parent: Int, _ keywords: String, target: [UInt8] = []
-    ) {
-        escape(folder.utf8)
-        text.append(UInt8(ascii: "/"))
-        escape(path.dropFirst(parent))
+    private mutating func add(_ name: [UInt8], _ keywords: String, target: [UInt8] = [], from place: [UInt8]) {
+        escape(name)
         text += keywords.utf8
         escape(target)
         text += " contents=".utf8
-        escape(path)
+        escape(place)
         text.append(UInt8(ascii: "\n"))
     }
 

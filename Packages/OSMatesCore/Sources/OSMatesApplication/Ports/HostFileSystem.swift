@@ -5,8 +5,9 @@ import OSMatesDomain
 public protocol HostFileSystem: Sendable {
     func item(at path: String) throws -> HostItem?
     func openFile(_ path: String) throws -> any HostByteSource
-    // A tar stream of a folder, whose entries are under `name` in it.
-    func archive(_ folder: String, as name: String) throws -> any HostByteSource
+    // A tar stream of a folder, whose entries are under `name` in it. The Windows agent unpacks no hard link, so for it
+    // each goes as a file of its own.
+    func archive(_ folder: String, as name: String, keepingHardLinks: Bool) throws -> any HostByteSource
     // A tar stream of files and folders, each under `folder` in it by its own name, hard links as files of their own. The
     // symbolic links in them go as links or stay out, never followed.
     func archive(items: [String], under folder: String, keepingLinks: Bool) throws -> any HostByteSource

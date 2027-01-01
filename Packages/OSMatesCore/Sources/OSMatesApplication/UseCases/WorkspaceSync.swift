@@ -339,7 +339,8 @@ public struct WorkspaceSync: Sendable {
     ) async throws {
         let name = GuestFile.lastComponent(of: guestPath)
         let parent = GuestFile.parent(of: guestPath)
-        let archive = try host.archive(baseline, as: name)
+        let archive = try host.archive(
+            baseline, as: name, keepingHardLinks: machine.operatingSystem != .windows)
         let request: GuestProcessRequest
         if machine.operatingSystem == .windows {
             // An imported machine's account is empty until its agent reports one; the files then keep the folder's

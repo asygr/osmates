@@ -60,12 +60,18 @@ public struct HostFiles: HostFileSystem {
 
     // Entries are named after `name`, whatever the folder's own name; the targets of symbolic links stay as they are.
     // tar starts in the folder's parent, opened without following a link.
-    public func archive(_ folder: String, as name: String) throws -> any HostByteSource {
+    public func archive(_ folder: String, as name: String, keepingHardLinks: Bool) throws -> any HostByteSource {
         let url = URL(filePath: folder)
         let original = url.lastPathComponent
         try Self.refuseDelimiter(in: [original, name], of: folder)
         let rename = "\u{1}^\\./\(Self.literal(original))\u{1}\(Self.replacement(name))\u{1}S"
         let parent = try Self.openFolder(url.deletingLastPathComponent().path, creating: false)
+        guard keepingHardLinks else {
+            var list = PackingList(keepsLinks: true)
+            let opened = try Self.path(of: parent, named: folder)
+            try list.add(opened + "/" + original, as: Array(name.utf8), readFrom: Self.operand(original))
+            return try pack(list, in: parent)
+        }
         let process = TarProcess(
             arguments: Self.packingForGuest + ["-s", rename, Self.operand(original)], in: parent, writesOutput: true)
         try process.start()
@@ -73,14 +79,27 @@ public struct HostFiles: HostFileSystem {
     }
 
     public func archive(items: [String], under folder: String, keepingLinks: Bool) throws -> any HostByteSource {
-        var list = PackingList(folder: folder, keepsLinks: keepingLinks)
+        var list = PackingList(keepsLinks: keepingLinks)
         for item in items {
-            try list.add(item)
+            try list.add(item, under: folder)
         }
+        return try pack(list, in: nil)
+    }
+
+    private func pack(_ list: PackingList, in folder: FolderDescriptor?) throws -> any HostByteSource {
         let process = TarProcess(
-            arguments: Self.packingForGuest + ["@-"], in: nil, writesOutput: true, reading: Data(list.text))
+            arguments: Self.packingForGuest + ["@-"], in: folder, writesOutput: true, reading: Data(list.text))
         try process.start()
         return FileSource(handle: process.output, process: process)
+    }
+
+    // Where the opened folder is now, for a walk that takes a path.
+    private static func path(of folder: FolderDescriptor, named name: String) throws -> String {
+        var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        guard fcntl(folder.descriptor, F_GETPATH, &path) == 0 else {
+            throw HostFileError.unreadable(name, reason(errno))
+        }
+        return String(cString: path)
     }
 
     // bsdtar reads a name that starts with - as an option, @ as an archive to copy in, and -C anywhere as a folder to

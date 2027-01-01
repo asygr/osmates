@@ -43,7 +43,7 @@ extension HostFilesFromGuestTests {
         let folder = try plantFilesFromList()
 
         for name in ["--files-from=list", "proj"] {
-            let (entries, bytes) = try await listing(try files.archive(folder.path, as: name))
+            let (entries, bytes) = try await listing(try files.archive(folder.path, as: name, keepingHardLinks: true))
             #expect(entries == ["\(name)/", "\(name)/a.txt"])
             #expect(bytes.range(of: Self.secret) == nil)
         }
@@ -56,8 +56,9 @@ extension HostFilesFromGuestTests {
         try write("a", to: "src/\(original)/a.txt")
         let folder = root.appending(path: "src/\(original)").path
 
-        let renamed = try await listing(try files.archive(folder, as: "proj"))
-        try await unpack(try files.archive(folder, as: original), into: root.appending(path: "kept").path)
+        let renamed = try await listing(try files.archive(folder, as: "proj", keepingHardLinks: true))
+        try await unpack(
+            try files.archive(folder, as: original, keepingHardLinks: true), into: root.appending(path: "kept").path)
 
         #expect(renamed.entries == ["proj/", "proj/a.txt"])
         #expect(try files.contents(of: root.appending(path: "kept").path) == [original])
@@ -88,7 +89,7 @@ extension HostFilesFromGuestTests {
         let pulled = root.appending(path: "mac/--files-from=list")
         try await extract(try stream(of: "guest"), into: pulled)
 
-        let (entries, bytes) = try await listing(try files.archive(pulled.path, as: "copy"))
+        let (entries, bytes) = try await listing(try files.archive(pulled.path, as: "copy", keepingHardLinks: true))
 
         #expect(entries == ["copy/", "copy/a.txt"])
         #expect(bytes.range(of: Self.secret) == nil)
@@ -100,8 +101,8 @@ extension HostFilesFromGuestTests {
         let odd = try folder("src/a\u{1}b")
         let plain = try folder("src/c")
 
-        #expect(throws: HostFileError.self) { try files.archive(odd.path, as: "proj") }
-        #expect(throws: HostFileError.self) { try files.archive(plain.path, as: "x\u{1}R") }
+        #expect(throws: HostFileError.self) { try files.archive(odd.path, as: "proj", keepingHardLinks: true) }
+        #expect(throws: HostFileError.self) { try files.archive(plain.path, as: "x\u{1}R", keepingHardLinks: true) }
     }
 
     // mtree(5) reads a # as a comment, a space as the end of a name and a backslash as an escape.
@@ -153,6 +154,26 @@ extension HostFilesFromGuestTests {
         #expect(app.count == 5 && app.size == 2)
         #expect(app.links == SymbolicLinks(["app/gone", "app/out"]))
         #expect(try files.item(at: items[2])?.isLink == true)
+    }
+
+    // For Windows, whose agent unpacks no hard link; elsewhere the guest's tar makes the link again.
+    @Test(arguments: [true, false]) func archivesAFoldersHardLinks(kept: Bool) async throws {
+        defer { cleanUp() }
+        let name = "#a b\\=\n(1)"
+        try write("a", to: "src/\(name)/in/a.txt")
+        let folder = root.path + "/src/" + name
+        try FileManager.default.linkItem(atPath: folder + "/in/a.txt", toPath: folder + "/b.txt")
+        try FileManager.default.createSymbolicLink(atPath: folder + "/link", withDestinationPath: "b.txt")
+        let out = root.appending(path: "out").path
+
+        try await unpack(try files.archive(folder, as: "my proj", keepingHardLinks: kept), into: out)
+
+        #expect(try files.contents(of: out) == ["my proj"])
+        #expect(try String(contentsOfFile: out + "/my proj/in/a.txt", encoding: .utf8) == "a")
+        #expect(try String(contentsOfFile: out + "/my proj/b.txt", encoding: .utf8) == "a")
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: out + "/my proj/link") == "b.txt")
+        let links = try FileManager.default.attributesOfItem(atPath: out + "/my proj/b.txt")[.referenceCount] as? Int
+        #expect(links == (kept ? 2 : 1))
     }
 
     @Test func refusesAPipe() throws {

@@ -114,8 +114,8 @@ public final class FakeHostFileSystem: HostFileSystem {
         return Source(data: data)
     }
 
-    public func archive(_ folder: String, as name: String) throws -> any HostByteSource {
-        Source(data: Data("tar of \(folder) as \(name)".utf8))
+    public func archive(_ folder: String, as name: String, keepingHardLinks: Bool) throws -> any HostByteSource {
+        Source(data: Data("tar of \(folder) as \(name)\(keepingHardLinks ? "" : ", hard links as files")".utf8))
     }
 
     public func archive(items: [String], under folder: String, keepingLinks: Bool) throws -> any HostByteSource {

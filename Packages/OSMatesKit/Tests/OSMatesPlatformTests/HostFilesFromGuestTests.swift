@@ -752,7 +752,7 @@ import Testing
         }
 
         for archive in [
-            try files.archive(root.appending(path: "src").path, as: "proj"),
+            try files.archive(root.appending(path: "src").path, as: "proj", keepingHardLinks: true),
             try files.archive(items: [hole.path, named.path], under: "n", keepingLinks: true),
         ] {
             var bytes = Data()
@@ -782,7 +782,8 @@ import Testing
         let name = #"R&D ~1 \x"#
 
         try await unpack(
-            try files.archive(root.appending(path: "src").path, as: name), into: root.appending(path: "one").path)
+            try files.archive(root.appending(path: "src").path, as: name, keepingHardLinks: true),
+            into: root.appending(path: "one").path)
         try await unpack(
             try files.archive(items: [root.appending(path: "src/a.txt").path], under: name, keepingLinks: true),
             into: root.appending(path: "two").path)
@@ -799,7 +800,8 @@ import Testing
             atPath: root.appending(path: "baseline/link").path, withDestinationPath: "baseline.txt")
 
         try await unpack(
-            try files.archive(root.appending(path: "baseline").path, as: "proj"), into: root.appending(path: "out").path
+            try files.archive(root.appending(path: "baseline").path, as: "proj", keepingHardLinks: true),
+            into: root.appending(path: "out").path
         )
 
         let link = root.appending(path: "out/proj/link").path
