@@ -343,6 +343,7 @@ extension IntegrationTests {
                 "the typed text in the entry")
             guard try await click("OK", on: name, session: session, in: environment, where: inTheDialog) else {
                 Issue.record("the dialog's OK on the screen")
+                environment.keepTheScreen(of: name, as: "dialog-ok")
                 return keysWithoutAClick
             }
             let output = try await jobOutput(job, session: session, in: environment)
@@ -481,11 +482,12 @@ extension IntegrationTests {
             try await checkLockedAndUnlock(name, after: "the user menu's Lock Screen", in: environment)
 
             _ = try environment.detach(name, ["xfce4-session-logout", "--logout"], options: ["--desktop"])
-            #expect(
-                try await environment.eventually(timeout: .seconds(30)) {
-                    try environment.run(environment.cli, "vm", "info", name).contains("the login screen shows")
-                })
-            let refused = environment.failure(["vm", "exec", name, "--desktop", "--", "id", "-un"])
+            // The lock screen is LightDM's greeter too, so `vm info` already lists a login screen.
+            var refused: String?
+            _ = try await environment.eventually(timeout: .seconds(30)) {
+                refused = environment.failure(["vm", "exec", name, "--desktop", "--", "id", "-un"])
+                return refused?.contains("signs in by itself at its next start") == true
+            }
             #expect(refused?.contains("signs in by itself at its next start") == true, "\(refused ?? "it ran")")
             // The login screen stays until a restart (ADR-0146).
             let greeter = environment.failure(["vm", "elements", name])

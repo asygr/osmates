@@ -90,11 +90,11 @@ extension IntegrationTests.LinuxDesktop {
         of app: String, on name: String, in environment: IntegrationEnvironment, timeout: Duration = .seconds(5)
     ) async throws -> ElementRead? {
         var read: ElementRead?
-        _ = try await environment.eventually(timeout: timeout, every: .milliseconds(500)) {
+        let shown = try await environment.eventually(timeout: timeout, every: .milliseconds(500)) {
             read = try? environment.elements(of: name)
             return read?.tree.elements.first?.app?.caseInsensitiveCompare(app) == .orderedSame
         }
-        return read
+        return shown ? read : nil
     }
 
     func element(_ name: String, in read: ElementRead) throws -> AccessibilityElement {
@@ -172,9 +172,14 @@ extension IntegrationTests.LinuxDesktop {
         defer { session.close() }
         try await LeanElementReads(environment: environment, machine: name, session: session).check("thunar") {
             tree in
-            let alpha = try #require(tree.elements.first { $0.name == "alpha" })
-            _ = try environment.act(name, alpha.ref, "select")
-            return { changes in changes.entries.contains { $0.element.name == "alpha" } }
+            // Open Parent leaves the folder it came from selected.
+            let folder = try #require(
+                tree.elements.first {
+                    ["alpha", "beta"].contains($0.name) && $0.actions.contains(.select)
+                        && !$0.states.contains(.selected)
+                })
+            _ = try environment.act(name, folder.ref, "select")
+            return { changes in changes.entries.contains { $0.element.name == folder.name } }
         }
         // Closed, so that the screen's OCR holds no line of Thunar's window beside Settings Manager's boxes.
         _ = try guest(name, Self.pkill("thunar"), in: environment)
@@ -456,8 +461,8 @@ extension IntegrationTests.LinuxDesktop {
     // Omarchy's Hyprland says where each window is, so a GTK 3 window's controls have boxes on their OCR lines: one
     // window alone on its workspace, both tiled windows once a second opens, and the second after the first closes and
     // it moves into its place and after the display changes size; a click on a check button's box checks it, and the
-    // open list of a combo box, a popup surface of its own, has its items on their lines. zenity's GTK 4 window has no
-    // box.
+    // open list of a combo box, a popup surface of its own, has its items on their lines. A GTK 4 window's controls
+    // have no box.
     func checkTheHyprlandBoxes(of name: String, in environment: IntegrationEnvironment) async throws {
         let script = "/home/\(Self.account)/gtk3-window.py"
         try environment.run(
@@ -512,13 +517,18 @@ extension IntegrationTests.LinuxDesktop {
         try check("after a resize")
         try environment.run(environment.cli, "vm", "resize", name, "2880x1800")
 
-        _ = try environment.detach(
-            name, ["zenity", "--list", "--checklist", "--column", "Pick", "--column", "Name", "FALSE", "one"],
-            options: ["--desktop"])
-        defer { _ = try? guest(name, Self.pkill("zenity"), in: environment) }
-        let zenity = try #require(
-            try await waitForWindow(of: "zenity", on: name, in: environment, timeout: .seconds(20)), "zenity")
-        #expect(zenity.tree.elements.allSatisfy { $0.box == nil }, "GTK 4 gives no box")
+        let gtk4 = "/home/\(Self.account)/gtk4-window.py"
+        try environment.run(
+            environment.cli, "vm", "copy", Self.fixtures.appending(path: "gtk4-window.py").path, "\(name):\(gtk4)",
+            "--owner", Self.account)
+        _ = try environment.detach(name, ["python3", gtk4, "Fruit Four"], options: ["--desktop"])
+        defer { _ = try? guest(name, "pkill -u \(Self.account) -f '[g]tk4-window.py'", in: environment) }
+        var elements: [AccessibilityElement] = []
+        let shown = try await environment.eventually(timeout: .seconds(20)) {
+            elements = try environment.elements(of: name).tree.elements
+            return elements.first?.name == "Fruit Four" && elements.contains { $0.name == "Pears" }
+        }
+        #expect(shown && elements.allSatisfy { $0.box == nil }, "GTK 4 gives no box: \(elements)")
     }
 
     // MARK: - Wayland
