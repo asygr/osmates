@@ -60,7 +60,8 @@ the credential proxy ([ADR-0160](0160-proxy-credentials.md)).
 - Every name resolves, as only the proxy knows which exist. A name that doesn't fails when the guest connects. Programs
   that need other records, such as MX or SRV, get none.
 - The proxy chooses the address of a name, so the filter can't tell a name it allowed that leads to a private address or
-  to the proxy's own loopback. That network is the proxy's to keep.
+  to the proxy's own loopback. That network is the proxy's to keep. With a proxy on the Mac, that is the Mac's loopback,
+  so `vm info` and the Network pane don't say what the machine reaches of the Mac.
 - Under a name rule, a TLS connection to an address the guest didn't get from DNS is refused.
 - The egress log has the names, with the 198.18.0.0/15 addresses beside them.
 - An HTTP proxy shows a refused sign-in only once the guest connects somewhere, as a check has no host to ask for.

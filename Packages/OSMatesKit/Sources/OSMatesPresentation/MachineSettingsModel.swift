@@ -782,6 +782,8 @@ public final class MachineSettingsModel {
         if relaysWhenLimited {
             notes.append(.relayed(now: egress.policy.mode == .allowlist))
         }
+        // Behind a proxy, which answers what it reaches (ADR-0301).
+        if proxy != nil { return notes }
         let reach = egress.macReachLines
         if isRunning, let now = reach.now {
             notes.append(.reaches(now))

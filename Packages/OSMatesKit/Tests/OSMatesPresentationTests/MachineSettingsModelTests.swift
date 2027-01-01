@@ -269,6 +269,7 @@ import Testing
         #expect(model.error(of: .proxy) != nil && model.proxy == nil)
         #expect(await model.setProxy(proxy, password: "pw"))
         #expect(model.proxy == proxy && model.error(of: .proxy) == nil)
+        #expect(model.egressNotes.isEmpty, "the proxy answers what it reaches of this Mac")
         #expect(try await library.machine(named: "dev").network?.proxy == proxy)
         let changes = service.calls("change")
         #expect(await model.setProxy(proxy, password: nil))

@@ -177,5 +177,8 @@ import Testing
         #expect(stopped.contains("When it starts: " + MacReach.kernel.sentence))
         let stoppedEngine = lines(EgressStatus(policy: .open, pathFollowsPolicy: false))
         #expect(stoppedEngine.contains("When it starts: " + MacReach.allButLoopback.sentence))
+        let proxied = VirtualMachineToolbox.describe(
+            EgressStatus(policy: .open), machine: "dev", isProxied: true, restart: .commandLine)
+        #expect(proxied.map(\.description) == ["Network access: Open."], "the proxy answers what it reaches")
     }
 }
