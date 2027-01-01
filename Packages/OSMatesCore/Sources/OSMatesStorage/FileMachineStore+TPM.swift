@@ -17,7 +17,11 @@ extension FileMachineStore {
     }
 
     public func createKeyProtector(_ json: Data, in bundle: MachineBundle) async throws -> Bool {
-        try DurableFile.createWhole(json, at: bundle.keyProtector)
+        // A spec file's TPM folder is made at its first start, and the protector is the first file in it.
+        if let folder = bundle.tpmFolder {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        return try DurableFile.createWhole(json, at: bundle.keyProtector)
     }
 
     public func replacedKeyProtector(in bundle: MachineBundle) async throws -> Data? {

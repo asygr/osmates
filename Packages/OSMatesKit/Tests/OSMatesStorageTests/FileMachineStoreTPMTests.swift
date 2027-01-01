@@ -187,4 +187,12 @@ extension FileMachineStoreTests {
         #expect(try await store.tpmFiles(in: MachineBundle(tpmFolder: other)).plain == 1)
         #expect(try await store.tpmFiles(in: bundle).plain == 3, "the bundle's own are untouched")
     }
+
+    @Test func aSpecFilesNewTPMFolderIsMadeForItsKeyProtector() async throws {
+        let spec = MachineBundle(tpmFolder: root.appending(path: "vms/new/tpm", directoryHint: .isDirectory))
+
+        #expect(try await store.createKeyProtector(Data("{}".utf8), in: spec))
+
+        #expect(try await store.keyProtector(in: spec) == Data("{}".utf8))
+    }
 }
