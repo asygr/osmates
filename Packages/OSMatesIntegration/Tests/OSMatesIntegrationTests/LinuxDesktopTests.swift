@@ -88,8 +88,9 @@ extension IntegrationTests {
                     let staging = library.appending(path: ".\(creation.id).creating", directoryHint: .isDirectory)
                     bundles = [MachineBundle(library: library, id: creation.id), MachineBundle(url: staging)]
                     for worker in environment.workers(of: creation.id) {
-                        if case .installingDesktop = step {
-                            setUpWorkerFound = true
+                        switch step {
+                        case .installingDesktop, .installingLinux: setUpWorkerFound = true
+                        default: break
                         }
                         windows = max(windows, IntegrationTests.StartAtLogin.windows(of: worker))
                     }
@@ -580,6 +581,7 @@ extension IntegrationTests {
             #expect(machine.memorySize == 4 << 30 && machine.diskSize == 32 << 30)
             #expect(machine.display == DisplaySpec(width: 2880, height: 1800, scale: 2))
             #expect(machine.clipboard == .both)
+            #expect(try environment.info(of: name).configuration?.shortcuts == .pc)
             #expect(created.setUpWorkerFound, "the install worker, looked for while the desktop installs")
             #expect(created.windows == 0, "the install worker opens no window")
             #expect(created.steps.contains(.installingDesktop(fraction: 1)), "\(created.steps)")

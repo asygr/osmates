@@ -34,7 +34,9 @@ extension IntegrationTests.LinuxDesktop {
         """
     }
 
+    // Virtualization.framework's devices; HypervisorEngine plays and records through the engine's own.
     func checkSound(of name: String, in environment: IntegrationEnvironment) async throws {
+        guard IntegrationEnvironment.linuxDesktopEngine == .virtualization else { return }
         let started = Date.now
         let id = UUID().uuidString.prefix(6).lowercased()
 
