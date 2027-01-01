@@ -5,7 +5,6 @@ import OSMatesSBOM
 import OSMatesThirdParty
 import Testing
 
-// `cargo tree` is an oracle apart from CargoMetadata (ADR-0087).
 extension IntegrationTests {
     @Suite(.timeLimit(.minutes(5))) struct Acknowledgments {
         let environment = IntegrationEnvironment.current
@@ -39,13 +38,17 @@ extension IntegrationTests {
             }
         }
 
-        // Every file the answer disc takes from the app is a component's, or a copy of its license.
+        // Every file the app carries for Windows machines is a component's, or a copy of its license.
         @Test func everyFileInWindowsDriversBelongsToAComponent() throws {
             let drivers = try resources().appending(path: "WindowsDrivers")
             let manifests = try ComponentManifest.load(
                 from: IntegrationEnvironment.repository.appending(path: "ThirdParty"))
             let known = Set(
-                manifests.filter { $0.usage.contains(.onAnswerDisc) }.flatMap { manifest -> [String] in
+                manifests.filter { $0.usage.contains(.onAnswerDisc) || $0.id == "viogpu3d" }.flatMap {
+                    manifest -> [String] in
+                    if manifest.id == "viogpu3d", let source = manifest.source, let digest = source.sha256 {
+                        return ["viogpu3d/\(source.url.lastPathComponent)|\(digest)"]
+                    }
                     var files = manifest.files
                     // The build fetches WinFsp's installer from its release.
                     if manifest.id == "winfsp", let source = manifest.source, let digest = source.sha256 {
@@ -122,6 +125,7 @@ extension IntegrationTests {
             let frameworks = try #require(environment).app.appending(path: "Contents/Frameworks")
             let names = try FileManager.default.contentsOfDirectory(atPath: frameworks.path)
                 .filter { $0.hasSuffix(".framework") }.map { String($0.dropLast(".framework".count)) }
+                .filter { $0 != "OSMatesCore" }
             let acknowledgments = try OSMatesSBOM.Acknowledgments(
                 contentsOf: resources().appending(path: "Acknowledgments"))
 

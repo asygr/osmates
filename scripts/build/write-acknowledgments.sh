@@ -20,6 +20,8 @@ export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
 cd "$root/osmates-agent"
 for system in linux:aarch64-unknown-linux-musl macOS:aarch64-apple-darwin windows:aarch64-pc-windows-gnullvm; do
     cargo metadata --format-version 1 --locked --offline --filter-platform "${system#*:}" >"$work/${system%%:*}.json"
+    cargo tree --locked --offline --target "${system#*:}" --edges normal,no-proc-macro --prefix none --format '{p}' \
+        >"$work/${system%%:*}.txt"
 done
 /usr/bin/textutil -convert txt -stdout "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" \
     >"$work/COPYRIGHT-library.txt"
@@ -45,7 +47,6 @@ if [ -f "$root/Packages/OSMatesEdition/Pro/Package.swift" ]; then
 fi
 
 "$tool" bundle --repository "$root" --resources "$resources" \
-    --cargo "linux=$work/linux.json" --cargo "macOS=$work/macOS.json" --cargo "windows=$work/windows.json" \
-    --rust-notices "$work/COPYRIGHT-library.txt" --rust "$rust" --rust-llvm "$rust_llvm" \
+    --cargo "$work" --rust-notices "$work/COPYRIGHT-library.txt" --rust "$rust" --rust-llvm "$rust_llvm" \
     --llvm-mingw-llvm "$mingw_llvm" --version "${MARKETING_VERSION:?}" ${commit:+--commit "$commit"} \
     ${agreement:+--agreement "$agreement"}

@@ -1,0 +1,190 @@
+osmates-agent v0.2.0 (/osmates/osmates-agent)
+async-io v2.7.0
+cfg-if v1.0.5
+concurrent-queue v2.5.0
+crossbeam-utils v0.8.23
+futures-io v0.3.34
+futures-lite v2.7.0
+fastrand v2.5.0
+futures-core v0.3.34
+futures-io v0.3.34
+parking v2.2.1
+pin-project-lite v0.2.19
+parking v2.2.1
+polling v3.11.0
+cfg-if v1.0.5
+rustix v1.1.6
+bitflags v2.13.2
+linux-raw-sys v0.12.1
+rustix v1.1.6 (*)
+slab v0.4.12
+atspi v0.30.0
+atspi-common v0.14.0
+enumflags2 v0.7.12
+serde v1.0.230
+serde_core v1.0.230
+serde v1.0.230 (*)
+static_assertions v1.1.0
+zbus v5.19.1
+async-broadcast v0.7.2
+event-listener v5.4.2
+parking v2.2.1
+pin-project-lite v0.2.19
+event-listener-strategy v0.5.4
+event-listener v5.4.2 (*)
+pin-project-lite v0.2.19
+futures-core v0.3.34
+pin-project-lite v0.2.19
+async-executor v1.14.1
+async-task v4.7.1
+concurrent-queue v2.5.0 (*)
+fastrand v2.5.0
+futures-lite v2.7.0 (*)
+pin-project-lite v0.2.19
+slab v0.4.12
+async-io v2.7.0 (*)
+async-lock v3.5.0
+event-listener v5.4.2 (*)
+event-listener-strategy v0.5.4 (*)
+pin-project-lite v0.2.19
+async-process v2.5.0
+async-channel v2.5.0
+concurrent-queue v2.5.0 (*)
+event-listener-strategy v0.5.4 (*)
+futures-core v0.3.34
+pin-project-lite v0.2.19
+async-io v2.7.0 (*)
+async-lock v3.5.0 (*)
+async-signal v0.2.14
+async-io v2.7.0 (*)
+cfg-if v1.0.5
+futures-core v0.3.34
+futures-io v0.3.34
+rustix v1.1.6 (*)
+signal-hook-registry v1.4.8
+errno v0.3.14
+libc v0.2.192
+libc v0.2.192
+async-task v4.7.1
+cfg-if v1.0.5
+event-listener v5.4.2 (*)
+futures-lite v2.7.0 (*)
+rustix v1.1.6 (*)
+async-task v4.7.1
+blocking v1.7.0
+async-channel v2.5.0 (*)
+async-task v4.7.1
+futures-io v0.3.34
+futures-lite v2.7.0 (*)
+piper v0.2.5
+atomic-waker v1.1.2
+fastrand v2.5.0
+futures-io v0.3.34
+enumflags2 v0.7.12 (*)
+event-listener v5.4.2 (*)
+futures-core v0.3.34
+futures-lite v2.7.0 (*)
+hex v0.4.3
+libc v0.2.192
+ordered-stream v0.2.0
+futures-core v0.3.34
+pin-project-lite v0.2.19
+rustix v1.1.6 (*)
+serde v1.0.230 (*)
+tracing v0.1.44
+pin-project-lite v0.2.19
+tracing-core v0.1.36
+once_cell v1.21.4
+uuid v1.29.0
+serde_core v1.0.230
+winnow v1.0.4
+zbus_names v4.3.5
+serde v1.0.230 (*)
+winnow v1.0.4
+zvariant v5.15.1
+endi v1.1.1
+enumflags2 v0.7.12 (*)
+serde v1.0.230 (*)
+winnow v1.0.4
+zcheapstr v1.2.0
+serde v1.0.230 (*)
+zvariant_utils v4.2.0
+proc-macro2 v1.0.107
+unicode-ident v1.0.26
+quote v1.0.47
+proc-macro2 v1.0.107 (*)
+serde v1.0.230 (*)
+syn v3.0.6
+proc-macro2 v1.0.107 (*)
+quote v1.0.47 (*)
+unicode-ident v1.0.26
+winnow v1.0.4
+zvariant v5.15.1 (*)
+zbus-lockstep v0.5.2
+zbus_xml v5.2.1
+serde v1.0.230 (*)
+winnow v1.0.4
+zbus_names v4.3.5 (*)
+zvariant v5.15.1 (*)
+zvariant v5.15.1 (*)
+zbus_names v4.3.5 (*)
+zvariant v5.15.1 (*)
+atspi-proxies v0.14.0
+atspi-common v0.14.0 (*)
+serde v1.0.230 (*)
+zbus v5.19.1 (*)
+futures-lite v2.7.0 (*)
+libc v0.2.192
+png v0.18.1
+bitflags v2.13.2
+crc32fast v1.5.6
+cfg-if v1.0.5
+fdeflate v0.3.7
+simd-adler32 v0.3.10
+flate2 v1.1.11
+crc32fast v1.5.6 (*)
+miniz_oxide v0.9.1
+adler2 v2.0.1
+simd-adler32 v0.3.10
+miniz_oxide v0.8.9
+adler2 v2.0.1
+simd-adler32 v0.3.10
+serde v1.0.230 (*)
+serde_json v1.0.157
+itoa v1.0.18
+memchr v2.8.3
+serde_core v1.0.230
+zmij v1.0.23
+sha2 v0.11.3
+cfg-if v1.0.5
+cpufeatures v0.3.1
+libc v0.2.192
+digest v0.11.3
+block-buffer v0.12.1
+hybrid-array v0.4.15
+typenum v1.20.1
+crypto-common v0.2.2
+hybrid-array v0.4.15 (*)
+wayland-client v0.31.15
+bitflags v2.13.2
+rustix v1.1.6 (*)
+wayland-backend v0.3.17
+downcast-rs v1.2.1
+rustix v1.1.6 (*)
+smallvec v1.16.7
+wayland-sys v0.31.11
+wayland-protocols v0.32.13
+bitflags v2.13.2
+wayland-backend v0.3.17 (*)
+wayland-client v0.31.15 (*)
+wayland-protocols-wlr v0.3.12
+bitflags v2.13.2
+wayland-backend v0.3.17 (*)
+wayland-client v0.31.15 (*)
+wayland-protocols v0.32.13 (*)
+x11rb v0.14.0
+gethostname v1.1.0
+rustix v1.1.6 (*)
+rustix v1.1.6 (*)
+x11rb-protocol v0.14.0
+zbus v5.19.1 (*)

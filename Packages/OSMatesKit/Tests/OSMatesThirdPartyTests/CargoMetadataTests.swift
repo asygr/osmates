@@ -2,12 +2,16 @@ import Foundation
 import OSMatesThirdParty
 import Testing
 
-// Fixtures: the agent's real `cargo metadata` for its three targets, trimmed, with the Mac's paths replaced.
+// Fixtures: the agent's real `cargo metadata` and `cargo tree` for its three targets, trimmed, with the Mac's paths
+// replaced.
 @Suite struct CargoMetadataTests {
-    static func metadata(_ system: String) throws -> CargoMetadata {
-        let url = try #require(
-            Bundle.module.url(forResource: "Fixtures/cargo-metadata-\(system)", withExtension: "json"))
-        return try CargoMetadata.decoded(from: Data(contentsOf: url))
+    static func linked(_ system: String) throws -> [String] {
+        let fixture = { (name: String, type: String) in
+            try Data(
+                contentsOf: #require(Bundle.module.url(forResource: "Fixtures/\(name)-\(system)", withExtension: type)))
+        }
+        return try CargoMetadata.decoded(from: fixture("cargo-metadata", "json"))
+            .linkedPackages(tree: String(decoding: fixture("cargo-tree", "txt"), as: UTF8.self)).map(\.name)
     }
 
     static func crate(_ name: String) throws -> URL {
@@ -24,31 +28,26 @@ import Testing
         "serde_core", "serde_json", "sha2", "typenum", "zmij",
     ]
 
-    @Test func shipsNormalDependenciesOnly() throws {
-        let linux = try Self.metadata("linux").shippedPackages().map(\.name)
-        let macOS = try Self.metadata("macos").shippedPackages().map(\.name)
-        let windows = try Self.metadata("windows").shippedPackages().map(\.name)
+    @Test func listsWhatEachSystemLinks() throws {
+        let linux = try Self.linked("linux")
 
-        #expect(linux == (Self.common + ["libc"]).sorted())
-        #expect(macOS == linux)
-        #expect(windows == (Self.common + Self.windowsOnly).sorted())
-        // zvariant is a dev-dependency.
-        for unshipped in [
-            "serde_derive", "syn", "quote", "proc-macro2", "unicode-ident", "windows-implement", "osmates-agent",
-            "zvariant",
-        ] {
-            #expect(!(linux + macOS + windows).contains(unshipped), "\(unshipped)")
-        }
+        #expect(try Self.linked("macos") == (Self.common + ["libc"]).sorted())
+        #expect(try Self.linked("windows") == (Self.common + Self.windowsOnly).sorted())
+        #expect(Set(linux).isSuperset(of: Self.common + ["libc", "png", "wayland-client", "zbus", "zvariant"]))
+        // A dev-dependency, proc-macro crates and the agent itself.
+        #expect(Set(linux).isDisjoint(with: ["wayland-server", "serde_derive", "zbus_macros", "osmates-agent"]))
+        #expect(Set(linux).isDisjoint(with: Self.windowsOnly))
     }
 
-    @Test func followsThePlatform() throws {
-        let linux = Set(try Self.metadata("linux").shippedPackages().map(\.name))
-        let macOS = Set(try Self.metadata("macos").shippedPackages().map(\.name))
-        let windows = Set(try Self.metadata("windows").shippedPackages().map(\.name))
+    @Test func refusesACrateTheMetadataLacks() throws {
+        let metadata = CargoMetadata(packages: [])
 
-        #expect(linux.contains("libc") && macOS.contains("libc") && !windows.contains("libc"))
-        #expect(windows.isSuperset(of: ["windows-sys", "windows-link"]))
-        #expect(linux.isDisjoint(with: ["windows-sys", "windows-link"]))
+        #expect(throws: ThirdPartyError.missingInput("cargo metadata's libc v0.2.192")) {
+            try metadata.linkedPackages(tree: "osmates-agent v0.2.0 (/agent)\nlibc v0.2.192\n")
+        }
+        #expect(throws: ThirdPartyError.missingInput("cargo tree's crates")) {
+            try metadata.linkedPackages(tree: "")
+        }
     }
 
     @Test func findsLicenseFilesBesideTheManifest() throws {
