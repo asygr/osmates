@@ -86,7 +86,7 @@ import Testing
         #expect(steps.steps(for: .key(usage: 0x04, isDown: true), on: screen) == [.action(.keyDown(.a), on: nil)])
         #expect(
             steps.steps(for: .key(usage: 0xE7, isDown: false), on: screen) == [.action(.keyUp(.rightCommand), on: nil)])
-        #expect(steps.steps(for: .key(usage: 0xA8, isDown: true), on: screen).isEmpty)
+        #expect(steps.steps(for: .key(usage: 0xDF, isDown: true), on: screen).isEmpty)
         for key in Key.allCases {
             let usage = UInt16(KeyboardUsage.of(key))
             #expect(KeyboardUsage.key(of: usage, offersAndroid: true) == key)
