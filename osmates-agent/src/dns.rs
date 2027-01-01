@@ -1,12 +1,11 @@
 // `dns/open` (ADR-0015, amended): while a connection carries it, the agent answers DNS on 127.79.83.53:53 over UDP
 // and TCP, systemd-resolved prefers it for every name through a drop-in under /run, and each query goes to the Mac.
-// Another connection may carry it after this one ends; until then resolved keeps the drop-in for a moment, and after
-// it goes back to the servers its links have.
+// Another connection may carry it after this one ends; until then resolved keeps the drop-in for a moment, in which the
+// queries wait, and after it goes back to the servers its links have.
 
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener, TcpStream, UdpSocket};
-use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock};
 use std::thread;
@@ -40,11 +39,19 @@ enum Client {
     Tcp(Arc<Mutex<TcpStream>>),
 }
 
+// A program's message as it came, which a later connection may have to carry again.
+#[derive(Clone)]
+struct Asked {
+    client: Client,
+    transport: Transport,
+    bytes: Vec<u8>,
+}
+
 struct Shared {
     claimed: bool,
     // The connection's end the queries go out on.
     carrier: Option<Arc<Mutex<File>>>,
-    pending: Pending<Client>,
+    pending: Pending<Asked>,
     tcp_clients: usize,
     // When the drop-in goes, once no connection carries the DNS.
     remove_at: Option<Instant>,
@@ -62,7 +69,7 @@ static SHARED: LazyLock<Mutex<Shared>> = LazyLock::new(|| {
     })
 });
 static UDP: OnceLock<UdpSocket> = OnceLock::new();
-// The drop-in as this agent wrote it, which a change of the domains alone rewrites.
+// The drop-in as this agent, or the one before it, wrote it, which a change of the domains alone rewrites.
 static WRITTEN: Mutex<Option<String>> = Mutex::new(None);
 static START: LazyLock<Instant> = LazyLock::new(Instant::now);
 
@@ -78,8 +85,14 @@ fn now() -> u64 {
 
 // At the agent's start: a drop-in an earlier agent left goes unless a connection comes for it.
 pub fn init() {
-    if Path::new(DROP_IN).exists() {
-        lock(&SHARED).remove_at = Some(Instant::now() + GRACE);
+    // resolved has read it: the same text again needs no reload, which fails the lookups it has under way.
+    let left = fs::read_to_string(DROP_IN).ok();
+    *lock(&WRITTEN) = left.clone();
+    if left.is_some() {
+        let mut shared = lock(&SHARED);
+        shared.remove_at = Some(Instant::now() + GRACE);
+        // resolved asks here until then. What fails fails again at the open, which says why.
+        let _ = listen();
     }
     start_sweeping();
 }
@@ -109,36 +122,46 @@ pub fn claim() -> Result<Claim, RpcError> {
             "another connection carries the guest's DNS",
         ));
     }
-    if UDP.get().is_none() {
-        let address = SocketAddrV4::new(Ipv4Addr::from(LISTEN), PORT);
-        let listen = || -> io::Result<(UdpSocket, TcpListener)> {
-            Ok((UdpSocket::bind(address)?, TcpListener::bind(address)?))
-        };
-        let (udp, tcp) = listen().map_err(|error| {
-            RpcError::system(&format!("cannot listen for DNS on {address}"), &error)
-        })?;
-        let _ = UDP.set(udp);
-        spawn("dns udp", serve_udp);
-        spawn("dns tcp", move || serve_tcp(tcp));
-    }
+    listen()?;
     shared.claimed = true;
     drop(shared);
     start_sweeping();
     Ok(Claim)
 }
 
+// The listeners, made once; the caller holds the lock.
+fn listen() -> Result<(), RpcError> {
+    if UDP.get().is_some() {
+        return Ok(());
+    }
+    let address = SocketAddrV4::new(Ipv4Addr::from(LISTEN), PORT);
+    let bound = || -> io::Result<(UdpSocket, TcpListener)> {
+        Ok((UdpSocket::bind(address)?, TcpListener::bind(address)?))
+    };
+    let (udp, tcp) = bound().map_err(|error| {
+        RpcError::system(&format!("cannot listen for DNS on {address}"), &error)
+    })?;
+    let _ = UDP.set(udp);
+    spawn("dns udp", serve_udp);
+    spawn("dns tcp", move || serve_tcp(tcp));
+    Ok(())
+}
+
 // After the open's answer: the host's answers and the Mac's search domains until the connection ends or breaks its
-// protocol. The queries it leaves get SERVFAIL.
+// protocol. The queries it leaves wait for the next one.
 pub fn run(claim: Claim, mut file: File) {
     let Ok(writer) = file.try_clone() else {
         return;
     };
     let carrier = Arc::new(Mutex::new(writer));
-    {
+    let waiting = {
         let mut shared = lock(&SHARED);
         shared.carrier = Some(Arc::clone(&carrier));
-        shared.pending = Pending::default();
         shared.remove_at = None;
+        shared.pending.again()
+    };
+    for (tag, asked) in waiting {
+        carry(&carrier, tag, &asked);
     }
     let mut inbox = Inbox::default();
     let mut buffer = vec![0u8; 16 * 1024];
@@ -173,28 +196,29 @@ pub fn run(claim: Claim, mut file: File) {
         }
     };
     eprintln!("The DNS connection ended: {reason}");
-    let left = {
+    {
         let mut shared = lock(&SHARED);
         shared.carrier = None;
         shared.remove_at = Some(Instant::now() + GRACE);
-        shared.pending.drain()
-    };
-    for (query, client) in left {
-        reply(&client, &failure(&query, SERVER_FAILURE));
     }
     drop(claim);
+}
+
+// A write that fails ends the connection's reading too, and the query waits for the next connection.
+fn carry(carrier: &Mutex<File>, tag: u32, asked: &Asked) {
+    let _ = lock(carrier).write_all(&dns_wire::frame(asked.transport.kind(), tag, &asked.bytes));
 }
 
 fn answered(tag: u32, body: &[u8]) -> Result<(), String> {
     let taken = lock(&SHARED).pending.take(tag);
     match taken {
-        Taken::Waiting(query, client) => match check_answer(&query, body) {
+        Taken::Waiting(query, asked) => match check_answer(&query, body) {
             Ok(()) => {
-                reply(&client, body);
+                reply(&asked.client, body);
                 Ok(())
             }
             Err(reason) => {
-                reply(&client, &failure(&query, SERVER_FAILURE));
+                reply(&asked.client, &failure(&query, SERVER_FAILURE));
                 Err(reason)
             }
         },
@@ -203,46 +227,32 @@ fn answered(tag: u32, body: &[u8]) -> Result<(), String> {
     }
 }
 
-// A program's message, sent on to the host under a tag of the connection's, or answered here.
+// A program's message, sent on to the host under a tag of the connection's, kept for the next connection while the
+// drop-in waits for one, or answered here.
 fn handle(bytes: &[u8], transport: Transport, client: Client) {
     let query = match check_query(bytes, transport) {
         Ok(query) => query,
         Err(Refusal::Dropped) => return,
         Err(Refusal::Answer(answer)) => return reply(&client, &answer),
     };
-    let sent = {
+    let asked = Asked {
+        client,
+        transport,
+        bytes: bytes.to_vec(),
+    };
+    let (tag, carrier) = {
         let mut shared = lock(&SHARED);
-        match shared.carrier.clone() {
-            Some(carrier) => shared
-                .pending
-                .send(query.clone(), client.clone(), now())
-                .map(|tag| (tag, carrier)),
-            None => None,
-        }
+        let carrier = shared.carrier.clone();
+        let waits = carrier.is_some() || shared.remove_at.is_some();
+        let tag = waits
+            .then(|| shared.pending.send(query.clone(), asked.clone(), now()))
+            .flatten();
+        (tag, carrier)
     };
-    let Some((tag, carrier)) = sent else {
-        return reply(&client, &failure(&query, SERVER_FAILURE));
-    };
-    if lock(&carrier)
-        .write_all(&dns_wire::frame(transport.kind(), tag, bytes))
-        .is_ok()
-    {
-        return;
-    }
-    let taken = {
-        let mut shared = lock(&SHARED);
-        let same = shared
-            .carrier
-            .as_ref()
-            .is_some_and(|current| Arc::ptr_eq(current, &carrier));
-        if same {
-            shared.pending.take(tag)
-        } else {
-            Taken::Late
-        }
-    };
-    if let Taken::Waiting(query, client) = taken {
-        reply(&client, &failure(&query, SERVER_FAILURE));
+    match (tag, carrier) {
+        (Some(tag), Some(carrier)) => carry(&carrier, tag, &asked),
+        (Some(_), None) => {}
+        (None, _) => reply(&asked.client, &failure(&query, SERVER_FAILURE)),
     }
 }
 
@@ -347,13 +357,13 @@ fn start_sweeping() {
     spawn("dns sweep", sweep);
 }
 
-// Queries the host left unanswered for 5 seconds get SERVFAIL, and the drop-in goes once its moment is over.
+// Queries without an answer for 5 seconds get SERVFAIL, and the drop-in goes once its moment is over.
 fn sweep() {
     loop {
         thread::sleep(Duration::from_millis(250));
         let late = lock(&SHARED).pending.expired(now(), ANSWER_WAIT_MS);
-        for (query, client) in late {
-            reply(&client, &failure(&query, SERVER_FAILURE));
+        for (query, asked) in late {
+            reply(&asked.client, &failure(&query, SERVER_FAILURE));
         }
         let due = {
             let shared = lock(&SHARED);

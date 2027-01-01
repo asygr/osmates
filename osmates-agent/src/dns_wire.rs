@@ -480,6 +480,22 @@ impl<C> Default for Pending<C> {
     }
 }
 
+impl<C: Clone> Pending<C> {
+    // Every query that waits, under a new connection's tags, which count from 1 again; each keeps when it came.
+    pub fn again(&mut self) -> Vec<(u32, C)> {
+        let mut waiting: Vec<_> = self.waiting.drain().collect();
+        waiting.sort_unstable_by_key(|(tag, _)| *tag);
+        self.next = 1;
+        let mut sent = Vec::with_capacity(waiting.len());
+        for (_, (query, client, at)) in waiting {
+            self.waiting.insert(self.next, (query, client.clone(), at));
+            sent.push((self.next, client));
+            self.next += 1;
+        }
+        sent
+    }
+}
+
 impl<C> Pending<C> {
     // The tag the query goes under, or none while 64 wait or the tags ran out.
     pub fn send(&mut self, query: Query, client: C, now: u64) -> Option<u32> {
@@ -511,13 +527,6 @@ impl<C> Pending<C> {
         late.into_iter()
             .filter_map(|tag| self.waiting.remove(&tag))
             .map(|(query, client, _)| (query, client))
-            .collect()
-    }
-
-    pub fn drain(&mut self) -> Vec<(Query, C)> {
-        self.waiting
-            .drain()
-            .map(|(_, (query, client, _))| (query, client))
             .collect()
     }
 
@@ -801,6 +810,21 @@ mod tests {
             assert!(pending.send(query.clone(), "many", index as u64).is_some());
         }
         assert_eq!(pending.send(query.clone(), "one more", 0), None);
-        assert_eq!(pending.drain().len(), MAX_IN_FLIGHT);
+        assert_eq!(pending.len(), MAX_IN_FLIGHT);
+    }
+
+    #[test]
+    fn a_new_connection_carries_what_waits_under_its_own_tags() {
+        let query = check_query(&query(1, "a", 1, None), Transport::Udp).unwrap();
+        let mut pending = Pending::default();
+        for client in ["answered", "first", "second"] {
+            pending.send(query.clone(), client, 0);
+        }
+        pending.take(1);
+        assert_eq!(pending.again(), vec![(1, "first"), (2, "second")]);
+        assert_eq!(pending.take(3), Taken::NeverSent);
+        assert_eq!(pending.take(2), Taken::Waiting(query.clone(), "second"));
+        assert_eq!(pending.send(query.clone(), "third", 9), Some(3));
+        assert_eq!(pending.expired(5, 5), vec![(query, "first")]);
     }
 }
