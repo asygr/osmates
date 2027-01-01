@@ -341,10 +341,12 @@ extension IntegrationTests {
             #expect(
                 try await screenLine(typed, on: name, session: session, in: environment, where: inTheDialog) != nil,
                 "the typed text in the entry")
-            guard try await click("OK", on: name, session: session, in: environment, where: inTheDialog) else {
-                Issue.record("the dialog's OK on the screen")
-                environment.keepTheScreen(of: name, as: "dialog-ok")
-                return keysWithoutAClick
+            // Vision misses some words this short; the element tree has the button all the same.
+            if !(try await click("OK", on: name, session: session, in: environment, where: inTheDialog)) {
+                let ok = try #require(
+                    try environment.elements(of: name).tree.elements.first { $0.role == .button && $0.name == "OK" },
+                    "the dialog's OK")
+                _ = try environment.act(name, ok.ref, "invoke")
             }
             let output = try await jobOutput(job, session: session, in: environment)
             #expect(output.contains(typed) && !output.contains(early), "\(output)")

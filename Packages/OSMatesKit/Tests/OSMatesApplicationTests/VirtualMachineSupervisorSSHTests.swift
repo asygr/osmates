@@ -307,6 +307,7 @@ extension VirtualMachineSupervisorTests {
         let template = try #require(MachineTemplate.named(GuestImage.freeBSDID))
         let machine = try await supervisor.createMachine(MachineRequest(template: template, name: "bsd"))
         control.egressRun = EgressStatus(policy: .open, path: .filtered, run: .filtered, leasedAddress: leased)
+        control.guest.disconnect()
         return machine
     }
 

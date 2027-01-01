@@ -125,6 +125,7 @@ extension LibraryModelTests {
         let bsd = try await supervisor.createMachine(MachineRequest(template: template, name: "bsd"))
         control.egressRun = EgressStatus(
             policy: .open, path: .filtered, run: .filtered, leasedAddress: IPv4Address("192.168.64.7"))
+        control.guest.disconnect()
         try await runMachine(bsd)
         let model = makeModel()
         let running = try await run(model)
