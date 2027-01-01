@@ -543,9 +543,10 @@ extension IntegrationTests.LinuxDesktop {
         for app in apps {
             _ = try environment.detach(name, [app], options: ["--desktop"])
             defer { _ = try? guest(name, Self.pkill(app), in: environment) }
-            let read = try await waitForWindow(of: app, on: name, in: environment, timeout: .seconds(40))
-            guard let read else {
-                Issue.record("\(row.rawValue): \(app)'s tree")
+            guard var read = try await waitForWindow(of: app, on: name, in: environment, timeout: .seconds(40)) else {
+                let front = try? environment.elements(of: name).tree.elements.first?.app
+                let shown = (try? environment.screenLines(of: name))?.map(\.text) ?? []
+                Issue.record("\(row.rawValue): \(app)'s tree; \(front ?? "no app") in front, on the screen \(shown)")
                 continue
             }
             print(read.summary("Desktop accessibility \(row.rawValue) \(app)"))
@@ -558,6 +559,7 @@ extension IntegrationTests.LinuxDesktop {
                     (compared, outside) = try namesInsideTheirBoxes(of: name, in: environment)
                     return compared > 0
                 }
+                read = try environment.elements(of: name)
                 #expect(compared > 0 && outside.isEmpty, "\(app): \(compared) compared, outside \(outside)")
             }
             let shot = try screenshot(of: name, in: environment)
