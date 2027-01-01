@@ -33,6 +33,7 @@ extension MachineLibraryTests {
         #expect(await images.requests == ["omarchy", FirmwarePackage.edk2.id], "and the engine's firmware")
         #expect(await store.installerMedia[machine.id] == URL(filePath: "/fake/Images/omarchy.img"))
         #expect(machine.source?.image == "omarchy")
+        #expect(machine.shortcuts == .pc)
         #expect(machine.display == DisplaySpec(width: 1920, height: 1080) && machine.diskSize == 64 << 30)
         #expect(creation.phase == .install)
         #expect(await store.records[creation.id]?.phase == .install)

@@ -226,8 +226,8 @@ extension VirtualMachineCommand {
                 "How Command reaches a Windows or Linux guest: mac or pc.",
                 discussion: """
                     mac, which new machines have, makes Command-C Ctrl+C, Command-Tab Alt+Tab and Command-Space the \
-                    Windows or Super key. pc makes Command the Windows or Super key. An agent's keys go as named \
-                    either way. macOS machines get the Mac's keys as they are.
+                    Windows or Super key. pc, which new Omarchy machines have, makes Command the Windows or Super \
+                    key. An agent's keys go as named either way. macOS machines get the Mac's keys as they are.
                     """))
         var shortcuts: ShortcutsArgument?
 

@@ -65,6 +65,8 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
     // The languages whose locales the image holds when cloud-init cannot generate others, such as Fedora Cloud's
     // English; nil where it generates any of glibc's (ADR-0165).
     public var localeLanguages: [String]?
+    // A new machine's keyboard shortcuts in its window; nil is Mac Style (ADR-0054).
+    public var shortcuts: ShortcutProfile?
 
     public init(
         id: String, title: String, system: GuestOperatingSystem, engine: VirtualMachineEngineKind,
@@ -72,7 +74,7 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
         downloadSize: UInt64, unpackedSize: UInt64, installedSize: UInt64, image: String? = nil,
         desktop: LinuxDesktop? = nil, installer: LinuxInstaller? = nil, acceleratedGraphics: Bool = false,
         becomesTemplate: Bool = false, setsUpXcode: Bool = false, sound: Bool? = nil,
-        localeLanguages: [String]? = nil
+        localeLanguages: [String]? = nil, shortcuts: ShortcutProfile? = nil
     ) {
         self.id = id
         self.image = image ?? id
@@ -83,6 +85,7 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
         self.setsUpXcode = setsUpXcode
         self.sound = sound ?? engine.takesSound(system)
         self.localeLanguages = localeLanguages
+        self.shortcuts = shortcuts
         self.title = title
         self.system = system
         self.engine = engine
@@ -97,6 +100,12 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
 
     public var needsInstallationFile: Bool {
         source == .installationMedia || source == .androidImage
+    }
+
+    // Omarchy's own ISO installed by hand is known by its official file name, as osmatesd does not read the disc.
+    public func shortcuts(installing disc: URL?) -> ShortcutProfile? {
+        guard needsDisc, let disc else { return shortcuts }
+        return DiscFile.name(of: disc).lowercased().hasPrefix("omarchy-") ? .pc : shortcuts
     }
 
     // The machine starts with the person's ISO in its DVD drive, opened by its path (ADR-0204).
@@ -343,7 +352,7 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
                         cpuCount: MachineRequirements.linux.cpuCount, memorySize: 4 << 30, diskSize: 32 << 30),
                     display: DisplaySpec(width: 2880, height: 1800, scale: 2), downloadSize: omarchyISOSize,
                     unpackedSize: omarchyISOSize, installedSize: 6 << 30, image: omarchy.id, installer: .omarchy,
-                    acceleratedGraphics: true, sound: true))
+                    acceleratedGraphics: true, sound: true, shortcuts: .pc))
         }
         if let ubuntu = images.first(where: { $0.id == ubuntuServerISOID }) {
             templates.append(
