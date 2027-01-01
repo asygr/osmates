@@ -10,8 +10,11 @@ extension IntegrationTests {
         static let library = URL.applicationSupportDirectory.appending(
             path: "OSMates/Machines", directoryHint: .isDirectory)
 
-        // The first run downloads every image, about 1.7 GB. An installer's ISO has its own row in LinuxDesktop.
-        @Test(.timeLimit(.minutes(60)), arguments: GuestImage.catalog.filter { !$0.isInstaller }.map(\.id))
+        // The first run downloads every image, about 1.7 GB. An installer's ISO has its own row in LinuxDesktop, and
+        // FreeBSD, without a guest agent, its own suite.
+        @Test(
+            .timeLimit(.minutes(60)),
+            arguments: GuestImage.catalog.filter { !$0.isInstaller && $0.system.hasGuestAgent }.map(\.id))
         func createsBootsAndDeletesAMachine(from image: String) async throws {
             let environment = try #require(environment)
             let name = "it-\(image.prefix { $0 != "-" })-\(UUID().uuidString.prefix(8).lowercased())"
