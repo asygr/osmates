@@ -1511,6 +1511,39 @@ fn a_childless_active_window_is_not_the_active_window() {
     );
 }
 
+// As Plasma 6.8 has it: plasma-keyboard is on the bus first, and its window of keys says it is active and shows.
+fn konsole_behind_a_keyboard(windows: Vec<places::Placed>) -> AtspiSource<FakeBus> {
+    let mut bus = FakeBus::new(Instant::now());
+    bus.wayland = true;
+    for (app, pid, title, key) in [
+        ("plasma-keyboard", 1861, "", "q"),
+        ("konsole", 3431, "~ : bash", "Copy"),
+    ] {
+        let app = bus.app(app, pid, "Qt", "6.11.1");
+        let window = bus.window(app, title, (0, 0, 911, 552));
+        bus.objects[window].states = bus.objects[window].states.with(state::ACTIVE);
+        bus.add(window, button(key));
+    }
+    bus.places = Ok(omarchy(windows));
+    x11(bus)
+}
+
+#[test]
+fn the_window_the_desktop_shows_is_the_active_one_of_two() {
+    let frame = [344.0, 165.0, 911.0, 552.0];
+    for pid in [3431, 9] {
+        let mut source = konsole_behind_a_keyboard(vec![placed(pid, "~ : bash", frame)]);
+        for scope in [Scope::Focused, Scope::Screen] {
+            let tree = read(&mut source, &mut Refs::new(1), &params(scope));
+            assert_eq!(tree.elements[0].app.as_deref(), Some("konsole"));
+            assert!(tree.elements.iter().all(|element| element.name != "q"));
+        }
+    }
+    let mut source = konsole_behind_a_keyboard(Vec::new());
+    let tree = read(&mut source, &mut Refs::new(1), &params(Scope::Focused));
+    assert_eq!(tree.elements[0].app.as_deref(), Some("plasma-keyboard"));
+}
+
 #[test]
 fn application_properties_are_read_by_get_and_never_switch_the_app() {
     let mut bus = FakeBus::new(Instant::now());
