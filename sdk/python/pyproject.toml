@@ -23,7 +23,9 @@ harbor = ["harbor==0.25.0"]
 
 [project.urls]
 Homepage = "https://osmates.com"
+Documentation = "https://osmates.com/docs/sdk"
 Source = "https://github.com/osmates/osmates"
+Changelog = "https://github.com/osmates/osmates/blob/main/sdk/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 where = ["src"]

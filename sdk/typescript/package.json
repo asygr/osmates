@@ -9,6 +9,10 @@
     "url": "git+https://github.com/osmates/osmates.git",
     "directory": "sdk/typescript"
   },
+  "homepage": "https://osmates.com/docs/sdk",
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=22.18"
   },

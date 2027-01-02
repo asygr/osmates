@@ -650,6 +650,36 @@ change of that file or of a subscription in `OSMatesMobileQuestions/CloudKitReco
 5. `scripts/release/cloudkit.sh check` fails when Production lacks a type, a field or an index of the file. An export
    doesn't name subscriptions, so turn notifications on in the TestFlight build too.
 
+## Release the SDKs
+
+The workflow `sdk-release.yml` ([ADR-0302](../adr/0302-sdks-on-pypi-and-npm.md)) publishes `osmates` on PyPI and
+`@osmates/sdk` on npm, apart from the Mac's release. Both have one version.
+
+1. In a pull request, set it in `sdk/python/pyproject.toml` and, with `npm version <version> --no-git-tag-version` in
+   `sdk/typescript`, in `package.json` and its lock file. Add its section to `sdk/CHANGELOG.md`, with the OSMates
+   version it was built for.
+2. Merge it, and tag the merge commit:
+
+   ```sh
+   git tag -s sdk-v<version> -m "SDKs <version>"
+   git push origin sdk-v<version>
+   ```
+
+To see what it would publish, run the workflow by hand, which only builds and tests the packages, or
+`scripts/release/sdk.sh pack <folder>` and then `test <folder>`. If one registry fails, run its job again.
+
+The environments `pypi` and `npm` hold no secret, and admit only tags matching `sdk-v*`. Each registry has this
+repository, `sdk-release.yml` and the environment as the package's trusted publisher. npm takes one only for a package
+that exists, so its first version is published from a Mac signed in to npm:
+
+```sh
+scripts/release/sdk.sh pack .build/sdk
+npm publish .build/sdk/typescript/osmates-sdk-<version>.tgz
+npm trust github @osmates/sdk --repo osmates/osmates --file sdk-release.yml --env npm --allow-publish
+```
+
+A trusted publisher that publishes nothing within two days of its setup expires, and is set up again.
+
 ## Homebrew tap
 
 From 1.0.0, a release of the default channel goes to the Homebrew tap `osmates/homebrew-tap` as `Casks/osmates.rb`, so
