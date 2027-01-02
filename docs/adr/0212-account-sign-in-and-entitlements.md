@@ -461,3 +461,14 @@ billing) and `api.osmates.com` (devices, the entitlement, prices). These decisio
 - The amendment of 2026-12-03 on `applinks:osmates.com` is superseded by
   [ADR-0282](0282-one-yes-for-each-machine.md) on 2026-12-24: questions have no link, so the official app claims the
   account host's two domains alone, and `make release` no longer reads osmates.com's association file.
+- On 2027-01-02, point 9's lines on keys and the alternative on a root key are amended: the service's keys leave AWS KMS.
+  - The set holds three keys: the one that signs, the one that takes its place, and a reserve.
+  - The key that takes over is an encrypted file on the service's server. The reserve is offline and signs nothing
+    unless that key leaks or is lost. AWS KMS keeps the current key until the switch.
+  - The service switches once 95% of the Macs seen in the last 7 days run a release with the new keys. It publishes the
+    old key as retired for a year after that, and a release after the switch gives it `retired_at`, the time of the
+    switch.
+  - The next key the set had before never signed and leaves it. So releases up to 0.11.0 verify nothing signed after
+    the switch until they update.
+  - A root key that signs a list of entitlement keys stays set aside. The reserve covers a leaked key, and every build
+    carries it.
