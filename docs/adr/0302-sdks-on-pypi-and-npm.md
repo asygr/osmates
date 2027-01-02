@@ -30,8 +30,8 @@ attestation that names the commit. npm accepts a trusted publisher only for a pa
    the ruleset `release tags` covers them.
 5. The job that builds also runs the Python tests with the vendors' SDKs at the pinned versions, which CI's SDKs job
    skips, and loads each package from a folder outside the repository.
-6. A person signed in to npm stages the package once before its first version, which has npm make it with the
-   placeholder `0.0.0-stage`, and sets the trusted publisher. Every version people install comes from the workflow.
+6. npm takes a trusted publisher only for a package that exists, so its first version is the workflow's file, which a
+   person signed in to npm stages and approves. It has no provenance. Every later version comes from the workflow.
 
 ## Consequences
 
