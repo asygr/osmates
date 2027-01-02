@@ -6,7 +6,7 @@ The core uses only the standard library and runs on Python 3.9 or later. The ven
 
 ## How it reaches OSMates
 
-Each call runs `osmates agent call <tool> - --json`, the command line that [Let an agent use the command line](https://osmates.com/docs/agent-cli) gives programs that drive machines as an agent. The arguments go in on standard input as one JSON object. The result is the tool's structured content, the shapes [Write scripts](https://osmates.com/docs/api) and the schemas in [docs/reference](../../docs/reference/api.json) describe.
+Each call runs `osmates agent call <tool> - --json`, the command line that [Let an agent use the command line](https://osmates.com/docs/agent-cli) gives programs that drive machines as an agent. The arguments go in on standard input as one JSON object. The result is the tool's structured content, the shapes [Write scripts](https://osmates.com/docs/api) and the schemas in [docs/reference](https://github.com/osmates/osmates/blob/main/docs/reference/api.json) describe.
 
 That makes your program an agent in OSMates:
 
@@ -19,10 +19,10 @@ OSMates names the session after the first program above `osmates` that isn't par
 ## Install
 
 ```sh
-pip install ./sdk/python
-pip install './sdk/python[anthropic]'
-pip install './sdk/python[openai]'
-pip install './sdk/python[harbor]'
+pip install osmates
+pip install 'osmates[anthropic]'
+pip install 'osmates[openai]'
+pip install 'osmates[harbor]'
 ```
 
 The SDK finds `osmates` on your PATH, in `~/.local/bin` or in `/Applications/OSMates.app`. Pass `CommandLine("/path/to/osmates")` to `OSMates()` to use another copy.

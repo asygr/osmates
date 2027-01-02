@@ -571,6 +571,9 @@ jobs:
             exit 1
           fi
 
+      - name: Pack the SDKs
+        run: scripts/release/sdk.sh pack "$RUNNER_TEMP/packages"
+
   # The agent's tests that run on Linux alone, Hyprland's among them, on an arm64 Linux like the guests'.
   agent-linux:
     name: Agent on Linux
