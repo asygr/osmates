@@ -17,7 +17,8 @@ OUTPUT="$(cd "$1" && pwd)"
 WORK="$ROOT/.build/u-boot"
 BUILT="$WORK/u-boot.bin"
 # macOS has GNU make 3.81, and U-Boot's Makefile needs 3.82. It puts nothing into the firmware.
-MAKE_URL="https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz"
+# GNU's own server is slow at times and then ends a download early, so its mirrors come first.
+MAKE_URLS=(https://ftpmirror.gnu.org/gnu/make/make-4.4.1.tar.gz https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz)
 MAKE_SHA256="dd16fb1d67bfab79a72f5e8390735c49e3e8e70b4945a15ab1f81ddb78658fb3"
 CONFIGURATION=(configs/qemu_arm64_defconfig qemu-minimal.fragment arm.fragment cuttlefish.fragment)
 
@@ -40,25 +41,36 @@ if [[ -f "$BUILT" && "$(cat "$WORK/inputs" 2>/dev/null)" == "$STAMP" ]]; then
 fi
 rm -f "$WORK/inputs"
 
-# fetch <url> <sha256>: the archive, downloaded once and kept while its SHA-256 holds; prints its path.
+# fetch <sha256> <url>...: the archive from the first address that has it, kept while its SHA-256 holds; prints its path.
 fetch() {
-    local file="$WORK/downloads/$2.tar.gz"
-    if ! echo "$2  $file" | shasum -a 256 -c -s 2>/dev/null; then
-        mkdir -p "$WORK/downloads"
-        curl --fail --silent --show-error --location --retry 3 --output "$file.download" "$1"
-        if ! echo "$2  $file.download" | shasum -a 256 -c -s; then
-            echo "error: $1 does not have the SHA-256 its pin names" >&2
-            rm -f "$file.download"
-            exit 1
-        fi
-        mv "$file.download" "$file"
+    local sha256="$1" file="$WORK/downloads/$1.tar.gz" url
+    shift
+    if echo "$sha256  $file" | shasum -a 256 -c -s 2>/dev/null; then
+        printf '%s\n' "$file"
+        return
     fi
-    printf '%s\n' "$file"
+    mkdir -p "$WORK/downloads"
+    for url in "$@"; do
+        rm -f "$file.download"
+        if ! curl --fail --silent --show-error --location --retry 3 --connect-timeout 30 --speed-limit 10000 \
+            --speed-time 60 --output "$file.download" "$url"; then
+            echo "warning: $url did not download" >&2
+        elif ! echo "$sha256  $file.download" | shasum -a 256 -c -s; then
+            echo "warning: $url does not have the SHA-256 its pin names" >&2
+        else
+            mv "$file.download" "$file"
+            printf '%s\n' "$file"
+            return
+        fi
+    done
+    rm -f "$file.download"
+    echo "error: no address has the file with SHA-256 $sha256" >&2
+    exit 1
 }
 
 TOOLS="$WORK/tools"
 if [[ "$(cat "$TOOLS/.version" 2>/dev/null)" != "$MAKE_SHA256" ]]; then
-    archive="$(fetch "$MAKE_URL" "$MAKE_SHA256")"
+    archive="$(fetch "$MAKE_SHA256" "${MAKE_URLS[@]}")"
     rm -rf "$TOOLS" "$WORK/make"
     mkdir -p "$TOOLS" "$WORK/make"
     tar -xzf "$archive" -C "$WORK/make" --strip-components 1
@@ -77,7 +89,7 @@ SCRIPT
     echo "$MAKE_SHA256" >"$TOOLS/.version"
 fi
 
-archive="$(fetch "$(manifest source.url)" "$SOURCE_SHA256")"
+archive="$(fetch "$SOURCE_SHA256" "$(manifest source.url)")"
 SOURCE="$WORK/source"
 rm -rf "$SOURCE"
 mkdir -p "$SOURCE"
