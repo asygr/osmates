@@ -109,6 +109,23 @@ extension IntegrationTests.Windows {
         _ = try await turnsNotepadsSpellCheckOff(name, in: environment)
     }
 
+    // Notepad with the text it held when the memory was saved. With 3D acceleration the GPU restarts and Notepad quits
+    // (ADR-0248), so it opens again and takes the text by keys.
+    func findsNotepad(
+        with text: String, on name: String, in environment: IntegrationEnvironment, after event: String
+    ) async throws {
+        let restarts = try environment.info(of: name).configuration?.hasAcceleratedGraphics == true
+        let found: String
+        if restarts {
+            try await opensNotepad(on: name, in: environment)
+            found = try await typedInNotepad(text, on: name, in: environment).text
+        } else {
+            found = try await settledText(
+                of: try await notepadsDocument(name, in: environment), in: name, environment: environment)
+        }
+        #expect(found == text, "Notepad after \(event): \(Self.firstDifference(found, text))")
+    }
+
     // Into Notepad's document, emptied and focused first; returns what the focused Notepad then holds, and what the
     // focus action said.
     func typedInNotepad(_ text: String, on name: String, in environment: IntegrationEnvironment) async throws
@@ -175,9 +192,7 @@ extension IntegrationTests.Windows {
         #expect(
             generationAfter.count == 47 && generationAfter != generationBefore,
             "cycle \(index): the VM generation \(generationBefore), then \(generationAfter)")
-        let kept = try await settledText(
-            of: try await notepadsDocument(name, in: environment), in: name, environment: environment)
-        #expect(kept == text, "cycle \(index), Notepad after the revert: \(Self.firstDifference(kept, text))")
+        try await findsNotepad(with: text, on: name, in: environment, after: "cycle \(index)'s revert")
         let more = SeededText.printable(count: 100, seed: UInt64(6601 + 2 * index))
         let (after, focus) = try await typedInNotepad(more, on: name, in: environment)
         if after != more {

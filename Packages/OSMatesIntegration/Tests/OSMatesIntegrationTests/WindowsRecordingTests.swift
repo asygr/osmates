@@ -328,12 +328,9 @@ extension IntegrationTests.Windows {
         let seconds = ProcessInfo.processInfo.environment["OSMATES_VIDEO_MEASURE_SECONDS"].flatMap(Int.init) ?? 60
         let worker = try #require(try environment.info(of: name).status.workerProcessIdentifier)
         func focus(_ session: MCPSession) throws {
-            let listing = try session.call("screen_elements", ["vm": name])
-            let elements =
-                ((listing["structuredContent"] as? [String: Any])?["elements"] as? [String: Any])?["guestData"]
-                as? [[String: Any]] ?? []
+            let listing = try session.call("screen_elements", ["vm": name, "scope": "screen"])
             let ref = try #require(
-                elements.first { $0["role"] as? String == "document" }?["ref"] as? String, "Notepad's document")
+                Self.notepadDocument(in: listing)?["ref"] as? String, "Notepad's document: \(Self.describe(listing))")
             let focused = try session.call("element_action", ["vm": name, "ref": ref, "action": "focus"])
             #expect(focused["isError"] as? Bool != true, "\(MCPSession.text(of: focused))")
         }

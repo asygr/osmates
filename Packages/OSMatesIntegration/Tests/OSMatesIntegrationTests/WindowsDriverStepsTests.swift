@@ -125,8 +125,10 @@ extension IntegrationTests.Windows {
         let again = try #require(try run.configuration().windowsDrivers)
         #expect(again.snapshot != record.snapshot && again.snapshot != nil)
         let outcomes = Dictionary(uniqueKeysWithValues: again.results.map { ($0.item, $0.outcome) })
+        // The pass puts viogpudo on a GPU that runs the 3D driver, which takes it back after (ADR-0193).
+        let display: WindowsDriverResult.Outcome = try run.configuration().hasAcceleratedGraphics ? .installed : .kept
         #expect(
-            outcomes[.viogpudo] == .kept && outcomes[.netkvm] == .kept && outcomes[.viofs] == .kept
+            outcomes[.viogpudo] == display && outcomes[.netkvm] == .kept && outcomes[.viofs] == .kept
                 && outcomes[.winFsp] == .done && outcomes[.virtiofs] == .kept && outcomes[.service] == .started,
             "\(again.results.spoken)")
         run.note("a pass on a machine that has the set: \(again.results.spoken)")

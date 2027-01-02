@@ -56,9 +56,7 @@ extension IntegrationTests.Windows {
         #expect(started.contains("Resuming \(name) from memory saved"), "\(started)")
         let gic = try environment.event("the GIC through", of: name, after: mark)
         #expect(try environment.event("resumed from memory saved", of: name, after: mark) != nil && gic != nil)
-        let kept = try await settledText(
-            of: try await notepadsDocument(name, in: environment), in: name, environment: environment)
-        #expect(kept == text, "Notepad after the resume: \(Self.firstDifference(kept, text))")
+        try await findsNotepad(with: text, on: name, in: environment, after: "the resume")
         let later = try #require(Int64(powerLog("[Environment]::TickCount", of: name, in: environment)))
         let since = Int64((clock.now - saving) / .milliseconds(1))
         #expect(later >= uptime && later - uptime < since + 30_000, "uptime \(uptime) ms, then \(later) ms")
@@ -81,9 +79,7 @@ extension IntegrationTests.Windows {
         }
         try await run.keepsOneGuest(starting: name)
         try environment.run(environment.cli, "vm", "start", name, "--wait", "agent")
-        let again = try await settledText(
-            of: try await notepadsDocument(name, in: environment), in: name, environment: environment)
-        #expect(again == text, "Notepad after the quit's resume: \(Self.firstDifference(again, text))")
+        try await findsNotepad(with: text, on: name, in: environment, after: "the quit's resume")
     }
 }
 

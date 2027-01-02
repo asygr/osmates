@@ -2,13 +2,16 @@ import Foundation
 import OSMatesDomain
 import Testing
 
-// The machine has no window here, so its document waits and nobody answers a print panel (ADR-0293).
+// Started without a window, so its document waits and nobody answers a print panel (ADR-0293).
 extension IntegrationTests.Windows {
     private static let ippPrinter = "(Get-Printer | Where-Object DriverName -eq 'Microsoft IPP Class Driver')"
     private static let defaultPrinter = "(Get-CimInstance Win32_Printer | Where-Object Default).Name"
 
     func checksTheMacPrinter(_ run: WindowsRun) async throws {
         let (environment, name) = (run.environment, run.name)
+        try await run.stops()
+        try await run.startsAlone(name, "--no-window", "--wait", "agent")
+        try await run.showsTheDesktop()
         func printers() throws -> String {
             try environment.guestOutput(
                 name, "powershell.exe", "-NoProfile", "-Command", "@(\(Self.ippPrinter)).Count")
@@ -44,5 +47,8 @@ extension IntegrationTests.Windows {
         #expect(
             try await environment.eventually(timeout: .seconds(120)) { try printers() == "0" },
             "the printer goes with the setting")
+        try await run.stops()
+        try await run.startsAlone(name, run.windowOptions + ["--wait", "agent"])
+        try await run.showsTheDesktop()
     }
 }
