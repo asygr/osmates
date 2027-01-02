@@ -499,7 +499,7 @@ final class FramebufferView: NSView, NSDraggingSource, NSFilePromiseProviderDele
     private func followLook(settingCursor: Bool = false) {
         let look = GuestCursor.look(
             shape: shape, takesPointer: takesPointer, agentDrives: showsMacPointer, holdsPointer: holdsPointer,
-            pointerInside: pointerPlace == .picture)
+            pointerInside: pointerPlace == .picture, touches: touches)
         let changed = look != self.look
         let redraws = look.drawsCursorIn != self.look.drawsCursorIn
         self.look = look

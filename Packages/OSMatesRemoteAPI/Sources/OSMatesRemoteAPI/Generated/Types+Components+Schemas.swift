@@ -2199,6 +2199,7 @@ extension Components {
                 case macOS = "macOS"
                 case windows = "windows"
                 case freeBSD = "freeBSD"
+                case android = "android"
             }
             /// - Remark: Generated from `#/components/schemas/System/value1`.
             public var value1: Components.Schemas.System.Value1Payload?

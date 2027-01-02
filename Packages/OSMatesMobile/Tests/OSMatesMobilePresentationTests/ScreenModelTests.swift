@@ -77,10 +77,10 @@ struct SilentSpeaker: SoundPlaying {
         let (library, model) = try await open(link)
         let screen = try await show(link, model)
         #expect(try await eventually { model.isInControl })
-        async let returned: Void = model.returnControl()
-        await Task.yield()
+        // Until it waits for the Mac.
+        let returned = Task.immediate { await model.returnControl() }
         model.tap(KeyUsage.return)
-        await returned
+        await returned.value
         model.tap(KeyUsage.return)
         #expect(screen.inputs.isEmpty)
         #expect(try await eventually { model.canTakeControl })

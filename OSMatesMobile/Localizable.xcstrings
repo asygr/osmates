@@ -730,6 +730,17 @@
         }
       }
     },
+    "Back" : {
+      "comment" : "A button of an Android machine",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quay lại"
+          }
+        }
+      }
+    },
     "Before %@’s Session" : {
       "comment" : "A snapshot",
       "localizations" : {
@@ -4963,6 +4974,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang nhận"
+          }
+        }
+      }
+    },
+    "Recents" : {
+      "comment" : "A button of an Android machine",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gần đây"
           }
         }
       }

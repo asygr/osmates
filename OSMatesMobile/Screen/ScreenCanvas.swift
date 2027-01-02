@@ -85,7 +85,7 @@ final class ScreenCanvasView: UIView {
         // Behind the picture, where it is on the screen and takes the keyboard but isn't seen.
         insertSubview(field, at: 0)
         addSubview(scroll)
-        scroll.canPan = { [weak self] in self?.pansPicture ?? true }
+        scroll.canPan = { [weak self] in self.map { $0.pansPicture || $0.isTouching } ?? true }
         scroll.pointerTouched = { [weak self] touch, event in self?.pointerTouched(touch, event) }
         addGestures()
     }
@@ -116,7 +116,11 @@ final class ScreenCanvasView: UIView {
     // UIKit runs this again when what it read of the models changes.
     override func updateProperties() {
         super.updateProperties()
-        pointer.look = isInControl ? viewer.pointer.look : .hidden
+        pointer.look = isInControl && !isTouching ? viewer.pointer.look : .hidden
+        // One finger is the machine's, so two move the picture.
+        scroll.panGestureRecognizer.minimumNumberOfTouches = isTouching ? 2 : 1
+        // The machine measures its own long press.
+        hold.minimumPressDuration = isTouching ? 0.15 : 0.4
         picture.alpha = opacity
         picture.still.isHidden = viewer.hasPicture
         // So that a new display or a turned one is laid out.
@@ -128,6 +132,9 @@ final class ScreenCanvasView: UIView {
     }
 
     private var isInControl: Bool { model.isInControl }
+    private var isDirect: Bool { touch == .direct || model.isTouchscreen }
+    // A finger on the picture is a finger on the machine's own touchscreen.
+    private var isTouching: Bool { isInControl && model.isTouchscreen }
 
     // Only when something of the person's asks for it: a menu that is open needs the keys itself.
     private func takeKeys() {
@@ -270,7 +277,7 @@ extension ScreenCanvasView: UIScrollViewDelegate {
 
     // One finger moves the picture where a part of it is out of sight or under a bar. Two then scroll in the machine.
     private var pansPicture: Bool {
-        !isInControl || (touch == .direct && placing?.canMove(at: scroll.zoomScale) == true)
+        !isInControl || (!isTouching && touch == .direct && placing?.canMove(at: scroll.zoomScale) == true)
     }
 }
 
@@ -308,27 +315,29 @@ extension ScreenCanvasView: UIGestureRecognizerDelegate, UIPointerInteractionDel
     override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
         guard isInControl else { return false }
         takeKeys()
+        if recognizer === twoFingerScroll, isTouching { return false }
         return recognizer !== drag || !pansPicture
     }
 
     // The Mac's pointer is the machine's own while it is over the picture.
     func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? {
-        isInControl ? .hidden() : nil
+        isInControl && !isTouching ? .hidden() : nil
     }
 
     @objc private func tapped(_ tap: UITapGestureRecognizer) {
-        if touch == .direct {
+        if isDirect {
             viewer.movePointer(to: pixel(under: taps.place(of: tap.location(in: self), at: ScreenClock.seconds)))
         }
         viewer.click(.left)
     }
 
     @objc private func tappedWithTwo(_ tap: UITapGestureRecognizer) {
-        if touch == .direct { viewer.movePointer(to: pixel(under: tap.location(in: self))) }
+        if isDirect { viewer.movePointer(to: pixel(under: tap.location(in: self))) }
         viewer.click(.right)
     }
 
     @objc private func dragged(_ drag: UIPanGestureRecognizer) {
+        if isTouching { return slid(drag) }
         if touch == .direct {
             if drag.state == .began { viewer.movePointer(to: pixel(under: drag.location(in: self))) }
             return scrolled(drag)
@@ -337,6 +346,19 @@ extension ScreenCanvasView: UIGestureRecognizerDelegate, UIPointerInteractionDel
         let way = drag.translation(in: self)
         drag.setTranslation(.zero, in: self)
         moveLikeATrackpad(way, speed: hypot(drag.velocity(in: self).x, drag.velocity(in: self).y))
+    }
+
+    // It starts where the finger came down, before it moved enough to be a drag.
+    private func slid(_ drag: UIPanGestureRecognizer) {
+        let (place, way) = (drag.location(in: self), drag.translation(in: self))
+        switch drag.state {
+        case .began:
+            viewer.movePointer(to: pixel(under: CGPoint(x: place.x - way.x, y: place.y - way.y)))
+            viewer.setButtons(.left)
+            viewer.movePointer(to: pixel(under: place))
+        case .changed: viewer.movePointer(to: pixel(under: place))
+        default: viewer.setButtons([])
+        }
     }
 
     private func moveLikeATrackpad(_ way: CGPoint, speed: CGFloat) {
@@ -355,6 +377,7 @@ extension ScreenCanvasView: UIGestureRecognizerDelegate, UIPointerInteractionDel
     // Held, then moved: a drag in the machine. Held in one place with direct touch: a right click.
     @objc private func held(_ hold: UILongPressGestureRecognizer) {
         let place = hold.location(in: self)
+        if isTouching { return pressed(hold, at: place) }
         switch hold.state {
         case .began:
             UIImpactFeedbackGenerator(style: .medium, view: self).impactOccurred(at: place)
@@ -380,6 +403,16 @@ extension ScreenCanvasView: UIGestureRecognizerDelegate, UIPointerInteractionDel
             }
         case .ended:
             if isDragging { viewer.setButtons([]) } else { viewer.click(.right) }
+        default: viewer.setButtons([])
+        }
+    }
+
+    private func pressed(_ hold: UILongPressGestureRecognizer, at place: CGPoint) {
+        switch hold.state {
+        case .began:
+            viewer.movePointer(to: pixel(under: place))
+            viewer.setButtons(.left)
+        case .changed: viewer.movePointer(to: pixel(under: place))
         default: viewer.setButtons([])
         }
     }

@@ -19,7 +19,7 @@
         case machine, machineOff, machineStale, machineConnecting, machineSecure, machineGone, machineUnreachable
         case screen, screenControl, screenTyping, screenHidden, screenFull, screenWindows, screenConnecting
         case screenReconnecting, screenStalled, screenStalledTyping, screenInput, screenControlEnded, screenInputLost,
-            screenLocked, screenAsleep
+            screenTouchscreen, screenLocked, screenAsleep
         case screenMacAway, screenOff, screenTooMany, screenGone
         case addMac, address, scanner, scannerOtherCode, cameraOff, cameraMissing, asking, digitsFromCode,
             digitsFromAddress
@@ -146,6 +146,7 @@
                     kind: self == .vpnNeeded ? .tailnetName : .localName)
                 paired.appVersion = "0.9.0"
                 if self == .noMachines { mac.empty() }
+                if self == .screenTouchscreen { mac.mac.api.change("ubuntu") { $0.summary.system = .init(.android) } }
                 if self == .machineKinds {
                     mac.mac.api.change("server") { $0.summary.isTemplate = true }
                     mac.mac.api.change("windows") { $0.summary.isTemporary = true }
@@ -429,7 +430,7 @@
             let screen = api.screens.screen(of: id)
             let controlled: [StagedScene] = [
                 .screenControl, .screenTyping, .screenHidden, .screenControlEnded, .screenInputLost, .screenInput,
-                .screenStalledTyping,
+                .screenTouchscreen, .screenStalledTyping,
             ]
             if controlled.contains(self) {
                 await model.takeControl()
@@ -634,7 +635,7 @@
 
         // What the fake Mac got from this screen, for the UI tests.
         @MainActor static var receivedInput: String? {
-            guard current == .screenInput, let mac else { return nil }
+            guard current == .screenInput || current == .screenTouchscreen, let mac else { return nil }
             return mac.mac.api.screens.screen(of: "ubuntu").map { InputLog($0.inputs).text } ?? ""
         }
 

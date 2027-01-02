@@ -42,4 +42,12 @@ import Testing
         #expect(takesRelative && showsPointer)
         #expect(await machine.soundFeed() != nil)
     }
+
+    // Android draws no pointer, so a viewer has to show its own.
+    @Test func aTouchscreensPicturesHaveNoPointer() async throws {
+        defer { try? FileManager.default.removeItem(at: frames.folder) }
+        let machine = try frames.machine(system: .android)
+        #expect(await !machine.viewsShowPointer)
+        #expect(await !machine.takesRelativePointer)
+    }
 }

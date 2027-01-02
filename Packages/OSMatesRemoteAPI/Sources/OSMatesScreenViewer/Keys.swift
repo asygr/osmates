@@ -21,6 +21,10 @@ public enum KeyUsage {
     public static let shift: UInt16 = 0xE1
     public static let option: UInt16 = 0xE2
     public static let command: UInt16 = 0xE3
+    // Android's buttons, on usages its page reserves.
+    public static let androidBack: UInt16 = 0xA5
+    public static let androidHome: UInt16 = 0xA6
+    public static let androidRecents: UInt16 = 0xA7
 
     // F1 to F12.
     public static func function(_ number: Int) -> UInt16 { 0x39 + UInt16(number) }

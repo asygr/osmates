@@ -11,14 +11,14 @@ import Testing
     let folder = FileManager.default.temporaryDirectory.appending(
         path: "HypervisorMachineFrameTests-\(UUID().uuidString)", directoryHint: .isDirectory)
 
-    func machine() throws -> HypervisorMachine {
+    func machine(system: GuestOperatingSystem = .windows) throws -> HypervisorMachine {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let firmware = folder.appending(path: "firmware.fd")
         try Data("firmware".utf8).write(to: firmware)
         let boot = FirmwareBoot(code: firmware, variables: folder.appending(path: "nvram.bin"), processor: .standard)
         let spec = VirtualMachineSpec(
             name: "win", cpuCount: 1, memorySize: 64 << 20, boot: .firmware(boot), disks: [],
-            display: DisplaySpec(width: 1280, height: 800), guestSystem: .windows)
+            display: DisplaySpec(width: 1280, height: 800), guestSystem: system)
         return try HypervisorMachine(
             spec: spec, boot: boot, powerSource: HypervisorEngine.PowerSource(battery: { nil }, onChange: { _ in }),
             diskImages: FakeDiskImageCopier(), serialPortID: DeviceIdentifiers.serialPort,

@@ -155,6 +155,7 @@ extension Schemas.Machine {
             case .macOS: .macOS
             case .windows: .windows
             case .freeBSD: .freeBSD
+            case .android: .android
             }
         }
         return SendKeys.groups(for: system, keyboard: machine.hasEveryKey ? .everyKey : .framework).joined()

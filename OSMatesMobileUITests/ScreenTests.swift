@@ -31,6 +31,30 @@ final class ScreenTests: XCTestCase {
         XCTAssertGreaterThan(try values("scroll", in: app)[1], 0)
     }
 
+    // An Android machine's own, whatever the setting says: a finger is down where it touches and moves with the hand.
+    @MainActor func testAFingerIsTheTouchscreensOwn() throws {
+        let (app, screen) = try open(touch: "trackpad", scene: "screenTouchscreen")
+        let (first, second) = try twoTaps(on: screen, in: app)
+        XCTAssertGreaterThan(second.x, first.x + 100)
+
+        let middle = screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -60)))
+        XCTAssertLessThan(try place("drag", in: app).y, first.y - 100)
+        try wait(for: "release", in: app)
+        XCTAssertFalse(log(app).contains("scroll"))
+
+        middle.press(forDuration: 1)
+        XCTAssertEqual(try place("release", in: app, after: second).x, first.x, accuracy: 8)
+        XCTAssertFalse(log(app).contains("right"), "the machine measures its own long press")
+
+        app.toolbars.buttons["Back"].firstMatch.tap()
+        try wait(for: "down 165, up 165", in: app)
+        app.buttons["Home"].firstMatch.tap()
+        try wait(for: "down 166, up 166", in: app)
+        app.buttons["Recents"].firstMatch.tap()
+        try wait(for: "down 167, up 167", in: app)
+    }
+
     @MainActor func testAPinchMakesThePictureLarger() throws {
         let (app, screen) = try open(touch: "direct")
         if UIDevice.current.userInterfaceIdiom == .pad {
@@ -129,9 +153,10 @@ final class ScreenTests: XCTestCase {
 
     // MARK: -
 
-    @MainActor private func open(touch: String) throws -> (XCUIApplication, XCUIElement) {
+    @MainActor private func open(touch: String, scene: String = "screenInput") throws -> (XCUIApplication, XCUIElement)
+    {
         let app = XCUIApplication()
-        app.launchArguments = ["-scene", "screenInput", "-screenTouch", touch]
+        app.launchArguments = ["-scene", scene, "-screenTouch", touch]
         app.launch()
         XCTAssertTrue(app.buttons["Keyboard"].firstMatch.waitForExistence(timeout: 30))
         return (app, app.descendants(matching: .any)["Screen of “ubuntu-dev”"].firstMatch)

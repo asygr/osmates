@@ -27,7 +27,11 @@ struct ScreenToolbar: ToolbarContent {
             ToolbarItemGroup(placement: .bottomBar) {
                 Button("Keyboard", systemImage: "keyboard") { controls.isTyping.toggle() }
                     .disabled(!model.takesInput)
-                Button(touch.switchTitle, systemImage: touch.symbol) { touch = touch.other }
+                if model.isTouchscreen {
+                    AndroidButtons(model: model).disabled(!model.takesInput)
+                } else {
+                    Button(touch.switchTitle, systemImage: touch.symbol) { touch = touch.other }
+                }
                 SendKeysMenu(model: model).disabled(!model.takesInput)
             }
         }
@@ -99,6 +103,16 @@ struct ControlButton: View {
     }
 }
 
+private struct AndroidButtons: View {
+    let model: ScreenModel
+
+    var body: some View {
+        Button("Back", systemImage: "chevron.backward") { model.tap(KeyUsage.androidBack) }
+        Button("Home", systemImage: "house") { model.tap(KeyUsage.androidHome) }
+        Button("Recents", systemImage: "square.on.square") { model.tap(KeyUsage.androidRecents) }
+    }
+}
+
 struct SendKeysMenu: View {
     let model: ScreenModel
 
@@ -154,8 +168,12 @@ struct ScreenCommands: View {
                 controls.isTyping.toggle()
             }
             .disabled(!takesInput)
-            Picker("Touch", systemImage: touch.symbol, selection: $touch) {
-                ForEach(TouchMode.allCases, id: \.self) { Text($0.title).tag($0) }
+            if controls.model.isTouchscreen {
+                AndroidButtons(model: controls.model).disabled(!takesInput)
+            } else {
+                Picker("Touch", systemImage: touch.symbol, selection: $touch) {
+                    ForEach(TouchMode.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
             }
             SendKeysMenu(model: controls.model).disabled(!takesInput)
             Divider()
