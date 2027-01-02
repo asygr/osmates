@@ -284,8 +284,8 @@ extension VirtualMachineSupervisor {
             guard let listening else { continue }
             do {
                 switch forward.transport {
-                case .tcp: await try listening.listenForStreams(on: forward.hostPort, probing: true).stop()
-                case .udp: await try listening.listenForDatagrams(on: forward.hostPort).stop()
+                case .tcp: try await listening.listenForStreams(on: forward.hostPort, probing: true).stop()
+                case .udp: try await listening.listenForDatagrams(on: forward.hostPort).stop()
                 }
             } catch {
                 throw ServiceError.forwardUnavailable(PortForwarding.reason(error, for: forward.key))
