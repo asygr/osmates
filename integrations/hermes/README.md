@@ -8,14 +8,11 @@ Built against Hermes Agent v0.23.1: `TerminalEnvironmentProvider` in `agent/term
 
 You need Hermes Agent 0.23.1 or later, and OSMates with **osmates in Terminal** turned on in **OSMates > Settings… > Command Line**. See [Add the command line](https://osmates.com/docs/install#add-the-command-line).
 
-Hermes installs a plugin's Python packages itself, from the package index it uses. The SDK isn't on PyPI yet, so build it from this checkout and let Hermes find it there:
-
 ```sh
-python3 -m pip wheel --no-deps -w ~/.cache/osmates-wheels ./sdk/python
-UV_FIND_LINKS=~/.cache/osmates-wheels hermes plugins install "file://$PWD#integrations/hermes" --enable --yes-deps
+hermes plugins install osmates/osmates/integrations/hermes --enable --yes-deps
 ```
 
-Keep the folder. Set `UV_FIND_LINKS` the same way for `hermes update` and `hermes plugins update`.
+`--yes-deps` lets Hermes install [the Python SDK](https://pypi.org/project/osmates/) from PyPI.
 
 ## Set it up
 
