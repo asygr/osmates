@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import OSMatesDomain
 import OSMatesPlatform
@@ -155,10 +156,19 @@ extension IntegrationTests {
             #expect(try session.call("input_actions", keys)["isError"] == nil)
             #expect(!(try environment.run(environment.cli, "vm", "events", name)).contains("is paused"))
 
-            // A machine started from the command line shows its window without taking the focus.
+            // A machine started from the command line shows its window without taking the focus, so behind another app's.
             let accessory = try #require(try await Accessibility.waitForElement("control.accessory", in: Self.worker))
+            #expect(Accessibility.bringForward(Self.worker))
             let display = try #require(Accessibility.frame(of: accessory))
-            Accessibility.click(at: CGPoint(x: display.midX, y: display.maxY + 80))
+            // Off the middle of the screen, where macOS puts its own alerts.
+            let point = CGPoint(x: display.minX + display.width / 8, y: display.maxY + 80)
+            let worker = try #require(
+                NSRunningApplication.runningApplications(withBundleIdentifier: Self.worker).first)
+            try #require(
+                try await environment.eventually(timeout: .seconds(10)) {
+                    Accessibility.windowOwner(at: point) == worker.processIdentifier
+                }, "another window is in front of the machine's")
+            Accessibility.click(at: point)
 
             let refused = try session.call("input_actions", keys)
             #expect(text(refused).contains("took control"), "\(text(refused))")

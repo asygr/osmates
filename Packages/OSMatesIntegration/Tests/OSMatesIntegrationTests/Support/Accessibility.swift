@@ -131,6 +131,27 @@ enum Accessibility {
         return CGRect(origin: point, size: extent)
     }
 
+    static func bringForward(_ bundleIdentifier: String) -> Bool {
+        application(bundleIdentifier).map {
+            AXUIElementSetAttributeValue($0, kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success
+        } ?? false
+    }
+
+    // The process whose window a click at `point` reaches; the Dock's and Notification Center's cover the whole screen
+    // and let clicks through.
+    static func windowOwner(at point: CGPoint) -> pid_t? {
+        let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[CFString: Any]] ?? []
+        let passing = ["com.apple.dock", "com.apple.notificationcenterui"]
+        return windows.lazy.compactMap { window -> pid_t? in
+            guard let bounds = window[kCGWindowBounds] as? [String: CGFloat],
+                let owner = window[kCGWindowOwnerPID] as? pid_t,
+                CGRect(dictionaryRepresentation: bounds as CFDictionary)?.contains(point) == true,
+                let app = NSRunningApplication(processIdentifier: owner)?.bundleIdentifier, !passing.contains(app)
+            else { return nil }
+            return owner
+        }.first
+    }
+
     // Moves the real pointer: a click as the person makes one.
     static func click(at point: CGPoint) {
         for type in [CGEventType.leftMouseDown, .leftMouseUp] {

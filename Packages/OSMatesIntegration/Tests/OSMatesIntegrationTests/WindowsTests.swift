@@ -3336,11 +3336,15 @@ extension IntegrationTests {
             try FileManager.default.createDirectory(
                 at: moved.url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try FileManager.default.moveItem(at: bundle.url, to: moved.url)
+            // A spec file's TPM folder holds its key protector itself (ADR-0260 point 16).
+            let protector = MachineBundle(tpmFolder: moved.tpmState).keyProtector
             defer {
+                try? FileManager.default.removeItem(at: protector)
                 if (try? FileManager.default.moveItem(at: moved.url, to: bundle.url)) != nil {
                     try? FileManager.default.removeItem(at: moved.url.deletingLastPathComponent())
                 }
             }
+            try FileManager.default.copyItem(at: moved.keyProtector, to: protector)
             let movedSpec = try MachineConfiguration.decode(Data(contentsOf: moved.configuration)).spec(in: moved)
             let specFile = moved.url.deletingLastPathComponent().appending(path: "spec.json")
             try JSONEncoder().encode(movedSpec).write(to: specFile)

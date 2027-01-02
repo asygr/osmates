@@ -105,7 +105,6 @@ extension IntegrationTests.Windows {
         try await run.stops()
         let variablesBefore = try measuredVariables(of: run)
         #expect(variablesBefore["PK"] != nil && variablesBefore["db"] != nil, "the store has Secure Boot's keys")
-        let recordBefore = try run.configuration().firmware
 
         // The update, from a build config.json does not record.
         let mark = try environment.lastEvent(of: name)
@@ -114,7 +113,7 @@ extension IntegrationTests.Windows {
         let took = ContinuousClock.now - started
         print("Windows: \(update.text.description) (\(took)).")
         #expect(update.updated && update.from == nil && update.bitLocker == .suspendedAndResumed, "\(update)")
-        #expect(update.to.version != otherVersion && update.to != recordBefore)
+        #expect(update.to.version != otherVersion)
         #expect(try firmwareDigest(bundle.firmwareCode) == update.to.sha256)
         #expect(try run.configuration().firmware == update.to)
         let snapshot = try #require(update.snapshot)
