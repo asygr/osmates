@@ -125,7 +125,8 @@ public final class GuestCursorShapes: Sendable {
 // display, and the frames the window presents leave the cursor out while it does, so that the pointer moves with the
 // person's hand at once. Capture Pointer hides the Mac's pointer and an agent that drives shows the arrow, and the
 // frames draw the cursor in for both, as they do where the guest takes no pointer through the display and while the
-// Mac's pointer is elsewhere. With no shape, as when the guest draws its own cursor, the Mac's pointer hides.
+// Mac's pointer is elsewhere. With no shape, as when the guest draws its own cursor, the Mac's pointer hides; a guest
+// with a touchscreen draws none at all, so there it stays the arrow.
 public enum GuestCursor {
     public enum MacPointer: Equatable {
         case guest(GuestCursorShape)
@@ -145,7 +146,8 @@ public enum GuestCursor {
 
     // `pointerInside`: the Mac's pointer is over the display's picture in the active app.
     public static func look(
-        shape: GuestCursorShape?, takesPointer: Bool, agentDrives: Bool, holdsPointer: Bool, pointerInside: Bool
+        shape: GuestCursorShape?, takesPointer: Bool, agentDrives: Bool, holdsPointer: Bool, pointerInside: Bool,
+        touches: Bool = false
     ) -> Look {
         if holdsPointer {
             return Look(pointer: .hidden, drawsCursorIn: true)
@@ -153,7 +155,7 @@ public enum GuestCursor {
         if agentDrives || !takesPointer {
             return Look(pointer: .arrow, drawsCursorIn: true)
         }
-        guard let shape else { return Look(pointer: .hidden, drawsCursorIn: true) }
+        guard let shape else { return Look(pointer: touches ? .arrow : .hidden, drawsCursorIn: true) }
         return Look(pointer: .guest(shape), drawsCursorIn: !pointerInside)
     }
 

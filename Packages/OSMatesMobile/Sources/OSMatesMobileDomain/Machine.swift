@@ -30,7 +30,7 @@ public enum MachineState: Hashable, Sendable, Codable {
 }
 
 public enum GuestSystem: Hashable, Sendable {
-    case linux, macOS, windows, freeBSD, other
+    case linux, macOS, windows, freeBSD, android, other
 }
 
 public struct AgentHold: Hashable, Sendable {

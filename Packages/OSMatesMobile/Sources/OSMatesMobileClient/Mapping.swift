@@ -47,6 +47,7 @@ extension GuestSystem {
             case .macOS: .macOS
             case .windows: .windows
             case .freeBSD: .freeBSD
+            case .android: .android
             case nil: .other
             }
     }

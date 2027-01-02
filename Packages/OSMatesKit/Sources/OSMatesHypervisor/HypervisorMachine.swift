@@ -1408,7 +1408,8 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     }
 
     public var takesRelativePointer: Bool { get async { spec.display != nil && !takesTouch } }
-    public var viewsShowPointer: Bool { get async { true } }
+    // Android draws none, so a viewer shows its own.
+    public var viewsShowPointer: Bool { get async { !takesTouch } }
     public var scrollStep: Double {
         get async { max(input.wheelResolution(ofMouse: false).step, input.wheelResolution(ofMouse: true).step) }
     }

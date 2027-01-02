@@ -69,6 +69,9 @@ import Testing
         let none = GuestCursor.look(
             shape: nil, takesPointer: true, agentDrives: false, holdsPointer: false, pointerInside: true)
         #expect(none == GuestCursor.Look(pointer: .hidden, drawsCursorIn: true), "the guest draws its own or hides it")
+        let touch = GuestCursor.look(
+            shape: nil, takesPointer: true, agentDrives: false, holdsPointer: false, pointerInside: true, touches: true)
+        #expect(touch == GuestCursor.Look(pointer: .arrow, drawsCursorIn: true), "a touchscreen's guest draws none")
     }
 
     // The latest shape set on any port, while some port shows one: Linux sets the next output's cursor plane before it

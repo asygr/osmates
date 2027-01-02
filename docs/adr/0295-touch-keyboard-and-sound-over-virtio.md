@@ -36,7 +36,8 @@ date: 2026-12-28
 4. **The Mac's pointer is one finger.** A click is a tap, a drag a finger that moves, a right click a long press, and
    a wheel or an agent's scroll a swipe. The other buttons are refused with a message. In the window a trackpad's
    scroll, pinch and rotation are two fingers, which lift and start over where they would leave the display.
-   Momentum is the guest's own.
+   Momentum is the guest's own. Android draws no pointer, so the window keeps the Mac's arrow over the picture, and a
+   remote view is told that its pictures have none and shows its own.
 5. **Nothing stays down.** Every finger and key goes up when the window resigns key, the machine pauses or an action is
    cancelled. A reset forgets them. A saved state holds what the guest was told, and resuming lifts it.
 6. **Sound has one stream each way.** Signed 16-bit frames, mono or stereo, seven rates from 8 to 48 kHz, converted by

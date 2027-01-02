@@ -208,6 +208,7 @@ extension RemoteMachine {
             case .macOS: .macOS
             case .windows: .windows
             case .freeBSD: .freeBSD
+            case .android: .android
             case .other: nil
             }
         self.init(

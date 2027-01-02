@@ -150,7 +150,8 @@ date: 2026-12-05
     `ScanoutSource.present`, which leaves `draw_cursor` out); it draws it in while Capture Pointer holds the pointer,
     while an agent drives and the arrow shows, where the guest takes no pointer through the display, and while the
     Mac's pointer is elsewhere. Without a shape, as when the guest draws its own cursor, the Mac's pointer hides over
-    the picture. Screenshots, waits, frame counts, remote views and videos keep the cursor drawn in.
+    the picture; on a machine with a touchscreen it stays the arrow
+    ([ADR-0295](0295-touch-keyboard-and-sound-over-virtio.md)). Screenshots, waits, frame counts, remote views and videos keep the cursor drawn in.
 12. **Apple Virtualization.** The accelerated GPU writes `num_scanouts` 4 into its fixed configuration space and
     builds `VirglGPU` with the 4 ports, each with its serial in its EDID, the machine's count connected. A connection
     or a port's new size goes to the renderer first, then raises `VIRTIO_GPU_EVENT_DISPLAY` through the configuration

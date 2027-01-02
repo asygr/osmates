@@ -113,6 +113,8 @@ public final class ScreenModel {
 
     public var agent: AgentHold? { summary?.agent }
     public var system: GuestSystem { summary?.system ?? .other }
+    // Its fingers are the machine's, and it has no pointer.
+    public var isTouchscreen: Bool { system == .android }
     public var isInControl: Bool { viewer.hasControl }
     // False also while the Mac doesn't answer.
     public var takesInput: Bool { viewer.takesInput }
@@ -308,7 +310,7 @@ public final class ScreenModel {
             case .macOS: viewer.press([KeyUsage.command, 0x19])
             case .windows: viewer.press([KeyUsage.control, 0x19])
             // A terminal takes other keys than the rest of a desktop.
-            case .linux, .freeBSD, .other: notice = .pasted
+            case .linux, .freeBSD, .android, .other: notice = .pasted
             }
         } catch {
             notice = .failed(error)

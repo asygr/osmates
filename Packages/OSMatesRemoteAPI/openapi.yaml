@@ -2374,7 +2374,7 @@ components:
         - type: string
     System:
       description: The kind of operating system.
-      anyOf: [{ type: string, enum: [linux, macOS, windows, freeBSD] }, { type: string }]
+      anyOf: [{ type: string, enum: [linux, macOS, windows, freeBSD, android] }, { type: string }]
     StateDetail:
       type: object
       description: What says more than the state's own word.
