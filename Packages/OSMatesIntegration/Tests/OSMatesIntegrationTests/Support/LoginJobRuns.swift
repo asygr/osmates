@@ -28,9 +28,9 @@ extension IntegrationEnvironment {
 
     // SIGTERM, as at a logout, and the process gone within 10 s.
     func endDaemon() async throws {
-        guard daemonPid != nil else { return }
+        guard let ended = daemonPid else { return }
         try run(URL(filePath: "/bin/launchctl"), "kill", "SIGTERM", "gui/\(getuid())/\(Self.daemonLabel)")
-        try #require(try await eventually(timeout: .seconds(10), every: .milliseconds(200)) { daemonPid == nil })
+        try #require(try await eventually(timeout: .seconds(10), every: .milliseconds(200)) { daemonPid != ended })
     }
 
     // A registration or a kickstart only starts the job's run.
