@@ -166,7 +166,11 @@ extension IntegrationTests.Windows {
             named: "\(name)-activity.txt")
         #expect(mean(busy) >= 0.7 && abs(mean(busy) - busyShare) <= 0.1, "\(busy)")
         #expect(mean(quiet) <= mean(busy) - 0.4 && abs(mean(quiet) - quietShare) <= 0.15, "\(quiet)")
-        #expect(!held.isEmpty && held.allSatisfy { ($0.guestBusy ?? 1) <= mean(quiet) + 0.1 }, "\(held)")
+        let idle = held.filter { ($0.guestBusy ?? 1) <= mean(quiet) + 0.1 }
+        // Windows' own work, the 3D driver's stop before the hold and restart after it, shares a figure with the hold
+        // (ADR-0248).
+        let accelerated = try run.configuration().hasAcceleratedGraphics
+        #expect(accelerated ? !idle.isEmpty : !held.isEmpty && idle.count == held.count, "\(held)")
         #expect(
             (busy + quiet).allSatisfy { $0.guestCPUs == count && (4_000...7_000).contains($0.elapsed.count) },
             "\(readings)")

@@ -111,7 +111,7 @@ extension IntegrationTests {
             let again = Date.now
             #expect(try await environment.runLoginJob(asANewLogin: false).lastExit == "0")
             try await Task.sleep(for: .seconds(10))
-            #expect(environment.daemonPid == nil, "the job started no osmatesd")
+            #expect(environment.staysEnded, "the job started no osmatesd")
             #expect(try await logs("already ran in this login session", since: again, in: environment))
             #expect(try environment.info(of: on).status.state == .stopped)
 
@@ -138,7 +138,7 @@ extension IntegrationTests {
             let unset = Date.now
             #expect(try await environment.runLoginJob(asANewLogin: true).lastExit == "0")
             try await Task.sleep(for: .seconds(10))
-            #expect(environment.daemonPid == nil, "with nothing set the job starts no osmatesd")
+            #expect(environment.staysEnded, "with nothing set the job starts no osmatesd")
             #expect(try await logs("No machine starts at login", since: unset, in: environment))
             #expect(try environment.info(of: on).status.state == .stopped)
         }

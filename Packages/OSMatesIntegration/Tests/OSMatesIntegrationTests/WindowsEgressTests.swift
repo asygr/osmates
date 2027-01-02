@@ -2,7 +2,7 @@ import Foundation
 import OSMatesDomain
 import Testing
 
-// On the engine, where every frame crosses the filter: an allowlist with the GitHub preset and a range reaches
+// On the engine, where every frame crosses the filter: an allowlist with the presets and a range reaches
 // those only, a refused name answers NXDOMAIN from any server over IPv4 and IPv6, an allowed name's private answer is
 // dropped, a host rule keeps the 3 Gbit/s download from the Mac, blocked refuses at once, the Mac's port too, and
 // open gives everything back, all on the running machine (ADR-0086).
@@ -27,6 +27,8 @@ extension IntegrationTests.Windows {
         let (rangeRule, rebindingName) = (IntegrationTests.Egress.rangeRule, IntegrationTests.Egress.rebindingName)
         defer { _ = try? egress("--mode", "open") }
         #expect(try egress().run == .filtered, "an engine run is always filtered")
+        // A kept machine still has the rules of its last run, whose range would keep the private answer below.
+        for rule in try egress().policy.rules { _ = try egress("--remove", rule.description) }
 
         let capiLog = "Microsoft-Windows-CAPI2/Operational"
         let capture = try environment.exec(
@@ -47,7 +49,8 @@ extension IntegrationTests.Windows {
         let validationStart = try environment.guestOutput(
             name, "powershell.exe", "-NoProfile", "-Command", "[DateTime]::UtcNow.ToString('o')")
         let limited = try egress(
-            "--mode", "allowlist", "--allow", "preset:github", "--allow", rangeRule, "--allow", rebindingName)
+            "--mode", "allowlist", "--allow", "preset:github", "--allow", "preset:packages", "--allow", "preset:models",
+            "--allow", rangeRule, "--allow", rebindingName)
         #expect(limited.applied == .live)
         let github = try environment.exec(
             name, ["curl.exe", "-sS", "-v", "-o", "NUL", "--max-time", "10", "https://github.com"])
@@ -97,6 +100,9 @@ extension IntegrationTests.Windows {
             _ = try egress("--mode", "allowlist")
         }
         #expect(github.exitCode == 0)
+        for host in ["index.crates.io", "registry.npmjs.org", "proxy.golang.org", "api.anthropic.com"] {
+            #expect(try curl("https://\(host)") == 0, "\(host)")
+        }
         #expect(try curl("https://example.org") == 6)
         #expect(try connection(to: "1.1.1.1") == "connected", "through the range rule")
         #expect(try connection(to: "1.0.0.1") == "refused", "outside the range, reset at once")

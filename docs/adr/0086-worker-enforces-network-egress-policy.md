@@ -434,14 +434,13 @@ What the platforms give:
   checks of a held hello for a flow a name rule allowed on 443. The worker's DNS answers a granted host's HTTPS and
   SVCB queries empty in every mode, as an allowlist answers every name's.
 
-- 2026-11-09: Point 8's `github` preset also allows the OCSP, CRL and issuer hosts that the certificate chains of
-  github.com, api.github.com, codeload.github.com, objects.githubusercontent.com and raw.githubusercontent.com name:
-  `ocsp.sectigo.com`, `crl.sectigo.com`, `crt.sectigo.com`, `ocsp.usertrust.com`, `crl.usertrust.com`,
-  `yr1.c.lencr.org`, `yr1.i.lencr.org`, `yr.c.lencr.org`, `yr.i.lencr.org`, `x1.c.lencr.org` and `x1.i.lencr.org`.
-  It also allows `ctldl.windowsupdate.com`, where Windows fetches a trusted root that it does not hold yet. Windows'
-  Schannel checks revocation, so `curl https://github.com` failed with `CRYPT_E_REVOCATION_OFFLINE` while these
-  were refused. The list follows the chains GitHub serves and changes with releases; a renewal from another
-  intermediate names other hosts.
+- 2026-11-09, changed 2027-01-02: Every preset of point 8 also allows the CRL, OCSP and issuer hosts of the
+  certificate authorities behind its hosts, and `ctldl.windowsupdate.com`, where Windows fetches a trusted root that it
+  does not hold yet. Windows' Schannel checks revocation, so `curl https://github.com` failed with
+  `CRYPT_E_REVOCATION_OFFLINE` while these were refused. The authorities are Let's Encrypt, Google Trust Services,
+  Sectigo, GlobalSign, DigiCert and Microsoft. [Let's Encrypt](https://letsencrypt.org/docs/lencr.org/) issues from
+  several intermediates in turn, each with a host of its own, so its rules are `*.c.lencr.org` and `*.i.lencr.org`, which
+  serve only CRLs and issuer certificates, and Google's is `*.pki.goog`. Another authority needs a release.
 
 - 2026-11-10: Point 2. On the engine, a join after a wake or a restart of `osmatesd` keeps the run's vmnet network
   object while its lease stays: always for a network of the worker's own (NAT and a worker vmnet network), and for

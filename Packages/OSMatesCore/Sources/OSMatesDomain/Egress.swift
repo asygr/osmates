@@ -316,11 +316,21 @@ public enum EgressPreset: String, Codable, Hashable, Sendable, CaseIterable {
     case models
 
     public var rules: [EgressRule] {
-        texts.map { text in
+        (texts + Self.certificateAuthorities).map { text in
             guard let rule = try? EgressRule(text) else { preconditionFailure("\(text) is a rule") }
             return rule
         }
     }
+
+    // Windows' Schannel refuses a host whose certificate's revocation it can't check: the CRL, OCSP and issuer hosts of
+    // the authorities behind the presets' hosts, and Windows' root list. Let's Encrypt and Google issue from several
+    // intermediates in turn, each with a host of its own.
+    private static let certificateAuthorities = [
+        "*.c.lencr.org", "*.i.lencr.org", "*.pki.goog", "ocsp.sectigo.com", "crl.sectigo.com", "crt.sectigo.com",
+        "ocsp.usertrust.com", "crl.usertrust.com", "ocsp.globalsign.com", "ocsp2.globalsign.com", "crl.globalsign.com",
+        "secure.globalsign.com", "ocsp.digicert.com", "crl3.digicert.com", "crl4.digicert.com", "cacerts.digicert.com",
+        "oneocsp.microsoft.com", "caissuers.microsoft.com", "ctldl.windowsupdate.com",
+    ]
 
     private var texts: [String] {
         switch self {
@@ -337,10 +347,6 @@ public enum EgressPreset: String, Codable, Hashable, Sendable, CaseIterable {
                 "mavenregistryv2prod.blob.core.windows.net", "npmregistryv2prod.blob.core.windows.net",
                 "nugetregistryv2prod.blob.core.windows.net", "rubygemsregistryv2prod.blob.core.windows.net",
                 "tcp github.com:22",
-                // Schannel checks revocation: the chains' OCSP, CRL and issuer hosts, and Windows' root list.
-                "ocsp.sectigo.com", "crl.sectigo.com", "crt.sectigo.com", "ocsp.usertrust.com", "crl.usertrust.com",
-                "yr1.c.lencr.org", "yr1.i.lencr.org", "yr.c.lencr.org", "yr.i.lencr.org", "x1.c.lencr.org",
-                "x1.i.lencr.org", "ctldl.windowsupdate.com",
             ]
         case .models:
             ["api.anthropic.com", "api.openai.com", "generativelanguage.googleapis.com"]

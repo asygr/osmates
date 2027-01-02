@@ -137,26 +137,20 @@ import Testing
         #expect(!rules.contains("*.github.io"))
     }
 
-    // The hosts GitHub's certificate chains name, over plain HTTP, and Windows' root list (ADR-0086).
-    @Test func githubReachesItsCertificatesRevocationAndIssuers() throws {
-        let rules = EgressPreset.github.rules
-        let certificateHosts = [
-            "ocsp.sectigo.com", "crl.sectigo.com", "crt.sectigo.com", "ocsp.usertrust.com", "crl.usertrust.com",
-            "yr1.c.lencr.org", "yr1.i.lencr.org", "yr.c.lencr.org", "yr.i.lencr.org", "x1.c.lencr.org",
-            "x1.i.lencr.org", "ctldl.windowsupdate.com",
-        ]
+    // Windows checks a certificate's revocation over plain HTTP, at a host of the intermediate that signed it (ADR-0086).
+    @Test(
+        arguments: EgressPreset.allCases,
+        [
+            "yr1.c.lencr.org", "ye2.c.lencr.org", "ye2.i.lencr.org", "c.pki.goog", "ocsp.pki.goog", "crl.sectigo.com",
+            "ocsp.globalsign.com", "ocsp.digicert.com", "ctldl.windowsupdate.com",
+        ])
+    func presetsReachTheirCertificatesAuthorities(preset: EgressPreset, host: String) throws {
+        let name = try DomainName(host)
         #expect(
-            rules.map(\.description) == [
-                "github.com", "*.github.com", "*.githubusercontent.com", "*.githubassets.com", "ghcr.io", "*.ghcr.io",
-                "mavenregistryv2prod.blob.core.windows.net", "npmregistryv2prod.blob.core.windows.net",
-                "nugetregistryv2prod.blob.core.windows.net", "rubygemsregistryv2prod.blob.core.windows.net",
-                "tcp github.com:22",
-            ] + certificateHosts)
-        for host in certificateHosts {
-            let rule = try #require(rules.first { $0.description == host })
-            #expect(rule.destination == .name(.exact(try DomainName(host))))
-            #expect(rule.allows(.tcp, port: 80), "\(host)")
-        }
+            preset.rules.contains { rule in
+                guard case .name(let pattern) = rule.destination else { return false }
+                return pattern.matches(name) && rule.allows(.tcp, port: 80)
+            })
     }
 
     @Test func atMost512Rules() throws {

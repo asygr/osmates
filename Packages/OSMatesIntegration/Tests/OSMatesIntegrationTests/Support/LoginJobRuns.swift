@@ -19,15 +19,18 @@ extension IntegrationEnvironment {
     // Without asking osmatesd, which a request would start.
     var daemonPid: Int32? { Self.launchdJob(Self.daemonLabel)?.pid }
 
+    // While This Network is on, osmates-remoted waits on osmatesd and has launchd start it again (ADR-0151).
+    var staysEnded: Bool { daemonPid == nil || Self.launchdJob("com.osmates.OSMates.Remote")?.pid != nil }
+
     var sessionRecord: URL {
         URL.applicationSupportDirectory.appending(path: "OSMates/\(StartAtLogin.record)")
     }
 
     // SIGTERM, as at a logout, and the process gone within 10 s.
     func endDaemon() async throws {
-        guard daemonPid != nil else { return }
+        guard let ended = daemonPid else { return }
         try run(URL(filePath: "/bin/launchctl"), "kill", "SIGTERM", "gui/\(getuid())/\(Self.daemonLabel)")
-        try #require(try await eventually(timeout: .seconds(10), every: .milliseconds(200)) { daemonPid == nil })
+        try #require(try await eventually(timeout: .seconds(10), every: .milliseconds(200)) { daemonPid != ended })
     }
 
     // A registration or a kickstart only starts the job's run.

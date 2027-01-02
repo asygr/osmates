@@ -847,8 +847,10 @@ extension IntegrationTests {
             // The worker logs every boot's drivers; the newest is Windows' own.
             let log = try environment.run(
                 environment.cli, "vm", "logs", name, "--source", "worker", "--bytes", String(1 << 20))
-            let ready = log.split(separator: "\n").last { $0.contains("The GPU's driver is ready") }
-            #expect(ready?.contains("with MSI-X and configuration vector") == true, "\(log.suffix(2000))")
+            let accelerated = try environment.info(of: name).configuration?.hasAcceleratedGraphics == true
+            let ready = log.split(separator: "\n").last { $0.contains("GPU's driver is ready") }
+            let expected = accelerated ? "with virgl" : "with MSI-X and configuration vector"
+            #expect(ready?.contains(expected) == true, "\(log.suffix(2000))")
             let framed = try MCPSession(environment: environment, machine: name)
             defer { framed.close() }
             func frame() throws -> String {
@@ -1787,11 +1789,12 @@ extension IntegrationTests {
                 .split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
             let functions = devices.filter { $0.hasPrefix("PCI\\") }
             #expect(functions.count == 6 && functions.allSatisfy { $0.contains("&SUBSYS_11011AF4&") }, "\(devices)")
+            let graphics = try run.configuration().hasAcceleratedGraphics ? "REV_02|VioGpu3D" : "REV_01|VioGpuDod"
             for device in [
                 "PCI\\VEN_1B36&DEV_0008&SUBSYS_11011AF4&REV_00||0",
                 "PCI\\VEN_1B36&DEV_000D&SUBSYS_11011AF4&REV_00|USBXHCI|0",
                 "PCI\\VEN_1B36&DEV_0010&SUBSYS_11011AF4&REV_00|stornvme|0",
-                "PCI\\VEN_1AF4&DEV_1050&SUBSYS_11011AF4&REV_01|VioGpuDod|0",
+                "PCI\\VEN_1AF4&DEV_1050&SUBSYS_11011AF4&\(graphics)|0",
                 "PCI\\VEN_1AF4&DEV_1041&SUBSYS_11011AF4&REV_01|netkvm|0",
                 "PCI\\VEN_1AF4&DEV_105A&SUBSYS_11011AF4&REV_01|VirtioFsDrv|0",
                 "USB\\VID_1209&PID_0001|HidUsb|0", "USB\\VID_1209&PID_0002|HidUsb|0",
@@ -2863,6 +2866,7 @@ extension IntegrationTests {
             #expect(try environment.info(of: name).configuration?.processor == processor)
             let text = SeededText.printable(count: 100, seed: 6401)
             do {
+                try await findsNotepad(with: control, on: name, in: environment, after: "the revert")
                 let (typed, focus) = try await typedInNotepad(text, on: name, in: environment)
                 if typed != text {
                     let difference = Self.firstDifference(typed, text)
